@@ -197,7 +197,6 @@ describe('session dragging respects cancellation and explicit opening', () => {
     renderDrawer({ onOpenInEditor }, 'focused')
 
     // Recency order disables reordering, while opening by native drop stays available.
-    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by last updated' }))
     const row = screen.getByRole('button', { name: 'Open Fix login bug in the editor area' }).closest('li')
     if (row === null) throw new Error('the session row is missing')
     expect(row.getAttribute('draggable')).toBe('true')
@@ -221,6 +220,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
     const onMoveSession = vi.fn().mockResolvedValue(undefined)
     stubWidePanel()
     renderDrawer({ onOpenInEditor, onMoveSession }, 'focused')
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const rows = screen.getAllByTitle(/Drag to reorder session/u)
     const dataTransfer = createDataTransfer()
@@ -594,14 +594,16 @@ describe('SessionDrawer', () => {
     expect(notice.textContent).toContain('Content search is unavailable')
   })
 
-  it('switches between manual and last-updated ordering', () => {
+  it('defaults to last-updated ordering and can switch to manual order', () => {
     renderDrawer()
     const titles = (): (string | null)[] =>
       Array.from(
         screen.getAllByRole('list')[0]?.querySelectorAll('.dsh-session-item__copy strong') ?? [],
       ).map((node) => node.textContent)
+    expect(titles()).toEqual(['Write docs', 'Fix login bug'])
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
     expect(titles()).toEqual(['Fix login bug', 'Write docs'])
-    fireEvent.click(screen.getByTitle('Sort: manual. Switch to last updated.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by last updated' }))
     expect(titles()).toEqual(['Write docs', 'Fix login bug'])
   })
 
@@ -617,6 +619,7 @@ describe('SessionDrawer', () => {
       sessions: [sessions[0]!, blank, sessions[1]!],
       activeSessionId: 'blank',
     })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
     const titles = Array.from(
       screen.getAllByRole('list')[0]?.querySelectorAll('.dsh-session-item__copy strong') ?? [],
     ).map((node) => node.textContent)
@@ -625,7 +628,7 @@ describe('SessionDrawer', () => {
 
   it('keeps the sort control beside the new-session action', () => {
     renderDrawer()
-    const sort = screen.getByTitle('Sort: manual. Switch to last updated.')
+    const sort = screen.getByTitle('Sort: last updated. Switch to manual.')
     const create = screen.getByRole('button', { name: 'New Session' })
 
     expect(sort.parentElement).toBe(create.parentElement)
@@ -677,7 +680,7 @@ describe('SessionDrawer', () => {
     const onRename = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onRename })
 
-    fireEvent.click(screen.getAllByTitle('Rename session')[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Rename session Fix login bug' }))
     const input = screen.getByLabelText('Session name')
     fireEvent.change(input, { target: { value: 'Write docs' } })
 
@@ -824,6 +827,7 @@ describe('SessionDrawer', () => {
     const onMoveWorkspace = vi.fn().mockResolvedValue(undefined)
     const onMoveSession = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onMoveWorkspace, onMoveSession })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
     const dataTransfer = {
       effectAllowed: '',
       dropEffect: '',
@@ -847,6 +851,7 @@ describe('SessionDrawer', () => {
   it('reports a rejected session move instead of dropping it silently', async () => {
     const onMoveSession = vi.fn().mockRejectedValue(new Error('Session order is stale.'))
     renderDrawer({ onMoveSession })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const dataTransfer = createDataTransfer()
     const sessionRows = screen.getAllByTitle('Drag to reorder session')
@@ -860,6 +865,7 @@ describe('SessionDrawer', () => {
   it('reports a rejected workspace move instead of dropping it silently', async () => {
     const onMoveWorkspace = vi.fn().mockRejectedValue(new Error('Workspace order is stale.'))
     renderDrawer({ onMoveWorkspace })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const dataTransfer = createDataTransfer()
     const workspaceCards = screen.getAllByTitle('Drag to reorder workspace')
@@ -873,6 +879,7 @@ describe('SessionDrawer', () => {
   it('falls back to a translated message when a move rejects without an Error', async () => {
     const onMoveSession = vi.fn().mockRejectedValue('nope')
     renderDrawer({ onMoveSession })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const dataTransfer = createDataTransfer()
     const sessionRows = screen.getAllByTitle('Drag to reorder session')
@@ -930,6 +937,7 @@ describe('SessionDrawer', () => {
       .mockRejectedValueOnce(new Error('Session order is stale.'))
       .mockResolvedValue(undefined)
     renderDrawer({ onMoveSession })
+    fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const dataTransfer = createDataTransfer()
     const dragSecondOntoFirst = (): void => {
