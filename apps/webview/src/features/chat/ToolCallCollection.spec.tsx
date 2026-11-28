@@ -135,6 +135,36 @@ describe('ToolCallCollection', () => {
     ).toBe(false)
   })
 
+  it('keeps grouped calls inert during the closing height transition', () => {
+    const view = render(
+      <ToolCallCollection
+        tools={[toolNode('first'), toolNode('second')]}
+        expanded={new Set()}
+        onExpandedChange={() => undefined}
+        translate={translate}
+      />,
+    )
+    const summary = screen.getByLabelText('Show 2 tool calls')
+    const details = summary.closest('details')!
+    const panel = view.container.querySelector<HTMLElement>('.dsh-disclosure')!
+    // Hold every transition open so the closing frame can be inspected.
+    Object.defineProperty(panel, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished: new Promise(() => undefined) }],
+    })
+
+    fireEvent.click(summary)
+    expect(details.open).toBe(true)
+    const list = view.container.querySelector<HTMLElement>('.dsh-timeline__tool-group-list')!
+    expect(list.textContent).toContain('first')
+
+    fireEvent.click(summary)
+    expect(details.open).toBe(false)
+    expect(panel.hasAttribute('inert')).toBe(true)
+    // The old list stays mounted (and inert) until the height transition ends.
+    expect(panel.querySelector('.dsh-timeline__tool-group-list')?.textContent).toContain('first')
+  })
+
   it('labels a collapsed group by the failure its latest shell row states', () => {
     render(
       <ToolCallCollection

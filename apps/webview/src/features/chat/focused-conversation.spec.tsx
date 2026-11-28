@@ -82,7 +82,8 @@ describe('focused conversation interactions', () => {
     ): number {
       if (this.classList.contains('dsh-timeline')) return 200
       if (!this.classList.contains('dsh-timeline__row')) return 0
-      return this.querySelector('.dsh-focused-turn__process:not([hidden])') === null ? 96 : 296
+      const disclosure = this.querySelector('.dsh-focused-turn__disclosure')
+      return disclosure?.getAttribute('data-open') === 'true' ? 296 : 96
     })
     const history: TimelineNode[] = Array.from({ length: 30 }, (_, index) => ({
       kind: 'user-message',
@@ -101,13 +102,15 @@ describe('focused conversation interactions', () => {
     )
     const view = render(content(active, true))
     const canvas = view.container.querySelector<HTMLElement>('.dsh-timeline__canvas--virtualized-ready')!
-    const process = canvas.querySelector<HTMLElement>('.dsh-focused-turn__process')!
-    expect(process.hidden).toBe(false)
+    const disclosure = canvas.querySelector<HTMLElement>('.dsh-focused-turn__disclosure')!
+    expect(disclosure.getAttribute('data-open')).toBe('true')
+    expect(disclosure.hasAttribute('inert')).toBe(false)
     const liveHeight = Number.parseFloat(canvas.style.height)
 
     view.rerender(content(nodes, false))
 
-    expect(process.hidden).toBe(true)
+    expect(disclosure.getAttribute('data-open')).toBe('false')
+    expect(disclosure.hasAttribute('inert')).toBe(true)
     expect(Number.parseFloat(canvas.style.height)).toBe(liveHeight - 200)
   })
 

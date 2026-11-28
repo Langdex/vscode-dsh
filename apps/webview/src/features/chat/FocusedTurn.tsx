@@ -4,6 +4,7 @@ import {
   useScrollFollow,
   type ScrollAnchor,
 } from '../../components/common/useScrollFollow.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { Icon } from '../../ui/Icon.js'
 import { renderAnswerActions, renderAnswerUsage, renderTimelineNode } from './timeline-renderers.js'
 import { assistantBlocksFromAggregates, type TimelineNodeRenderContext } from './timeline-shared.js'
@@ -223,31 +224,31 @@ function FocusedProcess(props: {
         <span>{summaryLabel}</span>
         <Icon name={open ? 'chevron-down' : 'chevron-right'} />
       </button>
-      <div
-        ref={processRef}
-        id={bodyId}
-        hidden={!open}
-        className="dsh-focused-turn__process"
-        role="region"
-        aria-labelledby={summaryId}
-        tabIndex={open ? 0 : undefined}
-      >
-        <div ref={processContentRef} className="dsh-focused-turn__process-content">
-          {workStart > 0 ? (
-            <button
-              type="button"
-              className="dsh-button dsh-button--secondary dsh-button--compact"
-              onClick={() => {
-                earlierWorkAnchor.current = captureScrollAnchor()
-                setVisibleWork((count) => count + 60)
-              }}
-            >
-              {context.t('timeline.loadOlder')}
-            </button>
-          ) : null}
-          {process}
+      <AnimatedDisclosure id={bodyId} open={open} className="dsh-focused-turn__disclosure">
+        <div
+          ref={processRef}
+          className="dsh-focused-turn__process"
+          role="region"
+          aria-labelledby={summaryId}
+          tabIndex={open ? 0 : undefined}
+        >
+          <div ref={processContentRef} className="dsh-focused-turn__process-content">
+            {workStart > 0 ? (
+              <button
+                type="button"
+                className="dsh-button dsh-button--secondary dsh-button--compact"
+                onClick={() => {
+                  earlierWorkAnchor.current = captureScrollAnchor()
+                  setVisibleWork((count) => count + 60)
+                }}
+              >
+                {context.t('timeline.loadOlder')}
+              </button>
+            ) : null}
+            {process}
+          </div>
         </div>
-      </div>
+      </AnimatedDisclosure>
     </div>
   )
 }

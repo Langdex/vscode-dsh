@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from 'react'
+import { Fragment, useId, type ReactElement } from 'react'
 import type { TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
 import type {
   FeedbackCategory,
@@ -29,6 +29,8 @@ import {
   type FeedbackSubmit,
   type TimelineNodeRenderContext,
 } from './timeline-shared.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
 import { producedFilePaths, renderDeliverables, renderProducedFiles } from './timeline-produced-files.js'
@@ -780,49 +782,57 @@ function TurnUsageDisclosure(props: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
 }): ReactElement {
-  const { usage, translate } = props
+  const { usage, translate, open } = props
+  const contentId = useId()
   return (
-    <details
-      className="dsh-timeline__turn-usage"
-      aria-label={translate('timeline.tokenUsage')}
-      open={props.open}
-      onToggle={(event) => {
-        if (event.currentTarget.open !== props.open) props.onOpenChange(event.currentTarget.open)
-      }}
-    >
-      <summary>{translate('timeline.tokenUsage')}</summary>
-      <dl>
-        <div>
-          <dt>{translate('timeline.uncachedInputTokens')}</dt>
-          <dd>{formatExactTokens(usage.inputTokens)}</dd>
-        </div>
-        <div>
-          <dt>{translate('stats.output')}</dt>
-          <dd>{formatExactTokens(usage.outputTokens)}</dd>
-        </div>
-        {usage.cacheReadTokens === undefined ? null : (
+    <div className="dsh-timeline__turn-usage">
+      <button
+        type="button"
+        className="dsh-timeline__turn-usage-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          props.onOpenChange(!open)
+        }}
+      >
+        <Icon name="chevron-right" />
+        {translate('timeline.tokenUsage')}
+      </button>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <dl>
           <div>
-            <dt>{translate('stats.cacheRead')}</dt>
-            <dd>{formatExactTokens(usage.cacheReadTokens)}</dd>
+            <dt>{translate('timeline.uncachedInputTokens')}</dt>
+            <dd>{formatExactTokens(usage.inputTokens)}</dd>
           </div>
-        )}
-        {usage.cacheWriteTokens === undefined ? null : (
           <div>
-            <dt>{translate('stats.cacheWrite')}</dt>
-            <dd>{formatExactTokens(usage.cacheWriteTokens)}</dd>
+            <dt>{translate('stats.output')}</dt>
+            <dd>{formatExactTokens(usage.outputTokens)}</dd>
           </div>
-        )}
-        {usage.reasoningTokens === undefined ? null : (
+          {usage.cacheReadTokens === undefined ? null : (
+            <div>
+              <dt>{translate('stats.cacheRead')}</dt>
+              <dd>{formatExactTokens(usage.cacheReadTokens)}</dd>
+            </div>
+          )}
+          {usage.cacheWriteTokens === undefined ? null : (
+            <div>
+              <dt>{translate('stats.cacheWrite')}</dt>
+              <dd>{formatExactTokens(usage.cacheWriteTokens)}</dd>
+            </div>
+          )}
+          {usage.reasoningTokens === undefined ? null : (
+            <div>
+              <dt>{translate('stats.reasoning')}</dt>
+              <dd>{formatExactTokens(usage.reasoningTokens)}</dd>
+            </div>
+          )}
           <div>
-            <dt>{translate('stats.reasoning')}</dt>
-            <dd>{formatExactTokens(usage.reasoningTokens)}</dd>
+            <dt>{translate('timeline.totalTokens')}</dt>
+            <dd>{formatExactTokens(usage.totalTokens)}</dd>
           </div>
-        )}
-        <div>
-          <dt>{translate('timeline.totalTokens')}</dt>
-          <dd>{formatExactTokens(usage.totalTokens)}</dd>
-        </div>
-      </dl>
-    </details>
+        </dl>
+      </AnimatedDisclosure>
+    </div>
   )
 }

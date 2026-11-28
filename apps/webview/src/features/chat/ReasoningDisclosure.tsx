@@ -5,6 +5,7 @@ import type { Translate } from '../../i18n.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { MarkdownContent } from './MarkdownContent.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 export interface ReasoningDisclosureProps {
   readonly id: string
@@ -83,33 +84,26 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
         {props.streaming ? <span className="dsh-timeline__streaming" aria-hidden="true" /> : null}
         {focused ? null : chevron}
       </button>
-      <div className="dsh-disclosure" data-open={props.expanded}>
-        <div className="dsh-disclosure__inner">
-          <ContentFlow
-            id={contentId}
-            as="div"
-            variant="preserve-breaks"
-            className="dsh-timeline__reasoning-preview-content"
-            aria-hidden={!props.expanded}
-          >
-            {focused ? (
-              props.expanded ? (
-                <MarkdownContent
-                  markdown={content}
-                  streaming={props.streaming}
-                  onOpenLink={props.onOpenLink}
-                />
-              ) : null
-            ) : showPreview ? (
-              props.expanded ? (
-                content
-              ) : (
-                preview
-              )
-            ) : null}
-          </ContentFlow>
-        </div>
-      </div>
+      <AnimatedDisclosure id={contentId} open={props.expanded} keepClosedContent>
+        <ContentFlow
+          as="div"
+          variant="preserve-breaks"
+          className="dsh-timeline__reasoning-preview-content"
+          aria-hidden={!props.expanded}
+        >
+          {focused ? (
+            props.expanded ? (
+              <MarkdownContent markdown={content} streaming={props.streaming} onOpenLink={props.onOpenLink} />
+            ) : null
+          ) : showPreview ? (
+            props.expanded ? (
+              content
+            ) : (
+              preview
+            )
+          ) : null}
+        </ContentFlow>
+      </AnimatedDisclosure>
     </section>
   )
 })

@@ -205,7 +205,7 @@ it.skipIf(browser === undefined)(
         await settle()
         const start = (await evaluate(`(() => {
           const process = document.querySelector('.dsh-focused-turn__process:not([hidden])');
-          const summary = process.parentElement.querySelector('.dsh-focused-turn__summary');
+          const summary = process.closest('.dsh-focused-turn__group').querySelector('.dsh-focused-turn__summary');
           const header = process.querySelector('.dsh-timeline__reasoning-toggle');
           const top = process.getBoundingClientRect().top;
           const geometry = {
@@ -248,6 +248,40 @@ it.skipIf(browser === undefined)(
           ),
         ).toBe('false')
       }
+      const checkToolHeader = async (): Promise<void> => {
+        await evaluate(`(() => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          process.scrollTop = 0;
+          process.querySelector('.dsh-focused-tools__summary').click();
+        })()`)
+        await settle()
+        const before = (await evaluate(`(async () => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          await Promise.allSettled(process.getAnimations({ subtree: true }).map(animation => animation.finished));
+          const row = process.querySelector('.dsh-focused-tools__body .dsh-tool-row');
+          const header = row.querySelector('.dsh-tool-row__summary');
+          const offset = header.getBoundingClientRect().top - row.getBoundingClientRect().top;
+          header.querySelector('.dsh-tool-row__toggle').click();
+          return offset;
+        })()`)) as number
+        await settle()
+        const after = (await evaluate(`(async () => {
+          const row = document.querySelector('.dsh-focused-tools__body .dsh-tool-row');
+          const header = row.querySelector('.dsh-tool-row__summary');
+          const details = row.querySelector('.dsh-tool-row__details');
+          await Promise.allSettled(details.getAnimations().map(animation => animation.finished));
+          return {
+            offset: header.getBoundingClientRect().top - row.getBoundingClientRect().top,
+            gap: details.getBoundingClientRect().top - header.getBoundingClientRect().bottom,
+          };
+        })()`)) as { offset: number; gap: number }
+        expect(Math.abs(after.offset - before)).toBeLessThanOrEqual(2)
+        expect(after.gap).toBeGreaterThanOrEqual(-1)
+        await evaluate(`(() => {
+          document.querySelector('.dsh-focused-tools__body .dsh-tool-row__toggle').click();
+          document.querySelector('.dsh-focused-turn__process .dsh-focused-tools__summary').click();
+        })()`)
+      }
       for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
         await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?mode=${mode}` })
         let ready = false
@@ -266,6 +300,7 @@ it.skipIf(browser === undefined)(
         if (mode === 'compact') {
           await checkWorkLogWheel()
           await checkStickyReasoning()
+          await checkToolHeader()
         }
         for (let index = 0; index < 12; index++) {
           await evaluate(

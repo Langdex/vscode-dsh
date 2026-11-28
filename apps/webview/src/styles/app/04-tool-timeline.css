@@ -91,7 +91,7 @@
   display: none;
 }
 
-.dsh-timeline__tool-group-list,
+.dsh-timeline__tool-group > .dsh-disclosure__inner > .dsh-timeline__tool-group-list,
 .dsh-timeline__event-group-list,
 .dsh-timeline__event-list {
   display: grid;
@@ -396,7 +396,11 @@ button.dsh-timeline__presented-file-reveal:hover {
   --dsh-timeline-footer-height: calc(2 * var(--dsh-timeline-footer-row) + var(--dsh-space-2));
 }
 
-.dsh-timeline[data-scroll-follow='pinned']:has(.dsh-timeline__tail-footer:not(:has(details[open]))) {
+.dsh-timeline[data-scroll-follow='pinned']:has(
+    .dsh-timeline__tail-footer:not(
+      :has(.dsh-timeline__turn-usage > :is([data-open='true'], [data-moving='true']))
+    )
+  ) {
   scroll-padding-block-end: var(--dsh-timeline-footer-height);
 }
 
@@ -444,7 +448,7 @@ button.dsh-timeline__presented-file-reveal:hover {
   grid-row: 2;
 }
 
-.dsh-timeline__tail-usage summary {
+.dsh-timeline__tail-usage .dsh-timeline__turn-usage-toggle {
   line-height: var(--dsh-timeline-footer-row);
 }
 
@@ -465,8 +469,11 @@ button.dsh-timeline__presented-file-reveal:hover {
   min-block-size: 24px;
 }
 
-/* Keep the disclosure fully scrollable after an explicit expansion. */
-.dsh-timeline[data-scroll-follow='pinned'] .dsh-timeline__tail-footer:not(:has(details[open])) {
+/* Keep the disclosure in the scroll flow until it finishes closing. */
+.dsh-timeline[data-scroll-follow='pinned']
+  .dsh-timeline__tail-footer:not(
+    :has(.dsh-timeline__turn-usage > :is([data-open='true'], [data-moving='true']))
+  ) {
   position: sticky;
   inset-block-end: 0;
   z-index: 2;

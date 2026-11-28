@@ -163,7 +163,7 @@
   margin-top: var(--dsh-space-3);
 }
 
-.dsh-focused-tools__body {
+.dsh-focused-tools__disclosure > .dsh-disclosure__inner > .dsh-focused-tools__body {
   padding-block: var(--dsh-space-2);
 }
 
@@ -233,7 +233,7 @@
 .dsh-focused-turn__process {
   position: relative;
   isolation: isolate;
-  max-height: min(46vh, 340px);
+  max-height: min(69vh, 510px);
   overflow: auto;
   overscroll-behavior-x: contain;
   /* Continue scrolling the conversation once the work log reaches either edge. */
@@ -283,8 +283,8 @@
 }
 
 .dsh-focused-tools:has(> .dsh-focused-tools__summary[aria-expanded='true']:not(:disabled))
-  > .dsh-focused-tools__body,
-.dsh-timeline__tool-group[open] > .dsh-timeline__tool-group-list {
+  .dsh-focused-tools__body,
+.dsh-timeline__tool-group[open] .dsh-timeline__tool-group-list {
   --dsh-work-child-inset: var(--dsh-work-header-size);
 }
 
@@ -292,6 +292,11 @@
   margin-inline-start: var(--dsh-space-2);
   padding-inline-start: var(--dsh-space-2);
   border-inline-start: var(--dsh-border);
+}
+
+/* Clip the height animation without giving sticky tool headers a new scrollport. */
+:is(.dsh-focused-tools__disclosure, .dsh-timeline__tool-group > .dsh-disclosure) > .dsh-disclosure__inner {
+  overflow: clip;
 }
 
 .dsh-timeline :is(.dsh-tool-card, .dsh-tool-row) {
@@ -327,7 +332,7 @@
   max-block-size: none;
 }
 
-.dsh-focused-turn__process:not([hidden]) > .dsh-focused-turn__process-content {
+.dsh-focused-turn__disclosure[data-open='true'] .dsh-focused-turn__process-content {
   animation: dsh-overlay-fade-in var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-enter) backwards;
 }
 

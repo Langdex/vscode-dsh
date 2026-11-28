@@ -1,5 +1,5 @@
 import { SubmittedPlanCard } from './SubmittedPlanCard.js'
-import { memo, useCallback, type ReactElement } from 'react'
+import { memo, useCallback, useId, useState, type ReactElement } from 'react'
 import { terminalPresentationFailed, type MessageImageReference } from '@dsh-vscode/domain'
 import { projectToolCallTree, type TimelineNode, type ToolCallTreeNode } from '@dsh-vscode/timeline'
 import {
@@ -23,6 +23,7 @@ import { ToolTerminalPreview } from './ToolTerminalPreview.js'
 import { ToolWebPreview } from './ToolWebPreview.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 export type ToolTimelineNode = Extract<TimelineNode, { readonly kind: 'tool' }>
 
@@ -98,19 +99,41 @@ const ToolCallRows = memo(function ToolCallRows(props: ToolCallCollectionProps):
   // The collapsed summary is the only surface a reader sees before expanding;
   // a failed call inside the batch must stay visible there, not only on rows.
   const hasFailure = roots.some(treeHasFailure)
+  return <ToolCallGroup roots={roots} tools={props.tools} hasFailure={hasFailure} props={props} />
+}, toolCollectionEqual)
+
+function ToolCallGroup(input: {
+  readonly roots: readonly ToolCallTreeNode[]
+  readonly tools: readonly ToolTimelineNode[]
+  readonly hasFailure: boolean
+  readonly props: ToolCallCollectionProps
+}): ReactElement {
+  const { roots, tools, hasFailure, props } = input
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  const latest = tools[tools.length - 1]
+  if (latest === undefined) return <></>
 
   return (
-    <details className="dsh-timeline__tool-group dsh-timeline__tool-collection">
+    <details className="dsh-timeline__tool-group dsh-timeline__tool-collection" open={open}>
       <summary
         className="dsh-timeline__tool-group-summary"
-        aria-label={props.translate('timeline.showToolCalls', { count: props.tools.length })}
-        onClick={(event) => preserveDisclosurePosition(event.currentTarget)}
+        aria-label={props.translate('timeline.showToolCalls', { count: tools.length })}
+        aria-controls={contentId}
+        onClick={(event) => {
+          // Own the toggle synchronously: the native `toggle` event is a
+          // queued task, so letting the browser flip `open` first would leave
+          // the summary and the animated panel one frame out of step.
+          event.preventDefault()
+          preserveDisclosurePosition(event.currentTarget)
+          setOpen(!open)
+        }}
       >
         <span className="dsh-timeline__tool-group-icon" aria-hidden="true">
           <Icon name="tool" />
         </span>
         <span className="dsh-timeline__tool-group-count" aria-hidden="true">
-          {props.tools.length}
+          {tools.length}
         </span>
         <ContentFlow
           as="span"
@@ -125,14 +148,16 @@ const ToolCallRows = memo(function ToolCallRows(props: ToolCallCollectionProps):
           <Icon name="chevron-down" />
         </span>
       </summary>
-      <div className="dsh-timeline__tool-group-list">
-        {roots.map((root) => (
-          <div key={root.node.id}>{renderToolCard(root, props)}</div>
-        ))}
-      </div>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__tool-group-list">
+          {roots.map((root) => (
+            <div key={root.node.id}>{renderToolCard(root, props)}</div>
+          ))}
+        </div>
+      </AnimatedDisclosure>
     </details>
   )
-}, toolCollectionEqual)
+}
 
 function renderToolCard(tree: ToolCallTreeNode, props: ToolCallCollectionProps): ReactElement {
   return (

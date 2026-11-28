@@ -44,17 +44,20 @@ describe('Timeline', () => {
       turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
     }
     rerender(<Timeline sessionId="session-1" nodes={[completed]} streaming={false} />)
-    const usage = screen.getByText('Token usage')
+    const usage = screen.getByRole('button', { name: 'Token usage', expanded: false })
     expect(footer?.contains(usage)).toBe(true)
+    const usagePanel = document.getElementById(usage.getAttribute('aria-controls') ?? '')
+    expect(usagePanel?.hasAttribute('inert')).toBe(true)
+    expect(usagePanel?.closest('details')).toBeNull()
     fireEvent.click(usage)
-    const details = usage.closest('details')!
-    fireEvent(details, new Event('toggle'))
+    expect(usage.getAttribute('aria-expanded')).toBe('true')
+    expect(usagePanel?.getAttribute('data-open')).toBe('true')
 
     const nextPrompt: TimelineNode = { kind: 'user-message', id: 'next', markdown: 'Next question' }
     rerender(<Timeline sessionId="session-1" nodes={[completed, nextPrompt]} streaming activeTurn={2} />)
-    expect(canvas?.contains(screen.getByText('Token usage'))).toBe(true)
-    expect(screen.getByText('Token usage').closest('details')?.open).toBe(true)
-    expect(footer?.querySelector('details')).toBeNull()
+    const expandedUsage = screen.getByRole('button', { name: 'Token usage', expanded: true })
+    expect(canvas?.contains(expandedUsage)).toBe(true)
+    expect(footer?.querySelector('.dsh-timeline__turn-usage')).toBeNull()
   })
 
   it('opens sent selection references at their captured file and exact range without a code panel', () => {

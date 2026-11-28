@@ -8,6 +8,7 @@ import { focusedPresentationPolicy } from './focused-presentation-policy.js'
 import type { TranscriptViewMode } from '../../app/ui-preferences.js'
 import type { ExpandedDetailsSetter } from './timeline-shared.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 const TOOL_PAGE_SIZE = 20
 
@@ -105,46 +106,48 @@ export function FocusedToolActivity(
           {firstFailure === undefined ? null : <span>{firstFailure}</span>}
         </p>
       )}
-      <div id={bodyId} hidden={!visible} className="dsh-focused-tools__body">
-        {visible ? (
-          <ToolCallCollection
-            {...props}
-            grouped={false}
-            tools={props.tools.slice(start, start + TOOL_PAGE_SIZE).map((node) => {
-              const { submittedPlan: _plan, ...tool } = node.tool
-              return _plan === undefined ? node : { ...node, tool }
-            })}
-          />
-        ) : null}
-        {visible && props.tools.length > TOOL_PAGE_SIZE ? (
-          <nav
-            className="dsh-focused-tools__pages"
-            aria-label={props.translate('timeline.focused.toolPages')}
-          >
-            <button
-              type="button"
-              disabled={start === 0}
-              onClick={() => setDisclosure({ ...disclosure, page: Math.max(0, page - 1) })}
-            >
-              {props.translate('timeline.focused.previous')}
-            </button>
-            <span>
-              {props.translate('timeline.focused.range', {
-                start: start + 1,
-                end: Math.min(start + TOOL_PAGE_SIZE, props.tools.length),
-                total: props.tools.length,
+      <AnimatedDisclosure id={bodyId} open={visible} className="dsh-focused-tools__disclosure">
+        <div className="dsh-focused-tools__body">
+          {visible ? (
+            <ToolCallCollection
+              {...props}
+              grouped={false}
+              tools={props.tools.slice(start, start + TOOL_PAGE_SIZE).map((node) => {
+                const { submittedPlan: _plan, ...tool } = node.tool
+                return _plan === undefined ? node : { ...node, tool }
               })}
-            </span>
-            <button
-              type="button"
-              disabled={start + TOOL_PAGE_SIZE >= props.tools.length}
-              onClick={() => setDisclosure({ ...disclosure, page: page + 1 })}
+            />
+          ) : null}
+          {visible && props.tools.length > TOOL_PAGE_SIZE ? (
+            <nav
+              className="dsh-focused-tools__pages"
+              aria-label={props.translate('timeline.focused.toolPages')}
             >
-              {props.translate('timeline.focused.next')}
-            </button>
-          </nav>
-        ) : null}
-      </div>
+              <button
+                type="button"
+                disabled={start === 0}
+                onClick={() => setDisclosure({ ...disclosure, page: Math.max(0, page - 1) })}
+              >
+                {props.translate('timeline.focused.previous')}
+              </button>
+              <span>
+                {props.translate('timeline.focused.range', {
+                  start: start + 1,
+                  end: Math.min(start + TOOL_PAGE_SIZE, props.tools.length),
+                  total: props.tools.length,
+                })}
+              </span>
+              <button
+                type="button"
+                disabled={start + TOOL_PAGE_SIZE >= props.tools.length}
+                onClick={() => setDisclosure({ ...disclosure, page: page + 1 })}
+              >
+                {props.translate('timeline.focused.next')}
+              </button>
+            </nav>
+          ) : null}
+        </div>
+      </AnimatedDisclosure>
     </div>
   )
 }
