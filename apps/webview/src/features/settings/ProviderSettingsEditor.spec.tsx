@@ -78,11 +78,17 @@ describe('ProviderSettingsEditor write-time validation', () => {
     document.documentElement.lang = 'en'
   })
 
-  it('explains where credentials are configured when adding a provider', () => {
+  it('shows the catalog defaults and a masked key field when adding a provider', () => {
     render(
       <I18nProvider>
         <ProviderSettingsEditor
-          provider={provider}
+          provider={{
+            ...provider,
+            fields: [
+              ...provider.fields,
+              { key: 'apiKeyEnv', label: 'API key', secret: true, required: false },
+            ],
+          }}
           settings={snapshot([{ id: 'model-a' }])}
           addingFromCatalog
           writable
@@ -95,13 +101,9 @@ describe('ProviderSettingsEditor write-time validation', () => {
     )
 
     expect(
-      screen.getByText(
-        'After clicking Add, click Configure on the provider row above to enter the API key.',
-        {
-          selector: 'strong',
-        },
-      ),
+      screen.getByText('Leave the address and protocol blank to use the DSH catalog defaults.'),
     ).toBeDefined()
+    expect(screen.getByLabelText('API key')).toHaveProperty('type', 'password')
     expect(screen.getByRole('button', { name: 'Add' })).toBeDefined()
     expect(screen.getByPlaceholderText('https://api.deepseek.com')).toBeDefined()
   })
@@ -143,7 +145,8 @@ describe('ProviderSettingsEditor write-time validation', () => {
       screen.getByText('DSH resolves catalog provider addresses; fill this only for a custom gateway.'),
     ).toBeDefined()
     expect(screen.getByPlaceholderText("Leave blank to use the provider's configured address")).toBeDefined()
-    expect(screen.getByRole('button', { name: 'API protocol: Resolved by the model catalog' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'API protocol: Resolved by the model catalog' }))
+    expect(screen.getByRole('listbox', { name: 'API protocol' }).style.position).toBe('fixed')
   })
 
   it('refuses an unparsable capacity instead of sending it to the host', () => {

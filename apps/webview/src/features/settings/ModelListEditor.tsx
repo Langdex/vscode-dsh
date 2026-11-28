@@ -57,6 +57,7 @@ export interface ModelListEditorProps {
   readonly onSave: (models: readonly EditableModel[]) => Promise<void>
   readonly onDiscover: (input: Omit<ModelDiscoveryInput, 'apiKey'>) => Promise<readonly DiscoveredModel[]>
   readonly discoveryDisabled?: boolean
+  readonly validationError?: string | undefined
 }
 
 const CAPACITY_PATTERN = /^(\d+(?:\.\d+)?)([km])?$/iu
@@ -358,9 +359,9 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
         <Icon name="add" />
         {t('settings.addModel')}
       </button>
-      {error === undefined ? null : (
+      {error === undefined && props.validationError === undefined ? null : (
         <p className="dsh-settings__error" role="alert">
-          {error}
+          {error ?? props.validationError}
         </p>
       )}
       {saved ? (

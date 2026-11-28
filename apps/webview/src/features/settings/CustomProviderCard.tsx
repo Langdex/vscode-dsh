@@ -7,7 +7,7 @@ import type {
   ModelProvider,
 } from '@dsh-vscode/domain'
 import { isValidCustomProviderId } from '@dsh-vscode/domain'
-import { useI18n } from '../../i18n.js'
+import { useI18n, type Translate } from '../../i18n.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { publicProtocolErrorCode } from '../../app/protocol-client.js'
 import { Icon } from '../../ui/Icon.js'
@@ -43,7 +43,6 @@ export interface CustomProviderCardProps {
 
 export function CustomProviderCard(props: CustomProviderCardProps): ReactElement {
   const { t } = useI18n()
-  const saveHintId = useId()
   const apiKeyId = useId()
   const apiKeyInput = useRef<HTMLInputElement>(null)
   const [keyVisible, setKeyVisible] = useState(false)
@@ -73,7 +72,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
     !busy && !committed && !resolving && props.providers.some((provider) => provider.id === routeValue)
   const hasDiscoveryTarget =
     routeValue !== '' && !routeInvalid && !routeTaken && baseUrlValue !== '' && apiValue !== ''
-  const modelFailure = validateModels(models)
+  const modelError = modelValidationError(models, t)
   const routeReasoning = protocolReasoningLevels(apiValue, props.reasoningLevels)
   const reasoningFailure =
     routeReasoning.levels.length === 0
@@ -84,7 +83,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
     props.template.protocols.length > 0 &&
     hasDiscoveryTarget &&
     normalizedModels.length > 0 &&
-    modelFailure === undefined &&
+    modelError === undefined &&
     reasoningFailure === undefined
   const saving = props.saving || busy
   const disabled = !props.writable || saving
@@ -188,7 +187,8 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
           <SelectMenu
             className="dsh-settings__provider-api-select"
             icon="settings"
-            menuMode="flow"
+            placement="below"
+            align="start"
             label={api === '' ? t('settings.notSet') : api}
             ariaLabel={t('settings.providerApi')}
             title={t('settings.providerApi')}
@@ -211,7 +211,6 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
               spellCheck={false}
               maxLength={8192}
               disabled={profileDisabled}
-              aria-describedby={committed || resolving ? undefined : saveHintId}
               onChange={() => setError(undefined)}
             />
             <button
@@ -233,26 +232,6 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
       </div>
       {routeInvalid ? <p className="dsh-settings__error">{t('settings.providerRouteInvalid')}</p> : null}
       {routeTaken ? <p className="dsh-settings__error">{t('settings.providerRouteTaken')}</p> : null}
-      {modelFailure?.kind === 'id' ? (
-        <p className="dsh-settings__error">{t('settings.modelIdRequired')}</p>
-      ) : null}
-      {modelFailure?.kind === 'duplicate' ? (
-        <p className="dsh-settings__error">{t('settings.modelIdDuplicate')}</p>
-      ) : null}
-      {modelFailure?.kind === 'capacity' ? (
-        <p className="dsh-settings__error">
-          {t('settings.invalidCapacity', { field: t(`settings.${modelFailure.field}`) })}
-        </p>
-      ) : null}
-      {modelFailure?.kind === 'input' ? (
-        <p className="dsh-settings__error">{t('settings.modelInputRequired')}</p>
-      ) : null}
-      {committed || resolving ? null : (
-        <p id={saveHintId} className="dsh-settings__custom-provider-notice">
-          <strong>{t('settings.customProviderModelHint')}</strong>
-          {t('settings.customProviderModelFollowup')}
-        </p>
-      )}
       <ModelListEditor
         models={models}
         inputField="input"
@@ -261,6 +240,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
         writable={props.writable && !committed && !resolving}
         saving={saving}
         discoveryDisabled={!hasDiscoveryTarget}
+        validationError={modelError}
         showSave={false}
         discoveryInput={discoveryInput}
         onDiscover={async (input) => {
@@ -308,7 +288,6 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
         <button
           className="dsh-button dsh-button--primary dsh-button--compact"
           type="button"
-          aria-describedby={committed || resolving ? undefined : saveHintId}
           disabled={!canSubmit}
           onClick={() => void save()}
         >
@@ -325,30 +304,23 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
   )
 }
 
-type ModelFailure =
-  | { readonly kind: 'id' }
-  | { readonly kind: 'duplicate' }
-  | { readonly kind: 'capacity'; readonly field: 'contextWindow' | 'maxTokens' }
-  | { readonly kind: 'input' }
-  | undefined
-
-function validateModels(models: readonly EditableModel[]): ModelFailure {
+function modelValidationError(models: readonly EditableModel[], t: Translate): string | undefined {
   const ids = new Set<string>()
   for (const model of models) {
     const id = model.id.trim()
-    if (id === '' || id.length > 256) return { kind: 'id' }
-    if (ids.has(id)) return { kind: 'duplicate' }
+    if (id === '' || id.length > 256) return t('settings.modelIdRequired')
+    if (ids.has(id)) return t('settings.modelIdDuplicate')
     ids.add(id)
     const input = model.input
     if (
       input !== undefined &&
       (!Array.isArray(input) || input.some((value) => value !== 'text' && value !== 'image'))
     )
-      return { kind: 'input' }
+      return t('settings.modelInputRequired')
     for (const field of ['contextWindow', 'maxTokens'] as const) {
       const value = model[field]
       if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0))
-        return { kind: 'capacity', field }
+        return t('settings.invalidCapacity', { field: t(`settings.${field}`) })
     }
   }
   return undefined

@@ -1375,22 +1375,11 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   animation: none;
 }
 
-#dsh-settings-panel-models :is(.dsh-settings__custom-provider-notice, .dsh-settings__custom-provider-error) {
+#dsh-settings-panel-models .dsh-settings__custom-provider-error {
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid var(--stg-line);
+  border: 1px solid var(--dsh-danger);
   border-radius: 8px;
-  background: var(--stg-hover);
-  color: var(--dsh-muted);
-}
-
-#dsh-settings-panel-models .dsh-settings__custom-provider-notice strong {
-  color: var(--dsh-text);
-  font-weight: 600;
-}
-
-#dsh-settings-panel-models .dsh-settings__custom-provider-error {
-  border-color: var(--dsh-danger);
   background: var(--dsh-danger-bg);
   color: var(--dsh-danger);
 }

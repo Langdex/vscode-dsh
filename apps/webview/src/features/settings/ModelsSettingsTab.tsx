@@ -20,8 +20,9 @@ import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
-import { ProviderSettingsEditor, type ProviderSettingChange } from './ProviderSettingsEditor.js'
+import { ProviderSettingsEditor } from './ProviderSettingsEditor.js'
 import { modelReasoningLevels } from './provider-helpers.js'
+import type { ProviderSettingsFlows } from './provider-settings-flows.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import type { DshSettingsState } from './general-controls.js'
 
@@ -43,12 +44,7 @@ interface ModelsSettingsTabProps {
   readonly closeProviderAddition: () => void
   readonly requestRemoval: (providerId: string, trigger: HTMLButtonElement, fieldKey?: string) => void
   readonly runSecretAction: (key: string, action: () => Promise<void>) => void
-  readonly saveProviderChanges: (
-    provider: ModelProvider,
-    changes: readonly ProviderSettingChange[],
-    expectedRevision: number,
-    ensureProvider?: boolean,
-  ) => Promise<void>
+  readonly saveProviderChanges: ProviderSettingsFlows['saveProviderChanges']
   readonly addableProviders: readonly ModelProvider[]
   readonly addingProvider: ModelProvider | undefined
   readonly addingProviderMode: ProviderAddMode | undefined
@@ -380,8 +376,8 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                 writable={dshSettingsSnapshotFresh && dshState.snapshot.schema.writable}
                 saving={busyField === `provider:${addingProvider.id}`}
                 forceSave={(addingProvider.settingsPath?.length ?? 0) > 0}
-                onSave={(changes, expectedRevision) =>
-                  saveProviderChanges(addingProvider, changes, expectedRevision, true)
+                onSave={(changes, expectedRevision, credential) =>
+                  saveProviderChanges(addingProvider, changes, expectedRevision, true, credential)
                 }
                 onDiscover={props.onDiscoverModels}
                 onClose={(changed) => {

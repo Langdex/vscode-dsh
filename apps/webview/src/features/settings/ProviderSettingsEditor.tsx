@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import type {
   DiscoveredModel,
   ModelDescriptor,
@@ -17,6 +17,11 @@ export type ProviderSettingChange =
   | { readonly kind: 'set'; readonly path: readonly string[]; readonly value: unknown }
   | { readonly kind: 'unset'; readonly path: readonly string[] }
 
+export interface ProviderCredentialDraft {
+  readonly field: string
+  readonly apiKey: string
+}
+
 export interface ProviderSettingsEditorProps {
   readonly provider: ModelProvider
   readonly catalogModels?: readonly ModelDescriptor[]
@@ -27,9 +32,13 @@ export interface ProviderSettingsEditorProps {
   readonly saving: boolean
   /** Materialize a dormant catalog provider even when no field changed yet. */
   readonly forceSave?: boolean
-  /** Use the catalog add action and explain where to configure credentials. */
+  /** Use the catalog add action and accept a key for a writable API credential field. */
   readonly addingFromCatalog?: boolean
-  readonly onSave: (changes: readonly ProviderSettingChange[], expectedRevision: number) => Promise<void>
+  readonly onSave: (
+    changes: readonly ProviderSettingChange[],
+    expectedRevision: number,
+    credential?: ProviderCredentialDraft,
+  ) => Promise<void>
   readonly onDiscover: (input: Omit<ModelDiscoveryInput, 'apiKey'>) => Promise<readonly DiscoveredModel[]>
   readonly onClose: (changed: boolean) => void
 }
@@ -80,6 +89,13 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
   const [api, setApi] = useState(initialApi)
   const [models, setModels] = useState<EditableModel[]>(() => initialModels.map(copyModel))
   const [error, setError] = useState<string | undefined>(undefined)
+  const apiKeyInput = useRef<HTMLInputElement>(null)
+  const apiKeyField =
+    props.addingFromCatalog === true
+      ? props.provider.fields.find(
+          (field) => field.secret && field.writable !== false && /(?:^|\.)apiKey(?:Env)?$/iu.test(field.key),
+        )
+      : undefined
 
   const routeReasoning = protocolReasoningLevels(api, props.reasoningLevels)
   const disabled = !props.writable || props.saving
@@ -129,7 +145,8 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
         changes.push({ kind: 'set', path: modelsPath, value: normalizedModels })
       }
     }
-    if (changes.length === 0 && props.forceSave !== true) {
+    const apiKey = apiKeyInput.current?.value.trim() ?? ''
+    if (changes.length === 0 && props.forceSave !== true && apiKey === '') {
       props.onClose(false)
       return
     }
@@ -138,7 +155,12 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
       return
     }
     try {
-      await props.onSave(changes, openedAtRevision)
+      if (apiKeyField === undefined || apiKey === '') {
+        await props.onSave(changes, openedAtRevision)
+      } else {
+        if (apiKeyInput.current !== null) apiKeyInput.current.value = ''
+        await props.onSave(changes, openedAtRevision, { field: apiKeyField.key, apiKey })
+      }
       props.onClose(true)
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : t('settings.updateFailed'))
@@ -154,11 +176,23 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
       ) : (
         <>
           {props.addingFromCatalog === true ? (
-            <p className="dsh-settings__advanced-hint">
-              {t('settings.providerAddDefaultsHint')}
-              <strong>{t('settings.providerAddCredentialHint')}</strong>
-            </p>
+            <p className="dsh-settings__advanced-hint">{t('settings.providerAddDefaultsHint')}</p>
           ) : null}
+          {apiKeyField === undefined ? null : (
+            <label className="dsh-settings__provider-editor-field">
+              <span>{t('settings.customProviderApiKey')}</span>
+              <input
+                ref={apiKeyInput}
+                type="password"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={8192}
+                disabled={disabled}
+              />
+            </label>
+          )}
           {baseUrlPath === undefined && apiPath === undefined && !hasModelList ? (
             <p className="dsh-settings__advanced-hint">{t('settings.providerNoEditableFields')}</p>
           ) : null}
@@ -197,7 +231,8 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
                     <SelectMenu
                       className="dsh-settings__provider-api-select"
                       icon="settings"
-                      menuMode="flow"
+                      placement="below"
+                      align="start"
                       label={api === '' ? t('settings.providerApiDefault') : api}
                       ariaLabel={t('settings.providerApi')}
                       title={t('settings.providerApi')}

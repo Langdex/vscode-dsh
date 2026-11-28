@@ -74,14 +74,18 @@ describe('CustomProviderCard model validation', () => {
     expect(save.disabled).toBe(false)
   })
 
-  it('emphasizes that both actions use the key from the form', () => {
+  it('shows a missing model ID inside the model catalog', () => {
     renderCard()
-    const instruction = screen.getByText('Fetching models and saving the provider use the key above', {
-      selector: 'strong',
-    })
-    const save = screen.getByRole('button', { name: 'Save provider' })
-    expect(save.getAttribute('aria-describedby')).toBe(instruction.parentElement?.id)
-    expect(instruction.parentElement?.textContent).toContain('You can also click Add model')
+    const catalog = screen.getByRole('region', { name: 'Configured model list' })
+    expect(within(catalog).queryByRole('alert')).toBeNull()
+    fireEvent.click(within(catalog).getByRole('button', { name: 'Add model' }))
+    expect(within(catalog).getByRole('alert').textContent).toBe('Every configured model needs a model ID.')
+  })
+
+  it('opens the API protocol choices as a floating menu', () => {
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: /^API protocol:/u }))
+    expect(screen.getByRole('listbox', { name: 'API protocol' }).style.position).toBe('fixed')
   })
 
   it('masks the API key and uses one input for both discovery and saving', async () => {
@@ -90,7 +94,7 @@ describe('CustomProviderCard model validation', () => {
     fireEvent.change(screen.getByLabelText('Provider ID'), { target: { value: 'my-router' } })
     fireEvent.change(screen.getByLabelText('API URL'), { target: { value: 'https://api.example.com' } })
 
-    const key = screen.getByLabelText<HTMLInputElement>('API key (optional)')
+    const key = screen.getByLabelText<HTMLInputElement>('API key')
     fireEvent.change(key, { target: { value: 'fixture-key' } })
     expect(key.type).toBe('password')
     fireEvent.click(screen.getByRole('button', { name: 'Show API key' }))
@@ -165,7 +169,7 @@ describe('CustomProviderCard model validation', () => {
     const view = render(renderProvider([]))
     fireEvent.change(screen.getByLabelText('Provider ID'), { target: { value: 'my-router' } })
     fireEvent.change(screen.getByLabelText('API URL'), { target: { value: 'https://api.example.com' } })
-    fireEvent.change(screen.getByLabelText('API key (optional)'), { target: { value: 'fixture-key' } })
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'fixture-key' } })
     addModel('model-a')
     fireEvent.click(screen.getByRole('button', { name: 'Save provider' }))
     await screen.findByRole('alert')

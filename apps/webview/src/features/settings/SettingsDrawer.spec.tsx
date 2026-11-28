@@ -1514,6 +1514,7 @@ describe('SettingsDrawer', () => {
       name: 'OpenAI',
       settingsPath: ['providers', 'openai'],
       fields: [
+        { key: 'apiKeyEnv', label: 'API key', secret: true, required: false, writable: true },
         {
           key: 'api',
           label: 'API protocol',
@@ -1529,9 +1530,11 @@ describe('SettingsDrawer', () => {
       values: { ...dshSettingsFixture().values, 'llm-pi-ai': { providers: {} } },
     }
     const onMutateDshSettings = vi.fn().mockResolvedValue(undefined)
+    const onConfigureSecret = vi.fn().mockResolvedValue(true)
     renderDrawer({
       providers: [baseProvider, wholeSection, dormant, secondDormant],
       onMutateDshSettings,
+      onConfigureSecret,
       onLoadDshSettings: vi.fn().mockResolvedValue(snapshot),
     })
 
@@ -1580,6 +1583,8 @@ describe('SettingsDrawer', () => {
     expect(within(card).getAllByRole('option')).toHaveLength(3)
     fireEvent.click(within(card).getByRole('option', { name: 'OpenAI' }))
     expect(screen.getByRole('button', { name: 'Provider: OpenAI' })).toBeDefined()
+    fireEvent.change(within(card).getByLabelText('API key'), { target: { value: 'fixture-key' } })
+    expect(onConfigureSecret).not.toHaveBeenCalled()
     fireEvent.click(within(card).getByRole('button', { name: 'Add' }))
     await waitFor(() =>
       expect(onMutateDshSettings).toHaveBeenCalledWith(
@@ -1587,6 +1592,12 @@ describe('SettingsDrawer', () => {
         [{ op: 'set', path: ['providers', 'openai'], value: {} }],
         7,
       ),
+    )
+    await waitFor(() =>
+      expect(onConfigureSecret).toHaveBeenCalledExactlyOnceWith('openai', 'apiKeyEnv', 'fixture-key'),
+    )
+    expect(onMutateDshSettings.mock.invocationCallOrder[0]).toBeLessThan(
+      onConfigureSecret.mock.invocationCallOrder[0] ?? 0,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add provider' }))
@@ -1897,7 +1908,7 @@ describe('SettingsDrawer', () => {
     fireEvent.change(within(card).getByRole('textbox', { name: 'API URL' }), {
       target: { value: 'http://127.0.0.1:9000/v1' },
     })
-    fireEvent.change(within(card).getByLabelText('API key (optional)'), { target: { value: 'fixture-key' } })
+    fireEvent.change(within(card).getByLabelText('API key'), { target: { value: 'fixture-key' } })
     fireEvent.click(within(card).getByRole('button', { name: 'Add model' }))
     fireEvent.change(within(card).getByRole('textbox', { name: 'Model ID' }), {
       target: { value: 'gateway-chat' },

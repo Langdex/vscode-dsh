@@ -1,6 +1,6 @@
 import type { CustomProviderCreateResult, CustomProviderDraft, ModelProvider } from '@dsh-vscode/domain'
 import type { RefObject } from 'react'
-import type { ProviderSettingChange } from './ProviderSettingsEditor.js'
+import type { ProviderCredentialDraft, ProviderSettingChange } from './ProviderSettingsEditor.js'
 import type { Translate } from '../../i18n.js'
 import { useStableCallback } from '../../app/useStableCallback.js'
 import type { DshSettingsState } from './general-controls.js'
@@ -24,6 +24,7 @@ export interface ProviderSettingsFlowsDependencies {
   readonly onCreateCustomProvider: SettingsDrawerProps['onCreateCustomProvider']
   readonly onUnsetDshSetting: SettingsDrawerProps['onUnsetDshSetting']
   readonly onRemoveSecret: SettingsDrawerProps['onRemoveSecret']
+  readonly onConfigureSecret: SettingsDrawerProps['onConfigureSecret']
   readonly setSaveError: (value: string | undefined) => void
   readonly setBusyField: (value: string | undefined) => void
   readonly setDshState: (value: DshSettingsState) => void
@@ -40,6 +41,7 @@ export interface ProviderSettingsFlows {
     changes: readonly ProviderSettingChange[],
     expectedRevision: number,
     ensureProvider?: boolean,
+    credential?: ProviderCredentialDraft,
   ) => Promise<void>
   readonly saveCustomProvider: (
     draft: CustomProviderDraft,
@@ -77,13 +79,14 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
       changes: readonly ProviderSettingChange[],
       expectedRevision: number,
       ensureProvider = false,
+      credential?: ProviderCredentialDraft,
     ): Promise<void> => {
       if (deps.busyField !== undefined || !deps.dshSettingsSnapshotFresh)
         throw new Error(deps.t('settings.updateFailed'))
       const namespace = provider.settingsNs?.trim()
       if (namespace === undefined || namespace === '') throw new Error(deps.t('settings.updateFailed'))
       const operations =
-        changes.length === 0 && ensureProvider
+        changes.length === 0 && ensureProvider && (provider.settingsPath?.length ?? 0) > 0
           ? (() => {
               const relativePath = provider.settingsPath ?? []
               return relativePath.length === 0 || relativePath.some((part) => part.trim() === '')
@@ -91,15 +94,15 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
                 : [{ op: 'set' as const, path: relativePath, value: {} }]
             })()
           : providerSettingOperations(provider, changes)
-      if (operations === undefined || (operations.length === 0 && ensureProvider))
+      if (operations === undefined || (operations.length === 0 && ensureProvider && credential === undefined))
         throw new Error(deps.t('settings.updateFailed'))
-      if (operations.length === 0) return
+      if (operations.length === 0 && credential === undefined) return
       deps.setSaveError(undefined)
       deps.setBusyField(`provider:${provider.id}`)
       const epoch = deps.openEpochRef.current
       try {
         try {
-          await deps.onMutateDshSettings(namespace, operations, expectedRevision)
+          if (operations.length > 0) await deps.onMutateDshSettings(namespace, operations, expectedRevision)
         } catch (reason: unknown) {
           const snapshot = await deps.onLoadDshSettings().catch(() => undefined)
           if (deps.openEpochRef.current === epoch) {
@@ -122,8 +125,17 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
           }
           throw reason
         }
+        let credentialFailed = false
+        if (credential !== undefined && deps.openEpochRef.current === epoch) {
+          credentialFailed = !(await deps
+            .onConfigureSecret(provider.id, credential.field, credential.apiKey)
+            .catch(() => false))
+          if (credentialFailed && operations.length === 0)
+            throw new Error(deps.t('settings.providerAddCredentialFailed'))
+        }
         const snapshot = await deps.onLoadDshSettings().catch(() => undefined)
         if (deps.openEpochRef.current !== epoch) return
+        if (credentialFailed) deps.setSaveError(deps.t('settings.providerAddedCredentialFailed'))
         if (snapshot === undefined) {
           deps.setDshState({ status: 'unavailable' })
           deps.setDshSettingsSnapshotFresh(false)
@@ -142,7 +154,8 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
           // revision.
           deps.setEditingProviderId(undefined)
           if (ensureProvider) deps.closeProviderAddition()
-          deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+          if (!credentialFailed)
+            deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
         }
       } finally {
         deps.setBusyField(undefined)

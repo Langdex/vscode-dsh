@@ -436,6 +436,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       onCreateCustomProvider: props.onCreateCustomProvider,
       onUnsetDshSetting: props.onUnsetDshSetting,
       onRemoveSecret: props.onRemoveSecret,
+      onConfigureSecret: props.onConfigureSecret,
       setSaveError,
       setBusyField,
       setDshState,
