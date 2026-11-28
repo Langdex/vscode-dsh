@@ -297,21 +297,8 @@
   font-size: var(--dsh-font-size-sm);
 }
 
-.dsh-settings__environment > summary {
-  width: fit-content;
-  max-width: 100%;
-  padding-block: var(--dsh-space-1);
-  color: var(--dsh-muted);
-  cursor: pointer;
-}
-
-.dsh-settings__environment > summary:hover,
-.dsh-settings__environment > summary:focus-visible {
-  color: var(--dsh-text);
-}
-
-.dsh-settings__environment[open] > summary {
-  margin-bottom: var(--dsh-space-2);
+.dsh-settings__environment .dsh-settings__facts {
+  padding-block-start: var(--dsh-space-2);
 }
 
 .dsh-settings__facts dt,

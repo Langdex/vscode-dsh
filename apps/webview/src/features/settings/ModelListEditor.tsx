@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement } from 'react'
+import { useId, useRef, useState, type ReactElement } from 'react'
 import {
   AppError,
   type AppErrorCode,
@@ -13,6 +13,7 @@ import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { Icon } from '../../ui/Icon.js'
 import { useI18n } from '../../i18n.js'
 import { ModelReasoningEfforts } from './ModelReasoningEfforts.js'
+import { SettingsDisclosure } from './SettingsDisclosure.js'
 
 /** A model draft keeps fields the host may add even when this UI does not edit them. */
 export interface EditableModel {
@@ -84,6 +85,7 @@ const DISCOVERY_ERROR_MESSAGES: Readonly<Record<string, string | undefined>> = {
 
 export function ModelListEditor(props: ModelListEditorProps): ReactElement {
   const { t } = useI18n()
+  const advancedId = useId()
   const inputField = props.inputField ?? 'inputModalities'
   // A draft row keeps its identity even while its model ID is blank or being edited.
   const [draft, setDraft] = useState<ModelDraftRow[]>(() =>
@@ -224,6 +226,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
       <ul className="dsh-settings__editable-models">
         {draft.map(({ key, model }, index) => {
           const open = expanded.has(index)
+          const panelId = `${advancedId}-${String(key)}`
           const selectedInput = explicitInputTypes(model, inputField) ?? inheritedInputTypes(model, props)
           return (
             <li key={key} className="dsh-settings__editable-model">
@@ -256,6 +259,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                     type="button"
                     aria-label={t('settings.modelAdvanced')}
                     aria-expanded={open}
+                    aria-controls={panelId}
                     onClick={() => toggleIndex(setExpanded, index)}
                   >
                     {t('settings.modelAdvancedShort')}
@@ -273,79 +277,81 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                   </button>
                 </div>
               </div>
-              {open ? (
-                <div className="dsh-settings__model-advanced">
-                  <CapacityInput
-                    field="contextWindow"
-                    value={capacityText(model, index, 'contextWindow', editingCapacity)}
-                    disabled={!props.writable || props.saving}
-                    onChange={(value) => {
-                      setEditingCapacity((current) =>
-                        new Map(current).set(bufferKey(index, 'contextWindow'), value),
-                      )
-                      update(index, { contextWindow: parseCapacity(value) })
-                    }}
-                  />
-                  <CapacityInput
-                    field="maxTokens"
-                    value={capacityText(model, index, 'maxTokens', editingCapacity)}
-                    disabled={!props.writable || props.saving}
-                    onChange={(value) => {
-                      setEditingCapacity((current) =>
-                        new Map(current).set(bufferKey(index, 'maxTokens'), value),
-                      )
-                      update(index, { maxTokens: parseCapacity(value) })
-                    }}
-                  />
-                  <fieldset className="dsh-settings__model-input-types">
-                    <legend>{t('settings.inputTypes')}</legend>
-                    <div className="dsh-settings__model-input-options">
-                      {(['text', 'image'] as const).map((modality) => (
-                        <label key={modality}>
-                          <input
-                            type="checkbox"
-                            checked={selectedInput.includes(modality)}
-                            disabled={
-                              !props.writable ||
-                              props.saving ||
-                              (selectedInput.length === 1 && selectedInput.includes(modality))
-                            }
-                            onChange={(event) => {
-                              const next = new Set(selectedInput)
-                              if (event.currentTarget.checked) next.add(modality)
-                              else next.delete(modality)
-                              if (next.size === 0) {
-                                setError(t('settings.modelInputRequired'))
-                                return
-                              }
-                              const values = (['text', 'image'] as const).filter((value) => next.has(value))
-                              const patch: Record<string, unknown> = { [inputField]: values }
-                              if (inputField === 'inputModalities' && !next.has('image')) {
-                                patch.imagePixelBudget = undefined
-                                patch.imageMaxBytes = undefined
-                              }
-                              setError(undefined)
-                              update(index, patch)
-                            }}
-                          />
-                          {t(modality === 'text' ? 'settings.inputText' : 'settings.inputImage')}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  {props.reasoningLevels === undefined || props.reasoningLevels.length === 0 ? null : (
-                    <ModelReasoningEfforts
-                      model={model}
-                      levels={props.reasoningLevels}
-                      levelsOnly={props.reasoningLevelsOnly === true}
-                      position={index + 1}
+              <SettingsDisclosure id={panelId} open={open}>
+                {open ? (
+                  <div className="dsh-settings__model-advanced">
+                    <CapacityInput
+                      field="contextWindow"
+                      value={capacityText(model, index, 'contextWindow', editingCapacity)}
                       disabled={!props.writable || props.saving}
-                      t={t}
-                      onChange={(next) => replace(index, next)}
+                      onChange={(value) => {
+                        setEditingCapacity((current) =>
+                          new Map(current).set(bufferKey(index, 'contextWindow'), value),
+                        )
+                        update(index, { contextWindow: parseCapacity(value) })
+                      }}
                     />
-                  )}
-                </div>
-              ) : null}
+                    <CapacityInput
+                      field="maxTokens"
+                      value={capacityText(model, index, 'maxTokens', editingCapacity)}
+                      disabled={!props.writable || props.saving}
+                      onChange={(value) => {
+                        setEditingCapacity((current) =>
+                          new Map(current).set(bufferKey(index, 'maxTokens'), value),
+                        )
+                        update(index, { maxTokens: parseCapacity(value) })
+                      }}
+                    />
+                    <fieldset className="dsh-settings__model-input-types">
+                      <legend>{t('settings.inputTypes')}</legend>
+                      <div className="dsh-settings__model-input-options">
+                        {(['text', 'image'] as const).map((modality) => (
+                          <label key={modality}>
+                            <input
+                              type="checkbox"
+                              checked={selectedInput.includes(modality)}
+                              disabled={
+                                !props.writable ||
+                                props.saving ||
+                                (selectedInput.length === 1 && selectedInput.includes(modality))
+                              }
+                              onChange={(event) => {
+                                const next = new Set(selectedInput)
+                                if (event.currentTarget.checked) next.add(modality)
+                                else next.delete(modality)
+                                if (next.size === 0) {
+                                  setError(t('settings.modelInputRequired'))
+                                  return
+                                }
+                                const values = (['text', 'image'] as const).filter((value) => next.has(value))
+                                const patch: Record<string, unknown> = { [inputField]: values }
+                                if (inputField === 'inputModalities' && !next.has('image')) {
+                                  patch.imagePixelBudget = undefined
+                                  patch.imageMaxBytes = undefined
+                                }
+                                setError(undefined)
+                                update(index, patch)
+                              }}
+                            />
+                            {t(modality === 'text' ? 'settings.inputText' : 'settings.inputImage')}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {props.reasoningLevels === undefined || props.reasoningLevels.length === 0 ? null : (
+                      <ModelReasoningEfforts
+                        model={model}
+                        levels={props.reasoningLevels}
+                        levelsOnly={props.reasoningLevelsOnly === true}
+                        position={index + 1}
+                        disabled={!props.writable || props.saving}
+                        t={t}
+                        onChange={(next) => replace(index, next)}
+                      />
+                    )}
+                  </div>
+                ) : null}
+              </SettingsDisclosure>
             </li>
           )
         })}

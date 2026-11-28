@@ -4,6 +4,7 @@ import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
 import type { EditableModel } from './ModelListEditor.js'
+import { SettingsDisclosure } from './SettingsDisclosure.js'
 
 /** Levels a declaration starts with, where the schema lists them: Off plus the common trio. */
 const INITIAL_LEVELS: readonly string[] = ['off', 'low', 'medium', 'high']
@@ -186,6 +187,7 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactE
   const refused = entries?.some(([level, wire]) => !acceptedValue(level, wire)) === true
   const missingLevel = entries !== undefined && !used.some((level) => level !== 'off')
   const label = `${t('settings.modelReasoning')} ${String(position)}`
+  const panelId = useId()
 
   return (
     <fieldset className="dsh-settings__model-reasoning">
@@ -229,6 +231,7 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactE
             checked={entries !== undefined}
             disabled={disabled}
             aria-label={label}
+            aria-controls={panelId}
             onChange={(event) => {
               write(event.currentTarget.checked ? initialEntries : undefined)
               setTyping(undefined)
@@ -237,76 +240,78 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactE
           <span aria-hidden="true" />
         </label>
       </div>
-      {entries === undefined ? null : (
-        <>
-          {entries.length === 0 ? null : (
-            <div className="dsh-settings__model-reasoning-head" aria-hidden="true">
-              <span>{t('settings.modelReasoningLevel')}</span>
-              <span>{t('settings.modelReasoningValue')}</span>
-            </div>
-          )}
-          {entries.map(([level, wire], index) => (
-            // A row is the entry at this position of the stored dict: changing
-            // its level edits that entry in place, and rows keep no state of
-            // their own, so the position is the row's identity.
-            <div className="dsh-settings__model-reasoning-row" key={index}>
-              <SelectMenu
-                className="dsh-settings__model-reasoning-select"
-                placement="below"
-                align="start"
-                label={level}
-                ariaLabel={`${t('settings.modelReasoningLevel')} ${String(index + 1)}`}
-                title={t('settings.modelReasoningLevel')}
-                value={level}
-                options={choicesFor(level).map((choice) => ({ value: choice, label: choice }))}
-                disabled={disabled}
-                onChange={(next) => changeLevel(entries, index, level, wire, next)}
-              />
-              <input
-                type="text"
-                value={typing?.level === level ? typing.text : typeof wire === 'string' ? wire : ''}
-                placeholder={level === 'off' ? t('settings.modelReasoningOffValue') : level}
-                aria-label={`${level} ${t('settings.modelReasoningValue')}`}
-                aria-invalid={!acceptedValue(level, wire)}
-                // Off only turns reasoning off; a protocol accepting only its
-                // offered levels sends each under its own name.
-                disabled={disabled || level === 'off' || levelsOnly}
-                onChange={(event) => editValue(entries, index, level, event.target.value)}
-                onBlur={() => leaveValue(entries, index, level, wire)}
-              />
-              <button
-                className="dsh-icon-button"
-                type="button"
-                aria-label={`${t('settings.modelReasoningRemove')} ${level}`}
-                title={t('settings.modelReasoningRemove')}
-                disabled={disabled}
-                onClick={() => {
-                  write(entries.filter((_entry, at) => at !== index))
-                  setTyping(undefined)
-                }}
-              >
-                <Icon name="trash" />
-              </button>
-            </div>
-          ))}
-          {outside ? (
-            <p className="dsh-settings__error">{t('settings.modelReasoningLevelsOnly')}</p>
-          ) : refused ? (
-            <p className="dsh-settings__error">{t('settings.modelReasoningValueRequired')}</p>
-          ) : missingLevel ? (
-            <p className="dsh-settings__error">{t('settings.modelReasoningNeedsLevel')}</p>
-          ) : null}
-          <button
-            className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__model-add-action"
-            type="button"
-            disabled={disabled || levels.every((level) => used.includes(level))}
-            onClick={() => addLevel(entries)}
-          >
-            <Icon name="add" />
-            {t('settings.modelReasoningAdd')}
-          </button>
-        </>
-      )}
+      <SettingsDisclosure id={panelId} open={entries !== undefined}>
+        {entries === undefined ? null : (
+          <div className="dsh-settings__model-reasoning-fields">
+            {entries.length === 0 ? null : (
+              <div className="dsh-settings__model-reasoning-head" aria-hidden="true">
+                <span>{t('settings.modelReasoningLevel')}</span>
+                <span>{t('settings.modelReasoningValue')}</span>
+              </div>
+            )}
+            {entries.map(([level, wire], index) => (
+              // A row is the entry at this position of the stored dict: changing
+              // its level edits that entry in place, and rows keep no state of
+              // their own, so the position is the row's identity.
+              <div className="dsh-settings__model-reasoning-row" key={index}>
+                <SelectMenu
+                  className="dsh-settings__model-reasoning-select"
+                  placement="below"
+                  align="start"
+                  label={level}
+                  ariaLabel={`${t('settings.modelReasoningLevel')} ${String(index + 1)}`}
+                  title={t('settings.modelReasoningLevel')}
+                  value={level}
+                  options={choicesFor(level).map((choice) => ({ value: choice, label: choice }))}
+                  disabled={disabled}
+                  onChange={(next) => changeLevel(entries, index, level, wire, next)}
+                />
+                <input
+                  type="text"
+                  value={typing?.level === level ? typing.text : typeof wire === 'string' ? wire : ''}
+                  placeholder={level === 'off' ? t('settings.modelReasoningOffValue') : level}
+                  aria-label={`${level} ${t('settings.modelReasoningValue')}`}
+                  aria-invalid={!acceptedValue(level, wire)}
+                  // Off only turns reasoning off; a protocol accepting only its
+                  // offered levels sends each under its own name.
+                  disabled={disabled || level === 'off' || levelsOnly}
+                  onChange={(event) => editValue(entries, index, level, event.target.value)}
+                  onBlur={() => leaveValue(entries, index, level, wire)}
+                />
+                <button
+                  className="dsh-icon-button"
+                  type="button"
+                  aria-label={`${t('settings.modelReasoningRemove')} ${level}`}
+                  title={t('settings.modelReasoningRemove')}
+                  disabled={disabled}
+                  onClick={() => {
+                    write(entries.filter((_entry, at) => at !== index))
+                    setTyping(undefined)
+                  }}
+                >
+                  <Icon name="trash" />
+                </button>
+              </div>
+            ))}
+            {outside ? (
+              <p className="dsh-settings__error">{t('settings.modelReasoningLevelsOnly')}</p>
+            ) : refused ? (
+              <p className="dsh-settings__error">{t('settings.modelReasoningValueRequired')}</p>
+            ) : missingLevel ? (
+              <p className="dsh-settings__error">{t('settings.modelReasoningNeedsLevel')}</p>
+            ) : null}
+            <button
+              className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__model-add-action"
+              type="button"
+              disabled={disabled || levels.every((level) => used.includes(level))}
+              onClick={() => addLevel(entries)}
+            >
+              <Icon name="add" />
+              {t('settings.modelReasoningAdd')}
+            </button>
+          </div>
+        )}
+      </SettingsDisclosure>
     </fieldset>
   )
 }

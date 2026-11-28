@@ -336,6 +336,14 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* ---------------------------------------------------------------- Models -- */
 
+.dsh-settings__disclosure > .dsh-disclosure__inner {
+  display: flow-root;
+}
+
+.dsh-settings__disclosure[data-open='true'][data-moving='false'] > .dsh-disclosure__inner {
+  overflow: visible;
+}
+
 #dsh-settings-panel-models .dsh-settings__toolbar {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--stg-line);

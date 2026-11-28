@@ -1,8 +1,9 @@
-import type { ReactElement } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { SettingCard } from '../../components/common/SettingCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { Icon } from '../../ui/Icon.js'
 import { runtimeEnvironment } from '../../vscode-api.js'
+import { SettingsDisclosure } from './SettingsDisclosure.js'
 import { connectionModeLabel, dshUpdateFailureMessage } from './update-labels.js'
 
 import type { GeneralSettingsTabProps } from './GeneralSettingsTab.js'
@@ -59,8 +60,10 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
           const settings = settingsState.value
           return (
             <>
-              <details className="dsh-settings__environment">
-                <summary>{t('settings.environmentDetails')}</summary>
+              <ConnectionDisclosure
+                className="dsh-settings__environment"
+                label={t('settings.environmentDetails')}
+              >
                 <dl className="dsh-settings__facts">
                   <dt>{t('settings.extensionVersion')}</dt>
                   <dd>{settings.extensionVersion}</dd>
@@ -88,7 +91,7 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                       .join('/') || t('settings.automatic')}
                   </dd>
                 </dl>
-              </details>
+              </ConnectionDisclosure>
               <SettingCard ariaLabel={t('settings.connectionTitle')} title={t('settings.connectionTitle')}>
                 <div
                   className="dsh-settings__connection-options"
@@ -180,11 +183,10 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                   </button>
                 </div>
                 {connectionChoice === 'custom' ? (
-                  <details className="dsh-settings__connection-manual">
-                    <summary>
-                      <Icon name="chevron-down" />
-                      {t('settings.connectionManualAddress')}
-                    </summary>
+                  <ConnectionDisclosure
+                    className="dsh-settings__connection-manual"
+                    label={t('settings.connectionManualAddress')}
+                  >
                     <label className="dsh-settings__connection-endpoint">
                       <span>{t('settings.connectionEndpoint')}</span>
                       <input
@@ -207,7 +209,7 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                         }}
                       />
                     </label>
-                  </details>
+                  </ConnectionDisclosure>
                 ) : null}
                 {connectionError === undefined ? null : (
                   <p className="dsh-settings__error" role="alert">
@@ -220,8 +222,10 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                   </p>
                 )}
                 {connectionChoice === 'custom' ? (
-                  <details className="dsh-settings__connect-about">
-                    <summary>{t('settings.connectionCompanionAbout')}</summary>
+                  <ConnectionDisclosure
+                    className="dsh-settings__connect-about"
+                    label={t('settings.connectionCompanionAbout')}
+                  >
                     <p>{t('settings.connectionCompanionDescription')}</p>
                     <ul>
                       <li>
@@ -237,7 +241,7 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                         {t('settings.connectionCompanionAuthor')}
                       </li>
                     </ul>
-                  </details>
+                  </ConnectionDisclosure>
                 ) : null}
               </SettingCard>
             </>
@@ -352,6 +356,32 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
           )}
         </section>
       ) : null}
+    </div>
+  )
+}
+
+function ConnectionDisclosure(props: {
+  readonly className: string
+  readonly label: string
+  readonly children: ReactNode
+}): ReactElement {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={props.className}>
+      <button
+        className="dsh-settings__connection-disclosure-toggle"
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Icon name="chevron-down" />
+        {props.label}
+      </button>
+      <SettingsDisclosure id={id} open={open}>
+        {props.children}
+      </SettingsDisclosure>
     </div>
   )
 }

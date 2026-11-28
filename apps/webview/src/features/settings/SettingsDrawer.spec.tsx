@@ -291,14 +291,17 @@ describe('SettingsDrawer', () => {
       }),
     })
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-    const summary = await screen.findByText('Environment details')
-    const details = summary.closest('details')
-    expect(details?.open).toBe(false)
-    expect(details?.querySelector('dd:last-child')?.textContent).toBe('Automatic')
+    const toggle = await screen.findByRole('button', { name: 'Environment details', expanded: false })
+    const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+    expect(details?.hasAttribute('inert')).toBe(true)
     expect(screen.getByRole('radiogroup', { name: 'Connection mode' })).toBeDefined()
-    fireEvent.click(summary)
-    expect(details?.open).toBe(true)
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(details?.hasAttribute('inert')).toBe(false)
+    expect(details?.querySelector('dd:last-child')?.textContent).toBe('Automatic')
     expect(within(details!).getByText(settings.extensionVersion)).toBeDefined()
+    fireEvent.click(toggle)
+    expect(details?.hasAttribute('inert')).toBe(true)
   })
 
   it('keeps aria-controls attached only to the mounted panel after click and keyboard changes', () => {
@@ -442,8 +445,9 @@ describe('SettingsDrawer', () => {
     renderDrawer()
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }))
     await screen.findByRole('heading', { name: 'Connection source' })
-    const environment = screen.getByText('Environment details').closest('details')!
-    fireEvent.click(within(environment).getByText('Environment details'))
+    const toggle = screen.getByRole('button', { name: 'Environment details' })
+    const environment = document.getElementById(toggle.getAttribute('aria-controls') ?? '')!
+    fireEvent.click(toggle)
     expect(within(environment).getByText('DSH CLI')).toBeDefined()
     expect(screen.getByText('0.1.3')).toBeDefined()
     expect(screen.getByText('0.6.0')).toBeDefined()
@@ -612,7 +616,9 @@ describe('SettingsDrawer', () => {
     await screen.findByRole('heading', { name: 'Connection source' })
     expect(screen.getByRole('tab', { name: 'Connection', selected: true })).toBeDefined()
     expect(screen.getByRole('radio', { name: /DSH Desktop/ })).toHaveProperty('checked', true)
-    expect(screen.getByText('Enter a connection address manually').closest('details')?.open).toBe(false)
+    expect(
+      screen.getByRole('button', { name: 'Enter a connection address manually', expanded: false }),
+    ).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Connect to Desktop' }))
 
     await waitFor(() => expect(onConfigureConnection).toHaveBeenCalledWith('desktop', undefined))

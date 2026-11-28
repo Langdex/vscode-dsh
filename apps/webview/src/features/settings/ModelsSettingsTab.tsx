@@ -21,6 +21,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
 import { ProviderSettingsEditor } from './ProviderSettingsEditor.js'
+import { SettingsDisclosure } from './SettingsDisclosure.js'
 import { modelReasoningLevels } from './provider-helpers.js'
 import type { ProviderSettingsFlows } from './provider-settings-flows.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
@@ -92,6 +93,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
   if (replacement !== undefined && !replacementOpen) setReplacement(undefined)
 
   const replacementTitleId = useId()
+  const providerEditorId = useId()
   const replacementDialogRef = useRef<HTMLFormElement>(null)
   const replacementTriggerRef = useRef<HTMLButtonElement>(null)
   const apiKeyRef = useRef<HTMLInputElement>(null)
@@ -180,6 +182,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
               provider.settingsNs !== undefined &&
               provider.settingsNs.trim() !== ''
             const isEditing = editingProviderId === provider.id
+            const editorId = `${providerEditorId}-${encodeURIComponent(provider.id)}`
             return (
               <li
                 className="dsh-settings__provider"
@@ -231,6 +234,8 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                         className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__provider-edit-toggle"
                         type="button"
                         aria-expanded={isEditing}
+                        aria-controls={editorId}
+                        id={`${editorId}-toggle`}
                         disabled={!dshSettingsSnapshotFresh || (busyField !== undefined && !isEditing)}
                         onClick={() => {
                           setSaveError(undefined)
@@ -307,23 +312,28 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                     })}
                   </div>
                 )}
-                {isEditing && dshState.status === 'ready' && provider.settingsNs !== undefined ? (
-                  <ProviderSettingsEditor
-                    provider={provider}
-                    catalogModels={providerModels}
-                    settings={dshState.snapshot}
-                    reasoningLevels={reasoningLevelsFor(provider.settingsNs)}
-                    writable={dshState.snapshot.schema.writable}
-                    saving={busyField === `provider:${provider.id}`}
-                    onSave={(changes, expectedRevision) =>
-                      saveProviderChanges(provider, changes, expectedRevision)
-                    }
-                    onDiscover={props.onDiscoverModels}
-                    onClose={(changed) => {
-                      setEditingProviderId(undefined)
-                      if (!changed) setSaveError(undefined)
-                    }}
-                  />
+                {editable || isEditing ? (
+                  <SettingsDisclosure id={editorId} open={isEditing}>
+                    {isEditing && dshState.status === 'ready' && provider.settingsNs !== undefined ? (
+                      <ProviderSettingsEditor
+                        provider={provider}
+                        catalogModels={providerModels}
+                        settings={dshState.snapshot}
+                        reasoningLevels={reasoningLevelsFor(provider.settingsNs)}
+                        writable={dshState.snapshot.schema.writable}
+                        saving={busyField === `provider:${provider.id}`}
+                        onSave={(changes, expectedRevision) =>
+                          saveProviderChanges(provider, changes, expectedRevision)
+                        }
+                        onDiscover={props.onDiscoverModels}
+                        onClose={(changed) => {
+                          document.getElementById(`${editorId}-toggle`)?.focus({ preventScroll: true })
+                          setEditingProviderId(undefined)
+                          if (!changed) setSaveError(undefined)
+                        }}
+                      />
+                    ) : null}
+                  </SettingsDisclosure>
                 ) : null}
               </li>
             )

@@ -183,6 +183,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
               <span>{t('settings.customProviderApiKey')}</span>
               <input
                 ref={apiKeyInput}
+                data-provider-api-key
                 type="password"
                 autoComplete="off"
                 autoCorrect="off"

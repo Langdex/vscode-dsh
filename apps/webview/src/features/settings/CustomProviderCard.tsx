@@ -204,6 +204,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
             <input
               id={apiKeyId}
               ref={apiKeyInput}
+              data-provider-api-key
               type={keyVisible ? 'text' : 'password'}
               autoComplete="off"
               autoCorrect="off"
