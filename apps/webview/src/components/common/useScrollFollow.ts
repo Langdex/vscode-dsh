@@ -149,6 +149,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
   const disclosurePositionRef = useRef<{ readonly generation: number; readonly top: number } | undefined>(
     undefined,
   )
+  const disclosureTailGenerationRef = useRef<number | undefined>(undefined)
   const lastReaderScrollTopRef = useRef<number | undefined>(undefined)
   const viewportHeightRef = useRef(0)
   const measuredTailRef = useRef<number | undefined>(undefined)
@@ -459,6 +460,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       const reconcileTail = (): void => {
         if (
           scheduleOptions?.snap === true ||
+          disclosureTailGenerationRef.current === interactionGenerationRef.current ||
           layoutProtectionRef.current.snapTailUntil > window.performance.now()
         )
           scrollToLatest()
@@ -832,6 +834,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       if (disclosureFrame !== undefined) window.cancelAnimationFrame(disclosureFrame)
       disclosureFrame = undefined
       disclosurePositionRef.current = undefined
+      disclosureTailGenerationRef.current = undefined
     }
     const onDisclosure = (event: Event): void => {
       const trigger = event.target
@@ -839,19 +842,46 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       const viewport = element.getBoundingClientRect()
       const header = trigger.getBoundingClientRect()
       if (header.bottom <= viewport.top || header.top >= viewport.bottom) return
+      const atTail =
+        autoFollow &&
+        stickToBottomRef.current &&
+        element.scrollHeight - element.clientHeight - element.scrollTop <= 1
+      cancelDisclosureFrame()
       armUserScrollLock(false)
+      const generation = interactionGenerationRef.current
+      if (atTail) {
+        // Keep the bottom edge fixed as the panel grows. Following it with
+        // the streaming spring would let the panel drop below the viewport.
+        scrollToLatest()
+        if (typeof window.requestAnimationFrame !== 'function') return
+        const panel = trigger.ownerDocument.getElementById(trigger.getAttribute('aria-controls') ?? '')
+        disclosureTailGenerationRef.current = generation
+        const followDisclosure = (): void => {
+          disclosureFrame = undefined
+          if (generation !== interactionGenerationRef.current || !element.contains(trigger)) {
+            disclosureTailGenerationRef.current = undefined
+            return
+          }
+          scrollToLatest()
+          if (panel?.dataset.moving === 'true') {
+            disclosureFrame = window.requestAnimationFrame(followDisclosure)
+          } else {
+            disclosureTailGenerationRef.current = undefined
+          }
+        }
+        disclosureFrame = window.requestAnimationFrame(followDisclosure)
+        return
+      }
       stickToBottomRef.current = false
       lastReaderScrollTopRef.current = element.scrollTop
       setIsPinnedToBottom(false)
       updateJumpVisibility()
 
-      cancelDisclosureFrame()
       if (typeof window.requestAnimationFrame !== 'function') {
         clearUserScrollLock()
         return
       }
       const offset = header.top - viewport.top
-      const generation = interactionGenerationRef.current
       disclosurePositionRef.current = { generation, top: element.scrollTop }
       // The event bubbles from the innermost port out. Restore that port
       // first, then measure the same header from each containing port.
@@ -891,6 +921,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     options.keyboardNavigation,
     options.snapToTailOnWheel,
     scheduleScrollToLatest,
+    scrollToLatest,
     updateJumpVisibility,
     userScrollToLatest,
     writeScrollTop,

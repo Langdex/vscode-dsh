@@ -350,6 +350,50 @@ describe('useScrollFollow user jump', () => {
     expect(viewport.scrollTop).toBe(600)
   })
 
+  it('keeps the viewport at the tail throughout a disclosure and yields to a wheel gesture', () => {
+    stubReducedMotion(false)
+    const resize = stubViewportResize()
+    let nextFrame: FrameRequestCallback | undefined
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback): number => {
+      nextFrame = callback
+      return 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      nextFrame = undefined
+    })
+    const { viewport } = renderHarness(false, false, true)
+    const header = document.createElement('button')
+    const panel = document.createElement('div')
+    panel.id = 'tool-panel'
+    header.setAttribute('aria-controls', panel.id)
+    viewport.append(header, panel)
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400)
+    header.getBoundingClientRect = () => new DOMRect(0, 300, 200, 28)
+    const content = screen.getByTestId('content')
+    setScrollMetrics(viewport, 600, 1_000, 400)
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }))
+    act(() => resize(content, 1_000))
+
+    act(() => preserveDisclosurePosition(header))
+    panel.dataset.moving = 'true'
+    setScrollMetrics(viewport, 600, 1_048, 400)
+    act(() => resize(content, 1_048))
+    expect(viewport.scrollTop).toBe(648)
+    act(() => nextFrame?.(performance.now()))
+    setScrollMetrics(viewport, 648, 1_096, 400)
+    act(() => nextFrame?.(performance.now()))
+    expect(viewport.scrollTop).toBe(696)
+    expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('true')
+
+    fireEvent.wheel(viewport, { deltaY: -80 })
+    setScrollMetrics(viewport, 616, 1_140, 400)
+    fireEvent.scroll(viewport)
+    act(() => nextFrame?.(performance.now()))
+    act(() => resize(content, 1_140))
+    expect(viewport.scrollTop).toBe(616)
+    expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('false')
+  })
+
   it('keeps a disclosure header in view when collapsing first clamps the viewport', () => {
     let nextFrame: FrameRequestCallback | undefined
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback): number => {
@@ -365,7 +409,8 @@ describe('useScrollFollow user jump', () => {
     viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400)
     let headerTop = 20
     header.getBoundingClientRect = () => new DOMRect(0, headerTop, 200, 28)
-    setScrollMetrics(viewport, 600, 1_000, 400)
+    setScrollMetrics(viewport, 600, 1_200, 400)
+    fireEvent.scroll(viewport)
     act(() => preserveDisclosurePosition(header))
     expect(nextFrame).toBeDefined()
 
@@ -780,6 +825,7 @@ function stubViewportResize(): (target: Element, height: number, width?: number)
 function renderHarness(
   layoutMeasurementsActive = false,
   snapToTailOnWheel = false,
+  smoothTailGrowth = false,
 ): {
   viewport: HTMLDivElement
   scrollTo: ReturnType<typeof vi.fn>
@@ -791,6 +837,7 @@ function renderHarness(
       sessionId: 'session-1',
       layoutMeasurementsActive,
       snapToTailOnWheel,
+      smoothTailGrowth,
     })
     return (
       <>
