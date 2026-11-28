@@ -129,7 +129,11 @@ export type WebviewBackendState =
   | { readonly kind: 'locating-runtime' }
   | { readonly kind: 'discovering'; readonly phase?: ConnectionPhase }
   | { readonly kind: 'connecting'; readonly phase?: ConnectionPhase }
-  | { readonly kind: 'connected'; readonly connectionSource?: RuntimeConnectionSource }
+  | {
+      readonly kind: 'connected'
+      readonly connectionSource?: RuntimeConnectionSource
+      readonly agentTeamsAvailable?: true
+    }
   | { readonly kind: 'starting' }
   | { readonly kind: 'runtime-missing'; readonly searchedLocations: readonly string[] }
   | { readonly kind: 'failed'; readonly message: string; readonly retryable: boolean }
@@ -190,6 +194,7 @@ export interface AppState extends SessionModelDirectoryState {
         readonly revision: number
         readonly workspaceId: string
         readonly configuration: AgentConfiguration
+        readonly agentTeamEnabled?: boolean
         readonly createdSessionId?: string
       }
     | undefined
@@ -319,6 +324,7 @@ export interface AppActions {
   ): Promise<unknown>
   stageSession(workspaceId?: string, presetId?: string): Promise<void>
   configurePendingSession(configuration: AgentConfiguration): void
+  setPendingAgentTeamMode(enabled: boolean): void
   sendPendingPrompt(
     text: string,
     attachments: readonly PromptAttachment[],

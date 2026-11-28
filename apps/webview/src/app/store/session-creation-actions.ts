@@ -46,7 +46,14 @@ export interface SessionCreationActionDependencies {
 
 export function createSessionCreationActions(
   deps: SessionCreationActionDependencies,
-): Pick<AppActions, 'stageSession' | 'configurePendingSession' | 'sendPendingPrompt' | 'createSession'> {
+): Pick<
+  AppActions,
+  | 'stageSession'
+  | 'configurePendingSession'
+  | 'setPendingAgentTeamMode'
+  | 'sendPendingPrompt'
+  | 'createSession'
+> {
   const {
     client,
     clearStartupRestorePending,
@@ -129,8 +136,22 @@ export function createSessionCreationActions(
       )
       rememberComposerConfiguration(configuration)
     },
+    setPendingAgentTeamMode: (enabled) => {
+      setState((current) => {
+        const pending = current.pendingSession
+        if (
+          pending === undefined ||
+          current.backend.kind !== 'connected' ||
+          current.backend.agentTeamsAvailable !== true ||
+          getPendingSend()?.revision === pending.revision
+        )
+          return current
+        return { ...current, pendingSession: { ...pending, agentTeamEnabled: enabled } }
+      })
+    },
     sendPendingPrompt: (text, attachments, mode, signal) => {
-      const pending = getState().pendingSession
+      const initial = getState()
+      const pending = initial.pendingSession
       if (pending === undefined) return Promise.reject(new Error(translate('app.error.createSession')))
       const existingSend = getPendingSend()
       if (existingSend?.revision === pending.revision) return existingSend.promise
@@ -149,6 +170,9 @@ export function createSessionCreationActions(
           message: 'The first message was not sent because the view moved on before delivery.',
           retryable: true,
         })
+      const navigationIntent = getOpenIntent()
+      const connectionChanged = (current: AppState): boolean =>
+        current.connectionEpoch !== initial.connectionEpoch || current.backend.kind !== initial.backend.kind
       const send = (async () => {
         let sessionId = pending.createdSessionId
         if (sessionId === undefined) {
@@ -188,6 +212,7 @@ export function createSessionCreationActions(
             )
             if (typeof result?.id !== 'string' || result.id.trim() === '')
               throw new Error(translate('app.error.createSession'))
+            if (connectionChanged(getState())) throw supersededSend()
             rememberCreatedSession(result)
             sessionId = result.id
           }
@@ -202,11 +227,36 @@ export function createSessionCreationActions(
               : current,
           )
         }
-        if (signal?.aborted === true) throw new DOMException('Cancelled', 'AbortError')
-        if (getState().pendingSession?.revision !== pending.revision) throw supersededSend()
+        const requireCurrentDraft = (): void => {
+          if (signal?.aborted === true) throw new DOMException('Cancelled', 'AbortError')
+          const current = getState()
+          if (
+            current.pendingSession?.revision !== pending.revision ||
+            connectionChanged(current) ||
+            getOpenIntent() !== navigationIntent
+          )
+            throw supersededSend()
+        }
+        requireCurrentDraft()
         try {
+          if (
+            pending.agentTeamEnabled !== undefined &&
+            initial.backend.kind === 'connected' &&
+            initial.backend.agentTeamsAvailable === true
+          ) {
+            await client.request<unknown>(
+              {
+                type: 'session.setAgentTeamMode',
+                requestId: requestId(),
+                payload: { sessionId, enabled: pending.agentTeamEnabled },
+              },
+              signal,
+            )
+            requireCurrentDraft()
+          }
           await openSession(sessionId)
-          if (getState().activeSessionId !== sessionId) throw supersededSend()
+          const current = getState()
+          if (current.activeSessionId !== sessionId || connectionChanged(current)) throw supersededSend()
           await sendUserTurn(sessionId, text, attachments, mode, undefined, signal)
         } finally {
           // Reconcile the directory after attempting to open/admit this session.

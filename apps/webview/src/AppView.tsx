@@ -451,6 +451,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onPreviewEditorContext={composerOnPreviewEditorContext}
                       configuration={state.pendingSession.configuration}
                       configurationDraft
+                      {...(backend.kind === 'connected' && backend.agentTeamsAvailable === true
+                        ? {
+                            agentTeam: {
+                              enabled: state.pendingSession.agentTeamEnabled,
+                              onChange: store.setPendingAgentTeamMode,
+                            },
+                          }
+                        : {})}
                       permissionPresets={state.newSessionPermissionPresets ?? []}
                       presets={state.presets}
                       presetMutable

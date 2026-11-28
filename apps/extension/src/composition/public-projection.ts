@@ -30,6 +30,10 @@ export function publicState(state: BackendState, output?: readonly ConnectionLog
           sessionRestore: state.backend.capabilities.sessionRestore === true,
           jobController: state.backend.capabilities.jobController === true,
           accountLifecycleAvailable: state.backend.capabilities.features.has('account-lifecycle'),
+          ...(state.backend.capabilities.compatibilityMode === 'exact' &&
+          state.backend.capabilities.features.has('agent-teams')
+            ? { agentTeamsAvailable: true }
+            : {}),
           ...(state.backend.capabilities.subagentImagePrompts === true ? { subagentImagePrompts: true } : {}),
           ...(state.backend.backendInstanceId === undefined
             ? {}

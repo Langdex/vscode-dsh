@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
+import type { HostMessage } from '@dsh-vscode/webview-protocol'
 import type { ProtocolClient } from './protocol-client.js'
 import {
   createHostBackedAppStore as createAppStore,
@@ -42,15 +43,21 @@ function deferred<T>(): {
 function fixture(
   failFirstOpen = false,
   beforeList?: () => Promise<void>,
+  setTeamMode?: () => void,
 ): {
   store: ReturnType<typeof createAppStore>
   requests: WebviewRequest[]
+  enableAgentTeams: () => void
 } {
   const requests: WebviewRequest[] = []
   let created = false
   let openFailures = failFirstOpen ? 1 : 0
+  let emit: (message: HostMessage) => void = () => undefined
   const client = {
-    subscribe: () => () => {},
+    subscribe: (listener: (message: HostMessage) => void) => {
+      emit = listener
+      return () => undefined
+    },
     dispose: () => {},
     request: async (request: WebviewRequest) => {
       await Promise.resolve()
@@ -77,6 +84,7 @@ function fixture(
         created = true
         return { id: 'created' }
       }
+      if (request.type === 'session.setAgentTeamMode') setTeamMode?.()
       if (request.type === 'session.open') {
         if (openFailures > 0) {
           openFailures -= 1
@@ -90,7 +98,17 @@ function fixture(
     },
   }
   const store = createAppStore(client as unknown as ProtocolClient)
-  return { store, requests }
+  return {
+    store,
+    requests,
+    enableAgentTeams: () =>
+      emit({
+        type: 'event',
+        name: 'connection.snapshot',
+        sequence: 1,
+        payload: { kind: 'connected', agentTeamsAvailable: true },
+      }),
+  }
 }
 
 describe('New Session draft', () => {
@@ -125,6 +143,63 @@ describe('New Session draft', () => {
       await expect(store.sendPendingPrompt('/plan', [], 'queue')).rejects.toThrow()
       expect(requests.some((request) => request.type === 'session.create')).toBe(false)
       expect(store.getState().pendingSession).toBeDefined()
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it.each([undefined, true, false])(
+    'only applies an explicit Team selection (%s), before opening and sending',
+    async (enabled) => {
+      const { store, requests, enableAgentTeams } = fixture()
+      try {
+        enableAgentTeams()
+        await store.refreshSessions()
+        await store.stageSession('w1')
+        if (enabled !== undefined) store.setPendingAgentTeamMode(enabled)
+        expect(store.getState().pendingSession?.agentTeamEnabled).toBe(enabled)
+        expect(requests.some((request) => request.type === 'session.setAgentTeamMode')).toBe(false)
+
+        await store.sendPendingPrompt('Hello', [], 'queue')
+        const steps = requests.filter((request) =>
+          ['session.create', 'session.setAgentTeamMode', 'session.open', 'session.sendPrompt'].includes(
+            request.type,
+          ),
+        )
+        expect(steps.map((request) => request.type)).toEqual(
+          enabled === undefined
+            ? ['session.create', 'session.open', 'session.sendPrompt']
+            : ['session.create', 'session.setAgentTeamMode', 'session.open', 'session.sendPrompt'],
+        )
+        if (enabled !== undefined) expect(steps[1]?.payload).toEqual({ sessionId: 'created', enabled })
+      } finally {
+        store.dispose()
+      }
+    },
+  )
+
+  it('keeps the draft and retries Team mode on the same session when saving fails', async () => {
+    let fail = true
+    const { store, requests, enableAgentTeams } = fixture(false, undefined, () => {
+      if (fail) throw new Error('Team setting failed')
+    })
+    try {
+      enableAgentTeams()
+      await store.refreshSessions()
+      await store.stageSession('w1')
+      store.setPendingAgentTeamMode(true)
+      await expect(store.sendPendingPrompt('Hello', [], 'queue')).rejects.toThrow('Team setting failed')
+      expect(store.getState().pendingSession).toMatchObject({
+        createdSessionId: 'created',
+        agentTeamEnabled: true,
+      })
+      expect(requests.some((request) => request.type === 'session.sendPrompt')).toBe(false)
+
+      fail = false
+      await store.sendPendingPrompt('Hello', [], 'queue')
+      expect(requests.filter((request) => request.type === 'session.create')).toHaveLength(1)
+      expect(requests.filter((request) => request.type === 'session.setAgentTeamMode')).toHaveLength(2)
+      expect(requests.filter((request) => request.type === 'session.sendPrompt')).toHaveLength(1)
     } finally {
       store.dispose()
     }

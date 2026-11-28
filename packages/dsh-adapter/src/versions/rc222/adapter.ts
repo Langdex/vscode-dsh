@@ -17,6 +17,8 @@ import { rc222SessionProfile } from './session-wire.js'
 
 /** dsh-v0.2.2-rc.2 / ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c. */
 export class Rc222VersionAdapter extends Rc221VersionAdapter {
+  protected override readonly supportsAgentTeams = true
+
   protected override readonly identity: VersionAdapterIdentity = {
     id: 'dsh-0.2.2-rc.2',
     supportedVersion: '0.2.2-rc.2',

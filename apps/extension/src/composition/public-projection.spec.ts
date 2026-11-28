@@ -42,6 +42,27 @@ describe('public connection progress', () => {
     expect(publicState({ kind: 'discovering', attempt: 3, phase })).toEqual({ kind: 'discovering', phase })
   })
 
+  it.each(['exact', 'best-effort'] as const)(
+    'only advertises Agent Teams for a pinned adapter (%s)',
+    (compatibilityMode) => {
+      const snapshot = publicState({
+        kind: 'connected',
+        backend: {
+          endpoint: { host: '127.0.0.1', port: 3939, baseUrl: 'http://127.0.0.1:3939' },
+          ownership: 'external',
+          capabilities: {
+            protocolVersion: 'fixture',
+            dshVersion: 'fixture',
+            compatibilityMode,
+            features: new Set(['agent-teams']),
+          },
+        },
+      })
+      if (compatibilityMode === 'exact') expect(snapshot).toHaveProperty('agentTeamsAvailable', true)
+      else expect(snapshot).not.toHaveProperty('agentTeamsAvailable')
+    },
+  )
+
   it('keeps old snapshots compatible and local runtime details private', () => {
     expect(publicState({ kind: 'discovering', attempt: 1 })).toEqual({ kind: 'discovering' })
     expect(

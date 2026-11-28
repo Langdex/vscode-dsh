@@ -205,6 +205,9 @@ export function applyHostMessage(
             ...(kind === 'connected' && (source === 'desktop' || source === 'cli' || source === 'external')
               ? { connectionSource: source }
               : {}),
+            ...(kind === 'connected' && snapshot?.agentTeamsAvailable === true
+              ? { agentTeamsAvailable: true as const }
+              : {}),
           },
           connectionEpoch: connectionEpochChanged
             ? (state.connectionEpoch ?? 0) + 1
@@ -539,8 +542,19 @@ export function applyHostMessage(
  */
 export function withoutConnectionScopedSurfaces(state: AppState): AppState {
   const withoutPresetSelection = withPresetSelectionEnabled(state, undefined)
+  const pending = state.pendingSession
   return {
     ...withoutPresetSelection,
+    // Only reuse a session created by an earlier send on the same connection.
+    pendingSession:
+      pending?.createdSessionId === undefined
+        ? pending
+        : {
+            revision: pending.revision,
+            workspaceId: pending.workspaceId,
+            configuration: pending.configuration,
+            ...(pending.agentTeamEnabled === undefined ? {} : { agentTeamEnabled: pending.agentTeamEnabled }),
+          },
     liveNotificationIds: [],
     timeline: {
       ...state.timeline,

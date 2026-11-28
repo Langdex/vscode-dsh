@@ -250,7 +250,7 @@
 }
 
 .dsh-model-picker__row > svg:last-child {
-  margin-inline-start: auto;
+  flex: 0 0 auto;
 }
 
 .dsh-model-picker__team-row {
@@ -263,11 +263,26 @@
   overflow-wrap: anywhere;
 }
 
+.dsh-model-picker__team-row:hover {
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-model-picker__team-default {
+  margin-inline-start: auto;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  white-space: nowrap;
+}
+
 .dsh-model-picker__switch {
   position: relative;
-  flex: 0 0 2rem;
-  block-size: 1.125rem;
+  flex: 0 0 1.625rem;
+  block-size: 0.875rem;
   margin-inline-start: auto;
+}
+
+.dsh-model-picker__team-default + .dsh-model-picker__switch {
+  margin-inline-start: 0;
 }
 
 .dsh-model-picker__switch > input {
@@ -285,8 +300,9 @@
   position: absolute;
   inset: 0;
   border-radius: var(--dsh-radius-pill);
-  background: var(--dsh-muted);
-  color: var(--dsh-widget-bg);
+  background: var(--dsh-surface-hover);
+  box-shadow: inset 0 0 0 1px var(--dsh-border-color);
+  color: var(--dsh-muted);
   transition: background-color var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard);
 }
 
@@ -295,8 +311,8 @@
   position: absolute;
   inset-block-start: 0.1875rem;
   inset-inline-start: 0.1875rem;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: currentColor;
   transition: inset-inline-start var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
@@ -304,11 +320,16 @@
 
 .dsh-model-picker__switch > input:checked + .dsh-model-picker__switch-track {
   background: var(--dsh-primary);
+  box-shadow: none;
   color: var(--dsh-primary-text);
 }
 
+.dsh-model-picker__switch > input[aria-checked='mixed'] + .dsh-model-picker__switch-track::before {
+  inset-inline-start: calc(50% - 0.25rem);
+}
+
 .dsh-model-picker__switch > input:checked + .dsh-model-picker__switch-track::before {
-  inset-inline-start: 1.0625rem;
+  inset-inline-start: calc(100% - 0.6875rem);
 }
 
 .dsh-model-picker__switch > input:focus-visible + .dsh-model-picker__switch-track {

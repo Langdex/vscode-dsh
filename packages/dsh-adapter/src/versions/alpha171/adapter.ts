@@ -32,6 +32,7 @@ export type Alpha171AdapterOptions = Alpha162AdapterOptions
  */
 export class Alpha171VersionAdapter extends Alpha162VersionAdapter {
   protected override readonly queueBaselineMode = 'control-follow' as const
+  protected readonly supportsAgentTeams: boolean = false
 
   protected override readonly identity: VersionAdapterIdentity = {
     id: 'dsh-0.1.7-alpha.1',
@@ -75,6 +76,7 @@ export class Alpha171VersionAdapter extends Alpha162VersionAdapter {
           'references',
           'feedback',
           'jobs',
+          ...(this.supportsAgentTeams ? ['agent-teams'] : []),
           ...(this.supportsUserQuestions ? ['user-questions'] : []),
         ]),
       }

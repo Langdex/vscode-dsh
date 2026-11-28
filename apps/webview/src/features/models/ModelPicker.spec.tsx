@@ -56,7 +56,8 @@ describe('DSH model selection behavior', () => {
       .mockRejectedValueOnce(new Error('save rejected'))
     const view = renderPicker({ agentTeam: { enabled: false, onChange } })
     openRoot()
-    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Enable Agent Teams', checked: false })
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Agent Teams', checked: false })
+    expect(screen.queryByText('Off')).toBeNull()
     fireEvent.keyDown(screen.getByRole('menuitem', { name: /^Model/u }), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(toggle)
     await act(async () => {
@@ -68,12 +69,24 @@ describe('DSH model selection behavior', () => {
 
     view.rerender(picker({ agentTeam: { enabled: true, onChange } }))
     expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText('On')).toBeNull()
     fireEvent.click(toggle)
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Could not confirm the Agent Teams setting was saved',
     )
     expect(onChange).toHaveBeenLastCalledWith(false)
     expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('shows the runtime default until a new chat has a Team selection', () => {
+    const onChange = vi.fn()
+    renderPicker({ agentTeam: { enabled: undefined, onChange } })
+    openRoot()
+    const toggle = screen.getByRole('menuitemcheckbox', { name: 'Agent Teams' })
+    expect(screen.getByText('Default')).toBeDefined()
+    expect(toggle.getAttribute('aria-checked')).toBe('mixed')
+    fireEvent.click(toggle)
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   it('omits the Team switch when the Session has no Team projection', () => {
@@ -91,7 +104,7 @@ describe('DSH model selection behavior', () => {
       .mockResolvedValueOnce(undefined)
     const openConfirmation = (): HTMLElement => {
       openRoot()
-      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Enable Agent Teams', checked: true }))
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Agent Teams', checked: true }))
       return screen.getByRole('dialog', { name: 'Disable Agent Teams?' })
     }
     const inComposer = (enabled: boolean): ReactElement => (
@@ -125,9 +138,7 @@ describe('DSH model selection behavior', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
       view.rerender(inComposer(false))
       openRoot()
-      expect(
-        screen.getByRole('menuitemcheckbox', { name: 'Enable Agent Teams', checked: false }),
-      ).toBeDefined()
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Agent Teams', checked: false })).toBeDefined()
     } finally {
       restoreDialog()
     }

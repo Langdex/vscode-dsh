@@ -5,7 +5,7 @@ import { Icon } from '../../ui/Icon.js'
 
 export function AgentTeamDisableDialog(props: {
   readonly onClose: () => void
-  readonly onConfirm: () => Promise<void>
+  readonly onConfirm: () => void | Promise<void>
   readonly disabled?: boolean
 }): ReactElement {
   const { t } = useI18n()

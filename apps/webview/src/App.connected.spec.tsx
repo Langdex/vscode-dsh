@@ -302,6 +302,7 @@ function storeFor(state: AppState): AppStore {
     createSession: vi.fn().mockResolvedValue(undefined),
     stageSession: vi.fn().mockResolvedValue(undefined),
     configurePendingSession: vi.fn(),
+    setPendingAgentTeamMode: vi.fn(),
     sendPendingPrompt: vi.fn().mockResolvedValue(undefined),
     removeSession: vi.fn().mockResolvedValue(undefined),
     loadArchivedSessions: vi.fn().mockResolvedValue(undefined),
