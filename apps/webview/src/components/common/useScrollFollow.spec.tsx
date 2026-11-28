@@ -322,13 +322,13 @@ describe('useScrollFollow user jump', () => {
   })
 
   it.each([
-    { top: 100, deltaY: -80, pinned: true },
-    { top: 0, deltaY: 80, pinned: true },
-    { top: 0, deltaY: -80, pinned: false },
-    { top: 300, deltaY: 80, pinned: false },
+    { top: 100, deltaY: -80, interruptsOuter: false },
+    { top: 0, deltaY: 80, interruptsOuter: false },
+    { top: 0, deltaY: -80, interruptsOuter: true },
+    { top: 300, deltaY: 80, interruptsOuter: true },
   ])(
     'gives the nearest scrollable output the wheel only in a direction it can use (%j)',
-    ({ top, deltaY, pinned }) => {
+    ({ top, deltaY, interruptsOuter }) => {
       const { viewport } = renderHarness()
       setScrollMetrics(viewport, 580, 1_000, 400)
       const workLog = document.createElement('div')
@@ -336,16 +336,33 @@ describe('useScrollFollow user jump', () => {
       setScrollMetrics(workLog, top, 500, 200)
       viewport.append(workLog)
 
-      fireEvent.wheel(workLog, { deltaY })
+      expect(fireEvent.wheel(workLog, { deltaY, cancelable: true })).toBe(true)
       fireEvent.scroll(workLog)
 
-      expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe(String(pinned))
+      expect(viewport.scrollTop).toBe(580)
+      expect(workLog.scrollTop).toBe(top)
+      expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('true')
+      fireEvent.click(screen.getByRole('button', { name: 'Preserve layout' }))
+      expect(viewport.scrollTop).toBe(interruptsOuter ? 580 : 600)
     },
   )
 
-  it('does not swallow a wheel event when a live log is already at its end', () => {
-    const { viewport } = renderHarness(false, true)
-    setScrollMetrics(viewport, 600, 1_000, 400)
+  it('waits for native motion before resuming follow on a downward wheel near the tail', () => {
+    const { viewport } = renderHarness()
+    setScrollMetrics(viewport, 440, 1_000, 400)
+    fireEvent.scroll(viewport)
+    viewport.scrollTop = 570
+    fireEvent.scroll(viewport)
+    expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('false')
+
+    expect(fireEvent.wheel(viewport, { deltaY: 80, cancelable: true })).toBe(true)
+    expect(viewport.scrollTop).toBe(570)
+    expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('false')
+
+    viewport.scrollTop = 600
+    fireEvent.scroll(viewport)
+    expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('true')
+
     expect(fireEvent.wheel(viewport, { deltaY: 80, cancelable: true })).toBe(true)
     expect(viewport.scrollTop).toBe(600)
   })
@@ -361,7 +378,7 @@ describe('useScrollFollow user jump', () => {
     vi.stubGlobal('cancelAnimationFrame', () => {
       nextFrame = undefined
     })
-    const { viewport } = renderHarness(false, false, true)
+    const { viewport } = renderHarness(false, true)
     const header = document.createElement('button')
     const panel = document.createElement('div')
     panel.id = 'tool-panel'
@@ -477,6 +494,8 @@ describe('useScrollFollow user jump', () => {
       const tail = start + distance
       setScrollMetrics(viewport, start, tail + 400, 400)
       fireEvent.wheel(viewport, { deltaY: -30 })
+      viewport.scrollTop = start - 30
+      fireEvent.scroll(viewport)
       expect(screen.getByTestId('jump-state').getAttribute('data-visible')).toBe('true')
 
       fireEvent.click(screen.getByRole('button', { name: 'Jump to latest' }))
@@ -824,7 +843,6 @@ function stubViewportResize(): (target: Element, height: number, width?: number)
 
 function renderHarness(
   layoutMeasurementsActive = false,
-  snapToTailOnWheel = false,
   smoothTailGrowth = false,
 ): {
   viewport: HTMLDivElement
@@ -836,7 +854,6 @@ function renderHarness(
       itemCount: 1,
       sessionId: 'session-1',
       layoutMeasurementsActive,
-      snapToTailOnWheel,
       smoothTailGrowth,
     })
     return (

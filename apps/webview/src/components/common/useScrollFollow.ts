@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from '
 import { motionScale } from '../../app/motion.js'
 
 const DEFAULT_BOTTOM_THRESHOLD = 64
-const WHEEL_TAIL_DISTANCE = 32
 const USER_SCROLL_IDLE_MS = 220
 const LAYOUT_SETTLE_MS = 220
 const STREAM_FOLLOW_DAMPING_MS = 36
@@ -49,8 +48,6 @@ export interface ScrollFollowOptions {
   readonly observeContentSize?: boolean
   /** A virtual canvas may clamp a pinned offset while its estimates settle. */
   readonly layoutMeasurementsActive?: boolean
-  /** Reattach to an actively growing conversation when a downward wheel reaches its tail. */
-  readonly snapToTailOnWheel?: boolean
   /** Ease toward a growing tail, including size changes outside React commits. */
   readonly smoothTailGrowth?: boolean
   /** Apply paging keys on the focused scrollport through the same position writer. */
@@ -621,6 +618,10 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
   const handleScroll = useCallback((): void => {
     const element = scrollRef.current
     if (element === null) return
+    // A pending native gesture may receive the last scroll notification from
+    // the animation it interrupted. Wait for a new offset before changing follow intent.
+    if (readerGestureRef.current?.awaitingScroll && element.scrollTop === lastReaderScrollTopRef.current)
+      return
     const expectedScrollTop = internalScrollTopRef.current
     const disclosure = disclosurePositionRef.current
     if (disclosure?.generation === interactionGenerationRef.current) {
@@ -717,34 +718,6 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     scrollHandlerRef.current = handleScroll
   }, [handleScroll, options.itemCount])
 
-  const handleWheel = useCallback(
-    (event: Pick<WheelEvent, 'deltaY'>): void => {
-      if (event.deltaY === 0) return
-      const element = scrollRef.current
-      if (element === null || element.scrollHeight - element.clientHeight <= 1) {
-        updateJumpVisibility()
-        return
-      }
-      armUserScrollLock(true)
-
-      // A downward wheel at the tail has no scrollable destination and should
-      // keep the append-only follow active. Every other wheel gesture is a
-      // reader intent until the subsequent native scroll event recalculates
-      // the exact position.
-      const remainsAtLatest =
-        event.deltaY > 0 && element.scrollHeight - element.scrollTop - element.clientHeight <= 1
-      if (remainsAtLatest) {
-        updateJumpVisibility()
-        return
-      }
-
-      stickToBottomRef.current = false
-      setIsPinnedToBottom(false)
-      updateJumpVisibility()
-    },
-    [armUserScrollLock, updateJumpVisibility],
-  )
-
   useLayoutEffect(() => {
     const element = scrollRef.current
     if (element === null) return
@@ -766,24 +739,12 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     }
     const onWheel = (event: WheelEvent): void => {
       if (event.defaultPrevented || event.ctrlKey || event.shiftKey) return
-      const { deltaMode, deltaX, deltaY } = event
+      const { deltaX, deltaY } = event
       if (Math.abs(deltaY) <= Math.abs(deltaX)) return
       if (nestedScrollConsumes(event.target, deltaY)) return
-      if (autoFollow && options.snapToTailOnWheel && event.cancelable && deltaY > 0) {
-        let distance = deltaY
-        if (deltaMode === 1) distance *= Number.parseFloat(getComputedStyle(element).lineHeight) || 16
-        if (deltaMode === 2) distance *= element.clientHeight
-        const maxTop = element.scrollHeight - element.clientHeight
-        const gap = maxTop - element.scrollTop
-        if (gap > 1 && gap <= distance + WHEEL_TAIL_DISTANCE) {
-          // Reattach against the current layout before another chunk can move
-          // the tail or the native wheel animation can leave a stale offset.
-          event.preventDefault()
-          userScrollToLatest()
-          return
-        }
-      }
-      handleWheel(event)
+      // Leave wheel movement and chaining to the browser. The scroll event
+      // determines whether this viewport should keep following its own tail.
+      if (element.scrollHeight - element.clientHeight > 1) armUserScrollLock(true)
     }
     const onPointerDown = (event: PointerEvent): void => {
       // Scrollbar dragging and native middle-button autoscroll both begin
@@ -898,7 +859,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
         updateJumpVisibility()
       })
     }
-    element.addEventListener('wheel', onWheel, { capture: true, passive: !options.snapToTailOnWheel })
+    element.addEventListener('wheel', onWheel, { capture: true, passive: true })
     element.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })
     element.addEventListener('keydown', onKeyDown, { capture: true })
     element.addEventListener('scroll', onScroll, { capture: true, passive: true })
@@ -917,13 +878,10 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     armUserScrollLock,
     autoFollow,
     clearUserScrollLock,
-    handleWheel,
     options.keyboardNavigation,
-    options.snapToTailOnWheel,
     scheduleScrollToLatest,
     scrollToLatest,
     updateJumpVisibility,
-    userScrollToLatest,
     writeScrollTop,
   ])
 

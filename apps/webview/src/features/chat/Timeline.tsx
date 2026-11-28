@@ -384,7 +384,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     itemCount: displayNodes.length,
     sessionId: props.sessionId,
     layoutMeasurementsActive: virtualizeTimeline,
-    snapToTailOnWheel: running,
     smoothTailGrowth: true,
     keyboardNavigation: true,
   })

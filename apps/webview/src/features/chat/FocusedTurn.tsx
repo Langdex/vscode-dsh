@@ -119,7 +119,6 @@ function FocusedProcess(props: {
     contentKey: members.at(-1)?.node.id ?? '',
     itemCount: open ? members.length : 0,
     autoFollow: followLiveWork,
-    snapToTailOnWheel: followLiveWork,
     smoothTailGrowth: true,
     bottomThreshold: 1,
   })
