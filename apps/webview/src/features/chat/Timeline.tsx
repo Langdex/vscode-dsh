@@ -28,6 +28,7 @@ import {
   createTimelineFactsProjector,
   createVirtualizationProjector,
   createUserTextFactsProjector,
+  isHiddenTranscriptNode,
 } from './timeline-projection.js'
 import {
   type FeedbackPrepare,
@@ -175,7 +176,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       (conversationLayout === 'focused'
         ? focusedProjector(displayProjection.nodes, displayProjection.reusedPrefix)
         : displayProjection.nodes
-      ).filter((node) => node.kind !== 'notice' && node.kind !== 'retry' && node.kind !== 'turn-terminal'),
+      ).filter((node) => !isHiddenTranscriptNode(node)),
     [conversationLayout, displayProjection.nodes, displayProjection.reusedPrefix, focusedProjector],
   )
   // The Webview's own "Copy" copies nothing without a selection; this fills it

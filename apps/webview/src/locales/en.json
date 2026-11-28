@@ -1506,7 +1506,7 @@
   "timeline.retryConnectionLost": "Model connection lost. Retrying",
   "timeline.ranFor": "Ran for {duration}",
   "timeline.turnMaxTokens": "Turn stopped at the token limit",
-  "timeline.turnError": "Turn ended with an error",
+  "timeline.turnError": "Turn failed",
   "timeline.turnBlocked": "Turn was blocked",
   "timeline.turnAborted": "Turn was aborted",
   "timeline.turnInterrupted": "Turn was interrupted",

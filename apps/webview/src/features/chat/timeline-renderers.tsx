@@ -208,25 +208,17 @@ export function renderTimelineNode(
           {node.text}
         </p>
       )
-    case 'turn-terminal':
+    case 'turn-terminal': {
+      const expandedId = `failure:${node.id}`
       return (
-        <p
-          className={`dsh-timeline__turn-terminal dsh-timeline__turn-terminal--${node.reason}`}
-          data-reason={node.reason}
-          role="status"
-        >
-          <Icon name="alert" />
-          <span className="dsh-timeline__turn-terminal-message">
-            <span>{turnTerminalLabel(node.reason, t)}</span>
-            {node.failure === undefined ? null : (
-              <span className="dsh-timeline__turn-terminal-detail">
-                {node.failure.code === undefined ? null : <code>{node.failure.code}</code>}
-                <span>{node.failure.message}</span>
-              </span>
-            )}
-          </span>
-        </p>
+        <TurnFailureDisclosure
+          node={node}
+          translate={t}
+          open={expanded.has(expandedId)}
+          onOpenChange={reasoningExpandedChange(setExpanded, expandedId)}
+        />
       )
+    }
     case 'event-group':
       return (
         <details className="dsh-timeline__event-group">
@@ -837,6 +829,58 @@ export function renderAnswerUsage(
       open={context.expandedDetails.has(expandedId)}
       onOpenChange={reasoningExpandedChange(context.setExpandedDetails, expandedId)}
     />
+  )
+}
+
+function TurnFailureDisclosure(props: {
+  readonly node: Extract<TimelineNode, { readonly kind: 'turn-terminal' }>
+  readonly translate: Translate
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+}): ReactElement {
+  const { node, translate: t, open, onOpenChange } = props
+  const contentId = useId()
+  const title = turnTerminalLabel(node.reason, t)
+  const failure = node.failure
+  // The failure code is the provider's own vocabulary (it passes through the
+  // adapter unmodified), so the row shows it as-is instead of guessing a class.
+  if (failure === undefined) {
+    return (
+      <div className="dsh-timeline__turn-terminal" data-reason={node.reason} role="status">
+        <span className="dsh-timeline__turn-terminal-title">{title}</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="dsh-timeline__turn-terminal" data-reason={node.reason}>
+      <div role="status">
+        <button
+          type="button"
+          className="dsh-timeline__turn-terminal-title"
+          aria-expanded={open}
+          aria-controls={contentId}
+          onMouseDown={(event) => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            event.currentTarget.focus({ preventScroll: true })
+          }}
+          onClick={(event) => {
+            preserveDisclosurePosition(event.currentTarget)
+            onOpenChange(!open)
+          }}
+        >
+          <Icon name="chevron-right" />
+          {title}
+        </button>
+      </div>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__turn-terminal-detail">
+          <span>{failure.message}</span>
+          {failure.code === undefined ? null : <code>{failure.code}</code>}
+        </div>
+      </AnimatedDisclosure>
+    </div>
   )
 }
 

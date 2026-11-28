@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
+import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
 import { Timeline } from './Timeline.js'
 
@@ -1404,10 +1405,100 @@ describe('Timeline', () => {
     ).toBe('true')
   })
 
-  it('leaves terminal failures to the toolbar notifications outside the transcript', () => {
+  it.each(['classic', 'focused'] as const)(
+    'shows collapsible terminal failures in turn order in the %s layout',
+    (layout) => {
+      const failureMessage = `Provider unavailable: ${'diagnostic detail '.repeat(25)}end of message`
+      const nodes: readonly TimelineNode[] = [
+        { kind: 'user-message', id: 'user-1', markdown: 'The failed request' },
+        {
+          kind: 'turn-terminal',
+          id: 'turn-terminal:1',
+          turn: 1,
+          sequence: 3,
+          reason: 'error',
+          failure: { code: 'PROVIDER_UNAVAILABLE', message: failureMessage },
+        },
+        { kind: 'user-message', id: 'user-2', markdown: 'The next request' },
+        {
+          kind: 'turn-terminal',
+          id: 'turn-terminal:2',
+          turn: 2,
+          sequence: 5,
+          reason: 'aborted',
+        },
+      ]
+      render(
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline sessionId="session-1" nodes={nodes} streaming={false} />
+        </ConversationLayoutProvider>,
+      )
+
+      const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
+      const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
+      if (panel === null) throw new Error('Missing turn failure details')
+      expect(panel.textContent).toBe('')
+      expect(screen.getByText('The failed request').compareDocumentPosition(title)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(panel.compareDocumentPosition(screen.getByText('The next request'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(screen.queryByText('Turn was aborted')).toBeNull()
+
+      const beforeToggle: (string | undefined)[] = []
+      title.addEventListener('dsh:scroll-disclosure', () => beforeToggle.push(panel.dataset.open))
+      fireEvent.click(title)
+      expect(title.getAttribute('aria-expanded')).toBe('true')
+      expect(panel.textContent).toContain(failureMessage)
+      expect(within(panel).getByText('PROVIDER_UNAVAILABLE')).toBeDefined()
+
+      fireEvent.click(title)
+      expect(title.getAttribute('aria-expanded')).toBe('false')
+      expect(panel.getAttribute('aria-hidden')).toBe('true')
+      expect(beforeToggle).toEqual(['false', 'true'])
+    },
+  )
+
+  it('keeps a token-limit stop visible with its details folded and a plain error without a button', () => {
     render(
       <Timeline
         sessionId="session-1"
+        streaming={false}
+        nodes={[
+          {
+            kind: 'turn-terminal',
+            id: 'turn-terminal:1',
+            turn: 1,
+            sequence: 3,
+            reason: 'max-tokens',
+          },
+          {
+            kind: 'turn-terminal',
+            id: 'turn-terminal:2',
+            turn: 2,
+            sequence: 5,
+            reason: 'error',
+          },
+        ]}
+      />,
+    )
+
+    const tokenLimit = screen.getByText('Turn stopped at the token limit')
+    expect(tokenLimit.tagName).toBe('SPAN')
+    expect(tokenLimit.closest('[data-reason="max-tokens"]')).not.toBeNull()
+    expect(tokenLimit.querySelector('svg')).toBeNull()
+    const failed = screen.getByText('Turn failed')
+    expect(failed.tagName).toBe('SPAN')
+    expect(screen.queryByRole('button', { name: /Turn/ })).toBeNull()
+  })
+
+  it('shows the provider failure code and message verbatim once expanded', () => {
+    const message = 'workbuddy upstream failed: quota exhausted (http 429)'
+    render(
+      <Timeline
+        sessionId="session-1"
+        streaming={false}
         nodes={[
           {
             kind: 'turn-terminal',
@@ -1415,16 +1506,24 @@ describe('Timeline', () => {
             turn: 1,
             sequence: 3,
             reason: 'error',
-            failure: { code: 'PROVIDER_UNAVAILABLE', message: 'The provider is unavailable.' },
+            failure: { code: 'PI_AI_ERROR', message },
           },
         ]}
-        streaming={false}
       />,
     )
 
-    expect(screen.queryByText('Turn ended with an error')).toBeNull()
-    expect(screen.queryByText('PROVIDER_UNAVAILABLE')).toBeNull()
-    expect(screen.queryByText('The provider is unavailable.')).toBeNull()
+    const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
+    // The chevron is decorative; it must not widen the accessible name.
+    expect(title.querySelector('svg.dsh-icon')).not.toBeNull()
+    expect(title.textContent).toBe('Turn failed')
+    const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
+    if (panel === null) throw new Error('Missing turn failure details')
+    expect(panel.textContent).toBe('')
+
+    fireEvent.click(title)
+    expect(within(panel).getByText(message)).toBeDefined()
+    expect(within(panel).getByText('PI_AI_ERROR')).toBeDefined()
+    expect(title.closest('[data-reason="error"]')).not.toBeNull()
   })
 
   it('renders compact message actions and branches from any completed answer', () => {

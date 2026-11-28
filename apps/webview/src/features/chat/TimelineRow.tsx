@@ -77,6 +77,8 @@ function expandedDetailsEqualForNode(
   switch (node.kind) {
     case 'tool':
       return check(node.id)
+    case 'turn-terminal':
+      return check(`failure:${node.id}`)
     case 'assistant-message':
       return check(`usage:${node.id}`) && (node.reasoning === undefined || check(`reasoning:${node.id}`))
     case 'reasoning':

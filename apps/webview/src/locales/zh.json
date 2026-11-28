@@ -1506,7 +1506,7 @@
   "timeline.retryConnectionLost": "模型连接中断，正在重试",
   "timeline.ranFor": "用时 {duration}",
   "timeline.turnMaxTokens": "本轮达到 Token 上限后停止",
-  "timeline.turnError": "本轮因错误结束",
+  "timeline.turnError": "本轮运行失败",
   "timeline.turnBlocked": "本轮被阻塞",
   "timeline.turnAborted": "本轮已中止",
   "timeline.turnInterrupted": "本轮被中断",

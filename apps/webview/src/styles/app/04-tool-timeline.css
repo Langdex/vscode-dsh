@@ -234,8 +234,7 @@ button.dsh-timeline__presented-file-reveal:hover {
 
 .dsh-timeline__event-group-item,
 .dsh-timeline__event-payload,
-.dsh-timeline__command-input code,
-.dsh-timeline__turn-terminal-detail {
+.dsh-timeline__command-input code {
   min-width: 0;
 }
 
@@ -263,16 +262,7 @@ button.dsh-timeline__presented-file-reveal:hover {
   overflow-wrap: anywhere;
 }
 
-.dsh-timeline__turn-terminal-detail {
-  max-width: 100%;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
 .dsh-timeline__notice,
-.dsh-timeline__turn-terminal,
 .dsh-timeline__reasoning-preview,
 .dsh-timeline__command-input {
   padding: var(--dsh-space-2) var(--dsh-space-3);
@@ -364,18 +354,97 @@ button.dsh-timeline__presented-file-reveal:hover {
   color: var(--dsh-info);
 }
 
-.dsh-timeline__notice--warning,
-.dsh-timeline__turn-terminal--blocked,
-.dsh-timeline__turn-terminal--interrupted,
-.dsh-timeline__turn-terminal--max-tokens {
+.dsh-timeline__notice--warning {
   color: var(--dsh-warning);
   background: var(--dsh-warning-bg);
 }
 
-.dsh-timeline__notice--error,
-.dsh-timeline__turn-terminal--error {
+.dsh-timeline__notice--error {
   color: var(--dsh-danger);
   background: var(--dsh-danger-bg);
+}
+
+.dsh-timeline__turn-terminal {
+  min-width: 0;
+  padding: var(--dsh-space-2) 0;
+}
+
+.dsh-timeline__turn-terminal-title {
+  color: var(--dsh-danger);
+  font-weight: 600;
+}
+
+/* Reaching the token limit is a stop, not a failure: same row, quieter tone. */
+.dsh-timeline__turn-terminal[data-reason='max-tokens'] .dsh-timeline__turn-terminal-title {
+  color: var(--dsh-warning);
+}
+
+/* Same affordance as the Token usage toggle: a chevron that turns when the
+ * details open, no underline on hover or focus. */
+button.dsh-timeline__turn-terminal-title {
+  display: flex;
+  align-items: center;
+  gap: var(--dsh-space-1);
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.dsh-timeline__turn-terminal-title:hover {
+  background: var(--dsh-surface-hover);
+}
+
+button.dsh-timeline__turn-terminal-title:focus-visible {
+  outline: 2px solid var(--dsh-focus-ring);
+  outline-offset: 2px;
+}
+
+button.dsh-timeline__turn-terminal-title > .dsh-icon {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+}
+
+button.dsh-timeline__turn-terminal-title[aria-expanded='true'] > .dsh-icon {
+  transform: rotate(90deg);
+}
+
+button.dsh-timeline__turn-terminal-title:dir(rtl) > .dsh-icon {
+  scale: -1 1;
+}
+
+button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-icon {
+  transform: rotate(-90deg);
+}
+
+.dsh-timeline__turn-terminal-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--dsh-space-1) var(--dsh-space-3);
+  padding-block-start: var(--dsh-space-1);
+  color: var(--dsh-muted);
+  overflow-wrap: anywhere;
+}
+
+.dsh-timeline__turn-terminal-detail > span {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.dsh-timeline__turn-terminal-detail > code {
+  max-width: 100%;
+  margin-inline-start: auto;
+  font-size: var(--dsh-font-size-xs);
 }
 
 .dsh-timeline__streaming {

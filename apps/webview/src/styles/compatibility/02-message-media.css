@@ -364,12 +364,6 @@
   font-weight: 500;
 }
 
-.dsh-timeline__turn-terminal-message {
-  min-width: 0;
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
 .dsh-empty-session {
   display: grid;
   justify-items: center;

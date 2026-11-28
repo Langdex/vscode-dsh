@@ -320,7 +320,7 @@
   border-radius: 0;
 }
 
-.dsh-app[data-conversation-layout='focused'] :is(.dsh-timeline__notice, .dsh-timeline__turn-terminal) {
+.dsh-app[data-conversation-layout='focused'] .dsh-timeline__notice {
   padding: 8px 12px;
   border-radius: 8px;
   border-color: transparent;
@@ -586,14 +586,7 @@
 
 @media (forced-colors: active) {
   .dsh-app[data-conversation-layout='focused']
-    :is(
-      .dsh-interaction,
-      .dsh-goal-strip,
-      .dsh-submitted-plan,
-      .dsh-queue,
-      .dsh-timeline__notice,
-      .dsh-timeline__turn-terminal
-    ) {
+    :is(.dsh-interaction, .dsh-goal-strip, .dsh-submitted-plan, .dsh-queue, .dsh-timeline__notice) {
     border: 1px solid CanvasText;
   }
 }
