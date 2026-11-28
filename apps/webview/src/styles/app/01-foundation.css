@@ -125,6 +125,21 @@ button:disabled {
   opacity: 0.55;
 }
 
+.dsh-tab-underline {
+  position: absolute;
+  top: calc(var(--dsh-tab-bottom, 0px) - var(--dsh-tab-bottom-inset));
+  left: var(--dsh-tab-inline-inset);
+  width: max(0px, calc(var(--dsh-tab-width, 0px) - 2 * var(--dsh-tab-inline-inset)));
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dsh-tab-accent);
+  pointer-events: none;
+  transform: translateX(var(--dsh-tab-x, 0px));
+  transition:
+    transform var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
+    width var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
+}
+
 input:disabled,
 textarea:disabled,
 select:disabled {

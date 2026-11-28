@@ -14,6 +14,10 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-conversation__views {
+  --dsh-tab-inline-inset: var(--dsh-space-2);
+  --dsh-tab-bottom-inset: 1px;
+  --dsh-tab-accent: var(--dsh-accent-line);
+  position: relative;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -21,7 +25,6 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-conversation__view-tab {
-  position: relative;
   min-height: 40px;
   border: 0;
   border-radius: 0;
@@ -31,15 +34,6 @@
 
 .dsh-app[data-conversation-layout='focused'] .dsh-conversation__view-tab[aria-selected='true'] {
   color: var(--dsh-accent-line);
-}
-
-.dsh-app[data-conversation-layout='focused'] .dsh-conversation__view-tab[aria-selected='true']::after {
-  position: absolute;
-  inset: auto var(--dsh-space-2) -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  content: '';
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-unified-composer {

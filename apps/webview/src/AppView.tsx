@@ -20,6 +20,7 @@ import { QueuePanel } from './features/input/QueuePanel.js'
 import { ApprovalCard } from './features/interactions/ApprovalCard.js'
 import { UserQuestionCard } from './features/interactions/UserQuestionCard.js'
 import { Icon } from './ui/Icon.js'
+import { TabUnderline } from './components/common/TabUnderline.js'
 import { rememberWelcomeDismissal, rememberRuntimeUpdateDismissal } from './app/dismissed-notices.js'
 import type { OpenFileCandidate } from './app/store.js'
 import type { useAppController } from './AppController.js'
@@ -546,6 +547,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       >
                         {t('app.trajectory')}
                       </button>
+                      {layoutPreference?.layout === 'focused' && (
+                        <TabUnderline activeTabId={CONVERSATION_VIEW_IDS[conversationView].tab} />
+                      )}
                     </div>
                     <GoalsTasksStrip
                       key={active.id}

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { TabUnderline } from '../../components/common/TabUnderline.js'
 
 export type SettingsTab = 'connection' | 'general' | 'models' | 'presets' | 'plugins'
 type SettingsTabOrientation = 'horizontal' | 'vertical'
@@ -105,6 +106,7 @@ export function SettingsTabs(props: SettingsTabsProps): ReactElement {
             {t(`settings.${entry}`)}
           </button>
         ))}
+        {tabOrientation === 'horizontal' && <TabUnderline activeTabId={`dsh-settings-tab-${tab}`} />}
       </nav>
       <div className="dsh-settings__content">
         {tab === 'plugins' ? null : props.panels[tab]}
