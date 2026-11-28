@@ -252,7 +252,8 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactE
             <div className="dsh-settings__model-reasoning-row" key={index}>
               <SelectMenu
                 className="dsh-settings__model-reasoning-select"
-                menuMode="flow"
+                placement="below"
+                align="start"
                 label={level}
                 ariaLabel={`${t('settings.modelReasoningLevel')} ${String(index + 1)}`}
                 title={t('settings.modelReasoningLevel')}

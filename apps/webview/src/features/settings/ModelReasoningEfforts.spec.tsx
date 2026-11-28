@@ -144,6 +144,7 @@ describe('ModelReasoningEfforts', () => {
 
     expect(screen.getByLabelText<HTMLInputElement>('minimal API parameter value').disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Level 1: minimal' }))
+    expect(screen.getByRole('listbox', { name: 'Level 1' }).style.position).toBe('fixed')
     expect(screen.getByRole('option', { name: 'low' })).toBeDefined()
     expect(screen.getByRole('option', { name: 'medium' })).toBeDefined()
     expect(screen.queryByRole('option', { name: 'high' })).toBeNull()
