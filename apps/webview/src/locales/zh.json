@@ -976,6 +976,7 @@
   "settings.providerAdvancedHint": "更多设置请在 DSH 配置文件的“{namespace}”中编辑。",
   "settings.providerNoEditableFields": "此服务商暂无可编辑的选项。",
   "settings.modelAdvanced": "模型高级设置",
+  "settings.modelAdvancedShort": "高级设置",
   "settings.modelIdRequired": "每个模型都必须填写模型 ID。",
   "settings.modelIdDuplicate": "每个模型都必须有唯一的模型 ID。",
   "settings.modelInputRequired": "至少选择一种输入类型。",

@@ -976,6 +976,7 @@
   "settings.providerAdvancedHint": "Edit additional settings under “{namespace}” in the DSH configuration file.",
   "settings.providerNoEditableFields": "This provider has no editable options.",
   "settings.modelAdvanced": "Advanced model settings",
+  "settings.modelAdvancedShort": "Advanced",
   "settings.modelIdRequired": "Every configured model needs a model ID.",
   "settings.modelIdDuplicate": "Every configured model must have a unique model ID.",
   "settings.modelInputRequired": "Select at least one input type.",

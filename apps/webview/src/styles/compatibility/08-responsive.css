@@ -96,14 +96,13 @@
   font-size: var(--dsh-font-size-xs);
 }
 
-@media (max-width: 420px) {
+@container dsh-settings-content (max-width: 25rem) {
   .dsh-settings__editable-model-row {
-    grid-template-columns: minmax(0, 1fr) 28px 28px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dsh-settings__editable-model-name {
+  .dsh-settings__editable-model-actions {
     grid-column: 1 / -1;
-    grid-row: 2;
   }
 }
 

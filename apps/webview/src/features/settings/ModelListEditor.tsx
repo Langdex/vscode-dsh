@@ -227,8 +227,8 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
           return (
             <li key={key} className="dsh-settings__editable-model">
               <div className="dsh-settings__editable-model-row">
-                <label className="dsh-settings__editable-model-id">
-                  <span className="dsh-settings__visually-hidden">{t('settings.modelId')}</span>
+                <label>
+                  <span>{t('settings.modelId')}</span>
                   <input
                     type="text"
                     value={model.id}
@@ -238,8 +238,8 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                     onChange={(event) => update(index, { id: event.target.value })}
                   />
                 </label>
-                <label className="dsh-settings__editable-model-name">
-                  <span className="dsh-settings__visually-hidden">{t('settings.modelName')}</span>
+                <label>
+                  <span>{t('settings.modelName')}</span>
                   <input
                     type="text"
                     value={model.name ?? ''}
@@ -249,26 +249,28 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                     onChange={(event) => update(index, { name: emptyToUndefined(event.target.value) })}
                   />
                 </label>
-                <button
-                  className="dsh-icon-button dsh-settings__model-disclosure"
-                  type="button"
-                  aria-label={t('settings.modelAdvanced')}
-                  aria-expanded={open}
-                  title={t('settings.modelAdvanced')}
-                  onClick={() => toggleIndex(setExpanded, index)}
-                >
-                  <Icon name="chevron-right" />
-                </button>
-                <button
-                  className="dsh-icon-button"
-                  type="button"
-                  aria-label={t('settings.removeModel', { id: model.id || String(index + 1) })}
-                  title={t('settings.removeModelTitle')}
-                  disabled={!props.writable || props.saving}
-                  onClick={() => remove(index)}
-                >
-                  <Icon name="trash" />
-                </button>
+                <div className="dsh-settings__editable-model-actions">
+                  <button
+                    className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__model-disclosure"
+                    type="button"
+                    aria-label={t('settings.modelAdvanced')}
+                    aria-expanded={open}
+                    onClick={() => toggleIndex(setExpanded, index)}
+                  >
+                    {t('settings.modelAdvancedShort')}
+                    <Icon name="chevron-down" />
+                  </button>
+                  <button
+                    className="dsh-icon-button"
+                    type="button"
+                    aria-label={t('settings.removeModel', { id: model.id || String(index + 1) })}
+                    title={t('settings.removeModelTitle')}
+                    disabled={!props.writable || props.saving}
+                    onClick={() => remove(index)}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                </div>
               </div>
               {open ? (
                 <div className="dsh-settings__model-advanced">
