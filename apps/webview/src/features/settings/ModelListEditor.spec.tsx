@@ -2,7 +2,10 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ModelDescriptor } from '@dsh-vscode/domain'
+import type { DiscoveredModel, ModelDescriptor } from '@dsh-vscode/domain'
+import { PROTOCOL_VERSION } from '@dsh-vscode/webview-protocol'
+import { ProtocolClient } from '../../app/protocol-client.js'
+import { I18nProvider, setActiveLocale } from '../../i18n.js'
 
 import { ModelListEditor } from './ModelListEditor.js'
 
@@ -77,6 +80,61 @@ describe('ModelListEditor state notifications', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(screen.queryByRole('dialog', { name: 'Available models' })).toBeNull()
+  })
+
+  it('shows a Chinese prompt for a missing provider key and keeps the discovery button available', async () => {
+    const oldLang = document.documentElement.lang
+    document.documentElement.lang = 'zh-CN'
+    const client = new ProtocolClient({
+      postMessage: () => undefined,
+      getState: () => undefined,
+      setState: () => undefined,
+    })
+    const discoveryInput = { settingsNamespace: 'llm-pi-ai', providerId: 'example' }
+    try {
+      render(
+        <I18nProvider>
+          <ModelListEditor
+            models={[]}
+            writable
+            saving={false}
+            discoveryInput={discoveryInput}
+            onSave={vi.fn().mockResolvedValue(undefined)}
+            onDiscover={(input) =>
+              client.request<readonly DiscoveredModel[]>({
+                type: 'models.discover',
+                requestId: 'discovery-1',
+                payload: input,
+              })
+            }
+          />
+        </I18nProvider>,
+      )
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: '获取可用模型' })
+      fireEvent.click(trigger)
+      client.handle({
+        protocolVersion: PROTOCOL_VERSION,
+        message: {
+          type: 'response',
+          requestId: 'discovery-1',
+          ok: false,
+          error: {
+            code: 'MODEL_DISCOVERY_MISSING_KEY',
+            message: 'Unable to discover models.',
+            retryable: false,
+          },
+        },
+      })
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        '此服务商缺少 API 密钥。请先配置密钥，再获取模型。',
+      )
+      expect(trigger.disabled).toBe(false)
+    } finally {
+      client.dispose()
+      document.documentElement.lang = oldLang
+      setActiveLocale(oldLang.startsWith('zh') ? 'zh' : 'en')
+    }
   })
 
   it('keeps the discovered-models dialog when the Escape is consumed inside it', async () => {

@@ -91,10 +91,10 @@ function timeoutMsFor(ordinaryTimeoutMs: number, type: string): number {
 const timeoutError = (requestType: string): Error => {
   const promptRequest = requestType === 'session.sendPrompt' || requestType === 'subagent.send'
   const error = new Error(translate(promptRequest ? 'app.error.promptTimeout' : 'app.error.timeout'))
-  Object.assign(error, {
-    retryable: true,
-    ...(requestType === 'provider.custom.create' ? { code: 'BACKEND_UNREACHABLE' } : {}),
-  })
+  Object.assign(error, { retryable: true })
+  if (requestType === 'provider.custom.create') Object.assign(error, { code: 'BACKEND_UNREACHABLE' })
+  if (requestType === 'models.discover' || requestType === 'models.discover.custom')
+    Object.assign(error, { code: 'MODEL_DISCOVERY_TIMEOUT' })
   publicRequestErrors.add(error)
   return error
 }

@@ -42,6 +42,18 @@ export function unwrapRpcResult<T>(response: RpcResponseLike<T>, method: string)
   }
   const error = response.result.error
   const code = error?.code ?? 'internal'
+  if (method === 'llm.discoverModels' && code === 'model-discovery-failed') {
+    const discoveryCode = modelDiscoveryErrorCode(error?.message)
+    throw new AppError({
+      code: discoveryCode,
+      message: 'The DSH model catalog could not be loaded.',
+      retryable:
+        discoveryCode === 'MODEL_DISCOVERY_RATE_LIMITED' ||
+        discoveryCode === 'MODEL_DISCOVERY_UNREACHABLE' ||
+        discoveryCode === 'MODEL_DISCOVERY_TIMEOUT' ||
+        discoveryCode === 'MODEL_DISCOVERY_SERVICE_ERROR',
+    })
+  }
   const attachmentReason = code === 'attachment-error' ? safeAttachmentReason(error?.details) : undefined
   // Publication precedes workspace attachment: the official client reads the
   // already-published session id from this error so it can surface the
@@ -63,6 +75,41 @@ export function unwrapRpcResult<T>(response: RpcResponseLike<T>, method: string)
       ...(publishedSessionId === undefined ? {} : { publishedSessionId }),
     },
   })
+}
+
+/** The pinned discovery Remote wraps provider failures with one wire code and no structured cause. */
+function modelDiscoveryErrorCode(message: string | undefined): AppErrorCode {
+  const detail = typeof message === 'string' ? message.trim() : ''
+  if (detail.startsWith('llm-pi-ai: no credential for provider route "')) return 'MODEL_DISCOVERY_MISSING_KEY'
+  if (/^(?:this provider's API key |llm-pi-ai: the API key resolved from )/u.test(detail))
+    return 'MODEL_DISCOVERY_AUTH_FAILED'
+
+  const status = /^https?:\/\/\S+ answered ([1-5]\d{2})(?:; check the API key)?$/iu.exec(detail)?.[1]
+  if (status === '401' || status === '403') return 'MODEL_DISCOVERY_AUTH_FAILED'
+  if (status === '404' || status === '405') return 'MODEL_DISCOVERY_ENDPOINT_NOT_FOUND'
+  if (status === '429') return 'MODEL_DISCOVERY_RATE_LIMITED'
+  if (status === '408' || status === '504') return 'MODEL_DISCOVERY_TIMEOUT'
+  if (status?.startsWith('5') === true) return 'MODEL_DISCOVERY_SERVICE_ERROR'
+
+  if (detail.startsWith('could not reach ')) return 'MODEL_DISCOVERY_UNREACHABLE'
+  if (detail === 'model discovery aborted by caller') return 'REQUEST_CANCELLED'
+  if (
+    detail.startsWith('no model discovery is registered for "') ||
+    /^pi-ai protocol "[^"\r\n]+" has no model listing this build can read;/u.test(detail)
+  )
+    return 'CAPABILITY_UNAVAILABLE'
+  if (
+    detail.startsWith("the endpoint's model listing ") ||
+    /^https?:\/\/\S+ (?:did not answer with JSON|answered with more than \d+ bytes)$/iu.test(detail)
+  )
+    return 'PROTOCOL_ERROR'
+  if (
+    status !== undefined ||
+    detail.startsWith('pi-ai ships no catalog for provider "') ||
+    detail === 'model discovery needs a provider route or a baseURL'
+  )
+    return 'INVALID_CONFIGURATION'
+  return 'MODEL_DISCOVERY_FAILED'
 }
 
 function wireErrorCode(details: unknown): string | undefined {

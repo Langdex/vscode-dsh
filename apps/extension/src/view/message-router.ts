@@ -439,6 +439,12 @@ function publicError(
   error: unknown,
   requestType: string,
 ): { code: string; message: string; retryable: boolean } {
+  if (requestType === 'models.discover' || requestType === 'models.discover.custom')
+    return {
+      code: error instanceof AppError ? error.code : 'INTERNAL_ERROR',
+      message: 'Unable to discover models.',
+      retryable: error instanceof AppError ? error.retryable : true,
+    }
   if (
     error instanceof AppError &&
     SESSION_WRITE_REQUESTS.has(requestType) &&

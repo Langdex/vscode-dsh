@@ -1,3 +1,4 @@
+import { AppError } from '@dsh-vscode/domain'
 import { translate } from '../../i18n.js'
 import type { PresetSessionSyncTarget } from './session-configuration-controller.js'
 export type { PresetSessionSyncTarget } from './session-configuration-controller.js'
@@ -165,7 +166,12 @@ export function createSettingsActions(host: SettingsActionHost): SettingsActionM
         payload: input,
       })
       const models = parseDiscoveredModels(value)
-      if (models === undefined) throw new Error(translate('settings.discoveryMalformed'))
+      if (models === undefined)
+        throw new AppError({
+          code: 'PROTOCOL_ERROR',
+          message: translate('settings.discoveryMalformed'),
+          retryable: false,
+        })
       return models
     },
     discoverCustomProviderModels: async (input) => {
@@ -175,7 +181,12 @@ export function createSettingsActions(host: SettingsActionHost): SettingsActionM
         payload: input,
       })
       const models = parseDiscoveredModels(value)
-      if (models === undefined) throw new Error(translate('settings.discoveryMalformed'))
+      if (models === undefined)
+        throw new AppError({
+          code: 'PROTOCOL_ERROR',
+          message: translate('settings.discoveryMalformed'),
+          retryable: false,
+        })
       return models
     },
     loadPresetRoster: async () => {

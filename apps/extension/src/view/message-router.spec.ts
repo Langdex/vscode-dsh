@@ -885,6 +885,50 @@ describe('WebviewMessageRouter timed question wait ownership', () => {
   })
 })
 
+it.each(['models.discover', 'models.discover.custom'] as const)(
+  'publishes a safe model discovery code for %s',
+  async (type) => {
+    const posted: unknown[] = []
+    const router = new WebviewMessageRouter({
+      postMessage: (message) => {
+        posted.push(message)
+        return Promise.resolve(true)
+      },
+      handleRequest: () =>
+        Promise.reject(
+          new AppError({
+            code: 'MODEL_DISCOVERY_MISSING_KEY',
+            message: 'Unhandled provider details at https://example.invalid',
+            retryable: false,
+          }),
+        ),
+    })
+
+    await router.handle({
+      protocolVersion: 1,
+      message: {
+        type,
+        requestId: 'discovery-1',
+        payload: {
+          settingsNamespace: 'llm-pi-ai',
+          providerId: 'example',
+          ...(type === 'models.discover.custom' ? { apiKey: '' } : {}),
+        },
+      },
+    })
+
+    expect(posted).toEqual([
+      expect.objectContaining({
+        error: {
+          code: 'MODEL_DISCOVERY_MISSING_KEY',
+          message: 'Unable to discover models.',
+          retryable: false,
+        },
+      }),
+    ])
+  },
+)
+
 describe('WebviewMessageRouter attachment diagnostics', () => {
   function routerRejecting(error: AppError, posted: unknown[]): WebviewMessageRouter {
     return new WebviewMessageRouter({

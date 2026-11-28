@@ -1,10 +1,13 @@
 import { useRef, useState, type ReactElement } from 'react'
-import type {
-  DiscoveredModel,
-  ModelDescriptor,
-  ModelDiscoveryInput,
-  ModelInputModality,
+import {
+  AppError,
+  type AppErrorCode,
+  type DiscoveredModel,
+  type ModelDescriptor,
+  type ModelDiscoveryInput,
+  type ModelInputModality,
 } from '@dsh-vscode/domain'
+import { publicProtocolErrorCode } from '../../app/protocol-client.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { Icon } from '../../ui/Icon.js'
@@ -57,6 +60,26 @@ export interface ModelListEditorProps {
 }
 
 const CAPACITY_PATTERN = /^(\d+(?:\.\d+)?)([km])?$/iu
+
+const DISCOVERY_ERROR_MESSAGES: Readonly<Record<string, string | undefined>> = {
+  MODEL_DISCOVERY_MISSING_KEY: 'settings.discoveryMissingKey',
+  MODEL_DISCOVERY_AUTH_FAILED: 'settings.discoveryAuthFailed',
+  MODEL_DISCOVERY_ENDPOINT_NOT_FOUND: 'settings.discoveryEndpointNotFound',
+  MODEL_DISCOVERY_RATE_LIMITED: 'settings.discoveryRateLimited',
+  MODEL_DISCOVERY_UNREACHABLE: 'settings.discoveryUnreachable',
+  MODEL_DISCOVERY_TIMEOUT: 'settings.discoveryTimeout',
+  MODEL_DISCOVERY_SERVICE_ERROR: 'settings.discoveryServiceError',
+  BACKEND_UNREACHABLE: 'settings.discoveryDisconnected',
+  NO_RUNNING_INSTANCE: 'settings.discoveryDisconnected',
+  AUTH_REQUIRED: 'settings.discoveryDisconnected',
+  BACKEND_BUSY: 'settings.discoveryBusy',
+  CAPABILITY_UNAVAILABLE: 'settings.discoveryUnsupported',
+  FEATURE_DISABLED: 'settings.discoveryUnsupported',
+  INVALID_CONFIGURATION: 'settings.discoveryInvalidConfiguration',
+  PERMISSION_DENIED: 'settings.discoveryPermissionDenied',
+  PROTOCOL_ERROR: 'settings.discoveryInvalidResponse',
+  REQUEST_CANCELLED: 'settings.discoveryCancelled',
+} satisfies Partial<Record<AppErrorCode, string>>
 
 export function ModelListEditor(props: ModelListEditorProps): ReactElement {
   const { t } = useI18n()
@@ -115,7 +138,9 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
       setCandidates(found)
       setPicked(new Set(found.filter((model) => !known.has(model.id)).map((model) => model.id)))
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('settings.discoveryFailed'))
+      const code = reason instanceof AppError ? reason.code : publicProtocolErrorCode(reason)
+      const messageKey = code === undefined ? undefined : DISCOVERY_ERROR_MESSAGES[code]
+      setError(t(messageKey ?? 'settings.discoveryFailed'))
     } finally {
       setDiscovering(false)
     }
