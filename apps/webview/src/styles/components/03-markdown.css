@@ -135,6 +135,7 @@
   margin-inline: 0;
   padding-inline-start: var(--dsh-space-3);
   border-inline-start: 2px solid var(--dsh-border-color);
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
 }
 
