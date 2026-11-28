@@ -7,7 +7,7 @@ import { clearedActiveSession, upsertOpenedSession } from './session-projection.
 import { isSessionSummary } from './session-guards.js'
 import { createDefaultConfiguration, isAgentConfiguration } from './model-catalog.js'
 import { findReusableBlankSession } from './session-registry.js'
-import { readDraft, sessionDraftKey } from '../draft-store.js'
+import { readDraft, readDraftQuotes, sessionDraftKey } from '../draft-store.js'
 import type { createPromptActions } from './prompt-actions.js'
 import type { AppActions, AppState, StateSetter } from './types.js'
 import { object } from './unknown-record.js'
@@ -158,7 +158,10 @@ export function createSessionCreationActions(
             workspace === undefined
               ? undefined
               : findReusableBlankSession(
-                  state.sessions.filter((session) => readDraft(sessionDraftKey(session.id)) === ''),
+                  state.sessions.filter((session) => {
+                    const key = sessionDraftKey(session.id)
+                    return readDraft(key) === '' && readDraftQuotes(key).length === 0
+                  }),
                   state.archivedSessionIds,
                   workspace,
                 )

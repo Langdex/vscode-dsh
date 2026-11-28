@@ -394,6 +394,9 @@ describe('useScrollFollow user jump', () => {
     act(() => preserveDisclosurePosition(header))
     panel.dataset.moving = 'true'
     setScrollMetrics(viewport, 600, 1_048, 400)
+    // The virtual canvas writes its new total before the outer observer runs.
+    fireEvent.click(screen.getByRole('button', { name: 'Reconcile disclosure' }))
+    expect(viewport.scrollTop).toBe(648)
     act(() => resize(content, 1_048))
     expect(viewport.scrollTop).toBe(648)
     act(() => nextFrame?.(performance.now()))
@@ -405,6 +408,7 @@ describe('useScrollFollow user jump', () => {
     fireEvent.wheel(viewport, { deltaY: -80 })
     setScrollMetrics(viewport, 616, 1_140, 400)
     fireEvent.scroll(viewport)
+    fireEvent.click(screen.getByRole('button', { name: 'Reconcile disclosure' }))
     act(() => nextFrame?.(performance.now()))
     act(() => resize(content, 1_140))
     expect(viewport.scrollTop).toBe(616)
@@ -875,6 +879,9 @@ function renderHarness(
           onClick={() => follow.scheduleScrollToLatest({ preserveBottom: true, immediate: true })}
         >
           Preserve layout
+        </button>
+        <button type="button" onClick={follow.reconcileDisclosureTail}>
+          Reconcile disclosure
         </button>
         <output
           data-testid="jump-state"

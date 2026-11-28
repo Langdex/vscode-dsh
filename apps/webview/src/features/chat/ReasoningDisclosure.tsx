@@ -11,6 +11,7 @@ export interface ReasoningDisclosureProps {
   readonly id: string
   readonly markdown: string
   readonly streaming: boolean
+  readonly quoteSource?: boolean
   /** Compact transcript mode hides settled previews while keeping details inspectable. */
   readonly hideSettledPreview?: boolean
   readonly expanded: boolean
@@ -89,6 +90,7 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
           as="div"
           variant="preserve-breaks"
           className="dsh-timeline__reasoning-preview-content"
+          data-quote-source={props.expanded && !props.streaming && props.quoteSource ? '' : undefined}
           aria-hidden={!props.expanded}
         >
           {focused ? (

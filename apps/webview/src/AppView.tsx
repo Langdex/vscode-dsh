@@ -25,6 +25,7 @@ import type { OpenFileCandidate } from './app/store.js'
 import type { useAppController } from './AppController.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
 import { useConversationLayout } from './app/ConversationLayoutProvider.js'
+import { addDraftQuote, sessionDraftKey } from './app/draft-store.js'
 
 const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
@@ -150,6 +151,27 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     welcomeVisible,
   } = props
   const agentTeamMode = active === undefined ? undefined : state.projections[active.id]?.agentTeam
+  const conversationInputDisabled =
+    subagentReadOnlyReason !== undefined ||
+    (activeSubagent !== undefined && activeSubagentState?.parentAvailable === false)
+  const quoteSessionId = active?.id
+  const quoteConnectionEpoch = state.connectionEpoch
+  const quoteTranscriptText = useCallback(
+    (text: string): boolean => {
+      const current = store.getState()
+      if (
+        quoteSessionId === undefined ||
+        current.activeSessionId !== quoteSessionId ||
+        current.connectionEpoch !== quoteConnectionEpoch ||
+        current.backend.kind !== 'connected' ||
+        current.pendingSession !== undefined
+      )
+        return false
+      addDraftQuote(sessionDraftKey(quoteSessionId), text)
+      return true
+    },
+    [store, quoteSessionId, quoteConnectionEpoch],
+  )
   const readConnectionSettings = useCallback(() => store.readSettings(), [store])
   const startCli = useCallback(() => store.configureConnection('local'), [store])
   const [inspectorReveal, setInspectorReveal] = useState<{
@@ -612,6 +634,12 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onLoadImage={timelineOnLoadImage}
                       onShowInFolder={timelineOnShowInFolder}
                       onOpenSession={timelineOnOpenSession}
+                      {...(backend.kind === 'connected' &&
+                      !conversationInputDisabled &&
+                      state.drawer === undefined &&
+                      visibleExportSessionId === undefined
+                        ? { onQuoteText: quoteTranscriptText }
+                        : {})}
                       feedback={state.feedback}
                       feedbackUnavailable={state.feedbackUnavailable}
                       hasMoreHistory={state.historyHasMore}
@@ -714,10 +742,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           modelScope="session"
                           promptHistoryScope={`${state.connectionEpoch}:${active.id}`}
                           disabled={backend.kind !== 'connected'}
-                          inputDisabled={
-                            subagentReadOnlyReason !== undefined ||
-                            (activeSubagent !== undefined && activeSubagentState?.parentAvailable === false)
-                          }
+                          inputDisabled={conversationInputDisabled}
                           attachmentsDisabled={activeSubagent !== undefined && !state.subagentImagePrompts}
                           running={activeRunning}
                           attachments={attachments}

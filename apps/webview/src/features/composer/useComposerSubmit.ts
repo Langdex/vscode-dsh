@@ -21,6 +21,7 @@ export function useComposerSubmit(props: {
   readonly running?: boolean
   readonly draft: string
   readonly attachments: readonly PromptAttachment[]
+  readonly hasQuotes?: boolean
   readonly onSubmit: (mode: RunningInputMode, signal?: AbortSignal) => void | Promise<void>
   readonly onSteerQueue: () => void | Promise<void>
 }): {
@@ -45,7 +46,7 @@ export function useComposerSubmit(props: {
       props.disabled ||
       props.inputBlocked ||
       submitting.current !== undefined ||
-      (props.draft.trim() === '' && props.attachments.length === 0)
+      (props.draft.trim() === '' && props.attachments.length === 0 && props.hasQuotes !== true)
     )
       return
     const submissionInput: Submission = {

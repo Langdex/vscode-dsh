@@ -460,6 +460,92 @@
   line-height: 1.5;
 }
 
+.dsh-selection-quote {
+  position: absolute;
+  z-index: 6;
+  left: clamp(min(60px, 50%), var(--quote-anchor), max(50%, calc(100% - 60px)));
+  transform: translateX(-50%);
+  height: 32px;
+  width: max-content;
+  max-width: min(108px, calc(100% - 12px));
+  padding: 0 var(--dsh-space-3);
+  border: var(--dsh-border);
+  border-radius: 999px;
+  background: var(--dsh-surface-raised);
+  color: var(--dsh-text);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 22%);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dsh-selection-quote:hover {
+  border-color: var(--dsh-info);
+  background: var(--dsh-surface-soft);
+}
+
+.dsh-message-quote {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--dsh-space-2);
+  padding: var(--dsh-space-1) var(--dsh-space-2);
+  border-radius: var(--dsh-radius-sm);
+  background: color-mix(in srgb, var(--dsh-info) 12%, var(--dsh-surface-raised));
+  color: var(--dsh-text);
+}
+
+.dsh-message-quote__mark {
+  flex: none;
+  color: var(--dsh-info);
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dsh-message-quote__preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-timeline__quote-toggle {
+  width: 100%;
+  min-width: min(12rem, 100%);
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsh-timeline__quote-toggle > svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-timeline__quote-toggle > svg {
+    transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter);
+  }
+}
+
+.dsh-timeline__quote-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.dsh-timeline__quote-content {
+  /* Mounting the full excerpt must not resize the bubble before the height transition. */
+  contain: inline-size;
+}
+
+.dsh-timeline__quote-content blockquote {
+  margin: var(--dsh-space-2) 0;
+  padding-inline-start: var(--dsh-space-2);
+  border-inline-start: 2px solid var(--dsh-info);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .dsh-user-reference {
   display: inline-flex;
   align-items: center;

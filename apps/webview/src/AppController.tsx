@@ -32,7 +32,14 @@ import { createAppStore, type AppState, type AppStore } from './app/store.js'
 import { sameShallowSelection, useAppStoreSelector } from './app/useAppStoreSelector.js'
 import { selectAppViewState } from './app/store/view-state.js'
 import { selectSessionModels } from './app/store/model-directory-state.js'
-import { pendingDraftKey, readDraft, resetDraft, sessionDraftKey, setDraft } from './app/draft-store.js'
+import {
+  moveDraftQuotes,
+  pendingDraftKey,
+  readDraft,
+  resetDraft,
+  sessionDraftKey,
+  setDraft,
+} from './app/draft-store.js'
 import { publicProtocolErrorCode, publicProtocolErrorMessage } from './app/protocol-client.js'
 import { useDshSettings } from './app/useDshSettings.js'
 import { useComposerAttachments } from './app/useComposerAttachments.js'
@@ -439,7 +446,8 @@ const useAppControllerImpl = () => {
       if (pending === undefined && openedId !== undefined && leaving.createdSessionId === openedId) {
         const text = readDraft(key)
         setDraft(sessionDraftKey(openedId), (current) => current || text)
-      }
+        moveDraftQuotes(key, sessionDraftKey(openedId))
+      } else moveDraftQuotes(key)
       setDraft(key, '')
     }
     rememberPending()

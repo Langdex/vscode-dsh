@@ -29,6 +29,7 @@ import type {
   RunningInputMode,
 } from '@dsh-vscode/domain'
 import type { OpenFileCandidate, ReferenceCandidate } from '../../app/store.js'
+import type { DraftQuote } from '../../app/draft-store.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { UnifiedComposer } from '../../components/common/UnifiedComposer.js'
@@ -77,6 +78,8 @@ export interface ComposerProps {
   readonly attachmentsDisabled?: boolean
   readonly running: boolean
   readonly draft: string
+  readonly quotes?: readonly DraftQuote[]
+  readonly onRemoveQuote?: (id: string) => void
   readonly attachments: readonly PromptAttachment[]
   readonly editorContext?: readonly EditorContextItem[]
   readonly editorContextAvailableKinds?: readonly EditorContextKind[]
@@ -184,6 +187,8 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
   useComposerHeightMotion(composerRef)
   const composing = useRef(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const quotes = props.quotes
+  const previousQuotes = useRef(quotes)
   const hintId = useId()
   const pendingCursorRef = useRef<number | undefined>(undefined)
   const promptRecall = useRef<
@@ -199,6 +204,8 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
   const { railRef: attachmentRailRef, scrollable: attachmentRailScrollable } =
     useOverflowRail<HTMLUListElement>(props.attachments.length)
   const inputBlocked = props.inputDisabled === true
+  const hasQuotes = quotes !== undefined && quotes.length > 0
+  const empty = props.draft.trim() === '' && props.attachments.length === 0 && !hasQuotes
   const { isSubmitting, isDirectSubmitting, cancelSubmission, submit, steerQueuedInputs } = useComposerSubmit(
     {
       disabled: props.disabled,
@@ -206,6 +213,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       running: props.running,
       draft: props.draft,
       attachments: props.attachments,
+      hasQuotes,
       onSubmit: props.onSubmit,
       onSteerQueue: props.onSteerQueue,
     },
@@ -228,6 +236,12 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }
     }
   }, [props.draft, focused])
+  useLayoutEffect(() => {
+    const previous = previousQuotes.current
+    previousQuotes.current = quotes
+    if (!inputBlocked && quotes?.some((quote) => previous?.includes(quote) !== true) === true)
+      textareaRef.current?.focus({ preventScroll: true })
+  }, [quotes, inputBlocked])
 
   const ingestFiles = (files: readonly File[] | FileList | undefined): void => {
     if (props.attachmentsDisabled === true) return
@@ -562,7 +576,6 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
     // Held-down Enter must not machine-gun sends.
     if (event.repeat) return
     const accelerated = event.ctrlKey || event.metaKey
-    const empty = props.draft.trim() === '' && props.attachments.length === 0
     // Empty-draft accelerated Enter acts on the queue instead of the (empty)
     // draft: the gesture steers every still-pending queued message into the
     // running turn (the dock's per-row steer button applied to the whole
@@ -665,6 +678,31 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         </div>
       )}
       <div className="dsh-composer__input-shell">
+        {hasQuotes ? (
+          <ul className="dsh-composer__quotes" aria-label={t('quote.list')}>
+            {quotes?.map((quote) => (
+              <li key={quote.id} className="dsh-message-quote">
+                <span aria-hidden="true" className="dsh-message-quote__mark">
+                  “
+                </span>
+                <span className="dsh-message-quote__preview" title={quote.text}>
+                  {quote.text}
+                </span>
+                <button
+                  type="button"
+                  className="dsh-composer__quote-remove"
+                  aria-label={t('quote.remove')}
+                  onClick={() => {
+                    props.onRemoveQuote?.(quote.id)
+                    textareaRef.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <ComposerQuickTools
           disabled={props.disabled || inputBlocked || props.attachmentsDisabled === true}
           loading={props.editorContextLoading === true}
@@ -847,11 +885,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             event.preventDefault()
             textareaRef.current?.focus({ preventScroll: true })
           }}
-          disabled={
-            props.disabled ||
-            (!stoppable && inputBlocked) ||
-            (!stoppable && props.draft.trim() === '' && props.attachments.length === 0)
-          }
+          disabled={props.disabled || (!stoppable && inputBlocked) || (!stoppable && empty)}
         >
           {sending ? (
             <svg className="dsh-composer__sending" viewBox="0 0 24 24" aria-hidden="true">

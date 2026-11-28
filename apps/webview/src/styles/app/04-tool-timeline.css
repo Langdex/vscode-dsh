@@ -540,31 +540,60 @@ button.dsh-timeline__presented-file-reveal:hover {
 
 /* Compact selection references navigate back to the editor. Legacy text
  * attachments without source metadata retain a lightweight disclosure. */
-.dsh-code-context {
+.dsh-code-context,
+.dsh-message-context > summary {
   display: inline-flex;
   align-items: center;
   gap: var(--dsh-space-2);
   min-width: 0;
   max-width: 100%;
-  padding: var(--dsh-space-1) var(--dsh-space-2);
-  border: var(--dsh-border);
-  border-color: color-mix(in srgb, var(--dsh-text) 18%, var(--dsh-border-color));
-  border-radius: var(--dsh-radius-sm);
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 3px var(--dsh-space-2);
+  border: 1px solid color-mix(in srgb, var(--dsh-text) 8%, transparent);
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-text);
-  background: transparent;
-  font-size: var(--dsh-font-size-2xs);
+  background: color-mix(in srgb, var(--dsh-text) 4%, transparent);
+  font-size: var(--dsh-font-size-xs);
+  line-height: 1.3;
   cursor: pointer;
 }
 
-.dsh-code-context > span:not(.dsh-icon) {
+.dsh-code-context__name,
+.dsh-message-context > summary > span:not([class]) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.dsh-code-context:hover {
-  background: var(--dsh-surface-hover);
+.dsh-code-context__name {
+  font-weight: 500;
+}
+
+.dsh-code-context__lines {
+  flex: none;
+  padding: 1px var(--dsh-space-1);
+  border-radius: var(--dsh-radius-sm);
+  background: color-mix(in srgb, var(--dsh-text) 7%, transparent);
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsh-code-context > .dsh-icon,
+.dsh-message-context > summary > .dsh-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--dsh-muted);
+}
+
+.dsh-code-context:hover,
+.dsh-message-context > summary:hover {
+  border-color: color-mix(in srgb, var(--dsh-info) 32%, transparent);
+  background: color-mix(in srgb, var(--dsh-info) 9%, transparent);
 }
 
 .dsh-code-context:focus-visible {
@@ -576,38 +605,20 @@ button.dsh-timeline__presented-file-reveal:hover {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  border: var(--dsh-border);
-  border-color: color-mix(in srgb, var(--dsh-text) 18%, var(--dsh-border-color));
-  border-radius: var(--dsh-radius-sm);
-  background: transparent;
+  border-radius: var(--dsh-radius-md);
+}
+
+.dsh-message-context[open] {
+  background: color-mix(in srgb, var(--dsh-text) 4%, transparent);
 }
 
 .dsh-message-context > summary {
   display: flex;
-  align-items: center;
-  gap: var(--dsh-space-2);
-  min-width: 0;
-  padding: var(--dsh-space-1) var(--dsh-space-2);
-  border-radius: inherit;
-  color: var(--dsh-text);
-  font-size: var(--dsh-font-size-2xs);
-  cursor: pointer;
   list-style: none;
 }
 
 .dsh-message-context > summary::-webkit-details-marker {
   display: none;
-}
-
-.dsh-message-context > summary > span:not(.dsh-icon) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dsh-message-context > summary:hover {
-  background: var(--dsh-surface-hover);
 }
 
 .dsh-message-context > summary:focus-visible {

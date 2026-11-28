@@ -1,5 +1,11 @@
 import { Composer, type ComposerProps } from './Composer.js'
-import { selectDraftKey, setDraft, useDraftValue } from '../../app/draft-store.js'
+import {
+  removeDraftQuotes,
+  selectDraftKey,
+  setDraft,
+  useDraftQuotes,
+  useDraftValue,
+} from '../../app/draft-store.js'
 import { useCallback, type ReactElement } from 'react'
 import { isInjectedUserTimelineNode } from '../chat/timeline-user-text-facts.js'
 import type { AppState, AppStore } from '../../app/store.js'
@@ -16,7 +22,13 @@ import {
 
 type ConnectedComposerProps = Omit<
   ComposerProps,
-  'draft' | 'onDraftChange' | 'onModelRetry' | 'readPromptHistory' | keyof ComposerModelDirectory
+  | 'draft'
+  | 'onDraftChange'
+  | 'quotes'
+  | 'onRemoveQuote'
+  | 'onModelRetry'
+  | 'readPromptHistory'
+  | keyof ComposerModelDirectory
 > & {
   readonly store: AppStateSource & Pick<AppStore, 'refreshSessionModels'>
   readonly modelScope: 'global' | 'session'
@@ -45,6 +57,7 @@ export function ConnectedComposer({ store, modelScope, ...props }: ConnectedComp
     sameShallowSelection,
   )
   const draft = useDraftValue(draftKey)
+  const quotes = useDraftQuotes(draftKey)
   const retryModels = useCallback((): void => {
     // The picker already states the failure; a second page banner would repeat it.
     void store.refreshSessionModels().catch(() => undefined)
@@ -74,6 +87,8 @@ export function ConnectedComposer({ store, modelScope, ...props }: ConnectedComp
       {...props}
       {...directory}
       draft={draft}
+      quotes={quotes}
+      onRemoveQuote={(id) => removeDraftQuotes(draftKey, [id])}
       onDraftChange={(action) => setDraft(draftKey, action)}
       readPromptHistory={readPromptHistory}
       {...(modelScope === 'session' ? { onModelRetry: retryModels } : {})}

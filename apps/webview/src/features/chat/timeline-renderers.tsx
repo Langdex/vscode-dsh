@@ -1,4 +1,4 @@
-import { Fragment, useId, type ReactElement } from 'react'
+import { Fragment, useId, useState, type ReactElement } from 'react'
 import type { TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
 import type {
   FeedbackCategory,
@@ -11,6 +11,8 @@ import { MessageImages } from './MessageImages.js'
 import { CodeContextAttachment } from './CodeContextAttachment.js'
 import { MessageActions } from './MessageActions.js'
 import { containsUserTextReferences, projectUserText } from './UserText.js'
+import { splitMessageQuotes } from './message-quotes.js'
+import { isInjectedUserTimelineNode } from './timeline-user-text-facts.js'
 import { ReasoningDisclosure } from './ReasoningDisclosure.js'
 import { ToolCallCollection, type ToolTimelineNode } from './ToolCallCollection.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
@@ -256,7 +258,7 @@ export function renderTimelineNode(
     case 'user-message': {
       const facts = userTextFacts.get(node.id)
       const sessionReferenceLabels = facts?.sessionReferenceLabels ?? []
-      const projected = containsUserTextReferences(node.markdown, sessionReferenceLabels)
+      const quoteSource = !isInjectedUserTimelineNode(node) && !node.id.startsWith('optimistic:')
       return (
         <div className="dsh-timeline__message-stack dsh-timeline__message-stack--user">
           <MessageImages
@@ -329,16 +331,32 @@ export function renderTimelineNode(
               <p className="dsh-question-reply__unavailable" role="status">
                 {t('question.replyUnavailable')}
               </p>
-            ) : node.markdown.trim() === '' ? null : projected ? (
-              <div className="dsh-timeline__user-text">
-                {projectUserText(
-                  node.markdown,
-                  sessionReferenceLabels,
-                  onOpenLink === undefined ? undefined : { openFile: onOpenLink },
-                )}
-              </div>
             ) : (
-              <MarkdownContent markdown={node.markdown} onOpenLink={onOpenLink} />
+              splitMessageQuotes(node.markdown).map((part, index) => {
+                if (part.text.trim() === '') return null
+                if (part.kind === 'quote')
+                  return <UserQuoteDisclosure key={index} text={part.text} title={t('quote.preview')} />
+                return containsUserTextReferences(part.text, sessionReferenceLabels) ? (
+                  <div
+                    key={index}
+                    className="dsh-timeline__user-text"
+                    data-quote-source={quoteSource ? '' : undefined}
+                  >
+                    {projectUserText(
+                      part.text,
+                      sessionReferenceLabels,
+                      onOpenLink === undefined ? undefined : { openFile: onOpenLink },
+                    )}
+                  </div>
+                ) : (
+                  <MarkdownContent
+                    key={index}
+                    markdown={part.text}
+                    onOpenLink={onOpenLink}
+                    quoteSource={quoteSource}
+                  />
+                )
+              })
             )}
             {sessionReferenceLabels.length === 0 ? null : (
               <div className="dsh-timeline__reference-summary" data-reference-summary="session">
@@ -447,6 +465,48 @@ function renderTeamActivity(
         </li>
       </ul>
     </section>
+  )
+}
+
+function UserQuoteDisclosure({
+  text,
+  title,
+}: {
+  readonly text: string
+  readonly title: string
+}): ReactElement {
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  return (
+    <div className="dsh-timeline__quote">
+      <button
+        type="button"
+        className="dsh-message-quote dsh-timeline__quote-toggle"
+        title={title}
+        aria-expanded={open}
+        aria-controls={contentId}
+        onMouseDown={(event) => {
+          if (event.button !== 0) return
+          // Native focus can scroll a partially visible quote before the
+          // disclosure records its position.
+          event.preventDefault()
+          event.currentTarget.focus({ preventScroll: true })
+        }}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          setOpen((current) => !current)
+        }}
+      >
+        <span aria-hidden="true" className="dsh-message-quote__mark">
+          “
+        </span>
+        <span className="dsh-message-quote__preview">{text}</span>
+        <Icon name="chevron-down" />
+      </button>
+      <AnimatedDisclosure id={contentId} open={open} className="dsh-timeline__quote-content">
+        <blockquote>{text}</blockquote>
+      </AnimatedDisclosure>
+    </div>
   )
 }
 
@@ -584,6 +644,7 @@ function renderAssistantMessage(
             id={`reasoning:${node.id}`}
             markdown={node.reasoning.markdown}
             streaming={node.reasoning.streaming}
+            quoteSource={node.interrupted !== true}
             hideSettledPreview={
               focused
                 ? !focusedPresentationPolicy(transcriptView).settledReasoningPreview
@@ -604,6 +665,7 @@ function renderAssistantMessage(
           <MarkdownContent
             markdown={node.markdown}
             streaming={node.streaming}
+            quoteSource={node.interrupted !== true}
             smoothStreaming
             onOpenLink={onOpenLink}
           />
@@ -643,6 +705,7 @@ function renderAssistantBlocks(
             id={`reasoning:${node.id}:${block.id}`}
             markdown={block.markdown}
             streaming={block.streaming}
+            quoteSource={node.interrupted !== true}
             hideSettledPreview={
               focused
                 ? !focusedPresentationPolicy(transcriptView).settledReasoningPreview
@@ -669,6 +732,7 @@ function renderAssistantBlocks(
             <MarkdownContent
               markdown={block.markdown}
               streaming={block.streaming}
+              quoteSource={node.interrupted !== true}
               smoothStreaming
               onOpenLink={onOpenLink}
               {...(index === lastMessageIndex ? { producedFiles } : {})}

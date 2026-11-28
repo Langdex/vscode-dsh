@@ -4,6 +4,13 @@ import type { AppState } from './store.js'
 // Keep drafts local to this Webview and subscribe only from the composer so
 // keystrokes don't re-render the application shell.
 const drafts = new Map<string, string>()
+export interface DraftQuote {
+  readonly id: string
+  readonly text: string
+}
+
+const draftQuotes = new Map<string, readonly DraftQuote[]>()
+const emptyQuotes: readonly DraftQuote[] = []
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -48,7 +55,44 @@ export function setDraft(key: string | undefined, action: SetStateAction<string>
 }
 
 export function resetDraft(): void {
-  if (drafts.size === 0) return
+  if (drafts.size === 0 && draftQuotes.size === 0) return
   drafts.clear()
+  draftQuotes.clear()
   for (const listener of listeners) listener()
+}
+
+export function readDraftQuotes(key: string | undefined): readonly DraftQuote[] {
+  return key === undefined ? emptyQuotes : (draftQuotes.get(key) ?? emptyQuotes)
+}
+
+export function useDraftQuotes(key: string | undefined): readonly DraftQuote[] {
+  const get = useCallback(() => readDraftQuotes(key), [key])
+  return useSyncExternalStore(subscribe, get, get)
+}
+
+function setDraftQuotes(key: string, quotes: readonly DraftQuote[]): void {
+  if (quotes.length === 0) draftQuotes.delete(key)
+  else draftQuotes.set(key, quotes)
+  for (const listener of listeners) listener()
+}
+
+export function addDraftQuote(key: string, text: string): void {
+  if (text.trim() === '') return
+  setDraftQuotes(key, [...readDraftQuotes(key), { id: crypto.randomUUID(), text }])
+}
+
+export function removeDraftQuotes(key: string | undefined, ids: readonly string[]): void {
+  if (key === undefined || ids.length === 0) return
+  const current = readDraftQuotes(key)
+  const next = current.filter((quote) => !ids.includes(quote.id))
+  if (next.length !== current.length) setDraftQuotes(key, next)
+}
+
+export function moveDraftQuotes(from: string, to?: string): void {
+  const quotes = readDraftQuotes(from)
+  if (quotes.length === 0) return
+  draftQuotes.delete(from)
+  if (to === undefined) {
+    for (const listener of listeners) listener()
+  } else setDraftQuotes(to, [...readDraftQuotes(to), ...quotes])
 }

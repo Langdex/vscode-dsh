@@ -7,7 +7,15 @@ import type {
   SubagentCatalog,
 } from '@dsh-vscode/domain'
 import type { AppStore, OpenFileCandidate, ReferenceCandidate } from './store.js'
-import { readDraft, selectDraftKey, sessionDraftKey, setDraft } from './draft-store.js'
+import {
+  readDraft,
+  readDraftQuotes,
+  removeDraftQuotes,
+  selectDraftKey,
+  sessionDraftKey,
+  setDraft,
+} from './draft-store.js'
+import { composeQuotedPrompt } from '../features/chat/message-quotes.js'
 import { publicProtocolErrorCode, publicProtocolErrorMessage } from './protocol-client.js'
 import { useStableCallback } from './useStableCallback.js'
 import { readFileAsBase64, formatByteSize } from './attachment-reader.js'
@@ -365,7 +373,9 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     setSubmitError(undefined)
     const before = store.getState()
     const draftKey = selectDraftKey(before)
-    const text = readDraft(draftKey)
+    const draft = readDraft(draftKey)
+    const quotes = readDraftQuotes(draftKey)
+    const text = composeQuotedPrompt(quotes, draft)
     const attachmentSnapshot = attachments
     const pending = active === undefined ? before.pendingSession : undefined
     let handoff: { readonly sessionId: string } | undefined
@@ -373,8 +383,14 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       handoff === undefined || store.getState().pendingSession?.revision === pending?.revision
         ? draftKey
         : sessionDraftKey(handoff.sessionId)
-    const clearSubmittedDraft = (): void =>
-      setDraft(submittedDraftKey(), (current) => (current === text ? '' : current))
+    const clearSubmittedDraft = (): void => {
+      const key = submittedDraftKey()
+      setDraft(key, (current) => (current === draft ? '' : current))
+      removeDraftQuotes(
+        key,
+        quotes.map((quote) => quote.id),
+      )
+    }
     let stopHandoffWatch: (() => void) | undefined
     const rememberFirstPromptSession = (): void => {
       const current = store.getState().pendingSession

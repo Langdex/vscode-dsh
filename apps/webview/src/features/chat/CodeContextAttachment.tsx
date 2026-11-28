@@ -19,7 +19,23 @@ export function CodeContextAttachment({
   useEffect(() => {
     if (fallback) previewRef.current?.querySelector('summary')?.focus()
   }, [fallback])
-  const label = attachment.name.replace(/:(\d+)-(\d+)$/u, '#$1–$2')
+  const lineRange = /:(\d+)-(\d+)$/u.exec(attachment.name)
+  const startLine = lineRange?.[1]
+  const endLine = lineRange?.[2]
+  const fileName = lineRange === null ? attachment.name : attachment.name.slice(0, lineRange.index)
+  const label =
+    startLine === undefined || endLine === undefined ? fileName : `${fileName}#${startLine}–${endLine}`
+  const reference = (
+    <>
+      <Icon name="code" />
+      <span className="dsh-code-context__name">{fileName}</span>
+      {startLine === undefined || endLine === undefined ? null : (
+        <span className="dsh-code-context__lines">
+          {startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`}
+        </span>
+      )}
+    </>
+  )
   if (fallback)
     return (
       <details
@@ -28,9 +44,8 @@ export function CodeContextAttachment({
         open={expanded}
         onToggle={(event) => setExpanded(event.currentTarget.open)}
       >
-        <summary title={attachment.name}>
-          <Icon name="code" />
-          <span>{label}</span>
+        <summary title={attachment.name} aria-label={label}>
+          {reference}
           <Icon name="chevron-down" />
         </summary>
         <pre tabIndex={0}>{attachment.previewText}</pre>
@@ -41,6 +56,7 @@ export function CodeContextAttachment({
     <button
       className="dsh-code-context"
       type="button"
+      aria-label={label}
       title={t('timeline.revealCodeSelection', { name: attachment.name })}
       onClick={() => {
         if (attachment.sourceLink === undefined) return
@@ -55,8 +71,7 @@ export function CodeContextAttachment({
         )
       }}
     >
-      <Icon name="code" />
-      <span>{label}</span>
+      {reference}
       <Icon name="chevron-right" />
     </button>
   )

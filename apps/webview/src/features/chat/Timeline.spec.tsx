@@ -14,6 +14,74 @@ describe('Timeline', () => {
     vi.unstubAllGlobals()
   })
 
+  it('quotes only text selected inside one eligible message', async () => {
+    const onQuoteText = vi.fn(() => true)
+    const { container } = render(
+      <Timeline
+        sessionId="quotes"
+        nodes={[
+          { kind: 'user-message', id: 'question', markdown: 'My question' },
+          { kind: 'assistant-message', id: 'answer', markdown: 'A settled reply', streaming: false },
+        ]}
+        streaming={false}
+        onQuoteText={onQuoteText}
+      />,
+    )
+    const viewport = container.querySelector<HTMLDivElement>('.dsh-timeline')
+    const question = screen.getByText('My question').firstChild
+    const answer = screen.getByText('A settled reply').firstChild
+    const selection = document.getSelection()
+    if (viewport === null || question === null || answer === null || selection === null)
+      throw new Error('Missing selection test fixture')
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300))
+    const select = (start: Node, end: Node): void => {
+      const range = document.createRange()
+      range.setStart(start, 0)
+      range.setEnd(end, 9)
+      Object.defineProperty(range, 'getClientRects', { value: () => [new DOMRect(40, 80, 150, 20)] })
+      selection.removeAllRanges()
+      selection.addRange(range)
+      fireEvent(document, new Event('selectionchange'))
+    }
+
+    select(answer, answer)
+    await screen.findByRole('button', { name: 'Quote text' })
+    select(question, answer)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Quote text' })).toBeNull())
+    select(answer, answer)
+    fireEvent.click(await screen.findByRole('button', { name: 'Quote text' }))
+    expect(onQuoteText).toHaveBeenCalledExactlyOnceWith('A settled')
+    expect(selection.isCollapsed).toBe(true)
+  })
+
+  it('announces a quote disclosure before changing its height', () => {
+    render(
+      <Timeline
+        sessionId="quote-disclosure"
+        nodes={[{ kind: 'user-message', id: 'quoted', markdown: '> Quoted excerpt\n\nMy reply' }]}
+        streaming={false}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'Quoted excerpt', expanded: false })
+    const panel = document.getElementById(button.getAttribute('aria-controls') ?? '')
+    if (panel === null) throw new Error('Missing quote disclosure panel')
+    const beforeToggle: (string | undefined)[] = []
+    button.addEventListener('dsh:scroll-disclosure', () => {
+      beforeToggle.push(panel.dataset.open)
+    })
+
+    const focus = vi.spyOn(button, 'focus')
+    expect(fireEvent.mouseDown(button, { button: 0, cancelable: true })).toBe(false)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(panel.dataset.open).toBe('false')
+    fireEvent.click(button)
+    expect(panel.dataset.open).toBe('true')
+    expect(panel.querySelector('blockquote')?.textContent).toBe('Quoted excerpt')
+    fireEvent.click(button)
+    expect(panel.dataset.open).toBe('false')
+    expect(beforeToggle).toEqual(['false', 'true'])
+  })
+
   it('keeps the same tail slot when generation stops before usage arrives', () => {
     const reply = {
       kind: 'assistant-message',
@@ -124,7 +192,7 @@ describe('Timeline', () => {
       expect(container.querySelector('pre')?.textContent).toBe('const captured = true\n// original code')
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(container.querySelector('.dsh-message-context > summary'))
-      fireEvent.click(screen.getByText('deleted.ts#1–2'))
+      fireEvent.click(screen.getByLabelText('deleted.ts#1–2'))
       await waitFor(() =>
         expect(container.querySelector<HTMLDetailsElement>('.dsh-message-context')?.open).toBe(false),
       )

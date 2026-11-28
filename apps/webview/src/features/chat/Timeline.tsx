@@ -47,6 +47,7 @@ import { useTranscriptCopyFallback } from './useTranscriptCopyFallback.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import type { ConversationLayout } from '../../app/conversation-layout.js'
 import { useInitialHistoryFill } from './useInitialHistoryFill.js'
+import { SelectionQuoteAction } from './SelectionQuoteAction.js'
 
 export interface TimelineProps {
   readonly sessionId: string
@@ -72,6 +73,7 @@ export interface TimelineProps {
   readonly onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>
   readonly onShowInFolder?: (href: string) => void
   readonly onOpenSession?: (sessionId: string) => void
+  readonly onQuoteText?: (text: string) => boolean
   /** Fork the active session at a durable assistant-message sequence. */
   readonly onBranch?: (atSeq: number) => void
   readonly branching?: boolean
@@ -372,6 +374,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     userScrollToLatest,
     userScrollToOffset,
     scheduleScrollToLatest,
+    reconcileDisclosureTail,
     captureScrollAnchor,
     restoreScrollAnchor,
     isScrollAnchorCurrent,
@@ -446,6 +449,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     getItemKey: timelineNodeKey,
     getPinnedItemIndex: getPinnedTimelineIndex,
     onScrollAdjustment: applyScrollAdjustment,
+    onCanvasResize: reconcileDisclosureTail,
   })
   const virtualizedReady = virtualized.enabled && virtualized.ready
   const { remeasureItem } = virtualized
@@ -898,6 +902,14 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
           </span>
         ) : null}
       </div>
+      {props.onQuoteText === undefined ? null : (
+        <SelectionQuoteAction
+          key={props.sessionId}
+          viewportRef={scrollRef}
+          label={t('quote.action')}
+          onQuote={props.onQuoteText}
+        />
+      )}
       {showJumpToLatest ? (
         <ScrollToLatestButton
           label={t('timeline.jump')}

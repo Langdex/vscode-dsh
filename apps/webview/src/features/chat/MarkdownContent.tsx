@@ -137,6 +137,7 @@ export interface MarkdownContentProps {
   /** Streaming messages render completed blocks separately from the tail. */
   readonly streaming?: boolean
   readonly smoothStreaming?: boolean
+  readonly quoteSource?: boolean
   readonly onOpenLink?: ((href: string) => void) | undefined
   /** Successful mutation paths from the closing assistant turn. */
   readonly producedFiles?: readonly string[]
@@ -146,6 +147,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   markdown,
   streaming = false,
   smoothStreaming = false,
+  quoteSource = false,
   onOpenLink,
   producedFiles = EMPTY_PRODUCED_FILES,
 }: MarkdownContentProps): ReactElement {
@@ -312,6 +314,7 @@ export const MarkdownContent = memo(function MarkdownContent({
       <ContentFlow
         ref={contentRef}
         className={`dsh-markdown${streaming ? ' dsh-markdown--streaming' : ''}`}
+        data-quote-source={quoteSource && !streaming ? '' : undefined}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         dangerouslySetInnerHTML={plainText === undefined && tailHtml === null ? primaryMarkup : undefined}

@@ -42,6 +42,8 @@ export interface VirtualizedCollectionOptions<T> {
   readonly getPinnedItemIndex?: () => number | undefined
   /** Apply a measured-height anchor delta through the shared scroll owner. */
   readonly onScrollAdjustment?: (delta: number) => void
+  /** Reconcile the viewport after the virtualizer writes a changed canvas height. */
+  readonly onCanvasResize?: () => void
 }
 
 export interface VirtualizedCollectionResult {
@@ -135,6 +137,8 @@ export function useVirtualizedCollection<T>(
     },
     [getPinnedItemIndex],
   )
+  const reportedCanvasSize = useRef<number | undefined>(undefined)
+  const onCanvasResize = options.onCanvasResize
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count,
@@ -149,6 +153,13 @@ export function useVirtualizedCollection<T>(
     scrollToFn,
     directDomUpdates: options.directDomUpdates ?? false,
     directDomUpdatesMode: 'position',
+    onChange: (instance) => {
+      if (onCanvasResize === undefined || options.directDomUpdates !== true) return
+      const next = instance.getTotalSize()
+      const previous = reportedCanvasSize.current
+      reportedCanvasSize.current = next
+      if (previous !== undefined && previous !== next) onCanvasResize()
+    },
   })
   const virtualItems = virtualizer.getVirtualItems()
   const remeasureItem = useCallback(

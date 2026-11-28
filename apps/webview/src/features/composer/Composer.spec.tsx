@@ -49,6 +49,28 @@ function typePrompt(value: string): HTMLTextAreaElement {
 }
 
 describe('Composer', () => {
+  it('can send a quote on its own and remove it without editing the draft', () => {
+    const onRemoveQuote = vi.fn()
+    const onSubmit = vi.fn()
+    const onDraftChange = vi.fn()
+    render(
+      <Composer
+        {...baseProps()}
+        quotes={[{ id: 'quote-1', text: 'Selected reply' }]}
+        onRemoveQuote={onRemoveQuote}
+        onSubmit={onSubmit}
+        onDraftChange={onDraftChange}
+      />,
+    )
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
+    expect(input.value).toBe('')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSubmit).toHaveBeenCalledWith('queue', expect.any(AbortSignal))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove quote' }))
+    expect(onRemoveQuote).toHaveBeenCalledWith('quote-1')
+    expect(onDraftChange).not.toHaveBeenCalled()
+  })
+
   it('keeps the draft caret when the focused card or Send is pressed and retains submission', () => {
     const onSubmit = vi.fn()
     render(

@@ -86,6 +86,8 @@ export interface ScrollFollowResult {
   readonly isUserScrollActive: () => boolean
   /** Reconcile after a consumer-owned layout measurement changes its height. */
   readonly scheduleScrollToLatest: (options?: ScrollFollowScheduleOptions) => void
+  /** Keep a pinned disclosure aligned when virtual row positions change. */
+  readonly reconcileDisclosureTail: () => void
   /** Whether the browser is currently following the append-only tail. */
   readonly isPinnedToBottom: boolean
   readonly showJumpToLatest: boolean
@@ -303,6 +305,10 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     viewportHeightRef.current = element.clientHeight
     setShowJumpToLatest(false)
   }, [cancelScheduledFollow, cancelTailMotion, clearUserScrollLock, writeScrollTop])
+
+  const reconcileDisclosureTail = useCallback((): void => {
+    if (disclosureTailGenerationRef.current === interactionGenerationRef.current) scrollToLatest()
+  }, [scrollToLatest])
 
   const settleInitialPlacement = useCallback((): void => {
     const element = scrollRef.current
@@ -817,6 +823,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
         if (typeof window.requestAnimationFrame !== 'function') return
         const panel = trigger.ownerDocument.getElementById(trigger.getAttribute('aria-controls') ?? '')
         disclosureTailGenerationRef.current = generation
+        let settleFrame = false
         const followDisclosure = (): void => {
           disclosureFrame = undefined
           if (generation !== interactionGenerationRef.current || !element.contains(trigger)) {
@@ -824,7 +831,9 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
             return
           }
           scrollToLatest()
-          if (panel?.dataset.moving === 'true') {
+          if (panel?.dataset.moving === 'true' || !settleFrame) {
+            // The virtualizer can publish the final row geometry after this frame callback.
+            settleFrame = panel?.dataset.moving !== 'true'
             disclosureFrame = window.requestAnimationFrame(followDisclosure)
           } else {
             disclosureTailGenerationRef.current = undefined
@@ -1018,6 +1027,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     applyScrollAdjustment,
     isUserScrollActive,
     scheduleScrollToLatest,
+    reconcileDisclosureTail,
     isPinnedToBottom,
     showJumpToLatest,
   }

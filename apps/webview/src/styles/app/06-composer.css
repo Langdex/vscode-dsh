@@ -13,6 +13,35 @@
   background: var(--dsh-surface-raised);
 }
 
+.dsh-composer__quotes {
+  display: grid;
+  gap: var(--dsh-space-1);
+  max-height: 7rem;
+  margin: 0;
+  padding: var(--dsh-space-2) var(--dsh-space-2) 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dsh-composer__quote-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsh-radius-sm);
+  background: transparent;
+  color: var(--dsh-muted);
+}
+
+.dsh-composer__quote-remove:hover {
+  background: var(--dsh-surface-soft);
+  color: var(--dsh-text);
+}
+
 /* The input is inert because no adapter serves the session's current model;
    the text states the reason, and the picker above stays the way out. */
 .dsh-composer__model-block {
