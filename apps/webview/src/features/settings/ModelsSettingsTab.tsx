@@ -1,4 +1,4 @@
-import type { Dispatch, ReactElement, RefObject, SetStateAction } from 'react'
+import type { Dispatch, ReactElement, SetStateAction } from 'react'
 import type {
   CustomProviderCreateResult,
   CustomProviderDraft,
@@ -7,7 +7,6 @@ import type {
 } from '@dsh-vscode/domain'
 import type { Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
-import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
@@ -32,9 +31,7 @@ interface ModelsSettingsTabProps {
   readonly setAddingProviderId: Dispatch<SetStateAction<string | undefined>>
   readonly setAddingProviderMode: (mode: ProviderAddMode) => void
   readonly closeProviderAddition: () => void
-  readonly setRemovingProviderId: Dispatch<SetStateAction<string | undefined>>
-  readonly removeProviderTriggerRef: RefObject<HTMLElement | null>
-  readonly removeDialogRef: RefObject<HTMLDivElement | null>
+  readonly requestRemoval: (providerId: string, trigger: HTMLButtonElement, fieldKey?: string) => void
   readonly runSecretAction: (key: string, action: () => Promise<void>) => void
   readonly saveProviderChanges: (
     provider: ModelProvider,
@@ -51,8 +48,6 @@ interface ModelsSettingsTabProps {
     draftId?: string,
     apiKey?: string,
   ) => Promise<CustomProviderCreateResult>
-  readonly pendingProvider: ModelProvider | undefined
-  readonly removeProvider: (provider: ModelProvider) => Promise<void>
 }
 
 export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
@@ -72,9 +67,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
     setAddingProviderId,
     setAddingProviderMode,
     closeProviderAddition,
-    setRemovingProviderId,
-    removeProviderTriggerRef,
-    removeDialogRef,
+    requestRemoval,
     runSecretAction,
     saveProviderChanges,
     addableProviders,
@@ -82,8 +75,6 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
     addingProviderMode,
     customProviderTemplate,
     saveCustomProvider,
-    pendingProvider,
-    removeProvider,
   } = input
 
   /** The host-described model reasoning levels for one namespace, when any. */
@@ -189,6 +180,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                       <button
                         className="dsh-button dsh-button--secondary dsh-button--compact"
                         type="button"
+                        aria-expanded={isEditing}
                         disabled={!dshSettingsSnapshotFresh || (busyField !== undefined && !isEditing)}
                         onClick={() => {
                           setSaveError(undefined)
@@ -196,23 +188,20 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                           setEditingProviderId(isEditing ? undefined : provider.id)
                         }}
                       >
-                        {isEditing ? t('settings.closeEditor') : t('settings.editProvider')}
+                        {isEditing ? t('settings.collapseProvider') : t('settings.editProvider')}
                       </button>
                     ) : null}
                     {(provider.settingsPath?.length ?? 0) > 0 ? (
                       <button
                         className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__provider-remove"
                         type="button"
-                        aria-label={t('settings.removeProvider')}
-                        title={t('settings.removeProvider')}
+                        aria-label={t('settings.removeProviderHeading')}
+                        title={t('settings.removeProviderHeading')}
                         disabled={busyField !== undefined || !dshSettingsSnapshotFresh}
-                        onClick={(event) => {
-                          removeProviderTriggerRef.current = event.currentTarget
-                          setSaveError(undefined)
-                          setRemovingProviderId(provider.id)
-                        }}
+                        onClick={(event) => requestRemoval(provider.id, event.currentTarget)}
                       >
                         <Icon name="trash" />
+                        {t('settings.removeProviderConfirm')}
                       </button>
                     ) : null}
                   </div>
@@ -252,21 +241,19 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                             </button>
                             {field.value === undefined ? null : (
                               <button
-                                className="dsh-icon-button"
+                                className="dsh-button dsh-button--secondary dsh-button--compact"
                                 type="button"
                                 aria-label={t('settings.removeSecret', {
                                   provider: provider.name,
                                   field: field.label,
                                 })}
-                                title={t('settings.removeSecretTitle')}
+                                title={t('settings.clearCredential')}
                                 disabled={busyField !== undefined || field.writable === false}
-                                onClick={() =>
-                                  runSecretAction(key, async () => {
-                                    await props.onRemoveSecret(provider.id, field.key)
-                                  })
+                                onClick={(event) =>
+                                  requestRemoval(provider.id, event.currentTarget, field.key)
                                 }
                               >
-                                <Icon name="trash" />
+                                {t('settings.clearCredentialAction')}
                               </button>
                             )}
                           </span>
@@ -377,45 +364,6 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         }
         canOpen={dshState.status === 'ready' && dshSettingsSnapshotFresh && dshState.snapshot.schema.writable}
       />
-      {pendingProvider === undefined ? null : (
-        <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
-          <div
-            ref={removeDialogRef}
-            className="dsh-modal-dialog dsh-settings__model-dialog dsh-settings__model-dialog--confirm"
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={t('settings.removeProvider')}
-          >
-            <header className="dsh-settings__model-dialog-head">
-              <h3>{t('settings.removeProviderHeading')}</h3>
-            </header>
-            <div className="dsh-settings__model-dialog-body">
-              <p>{t('settings.removeProviderPrompt', { provider: pendingProvider.name })}</p>
-            </div>
-            <footer className="dsh-settings__model-dialog-actions">
-              <button
-                className="dsh-button dsh-button--secondary dsh-button--compact"
-                type="button"
-                disabled={busyField !== undefined}
-                autoFocus
-                onClick={() => setRemovingProviderId(undefined)}
-              >
-                {t('settings.cancel')}
-              </button>
-              <button
-                className="dsh-button dsh-button--danger dsh-button--compact"
-                type="button"
-                disabled={busyField !== undefined}
-                onClick={() => void removeProvider(pendingProvider)}
-              >
-                {busyField === `remove-provider:${pendingProvider.id}`
-                  ? t('settings.removingProvider')
-                  : t('settings.removeProviderConfirm')}
-              </button>
-            </footer>
-          </div>
-        </ModalWrapper>
-      )}
     </div>
   )
 }

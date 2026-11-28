@@ -394,18 +394,6 @@
   cursor: pointer;
 }
 
-.dsh-settings__provider-remove {
-  color: var(--dsh-secondary-text) !important;
-  border-color: var(--dsh-border-color) !important;
-  background: var(--dsh-secondary) !important;
-}
-
-.dsh-settings__provider-remove:hover:not(:disabled),
-.dsh-settings__provider-remove:focus-visible {
-  color: var(--dsh-text) !important;
-  background: var(--dsh-secondary-hover) !important;
-}
-
 .dsh-settings__provider-add-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

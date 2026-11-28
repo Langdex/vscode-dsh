@@ -508,18 +508,15 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-text);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove {
+#dsh-settings-panel-models .dsh-button.dsh-settings__provider-remove {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
+  gap: 4px;
+  color: var(--dsh-danger);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove:hover:not(:disabled) {
+#dsh-settings-panel-models .dsh-button.dsh-settings__provider-remove:hover:not(:disabled) {
+  background: var(--dsh-danger-bg);
   color: var(--dsh-danger);
 }
 
@@ -1443,6 +1440,10 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   font-size: var(--dsh-font-size-xs);
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.dsh-settings__model-dialog-body .dsh-settings__error {
+  color: var(--dsh-danger);
 }
 
 .dsh-settings__model-dialog-body > .dsh-button {

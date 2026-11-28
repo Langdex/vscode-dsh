@@ -803,13 +803,13 @@ describe('SettingsDrawer', () => {
     })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
-    const confirmation = await screen.findByRole('alertdialog', { name: 'Remove' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove provider' }))
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Remove provider' })
     expect(within(confirmation).getByRole('button', { name: 'Cancel' })).toBeDefined()
 
     fireEvent.keyDown(document, { key: 'Escape' })
 
-    expect(screen.queryByRole('alertdialog', { name: 'Remove' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Remove provider' })).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeDefined()
     expect(onOpenChange).not.toHaveBeenCalled()
   })
@@ -1909,7 +1909,7 @@ describe('SettingsDrawer', () => {
     expect(screen.getByText('catalog refresh unavailable')).toBeDefined()
   })
 
-  it('exposes secret removal only for configured fields', async () => {
+  it('clears a saved credential only after confirmation and offers a retry on failure', async () => {
     const configured: readonly ModelProvider[] = [
       {
         ...baseProvider,
@@ -1925,11 +1925,40 @@ describe('SettingsDrawer', () => {
         ],
       },
     ]
-    renderDrawer({ providers: configured })
+    const onRemoveSecret = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Credential unavailable'))
+      .mockResolvedValue(undefined)
+    const onUnsetDshSetting = vi.fn().mockResolvedValue(undefined)
+    renderDrawer({ providers: configured, onRemoveSecret, onUnsetDshSetting })
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
     expect(await screen.findByText('Configured')).toBeDefined()
     expect(await screen.findByRole('button', { name: 'Replace' })).toBeDefined()
-    expect(await screen.findByRole('button', { name: 'Remove DeepSeek API key' })).toBeDefined()
+    const trigger = await screen.findByRole('button', { name: 'Clear DeepSeek API key' })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('alertdialog', { name: 'Clear credential' })
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    expect(document.activeElement).toBe(cancel)
+    expect(onRemoveSecret).not.toHaveBeenCalled()
+    fireEvent.click(cancel)
+    expect(document.activeElement).toBe(trigger)
+    expect(onRemoveSecret).not.toHaveBeenCalled()
+
+    fireEvent.click(trigger)
+    const reopened = screen.getByRole('alertdialog', { name: 'Clear credential' })
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Clear' }))
+    expect((await within(reopened).findByRole('alert')).textContent).toBe('Credential unavailable')
+    await waitFor(() => {
+      expect(within(reopened).getByRole<HTMLButtonElement>('button', { name: 'Clear' }).disabled).toBe(false)
+    })
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Clear' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Clear credential' })).toBeNull())
+    expect(onRemoveSecret.mock.calls).toEqual([
+      ['deepseek', 'apiKeyEnv'],
+      ['deepseek', 'apiKeyEnv'],
+    ])
+    expect(onUnsetDshSetting).not.toHaveBeenCalled()
   })
 
   it('keeps an environment-shadowed credential visible but disables replacement and removal', async () => {
@@ -1953,7 +1982,7 @@ describe('SettingsDrawer', () => {
 
     expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Replace' })).disabled).toBe(true)
     expect(
-      (await screen.findByRole<HTMLButtonElement>('button', { name: 'Remove DeepSeek API key' })).disabled,
+      (await screen.findByRole<HTMLButtonElement>('button', { name: 'Clear DeepSeek API key' })).disabled,
     ).toBe(true)
   })
 
@@ -2083,16 +2112,21 @@ describe('SettingsDrawer', () => {
     })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
-    const trigger = await screen.findByRole('button', { name: 'Remove' })
+    const edit = await screen.findByRole('button', { name: 'Edit' })
+    fireEvent.click(edit)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse', expanded: true }))
+    expect(screen.getByRole('button', { name: 'Edit', expanded: false })).toBe(edit)
+
+    const trigger = await screen.findByRole('button', { name: 'Remove provider' })
     trigger.focus()
     fireEvent.click(trigger)
 
-    const dialog = screen.getByRole('alertdialog', { name: 'Remove' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove provider' })
     expect(dialog.contains(document.activeElement)).toBe(true)
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByRole('alertdialog', { name: 'Remove' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Remove provider' })).toBeNull()
     expect(document.activeElement).toBe(trigger)
   })
 

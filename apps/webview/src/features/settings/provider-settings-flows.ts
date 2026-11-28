@@ -30,11 +30,11 @@ export interface ProviderSettingsFlowsDependencies {
   readonly setDshSettingsSnapshotFresh: (value: boolean) => void
   readonly setEditingProviderId: (value: string | undefined) => void
   readonly closeProviderAddition: () => void
-  readonly setRemovingProviderId: (value: string | undefined) => void
+  readonly closeRemoval: () => void
 }
 
 export interface ProviderSettingsFlows {
-  readonly runSecretAction: (key: string, action: () => Promise<void>) => void
+  readonly runSecretAction: (key: string, action: () => Promise<void>, onApplied?: () => void) => void
   readonly saveProviderChanges: (
     provider: ModelProvider,
     changes: readonly ProviderSettingChange[],
@@ -50,16 +50,25 @@ export interface ProviderSettingsFlows {
 }
 
 export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies): ProviderSettingsFlows {
-  const runSecretAction = (key: string, action: () => Promise<void>): void => {
+  const runSecretAction: ProviderSettingsFlows['runSecretAction'] = (key, action, onApplied) => {
     if (deps.busyField !== undefined) return
     deps.setSaveError(undefined)
     deps.setBusyField(key)
+    const epoch = deps.openEpochRef.current
+    let applied = false
     void action()
-      .then(() => deps.onRefreshCatalog())
-      .catch((reason: unknown) =>
-        deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed')),
-      )
-      .finally(() => deps.setBusyField(undefined))
+      .then(() => {
+        applied = true
+        return deps.onRefreshCatalog()
+      })
+      .catch((reason: unknown) => {
+        if (deps.openEpochRef.current === epoch)
+          deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+      })
+      .finally(() => {
+        if (applied && deps.openEpochRef.current === epoch) onApplied?.()
+        deps.setBusyField(undefined)
+      })
   }
 
   const saveProviderChanges = useStableCallback(
@@ -213,7 +222,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
         expectedRevision,
       )
       if (deps.openEpochRef.current === epoch) {
-        deps.setRemovingProviderId(undefined)
+        deps.closeRemoval()
         deps.setEditingProviderId(undefined)
       }
       for (const field of provider.fields) {
@@ -241,7 +250,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
         if (deps.openEpochRef.current !== epoch) return
         deps.setDshState(snapshot === undefined ? { status: 'unavailable' } : { status: 'ready', snapshot })
         deps.setDshSettingsSnapshotFresh(snapshot !== undefined)
-        if (isSettingsConflict(reason)) deps.setRemovingProviderId(undefined)
+        if (isSettingsConflict(reason)) deps.closeRemoval()
         deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
       }
     } finally {

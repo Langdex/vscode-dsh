@@ -51,6 +51,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const { t } = useI18n()
   const cliMissingMessage = t(CLI_MISSING_MESSAGE[runtimeEnvironment()])
   const feedbackHintId = useId()
+  const removalTitleId = useId()
+  const removalPromptId = useId()
   const { onLoadAccountDetails, onAcknowledgeAccountBonus, onOpenAccountPage } = props
   const refreshAccountDetails = useCallback((): void => {
     void onLoadAccountDetails?.()
@@ -107,7 +109,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     setAddingProviderId(undefined)
     setAddingProviderMode(undefined)
   }
-  const [removingProviderId, setRemovingProviderId] = useState<string | undefined>(undefined)
+  const [pendingRemoval, setPendingRemoval] = useState<{ providerId: string; fieldKey?: string }>()
   const [connectionChoice, setConnectionChoice] = useState<ConnectionChoice>('unchanged')
   const [connectionEndpoint, setConnectionEndpoint] = useState('')
   const [connectionBusy, setConnectionBusy] = useState(false)
@@ -138,20 +140,27 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       })
   })
 
-  /** The provider row's control takes the keyboard back from its confirmation. */
-  const removeProviderTriggerRef = useRef<HTMLElement | null>(null)
-  const removeProviderWasOpen = useRef(false)
+  const removalTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const pendingProvider = props.providers.find((provider) => provider.id === pendingRemoval?.providerId)
+  const pendingField = pendingProvider?.fields.find(
+    (field) => field.secret && field.key === pendingRemoval?.fieldKey,
+  )
+  const removalOpen =
+    open &&
+    pendingProvider !== undefined &&
+    (pendingRemoval?.fieldKey === undefined || pendingField !== undefined)
+  if (pendingRemoval !== undefined && !removalOpen) setPendingRemoval(undefined)
 
-  const removeProviderOpen = removingProviderId !== undefined
   useEffect(() => {
-    if (removeProviderWasOpen.current && !removeProviderOpen) {
-      const target = removeProviderTriggerRef.current
-      removeProviderTriggerRef.current = null
-      // A confirmed removal deletes the row that opened the confirmation.
-      if (target !== null && target.isConnected) target.focus()
-    }
-    removeProviderWasOpen.current = removeProviderOpen
-  }, [removeProviderOpen])
+    if (!open) removalTriggerRef.current = null
+    if (removalOpen || busyField !== undefined) return
+    const trigger = removalTriggerRef.current
+    removalTriggerRef.current = null
+    if (trigger === null) return
+    // A successful removal can delete the button that opened the dialog.
+    const target = trigger.isConnected && !trigger.disabled ? trigger : closeRef.current
+    target?.focus({ preventScroll: true })
+  }, [open, removalOpen, busyField])
 
   useEffect(() => {
     // The drawer owns the keyboard once, when it opens. The settings answer
@@ -382,11 +391,13 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     onEscape: () => onOpenChange(false),
     trapFocus: true,
   })
+  const closeRemoval = (): void => setPendingRemoval(undefined)
   useDismissibleLayer({
-    open: removeProviderOpen,
+    open: removalOpen,
     refs: [removeDialogRef],
-    onDismiss: () => setRemovingProviderId(undefined),
-    onEscape: () => setRemovingProviderId(undefined),
+    onDismiss: () => {
+      if (busyField === undefined) closeRemoval()
+    },
     trapFocus: true,
   })
 
@@ -431,7 +442,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       setDshSettingsSnapshotFresh,
       setEditingProviderId,
       closeProviderAddition,
-      setRemovingProviderId,
+      closeRemoval,
     })
   const openSettingsDocument = (): void => {
     if (busyField !== undefined) return
@@ -522,10 +533,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         provider.id !== 'deepseek-account' || (modelsByProvider.get(provider.id)?.length ?? 0) > 0,
     )
     .sort((left, right) => providerRowOrder(left) - providerRowOrder(right))
-  const pendingProvider =
-    removingProviderId === undefined
-      ? undefined
-      : props.providers.find((provider) => provider.id === removingProviderId)
   const changeAutoCheckUpdates = (enabled: boolean): void => {
     if (savingAutoCheckUpdates || props.onSetAutoCheckUpdates === undefined) return
     const epoch = openEpochRef.current
@@ -595,7 +602,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     modelsByProvider,
     busyField,
     setBusyField,
-    saveError,
+    saveError: removalOpen ? undefined : saveError,
     setSaveError,
     dshState,
     dshSettingsSnapshotFresh,
@@ -604,9 +611,11 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     setAddingProviderId,
     setAddingProviderMode,
     closeProviderAddition,
-    setRemovingProviderId,
-    removeProviderTriggerRef,
-    removeDialogRef,
+    requestRemoval: (providerId: string, trigger: HTMLButtonElement, fieldKey?: string): void => {
+      removalTriggerRef.current = trigger
+      setSaveError(undefined)
+      setPendingRemoval(fieldKey === undefined ? { providerId } : { providerId, fieldKey })
+    },
     runSecretAction,
     saveProviderChanges,
     addableProviders,
@@ -614,8 +623,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     addingProviderMode,
     customProviderTemplate,
     saveCustomProvider,
-    pendingProvider,
-    removeProvider,
   }
 
   return (
@@ -690,6 +697,86 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
             ),
           }}
         />
+        {removalOpen && pendingProvider !== undefined ? (
+          <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
+            <div
+              ref={removeDialogRef}
+              className="dsh-modal-dialog dsh-settings__model-dialog dsh-settings__model-dialog--confirm"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={removalTitleId}
+              aria-describedby={removalPromptId}
+              tabIndex={-1}
+            >
+              <header className="dsh-settings__model-dialog-head">
+                <h3 id={removalTitleId}>
+                  {t(
+                    pendingField === undefined
+                      ? 'settings.removeProviderHeading'
+                      : 'settings.clearCredential',
+                  )}
+                </h3>
+              </header>
+              <div className="dsh-settings__model-dialog-body">
+                <p id={removalPromptId}>
+                  {pendingField === undefined
+                    ? t('settings.removeProviderPrompt', { provider: pendingProvider.name })
+                    : t('settings.clearCredentialPrompt', {
+                        provider: pendingProvider.name,
+                        field: pendingField.label,
+                      })}
+                </p>
+                {saveError === undefined ? null : (
+                  <p className="dsh-settings__error" role="alert">
+                    {saveError}
+                  </p>
+                )}
+              </div>
+              <footer className="dsh-settings__model-dialog-actions">
+                <button
+                  className="dsh-button dsh-button--secondary dsh-button--compact"
+                  type="button"
+                  disabled={busyField !== undefined}
+                  autoFocus
+                  onClick={closeRemoval}
+                >
+                  {t('settings.cancel')}
+                </button>
+                <button
+                  className="dsh-button dsh-button--danger dsh-button--compact"
+                  type="button"
+                  disabled={
+                    busyField !== undefined ||
+                    (pendingField === undefined
+                      ? !dshSettingsSnapshotFresh || (pendingProvider.settingsPath?.length ?? 0) === 0
+                      : pendingField.value === undefined || pendingField.writable === false)
+                  }
+                  onClick={() => {
+                    if (pendingField === undefined) void removeProvider(pendingProvider)
+                    else
+                      runSecretAction(
+                        `${pendingProvider.id}:${pendingField.key}`,
+                        () => props.onRemoveSecret(pendingProvider.id, pendingField.key),
+                        closeRemoval,
+                      )
+                  }}
+                >
+                  {pendingField === undefined
+                    ? t(
+                        busyField === undefined
+                          ? 'settings.removeProviderConfirm'
+                          : 'settings.removingProvider',
+                      )
+                    : t(
+                        busyField === undefined
+                          ? 'settings.clearCredentialAction'
+                          : 'settings.clearingCredential',
+                      )}
+                </button>
+              </footer>
+            </div>
+          </ModalWrapper>
+        ) : null}
       </section>
     </ModalWrapper>
   )
