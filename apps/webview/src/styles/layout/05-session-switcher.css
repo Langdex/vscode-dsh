@@ -248,6 +248,15 @@
  * consume the copy column and never push status or actions outside the card.
  */
 
+.dsh-session-switcher:has(> .dsh-session-switcher__panel:not(.dsh-session-switcher__panel--docked))::before {
+  position: fixed;
+  z-index: 59;
+  inset: 0;
+  background: rgb(0 0 0 / 38%);
+  pointer-events: none;
+  content: '';
+}
+
 .dsh-session-switcher__panel.dsh-popover-card {
   container: dsh-session-switcher / inline-size;
   position: fixed;
