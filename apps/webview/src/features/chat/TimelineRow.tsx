@@ -14,15 +14,18 @@ export const TimelineRow = memo(
   function TimelineRow(props: {
     readonly node: PresentedTimelineNode
     readonly context: TimelineNodeRenderContext
+    readonly footerInTail: boolean
   }): ReactElement {
     return props.node.kind === 'focused-turn' ? (
-      <FocusedTurn node={props.node} context={props.context} />
+      <FocusedTurn node={props.node} context={props.context} footerInTail={props.footerInTail} />
     ) : (
-      renderTimelineNode(props.node, props.context)
+      renderTimelineNode(props.node, props.context, props.footerInTail)
     )
   },
   (previous, next) =>
-    previous.node === next.node && timelineRowContextEqual(previous.node, previous.context, next.context),
+    previous.node === next.node &&
+    previous.footerInTail === next.footerInTail &&
+    timelineRowContextEqual(previous.node, previous.context, next.context),
 )
 
 function timelineRowContextEqual(
@@ -75,10 +78,11 @@ function expandedDetailsEqualForNode(
     case 'tool':
       return check(node.id)
     case 'assistant-message':
-      return node.reasoning === undefined || check(`reasoning:${node.id}`)
+      return check(`usage:${node.id}`) && (node.reasoning === undefined || check(`reasoning:${node.id}`))
     case 'reasoning':
       return check(`reasoning:assistant-turn:${node.id}:${node.id}`)
     case 'assistant-turn': {
+      if (!check(`usage:${node.id}`)) return false
       const blocks = node.blocks.length === 0 ? assistantBlocksFromAggregates(node) : node.blocks
       for (const block of blocks) {
         const key = block.kind === 'tool' ? block.node.id : `reasoning:${node.id}:${block.id}`

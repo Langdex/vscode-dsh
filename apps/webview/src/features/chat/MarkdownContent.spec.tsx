@@ -48,7 +48,9 @@ describe('MarkdownContent', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  it('reveals assistant text over frames and immediately shows the full reply on completion', () => {
+  it('lets a pending assistant text batch finish revealing after completion', () => {
+    vi.stubGlobal('CSS', undefined)
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0)
     let nextFrame: FrameRequestCallback | undefined
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback): number => {
       nextFrame = callback
@@ -70,8 +72,12 @@ describe('MarkdownContent', () => {
     expect(container.querySelector('p')?.textContent).toMatch(/^答👩‍💻/u)
     expect(container.querySelector('p')?.textContent).not.toBe(fullReply)
 
+    const partial = paragraph?.textContent
+    clock.mockReturnValue(10)
     rerender(<MarkdownContent markdown={fullReply} smoothStreaming />)
-    expect(container.querySelector('p')?.textContent).toBe(fullReply)
+    expect(container.querySelector('p')?.textContent).toBe(partial)
+    act(() => nextFrame?.(80))
+    expect(paragraph?.textContent).toBe(fullReply)
     expect(container.querySelector('p')).toBe(paragraph)
     expect(nextFrame).toBeUndefined()
   })
@@ -136,6 +142,11 @@ describe('MarkdownContent', () => {
     clock.mockReturnValue(720 * scale)
     container.innerHTML = `<p>${existingText} <strong>First</strong> batch. Second <code>skip()</code>. Done.</p>`
     rerender({ revision: 'complete', streaming: false })
+    expect(highlightedText('initial')).toEqual([' Second ', '.', ' Done.'])
+
+    clock.mockReturnValue(735 * scale)
+    container.innerHTML = `<p>${existingText} <strong>First</strong> batch. Second <code>skip()</code>.<em> Done.</em></p>`
+    rerender({ revision: 'remapped', streaming: false })
     expect(highlightedText('initial')).toEqual([' Second ', '.', ' Done.'])
 
     nextFrame?.(1130 * scale)

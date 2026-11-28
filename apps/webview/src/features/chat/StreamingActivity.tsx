@@ -23,11 +23,11 @@ const whaleClips = clips.map(({ duration, keyframes }) => ({
   ],
 }))
 
-function WhaleTail(): ReactElement {
+function WhaleTail({ active }: { readonly active: boolean }): ReactElement {
   const pathRef = useRef<SVGPathElement>(null)
   useEffect(() => {
     const path = pathRef.current
-    if (typeof path?.animate !== 'function' || !window.CSS?.supports('d', restPath)) return
+    if (!active || typeof path?.animate !== 'function' || !window.CSS?.supports('d', restPath)) return
 
     let animation: Animation | undefined
     let previousIndex = -1
@@ -71,7 +71,7 @@ function WhaleTail(): ReactElement {
       document.removeEventListener('visibilitychange', syncMotion)
       stop()
     }
-  }, [])
+  }, [active])
 
   return (
     <svg
@@ -92,15 +92,25 @@ function WhaleTail(): ReactElement {
 
 /** Use DSH's turn clock; only older hosts without a timestamp use mount time. */
 export function StreamingActivity(props: {
+  readonly active?: boolean
   readonly usingTool?: boolean
   readonly startedAt?: number
   readonly translate: Translate
 }): ReactElement {
+  const active = props.active !== false
   const [mountedAt] = useState(() => Date.now())
-  const startedAt = props.startedAt ?? mountedAt
+  const [activity, setActivity] = useState(() => ({
+    startedAt: props.startedAt ?? mountedAt,
+    usingTool: props.usingTool === true,
+  }))
+  const { startedAt, usingTool } = activity
+  if (active && (startedAt !== (props.startedAt ?? mountedAt) || usingTool !== (props.usingTool === true))) {
+    setActivity({ startedAt: props.startedAt ?? mountedAt, usingTool: props.usingTool === true })
+  }
   const [now, setNow] = useState(() => Date.now())
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1_000))
   useEffect(() => {
+    if (!active) return
     let timer: ReturnType<typeof setInterval> | undefined
     const tick = (): void => setNow(Date.now())
     const clear = (): void => {
@@ -120,7 +130,7 @@ export function StreamingActivity(props: {
       clear()
       document.removeEventListener('visibilitychange', visibilityChanged)
     }
-  }, [startedAt])
+  }, [active, startedAt])
 
   const { translate: t } = props
   const duration =
@@ -133,12 +143,14 @@ export function StreamingActivity(props: {
         ? t('duration.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
         : t('duration.seconds', { seconds })
   return (
-    <span className="dsh-timeline__streaming-status" role="status" aria-live="polite">
-      <WhaleTail />
+    <span
+      className="dsh-timeline__streaming-status"
+      role={active ? 'status' : undefined}
+      aria-live={active ? 'polite' : undefined}
+    >
+      <WhaleTail active={active} />
       <span className="dsh-timeline__activity-copy">
-        <span>
-          {t(props.usingTool === true ? 'timeline.activity.usingTool' : 'timeline.activity.responding')}
-        </span>
+        <span>{t(usingTool ? 'timeline.activity.usingTool' : 'timeline.activity.responding')}</span>
         <span className="dsh-timeline__activity-elapsed" aria-hidden="true">
           {t('timeline.activity.elapsed', { duration })}
         </span>

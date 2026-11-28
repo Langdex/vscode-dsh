@@ -526,31 +526,41 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
   })
 
-  it('reveals usage and actions in the existing footer when the live reply settles', () => {
-    const answer = (streaming: boolean): TimelineNode => ({
-      kind: 'assistant-message',
-      id: 'answer',
-      markdown: 'The complete result',
-      streaming,
-      turn: 1,
-      step: 1,
-      turnCompleted: !streaming,
-      ...(streaming ? {} : { turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } }),
-    })
-    const viewFor = (streaming: boolean): ReactElement => (
-      <ConversationLayoutProvider initialLayout="focused">
-        <Timeline sessionId="fixture" nodes={[nodes[0]!, answer(streaming)]} streaming={streaming} />
-      </ConversationLayoutProvider>
-    )
-    const view = render(viewFor(true))
-    const footer = view.container.querySelector<HTMLElement>('.dsh-focused-turn__footer')!
-    expect(footer.hasAttribute('data-visible')).toBe(false)
+  it.each(['detailed', 'compact'] as const)(
+    'settles the live reply inside the existing %s tail footer',
+    (usageMode) => {
+      const answer = (streaming: boolean): TimelineNode => ({
+        kind: 'assistant-message',
+        id: 'answer',
+        markdown: 'The complete result',
+        streaming,
+        turn: 1,
+        step: 1,
+        turnCompleted: !streaming,
+        ...(streaming ? {} : { turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } }),
+      })
+      const viewFor = (streaming: boolean): ReactElement => (
+        <ConversationLayoutProvider initialLayout="focused">
+          <Timeline
+            sessionId="fixture"
+            nodes={[nodes[0]!, answer(streaming)]}
+            streaming={streaming}
+            performanceUsage={usageMode}
+          />
+        </ConversationLayoutProvider>
+      )
+      const view = render(viewFor(true))
+      const footer = view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!
+      expect(within(footer).getByRole('status')).toBeDefined()
 
-    view.rerender(viewFor(false))
-    expect(view.container.querySelector('.dsh-focused-turn__footer[data-visible]')).toBe(footer)
-    expect(within(footer).getByText('Token usage')).toBeDefined()
-    expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
-  })
+      view.rerender(viewFor(false))
+      expect(view.container.querySelector('.dsh-timeline__tail-footer')).toBe(footer)
+      expect(view.container.querySelector('.dsh-focused-turn__footer[data-visible]')).toBeNull()
+      expect(within(footer).queryByRole('status')).toBeNull()
+      expect(within(footer).queryByText('Token usage') !== null).toBe(usageMode === 'detailed')
+      expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
+    },
+  )
 
   it('keeps usage and actions below produced files', () => {
     const source = nodes.map((node) =>

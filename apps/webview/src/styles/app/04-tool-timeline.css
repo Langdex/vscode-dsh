@@ -386,39 +386,109 @@ button.dsh-timeline__presented-file-reveal:hover {
   background: currentColor;
 }
 
-.dsh-timeline:has(.dsh-timeline__streaming-status) {
-  --dsh-timeline-status-height: calc(max(36px, var(--dsh-font-size-xs) * 1.6 + 8px) + var(--dsh-space-2));
-
-  /* The status carries the tail padding so it can cover the viewport edge. */
+.dsh-timeline:has(.dsh-timeline__tail-footer) {
+  --dsh-timeline-footer-row: max(28px, var(--dsh-font-size-xs) * 1.6 + 4px);
+  --dsh-timeline-footer-height: calc(var(--dsh-timeline-footer-row) + var(--dsh-space-2));
   padding-block-end: 0;
 }
 
-.dsh-timeline[data-scroll-follow='pinned']:has(.dsh-timeline__streaming-status) {
-  scroll-padding-block-end: var(--dsh-timeline-status-height);
+.dsh-timeline[data-performance-usage='detailed']:has(.dsh-timeline__tail-footer) {
+  --dsh-timeline-footer-height: calc(2 * var(--dsh-timeline-footer-row) + var(--dsh-space-2));
+}
+
+.dsh-timeline[data-scroll-follow='pinned']:has(.dsh-timeline__tail-footer:not(:has(details[open]))) {
+  scroll-padding-block-end: var(--dsh-timeline-footer-height);
+}
+
+.dsh-timeline__tail-footer {
+  display: grid;
+  min-block-size: var(--dsh-timeline-footer-height);
+  width: min(100%, var(--dsh-timeline-content-max-width));
+  margin-inline: auto;
+  padding: 0 var(--dsh-space-1) var(--dsh-space-2);
+  background: var(--dsh-bg);
+}
+
+/* Both layers occupy the same slot. Only an explicitly opened disclosure
+ * adds height above the minimum reserved for the selected usage mode. */
+.dsh-timeline__tail-activity,
+.dsh-timeline__tail-complete {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  align-self: start;
+}
+
+.dsh-timeline__tail-activity,
+.dsh-timeline__tail-usage,
+.dsh-timeline__tail-actions {
+  transition: opacity var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+}
+
+.dsh-timeline__tail-footer[data-running='false'] .dsh-timeline__tail-activity,
+.dsh-timeline__tail-usage[data-visible='false'],
+.dsh-timeline__tail-actions[data-visible='false'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dsh-timeline__tail-complete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dsh-timeline[data-performance-usage='detailed'] .dsh-timeline__tail-complete {
+  grid-template-rows: minmax(var(--dsh-timeline-footer-row), auto) auto;
+}
+
+.dsh-timeline[data-performance-usage='detailed'] .dsh-timeline__tail-actions {
+  grid-row: 2;
+}
+
+.dsh-timeline__tail-usage summary {
+  line-height: var(--dsh-timeline-footer-row);
+}
+
+.dsh-timeline__tail-actions .dsh-message-actions {
+  min-block-size: var(--dsh-timeline-footer-row);
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+.dsh-timeline__tail-actions .dsh-message-actions__feedback-status {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-message-actions--reserved {
+  min-block-size: 24px;
+}
+
+/* Keep the disclosure fully scrollable after an explicit expansion. */
+.dsh-timeline[data-scroll-follow='pinned'] .dsh-timeline__tail-footer:not(:has(details[open])) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
 }
 
 .dsh-timeline__streaming-status {
   display: flex;
-  min-block-size: var(--dsh-timeline-status-height);
+  min-block-size: var(--dsh-timeline-footer-row);
   align-items: center;
   gap: var(--dsh-space-2);
-  width: min(100%, var(--dsh-timeline-content-max-width));
-  margin-inline: auto;
-  padding-block-end: var(--dsh-space-2);
-  padding-inline: var(--dsh-space-1);
-  background: var(--dsh-bg);
   color: var(--dsh-accent-line);
   font-size: var(--dsh-font-size-xs);
   font-weight: 400;
   line-height: 1.6;
 }
 
-/* Keep the status in the transcript, with a lower bound while the smooth
- * scroll catches up to new content. Browsing history releases the status. */
-.dsh-timeline[data-scroll-follow='pinned'] .dsh-timeline__streaming-status {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 2;
+@media (prefers-reduced-motion: reduce) {
+  .dsh-timeline__tail-activity,
+  .dsh-timeline__tail-usage,
+  .dsh-timeline__tail-actions {
+    transition: none;
+  }
 }
 
 .dsh-timeline__activity-copy {

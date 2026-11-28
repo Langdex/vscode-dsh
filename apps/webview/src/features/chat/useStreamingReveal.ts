@@ -16,8 +16,14 @@ interface RevealPlayback {
   readonly frameIntervals: number[]
 }
 
-export function useStreamingReveal(markdown: string, enabled: boolean): string {
+export function useStreamingReveal(markdown: string, streaming: boolean, eligible: boolean): string {
   const motion = useMotionScale()
+  const live = streaming && eligible
+  const [last, setLast] = useState<{ live: boolean; closingTarget?: string }>({ live })
+  if (live !== last.live) setLast(live ? { live } : { live, closingTarget: markdown })
+  // Closing the turn stops receiving text. Let the last eligible target use
+  // its existing playback; unrelated updates to settled history render fully.
+  const enabled = eligible && (live || last.closingTarget === markdown)
   const [revealed, setRevealed] = useState(markdown)
   const playback = useRef<RevealPlayback>({
     enabled: false,

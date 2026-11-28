@@ -158,7 +158,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   // Rich text already arrives in paint-sized batches from the store. Each
   // intermediate reveal would also run the parser and rebuild the live DOM.
   const isPlainLine = smoothStreaming && PLAIN_STREAMING_LINE.test(markdown)
-  const visibleMarkdown = useStreamingReveal(markdown, streaming && isPlainLine)
+  const visibleMarkdown = useStreamingReveal(markdown, streaming, isPlainLine)
   const plainText = isPlainLine ? visibleMarkdown.trimEnd() : undefined
   const projection = useMemo(
     () => (isPlainLine ? undefined : markdownProjector(visibleMarkdown, streaming)),
@@ -186,7 +186,12 @@ export const MarkdownContent = memo(function MarkdownContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [projectedTail, streaming, highlightVersion],
   )
-  useStreamingTextFade(contentRef, plainText ?? tailHtml ?? frozenHtml, streaming, smoothStreaming)
+  useStreamingTextFade(
+    contentRef,
+    plainText ?? (tailHtml || frozenHtml),
+    streaming || visibleMarkdown !== markdown,
+    smoothStreaming,
+  )
   // Keep the frozen prefix as its own React-owned DOM region. Combining it
   // with the changing tail in one innerHTML string replaced every completed
   // paragraph/code block on each token, despite their cached HTML.

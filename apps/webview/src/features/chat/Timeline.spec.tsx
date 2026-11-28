@@ -14,20 +14,47 @@ describe('Timeline', () => {
     vi.unstubAllGlobals()
   })
 
-  it('keeps the generation status after the last message inside the scrolling transcript', () => {
-    const nodes: TimelineNode[] = [
-      { kind: 'assistant-message', id: 'answer', markdown: 'First line', streaming: true },
-    ]
-    const { container, rerender } = render(<Timeline sessionId="session-1" nodes={nodes} streaming />)
+  it('keeps the same tail slot when generation stops before usage arrives', () => {
+    const reply = {
+      kind: 'assistant-message',
+      id: 'answer',
+      markdown: 'First line',
+      turn: 1,
+      streaming: true,
+    } as const
+    const { container, rerender } = render(
+      <Timeline sessionId="session-1" nodes={[reply]} streaming activeTurn={1} />,
+    )
     const canvas = container.querySelector('.dsh-timeline > .dsh-timeline__content > .dsh-timeline__canvas')
     const status = container.querySelector('.dsh-timeline__streaming-status')
-    expect(canvas).not.toBeNull()
-    expect(status).not.toBeNull()
-    expect(canvas?.nextElementSibling).toBe(status)
+    const footer = status?.closest('.dsh-timeline__tail-footer')
+    expect(canvas?.nextElementSibling).toBe(footer)
+    expect(footer?.getAttribute('data-running')).toBe('true')
 
-    rerender(<Timeline sessionId="session-1" nodes={nodes} streaming={false} />)
-    expect(container.querySelector('.dsh-timeline__streaming-status')).toBeNull()
-    expect(canvas?.nextElementSibling).toBeNull()
+    rerender(<Timeline sessionId="session-1" nodes={[reply]} streaming running={false} />)
+    expect(canvas?.nextElementSibling).toBe(footer)
+    expect(footer?.getAttribute('data-running')).toBe('false')
+    expect(status?.parentElement?.hasAttribute('inert')).toBe(true)
+    expect(screen.queryByText('Token usage')).toBeNull()
+
+    const completed = {
+      ...reply,
+      streaming: false,
+      turnCompleted: true,
+      turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    }
+    rerender(<Timeline sessionId="session-1" nodes={[completed]} streaming={false} />)
+    const usage = screen.getByText('Token usage')
+    expect(footer?.contains(usage)).toBe(true)
+    fireEvent.click(usage)
+    const details = usage.closest('details')!
+    fireEvent(details, new Event('toggle'))
+
+    const nextPrompt: TimelineNode = { kind: 'user-message', id: 'next', markdown: 'Next question' }
+    rerender(<Timeline sessionId="session-1" nodes={[completed, nextPrompt]} streaming activeTurn={2} />)
+    expect(canvas?.contains(screen.getByText('Token usage'))).toBe(true)
+    expect(screen.getByText('Token usage').closest('details')?.open).toBe(true)
+    expect(footer?.querySelector('details')).toBeNull()
   })
 
   it('opens sent selection references at their captured file and exact range without a code panel', () => {

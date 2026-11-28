@@ -35,6 +35,7 @@ import {
   type TimelineNodeRenderContext,
 } from './timeline-shared.js'
 import { StreamingActivity } from './StreamingActivity.js'
+import { renderAnswerActions, renderAnswerUsage } from './timeline-renderers.js'
 import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
@@ -275,10 +276,90 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     if (control !== null) openLinkTriggerRef.current = control
   }
   const latestNode = displayNodes[displayNodes.length - 1]
+  const latestAnswer =
+    latestNode?.kind === 'focused-turn'
+      ? latestNode.answer
+      : latestNode?.kind === 'assistant-message' || latestNode?.kind === 'assistant-turn'
+        ? latestNode
+        : undefined
+  const latestTurn =
+    latestNode?.kind === 'focused-turn'
+      ? latestNode.turn
+      : latestNode?.kind === 'tool'
+        ? latestNode.tool.turn
+        : latestAnswer?.turn
+  const latestRowId = latestNode?.id
+  const [tailRun, setTailRun] = useState<{
+    readonly sessionId: string
+    readonly running: boolean
+    readonly run: number
+    readonly turn: number | undefined
+    readonly rowId: string | undefined
+    readonly answerId: string | undefined
+  }>()
+  const sameTailSession = tailRun?.sessionId === props.sessionId
+  const sameTailTurn = tailRun?.turn !== undefined && tailRun.turn === latestTurn
+  const sameTailRow = sameTailSession && tailRun.rowId === latestRowId
+  const liveTurn =
+    props.activeTurn ??
+    (latestAnswer?.turnCompleted !== true ? latestTurn : undefined) ??
+    (sameTailSession && tailRun.running && (sameTailRow || sameTailTurn) ? tailRun.turn : undefined)
+  const liveAnswerId =
+    latestAnswer !== undefined &&
+    (liveTurn === undefined
+      ? latestAnswer.streaming || (sameTailRow && tailRun.running && tailRun.answerId === latestAnswer.id)
+      : latestAnswer.turn === liveTurn)
+      ? latestAnswer.id
+      : undefined
+  // Remember which turn owned the live status so completion and its usage can
+  // arrive independently. Opening history alone never creates a live footer.
+  const firstReplyAtClose =
+    sameTailSession &&
+    tailRun.turn === undefined &&
+    tailRun.answerId === undefined &&
+    latestAnswer !== undefined &&
+    !sameTailRow &&
+    displayNodes.at(-2)?.id === tailRun.rowId
+  const keepsTail = sameTailRow || (sameTailSession && sameTailTurn) || firstReplyAtClose
+  if (running) {
+    if (
+      !sameTailSession ||
+      !tailRun.running ||
+      tailRun.turn !== liveTurn ||
+      tailRun.rowId !== latestRowId ||
+      tailRun.answerId !== liveAnswerId
+    ) {
+      setTailRun({
+        sessionId: props.sessionId,
+        running: true,
+        run:
+          sameTailSession &&
+          tailRun.running &&
+          (tailRun.turn === undefined || liveTurn === undefined || tailRun.turn === liveTurn)
+            ? tailRun.run
+            : (tailRun?.run ?? 0) + 1,
+        turn: liveTurn,
+        rowId: latestRowId,
+        answerId: liveAnswerId,
+      })
+    }
+  } else if (tailRun !== undefined) {
+    if (!keepsTail) setTailRun(undefined)
+    else if (tailRun.running) setTailRun({ ...tailRun, running: false })
+  }
+  const footerAnswer = (
+    running
+      ? liveAnswerId !== undefined
+      : keepsTail && (firstReplyAtClose || sameTailTurn || tailRun?.answerId === latestAnswer?.id)
+  )
+    ? latestAnswer
+    : undefined
+  const footerRowId = footerAnswer === undefined ? undefined : latestRowId
   // The scroll owner already observes content height. A growing reply in
   // the same row can follow that measurement instead of reading scrollHeight
   // after every text patch, before the browser has laid it out.
-  const observeStreamingTail = props.streaming && typeof ResizeObserver !== 'undefined'
+  const canObserveTail = typeof ResizeObserver !== 'undefined'
+  const observeStreamingTail = props.streaming && canObserveTail
   const latestSignature = observeStreamingTail
     ? `stream:${conversationLayout}:${transcriptView}:${latestNode?.id ?? ''}`
     : latestNode?.kind === 'focused-turn'
@@ -299,7 +380,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     isPinnedToBottom,
     showJumpToLatest,
   } = useScrollFollow({
-    contentKey: `${running}:${latestSignature}`,
+    contentKey: canObserveTail ? latestSignature : `${running}:${latestSignature}`,
     itemCount: displayNodes.length,
     sessionId: props.sessionId,
     layoutMeasurementsActive: virtualizeTimeline,
@@ -647,6 +728,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       userTextFacts,
     ],
   )
+  const tailUsage = running ? null : renderAnswerUsage(footerAnswer, nodeRenderContext)
+  const tailActions = running ? null : renderAnswerActions(footerAnswer, nodeRenderContext)
 
   useLayoutEffect(() => {
     const anchor = prependAnchorRef.current
@@ -755,7 +838,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       data-node-id={node.id}
                       className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
                     >
-                      <TimelineRow node={node} context={nodeRenderContext} />
+                      <TimelineRow
+                        node={node}
+                        context={nodeRenderContext}
+                        footerInTail={node.id === footerRowId}
+                      />
                     </div>
                   )
                 })
@@ -766,17 +853,38 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                     data-node-id={node.id}
                     className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
                   >
-                    <TimelineRow node={node} context={nodeRenderContext} />
+                    <TimelineRow
+                      node={node}
+                      context={nodeRenderContext}
+                      footerInTail={node.id === footerRowId}
+                    />
                   </div>
                 ))}
           </div>
-          {running ? (
-            <StreamingActivity
-              key={`${props.sessionId}:turn:${props.activeTurn ?? 'active'}`}
-              usingTool={usingTool}
-              {...(props.activeTurnStartedAt === undefined ? {} : { startedAt: props.activeTurnStartedAt })}
-              translate={t}
-            />
+          {running || keepsTail ? (
+            <div className="dsh-timeline__tail-footer" data-running={running}>
+              <div className="dsh-timeline__tail-activity" inert={!running}>
+                <StreamingActivity
+                  key={tailRun?.run}
+                  active={running}
+                  usingTool={usingTool}
+                  {...(props.activeTurnStartedAt === undefined
+                    ? {}
+                    : { startedAt: props.activeTurnStartedAt })}
+                  translate={t}
+                />
+              </div>
+              <div className="dsh-timeline__tail-complete">
+                {performanceUsage === 'detailed' ? (
+                  <div className="dsh-timeline__tail-usage" data-visible={tailUsage !== null}>
+                    {tailUsage}
+                  </div>
+                ) : null}
+                <div className="dsh-timeline__tail-actions" data-visible={tailActions !== null}>
+                  {tailActions}
+                </div>
+              </div>
+            </div>
           ) : null}
         </div>
         {props.streaming ? (

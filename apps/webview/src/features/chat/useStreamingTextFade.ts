@@ -27,7 +27,9 @@ export function useStreamingTextFade(
   enabled: boolean,
 ): void {
   const motion = useMotionScale()
-  const previous = useRef<{ text: string; batches: readonly FadeBatch[] } | undefined>(undefined)
+  const previous = useRef<{ text: string; batches: readonly FadeBatch[]; streaming: boolean } | undefined>(
+    undefined,
+  )
 
   useLayoutEffect(() => {
     if (!streaming && previous.current === undefined) return
@@ -46,7 +48,9 @@ export function useStreamingTextFade(
 
     let paragraph = contentRef.current?.lastElementChild ?? null
     while (
-      paragraph?.matches('[data-dsh-markdown-tail], blockquote, ul, ol, li:has(> :last-child:is(p, ul, ol))')
+      paragraph?.matches(
+        '[data-dsh-markdown-tail], [data-dsh-markdown-frozen], blockquote, ul, ol, li:has(> :last-child:is(p, ul, ol))',
+      )
     ) {
       paragraph = paragraph.lastElementChild
     }
@@ -63,14 +67,29 @@ export function useStreamingTextFade(
       ? prior.batches.filter(({ arrivedAt }) => now - arrivedAt < FADE_DURATION_MS * motion)
       : []
     let start = append ? prior.text.length : text.length
-    if (streaming && prior === undefined) {
+    const precedingParagraph =
+      !streaming && prior?.streaming === true && !append
+        ? (paragraph.previousElementSibling ??
+          paragraph.closest('[data-dsh-markdown-tail]')?.previousElementSibling?.lastElementChild)
+        : undefined
+    const appendedParagraph =
+      precedingParagraph?.matches('p, li') === true &&
+      prior !== undefined &&
+      prior.text !== '' &&
+      precedingParagraph.textContent?.startsWith(prior.text) === true
+    if ((streaming && prior === undefined) || appendedParagraph) {
       // A reply can mount with its first packet already present. Bound the
-      // initial fade for an in-progress reply that comes back into view.
+      // fade when a whole paragraph arrives in the first or last packet.
       const tailStart = Math.max(0, text.length - INITIAL_TAIL_LENGTH)
       start = graphemes.segment(text).containing(tailStart)?.index ?? tailStart
     }
-    if (start < text.length) batches.push({ start, end: text.length, arrivedAt: now })
-    previous.current = streaming ? { text, batches } : undefined
+    // A completed Markdown parse can remount the final paragraph while it is
+    // still fading. Keep its original times, and only fade new text at the
+    // transition out of streaming, not on later decoration updates.
+    if (start < text.length && (streaming || prior?.streaming === true))
+      batches.push({ start, end: text.length, arrivedAt: now })
+    const playback = streaming || batches.length > 0 ? { text, batches, streaming } : undefined
+    previous.current = playback
     if (batches.length === 0) return
 
     // Streaming Markdown may replace the paragraph DOM. Remap the pending
@@ -114,6 +133,7 @@ export function useStreamingTextFade(
         }
       }
       frame = active.size > 0 ? window.requestAnimationFrame(paint) : undefined
+      if (frame === undefined && !streaming && previous.current === playback) previous.current = undefined
     }
     paint(now)
     return () => {

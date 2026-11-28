@@ -23,14 +23,15 @@ import { producedFilePaths, renderProducedFiles } from './timeline-produced-file
 export function FocusedTurn(props: {
   readonly node: FocusedTurnNode
   readonly context: TimelineNodeRenderContext
+  readonly footerInTail?: boolean
 }): ReactElement {
   const { node, context } = props
   const content = useMemo(() => splitFocusedContent(node.nodes), [node.nodes])
   const lastProcess = content.findLast((part) => part.kind === 'process')
   const live = node.live === true
   // The footer describes the original closing reply, regardless of display segments.
-  const answerActions = renderAnswerActions(node.answer, context)
-  const answerUsage = renderAnswerUsage(node.answer, context)
+  const answerActions = props.footerInTail === true ? null : renderAnswerActions(node.answer, context)
+  const answerUsage = props.footerInTail === true ? null : renderAnswerUsage(node.answer, context)
   return (
     <section className="dsh-focused-turn" data-turn={node.turn} data-process-live={live}>
       {content.map((part, index) =>

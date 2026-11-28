@@ -17,7 +17,7 @@ import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { focusedPresentationPolicy } from './focused-presentation-policy.js'
 import { WorkflowRunCard } from '../workflows/WorkflowDrawer.js'
 import { Icon } from '../../ui/Icon.js'
-import type { PerformanceUsageMode, TranscriptViewMode } from '../../app/ui-preferences.js'
+import type { TranscriptViewMode } from '../../app/ui-preferences.js'
 import type { Translate } from '../../i18n.js'
 import {
   assistantBlocksFromAggregates,
@@ -28,7 +28,6 @@ import {
   type FeedbackPrepare,
   type FeedbackSubmit,
   type TimelineNodeRenderContext,
-  type UserTextFacts,
 } from './timeline-shared.js'
 import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
@@ -43,29 +42,23 @@ import {
   turnTerminalLabel,
 } from './timeline-labels.js'
 
-function renderNode(
+export function renderTimelineNode(
   node: DisplayTimelineNode,
-  userTextFacts: ReadonlyMap<string, UserTextFacts>,
-  expanded: ReadonlySet<string>,
-  setExpanded: ExpandedDetailsSetter,
-  assistantLabel = 'Model',
-  onOpenLink?: (href: string, onFailure?: () => void) => void,
-  onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>,
-  onShowInFolder?: (href: string) => void,
-  onOpenSession?: (sessionId: string) => void,
-  onBranch?: (atSeq: number) => void,
-  branchUnavailable = true,
-  running = false,
-  feedback?: Readonly<Record<string, MessageFeedbackItem>>,
-  onFeedback?: (messageId: string, rating: MessageFeedbackRating) => void,
-  onFeedbackSubmit?: FeedbackSubmit,
-  onFeedbackPrepare?: FeedbackPrepare,
-  t: Translate = (key) => key,
-  feedbackUnavailable = false,
-  transcriptView: TranscriptViewMode = 'standard',
-  performanceUsage: PerformanceUsageMode = 'detailed',
-  focused = false,
+  context: TimelineNodeRenderContext,
+  footerInTail = false,
 ): ReactElement {
+  const {
+    expandedDetails: expanded,
+    setExpandedDetails: setExpanded,
+    onLoadImage,
+    onShowInFolder,
+    onOpenSession,
+    transcriptView,
+    userTextFacts,
+    t,
+  } = context
+  const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
+  const focused = context.conversationLayout === 'focused'
   switch (node.kind) {
     case 'tool':
       if (focused)
@@ -93,26 +86,7 @@ function renderNode(
     case 'deliverables':
       return renderDeliverables(node, onOpenLink, onShowInFolder, t)
     case 'assistant-turn':
-      return renderAssistantTurn(
-        node,
-        expanded,
-        setExpanded,
-        assistantLabel,
-        onOpenLink,
-        onLoadImage,
-        t,
-        onBranch,
-        branchUnavailable,
-        running,
-        feedback,
-        onFeedback,
-        onFeedbackSubmit,
-        onFeedbackPrepare,
-        feedbackUnavailable,
-        transcriptView,
-        performanceUsage,
-        focused,
-      )
+      return renderAssistantTurn(node, context, footerInTail)
     case 'goal':
       return (
         <section className="dsh-timeline__card dsh-timeline__card--event">
@@ -375,27 +349,7 @@ function renderNode(
       )
     }
     case 'assistant-message':
-      return renderAssistantMessage(
-        node,
-        expanded,
-        setExpanded,
-        assistantLabel,
-        onOpenLink,
-        onLoadImage,
-        onShowInFolder,
-        t,
-        onBranch,
-        branchUnavailable,
-        running,
-        feedback,
-        onFeedback,
-        onFeedbackSubmit,
-        onFeedbackPrepare,
-        feedbackUnavailable,
-        transcriptView,
-        performanceUsage,
-        focused,
-      )
+      return renderAssistantMessage(node, context, footerInTail)
     case 'reasoning':
       if (transcriptView === 'compact') return <></>
       return renderAssistantTurn(
@@ -415,54 +369,9 @@ function renderNode(
             },
           ],
         },
-        expanded,
-        setExpanded,
-        assistantLabel,
-        onOpenLink,
-        onLoadImage,
-        t,
-        undefined,
-        true,
-        running,
-        feedback,
-        onFeedback,
-        undefined,
-        undefined,
-        feedbackUnavailable,
-        transcriptView,
-        performanceUsage,
-        focused,
+        context,
       )
   }
-}
-
-export function renderTimelineNode(
-  node: DisplayTimelineNode,
-  context: TimelineNodeRenderContext,
-): ReactElement {
-  return renderNode(
-    node,
-    context.userTextFacts,
-    context.expandedDetails,
-    context.setExpandedDetails,
-    context.assistantLabel,
-    context.onOpenLink === undefined ? undefined : context.requestOpenLink,
-    context.onLoadImage,
-    context.onShowInFolder,
-    context.onOpenSession,
-    context.onBranch,
-    branchUnavailableForNode(node, context.branching),
-    context.running,
-    context.feedback,
-    context.onFeedback,
-    context.onFeedbackSubmit,
-    context.onFeedbackPrepare,
-    context.t,
-    context.feedbackUnavailable,
-    context.transcriptView,
-    context.performanceUsage,
-    context.conversationLayout === 'focused',
-  )
 }
 
 function renderTeamActivity(
@@ -541,32 +450,15 @@ function renderTeamActivity(
 
 function renderAssistantTurn(
   node: AssistantTurnNode,
-  expanded: ReadonlySet<string>,
-  setExpanded: ExpandedDetailsSetter,
-  assistantLabel: string,
-  onOpenLink?: (href: string) => void,
-  onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>,
-  t: Translate = (key) => key,
-  onBranch?: (atSeq: number) => void,
-  branchUnavailable = true,
-  running = false,
-  feedback?: Readonly<Record<string, MessageFeedbackItem>>,
-  onFeedback?: (messageId: string, rating: MessageFeedbackRating) => void,
-  onFeedbackSubmit?: FeedbackSubmit,
-  onFeedbackPrepare?: FeedbackPrepare,
-  feedbackUnavailable = false,
-  transcriptView: TranscriptViewMode = 'standard',
-  performanceUsage: PerformanceUsageMode = 'detailed',
-  focused = false,
+  context: TimelineNodeRenderContext,
+  footerInTail = false,
 ): ReactElement {
-  const inProgress = assistantNodeInProgress(node)
-  const actionsUnavailable = running || inProgress || (node.turn !== undefined && node.turnCompleted !== true)
-  const branchSequence = node.turnEndSequence ?? node.sequence
+  const { assistantLabel = 'Model', transcriptView, performanceUsage, t } = context
+  const focused = context.conversationLayout === 'focused'
+  const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const producedFiles = producedFilePaths(node.tools)
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
-  const turnUsage =
-    performanceUsage === 'detailed' && node.turnCompleted === true ? node.turnUsage : undefined
   const detailLabel =
     transcriptView === 'detailed' && node.turn !== undefined && node.step !== undefined
       ? t('timeline.stepMetadata', { turn: node.turn, step: node.step })
@@ -593,10 +485,10 @@ function renderAssistantTurn(
         </header>
         {renderAssistantBlocks(
           node,
-          expanded,
-          setExpanded,
+          context.expandedDetails,
+          context.setExpandedDetails,
           onOpenLink,
-          onLoadImage,
+          context.onLoadImage,
           t,
           producedFiles,
           transcriptView,
@@ -604,25 +496,8 @@ function renderAssistantTurn(
         )}
         {renderProducedFiles(producedFiles, onOpenLink, t)}
       </article>
-      {turnUsage === undefined ? null : <TurnUsageDisclosure usage={turnUsage} translate={t} />}
-      {node.markdown.trim() === '' || actionsUnavailable || focused ? null : (
-        <MessageActions
-          text={node.markdown}
-          {...feedbackActionProps(
-            assistantMessageId(node),
-            feedback,
-            onFeedback,
-            onFeedbackSubmit,
-            onFeedbackPrepare,
-            feedbackUnavailable,
-          )}
-          {...(onBranch === undefined
-            ? {}
-            : { onBranch: branchSequence === undefined ? () => undefined : () => onBranch(branchSequence) })}
-          branchUnavailable={branchUnavailable}
-          translate={t}
-        />
-      )}
+      {footerInTail ? null : renderAnswerUsage(node, context)}
+      {focused || footerInTail ? null : renderAnswerActions(node, context)}
     </div>
   )
 }
@@ -638,9 +513,11 @@ export function renderAnswerActions(
 ): ReactElement | null {
   if (node === undefined) return null
   const inProgress = assistantNodeInProgress(node)
-  const actionsUnavailable =
-    context.running || inProgress || (node.turn !== undefined && node.turnCompleted !== true)
+  const actionsUnavailable = inProgress || (node.turn !== undefined && node.turnCompleted !== true)
   if (node.markdown.trim() === '' || actionsUnavailable) return null
+  // A new reply temporarily disables actions on earlier answers. Preserve
+  // those rows' heights while the reader is browsing the transcript.
+  if (context.running) return <div className="dsh-message-actions dsh-message-actions--reserved" />
   const messageId = node.kind === 'assistant-turn' ? assistantMessageId(node) : node.id
   const branchSequence = node.turnEndSequence ?? node.sequence
   return (
@@ -668,32 +545,14 @@ export function renderAnswerActions(
 
 function renderAssistantMessage(
   node: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }>,
-  expanded: ReadonlySet<string>,
-  setExpanded: ExpandedDetailsSetter,
-  assistantLabel: string,
-  onOpenLink: ((href: string) => void) | undefined,
-  onLoadImage: ((image: MessageImageReference) => Promise<string | undefined>) | undefined,
-  onShowInFolder: ((href: string) => void) | undefined,
-  t: Translate,
-  onBranch: ((atSeq: number) => void) | undefined,
-  branchUnavailable: boolean,
-  running = false,
-  feedback?: Readonly<Record<string, MessageFeedbackItem>>,
-  onFeedback?: (messageId: string, rating: MessageFeedbackRating) => void,
-  onFeedbackSubmit?: FeedbackSubmit,
-  onFeedbackPrepare?: FeedbackPrepare,
-  feedbackUnavailable = false,
-  transcriptView: TranscriptViewMode = 'standard',
-  performanceUsage: PerformanceUsageMode = 'detailed',
-  focused = false,
+  context: TimelineNodeRenderContext,
+  footerInTail: boolean,
 ): ReactElement {
-  const inProgress = assistantNodeInProgress(node)
-  const actionsUnavailable = running || inProgress || (node.turn !== undefined && node.turnCompleted !== true)
-  const branchSequence = node.turnEndSequence ?? node.sequence
+  const { assistantLabel = 'Model', transcriptView, performanceUsage, onLoadImage, t } = context
+  const focused = context.conversationLayout === 'focused'
+  const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
-  const turnUsage =
-    performanceUsage === 'detailed' && node.turnCompleted === true ? node.turnUsage : undefined
   const detailLabel =
     transcriptView === 'detailed' && node.turn !== undefined && node.step !== undefined
       ? t('timeline.stepMetadata', { turn: node.turn, step: node.step })
@@ -728,8 +587,8 @@ function renderAssistantMessage(
                 ? !focusedPresentationPolicy(transcriptView).settledReasoningPreview
                 : transcriptView === 'compact'
             }
-            expanded={expanded.has(`reasoning:${node.id}`)}
-            onExpandedChange={reasoningExpandedChange(setExpanded, `reasoning:${node.id}`)}
+            expanded={context.expandedDetails.has(`reasoning:${node.id}`)}
+            onExpandedChange={reasoningExpandedChange(context.setExpandedDetails, `reasoning:${node.id}`)}
             translate={t}
             onOpenLink={onOpenLink}
           />
@@ -748,25 +607,8 @@ function renderAssistantMessage(
           />
         )}
       </article>
-      {turnUsage === undefined ? null : <TurnUsageDisclosure usage={turnUsage} translate={t} />}
-      {node.markdown.trim() === '' || actionsUnavailable || focused ? null : (
-        <MessageActions
-          text={node.markdown}
-          {...feedbackActionProps(
-            node.id,
-            feedback,
-            onFeedback,
-            onFeedbackSubmit,
-            onFeedbackPrepare,
-            feedbackUnavailable,
-          )}
-          {...(onBranch === undefined
-            ? {}
-            : { onBranch: branchSequence === undefined ? () => undefined : () => onBranch(branchSequence) })}
-          branchUnavailable={branchUnavailable}
-          translate={t}
-        />
-      )}
+      {footerInTail ? null : renderAnswerUsage(node, context)}
+      {focused || footerInTail ? null : renderAnswerActions(node, context)}
     </div>
   )
 }
@@ -921,16 +763,33 @@ export function renderAnswerUsage(
 ): ReactElement | null {
   if (context.performanceUsage !== 'detailed' || node?.turnCompleted !== true || node.turnUsage === undefined)
     return null
-  return <TurnUsageDisclosure usage={node.turnUsage} translate={context.t} />
+  const expandedId = `usage:${node.id}`
+  return (
+    <TurnUsageDisclosure
+      usage={node.turnUsage}
+      translate={context.t}
+      open={context.expandedDetails.has(expandedId)}
+      onOpenChange={reasoningExpandedChange(context.setExpandedDetails, expandedId)}
+    />
+  )
 }
 
 function TurnUsageDisclosure(props: {
   readonly usage: TurnTokenUsage
   readonly translate: Translate
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
 }): ReactElement {
   const { usage, translate } = props
   return (
-    <details className="dsh-timeline__turn-usage" aria-label={translate('timeline.tokenUsage')}>
+    <details
+      className="dsh-timeline__turn-usage"
+      aria-label={translate('timeline.tokenUsage')}
+      open={props.open}
+      onToggle={(event) => {
+        if (event.currentTarget.open !== props.open) props.onOpenChange(event.currentTarget.open)
+      }}
+    >
       <summary>{translate('timeline.tokenUsage')}</summary>
       <dl>
         <div>

@@ -297,6 +297,7 @@ it.skipIf(browser === undefined)(
         await check()
       }
       let completionLayout: string | undefined
+      let detailedFooterHeight: number | undefined
       for (const scenario of [
         { order: 'async content resize', work: false, shortHistory: true },
         { order: 'async content resize', work: false },
@@ -312,6 +313,7 @@ it.skipIf(browser === undefined)(
         { order: 'together', rich: true, produced: true },
         { order: 'status first', finalBatch: 8 },
         { order: 'text first', finalBatch: 8 },
+        { order: 'late turn end', work: false, usageMode: 'compact' },
         { order: 'together', layout: 'classic', work: false, shortHistory: true },
         { order: 'late turn end', layout: 'classic', work: false },
         { order: 'async content resize', layout: 'classic', work: false },
@@ -349,7 +351,7 @@ it.skipIf(browser === undefined)(
           await delay(500)
           const burst = (await evaluate(`(() => {
             const viewport = document.querySelector('.dsh-timeline');
-            const status = viewport.querySelector('.dsh-timeline__streaming-status');
+            const status = viewport.querySelector('.dsh-timeline__tail-footer');
             const canvas = viewport.querySelector('.dsh-timeline__canvas');
             const rect = viewport.getBoundingClientRect();
             const before = status.getBoundingClientRect().bottom;
@@ -375,11 +377,20 @@ it.skipIf(browser === undefined)(
           expect(
             await evaluate(`(() => {
               const viewport = document.querySelector('.dsh-timeline');
-              const status = viewport.querySelector('.dsh-timeline__streaming-status');
+              const status = viewport.querySelector('.dsh-timeline__tail-footer');
               return viewport.dataset.scrollFollow === 'free' &&
                 status.getBoundingClientRect().top >= viewport.getBoundingClientRect().bottom;
             })()`),
           ).toBe(true)
+          const readerBefore = (await evaluate("document.querySelector('.dsh-timeline').scrollTop")) as number
+          await evaluate("window.finishReply({ order: 'late turn end' })")
+          await delay(620)
+          const readerAfter = (await evaluate(`(() => {
+            const viewport = document.querySelector('.dsh-timeline');
+            return { top: viewport.scrollTop, follow: viewport.dataset.scrollFollow };
+          })()`)) as { top: number; follow: string }
+          expect(readerAfter.follow).toBe('free')
+          expect(Math.abs(readerAfter.top - readerBefore)).toBeLessThanOrEqual(1)
         }
         await evaluate(`window.beginReply(${JSON.stringify(scenario)})`)
         await delay(500)
@@ -393,15 +404,18 @@ it.skipIf(browser === undefined)(
               .find(p => p.textContent === 'Stable line before the final batch.');
             if (!last) return reject(new Error('The measured reply line disappeared.'));
             const row = last.closest('.dsh-timeline__row');
+            const footer = viewport.querySelector('.dsh-timeline__tail-footer');
             frames.push({ line: last.getBoundingClientRect().bottom, top: viewport.scrollTop,
               max: viewport.scrollHeight - viewport.clientHeight,
-              gap: viewport.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom });
+              gap: viewport.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom,
+              footer: footer.getBoundingClientRect().height,
+              usage: footer.querySelector('summary') !== null });
             if (frames.length === 1) window.finishReply(${JSON.stringify(scenario)});
             if (time - started < ${scenario.order === 'async content resize' ? 1550 : scenario.order === 'late turn end' || scenario.produced ? 900 : 520}) requestAnimationFrame(sample);
             else resolve(frames);
           };
           requestAnimationFrame(sample);
-        })`)) as { line: number; top: number; max: number; gap: number }[]
+        })`)) as { line: number; top: number; max: number; gap: number; footer: number; usage: boolean }[]
         const initial = samples[0]!
         expect(initial.max - initial.top, JSON.stringify({ scenario, initial })).toBeLessThanOrEqual(2)
         const moves = samples.slice(1).map((frame, index) => ({
@@ -414,6 +428,10 @@ it.skipIf(browser === undefined)(
         )
         const final = samples.at(-1)!
         expect(final.max - final.top).toBeLessThanOrEqual(2)
+        expect(samples.every((frame) => Math.abs(frame.footer - initial.footer) <= 1)).toBe(true)
+        expect(final.usage).toBe(scenario.usageMode !== 'compact')
+        if (scenario.usageMode === 'compact') expect(initial.footer).toBeLessThan(detailedFooterHeight!)
+        else detailedFooterHeight = initial.footer
         if (scenario.order === 'async content resize') expect(final.max - initial.max).toBeGreaterThan(300)
         if (scenario.produced) {
           const files = await evaluate(`(() => {

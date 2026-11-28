@@ -74,6 +74,7 @@
       const layout = params.get('layout') || 'focused'
       let narrow = false
       let sessionId = 'probe'
+      let performanceUsage = 'detailed'
       const onOpenLink = () => {}
       const render = (nodes, streaming, running = streaming) =>
         root.render(
@@ -97,6 +98,7 @@
                 nodes,
                 streaming,
                 running,
+                performanceUsage,
                 onOpenLink,
                 transcriptView: new URLSearchParams(location.search).get('mode') || 'compact',
               }),
@@ -144,9 +146,16 @@
         let commit
         let answer
         let replyNumber = 0
-        window.beginReply = ({ shortHistory = false, work = true, rich = false, produced = false } = {}) => {
+        window.beginReply = ({
+          shortHistory = false,
+          work = true,
+          rich = false,
+          produced = false,
+          usageMode = 'detailed',
+        } = {}) => {
           sessionId = `completion-${++replyNumber}`
           narrow = produced
+          performanceUsage = usageMode
           const edit = {
             kind: 'tool',
             id: 'edit',
