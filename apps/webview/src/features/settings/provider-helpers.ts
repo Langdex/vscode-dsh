@@ -153,14 +153,15 @@ export function providerSettingOperations(
   const prefix = [namespace, ...(provider.settingsPath ?? [])]
   const operations: SettingsPathOperation[] = []
   for (const change of changes) {
-    const path = change.path.split('.')
+    const { path } = change
     if (
       path.length <= prefix.length ||
       !prefix.every((segment, index) => path[index] === segment) ||
       path.some((segment) => segment.trim() === '')
     )
       return undefined
-    const relativePath = path.slice(prefix.length)
+    // settings.mutate receives the namespace separately and addresses fields from its root.
+    const relativePath = path.slice(1)
     operations.push(
       change.kind === 'set'
         ? { op: 'set', path: relativePath, value: change.value }

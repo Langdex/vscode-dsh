@@ -14,8 +14,8 @@ import { validateReasoningEfforts } from './ModelReasoningEfforts.js'
 import { protocolReasoningLevels } from './provider-helpers.js'
 
 export type ProviderSettingChange =
-  | { readonly kind: 'set'; readonly path: string; readonly value: unknown }
-  | { readonly kind: 'unset'; readonly path: string }
+  | { readonly kind: 'set'; readonly path: readonly string[]; readonly value: unknown }
+  | { readonly kind: 'unset'; readonly path: readonly string[] }
 
 export interface ProviderSettingsEditorProps {
   readonly provider: ModelProvider
@@ -59,13 +59,13 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
   const profile = settingValueAt(props.settings.values, prefix)
   const baseField = stringField(props.provider, /base.?url/iu)
   const apiField = stringField(props.provider, /^api$/iu)
-  const baseUrlPath = baseField === undefined ? undefined : [...prefix, baseField.key].join('.')
-  const apiPath = apiField === undefined ? undefined : [...prefix, apiField.key].join('.')
-  const modelsPath = [...prefix, 'models'].join('.')
-  const modelsSchema = props.settings.schema.fields.find((field) => field.path === modelsPath)
-  const hasModelList =
-    modelsSchema?.type === 'array' ||
-    Array.isArray(settingValueAt(props.settings.values, [...prefix, 'models']))
+  const baseUrlPath = baseField === undefined ? undefined : [...prefix, ...baseField.key.split('.')]
+  const apiPath = apiField === undefined ? undefined : [...prefix, ...apiField.key.split('.')]
+  const modelsPath = [...prefix, 'models']
+  const modelsFieldPath = modelsPath.join('.')
+  const modelsSchema = props.settings.schema.fields.find((field) => field.path === modelsFieldPath)
+  const configuredModels = settingValueAt(props.settings.values, modelsPath)
+  const hasModelList = modelsSchema?.type === 'array' || Array.isArray(configuredModels)
   const isPiAi = settingsNs === 'llm-pi-ai'
   const inputField = isPiAi ? 'input' : 'inputModalities'
   const providerDefaultInput: readonly ModelInputModality[] = isPiAi
@@ -75,9 +75,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
     settingsNs === 'llm-deepseek' || settingsNs === 'llm-deepseek-account' || settingsNs === 'llm-pi-ai'
   const initialBaseUrl = baseField?.value ?? stringAt(profile, 'baseURL') ?? ''
   const initialApi = apiField?.value ?? stringAt(profile, 'api') ?? ''
-  const initialModels = hasModelList
-    ? modelListAt(settingValueAt(props.settings.values, [...prefix, 'models']))
-    : []
+  const initialModels = hasModelList ? modelListAt(configuredModels) : []
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl)
   const [api, setApi] = useState(initialApi)
   const [models, setModels] = useState<EditableModel[]>(() => initialModels.map(copyModel))
@@ -124,8 +122,12 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
     const changes: ProviderSettingChange[] = []
     addOptionalChange(changes, baseUrlPath, baseUrl, initialBaseUrl)
     addOptionalChange(changes, apiPath, api, initialApi)
-    if (hasModelList && JSON.stringify(normalizedModels) !== JSON.stringify(initialModels)) {
-      changes.push({ kind: 'set', path: modelsPath, value: normalizedModels })
+    if (hasModelList) {
+      // Compare both lists after normalization so an address-only edit leaves the stored models alone.
+      const normalizedInitialModels = initialModels.map((model) => normalizeSettingsModel(model, inputField))
+      if (JSON.stringify(normalizedModels) !== JSON.stringify(normalizedInitialModels)) {
+        changes.push({ kind: 'set', path: modelsPath, value: normalizedModels })
+      }
     }
     if (changes.length === 0 && props.forceSave !== true) {
       props.onClose(false)
@@ -343,7 +345,7 @@ function normalizeSettingsModel(
 
 function addOptionalChange(
   changes: ProviderSettingChange[],
-  path: string | undefined,
+  path: readonly string[] | undefined,
   value: string,
   initial: string,
 ): void {

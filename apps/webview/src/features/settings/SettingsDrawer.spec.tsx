@@ -1644,6 +1644,15 @@ describe('SettingsDrawer', () => {
       name: 'OpenAI',
       settingsNs: 'llm-pi-ai',
       settingsPath: ['providers', 'openai'],
+      fields: [
+        {
+          key: 'baseURL',
+          label: 'Base URL',
+          secret: false,
+          required: false,
+          value: 'https://api.deepseek.com',
+        },
+      ],
     }
     const fixture = dshSettingsFixture()
     const snapshot: DshSettingsSnapshot = {
@@ -1700,14 +1709,18 @@ describe('SettingsDrawer', () => {
     expect(
       screen.getAllByRole('textbox').some((input) => (input as HTMLInputElement).value === 'remote-chat'),
     ).toBe(true)
+    fireEvent.change(screen.getByRole('textbox', { name: /^API URL/u }), {
+      target: { value: 'https://gateway.example/v1' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() =>
       expect(onMutateDshSettings).toHaveBeenCalledWith(
         'llm-pi-ai',
         [
+          { op: 'set', path: ['providers', 'openai', 'baseURL'], value: 'https://gateway.example/v1' },
           {
             op: 'set',
-            path: ['models'],
+            path: ['providers', 'openai', 'models'],
             value: [
               { id: 'local-chat', name: 'Local Chat', inputModalities: ['text', 'image'] },
               { id: 'remote-chat', name: 'Remote Chat', contextWindow: 64_000 },

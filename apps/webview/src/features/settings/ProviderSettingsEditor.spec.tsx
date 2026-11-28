@@ -172,6 +172,22 @@ describe('ProviderSettingsEditor write-time validation', () => {
     )
   })
 
+  it('writes only the API address when a named model with capacities is unchanged', async () => {
+    const { onSave, onClose } = renderEditor([
+      { id: 'model-a', name: 'Model A', contextWindow: 128_000, maxTokens: 8_000 },
+    ])
+    fireEvent.change(screen.getByRole('textbox', { name: /^API URL/u }), {
+      target: { value: 'https://gateway.example/v1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(
+      [{ kind: 'set', path: ['llm-deepseek', 'baseUrl'], value: 'https://gateway.example/v1' }],
+      3,
+    )
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(true))
+  })
+
   it('still saves a valid capacity edit once, with the parsed number', async () => {
     const { onSave, onClose } = renderEditor()
     expandAdvanced()
@@ -183,7 +199,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
     expect(onSave.mock.calls[0]?.[0]).toEqual([
       {
         kind: 'set',
-        path: 'llm-deepseek.models',
+        path: ['llm-deepseek', 'models'],
         value: [{ id: 'model-a', contextWindow: 512_000 }],
       },
     ])
@@ -221,7 +237,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
         [
           {
             kind: 'set',
-            path: 'llm-deepseek.models',
+            path: ['llm-deepseek', 'models'],
             value: [{ id: 'vision-model', inputModalities: ['text'] }],
           },
         ],
@@ -244,7 +260,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
         [
           {
             kind: 'set',
-            path: 'llm-deepseek.models',
+            path: ['llm-deepseek', 'models'],
             value: [{ id: 'model-a', inputModalities: ['text', 'image'] }],
           },
         ],
@@ -300,7 +316,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
         [
           {
             kind: 'set',
-            path: 'llm-deepseek-account.models',
+            path: ['llm-deepseek-account', 'models'],
             value: [{ id: 'account-model', inputModalities: ['text', 'image'] }],
           },
         ],
@@ -372,7 +388,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
         [
           {
             kind: 'set',
-            path: 'llm-pi-ai.providers.openai.models',
+            path: ['llm-pi-ai', 'providers', 'openai', 'models'],
             value: [{ id: 'vision-model', input: ['text'] }],
           },
         ],
@@ -445,7 +461,7 @@ describe('ProviderSettingsEditor write-time validation', () => {
         [
           {
             kind: 'set',
-            path: 'llm-pi-ai.providers.acme-cli.models',
+            path: ['llm-pi-ai', 'providers', 'acme-cli', 'models'],
             value: [
               {
                 id: 'acme-think',
