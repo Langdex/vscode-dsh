@@ -21,7 +21,12 @@
 }
 
 .dsh-timeline[data-conversation-layout='focused'] {
-  padding: var(--dsh-space-2) var(--dsh-space-2) 0;
+  padding: 0 var(--dsh-space-2);
+}
+
+/* Keep the opening space in the transcript's flow so it scrolls away. */
+.dsh-timeline[data-conversation-layout='focused'] > :first-child {
+  margin-block-start: var(--dsh-space-2);
 }
 
 .dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__row {
@@ -238,7 +243,7 @@
 .dsh-focused-turn__process {
   position: relative;
   isolation: isolate;
-  max-height: min(69vh, 510px);
+  max-height: min(55.2vh, 408px);
   overflow: auto;
   overscroll-behavior-x: contain;
   /* Continue scrolling the conversation once the work log reaches either edge. */
@@ -261,16 +266,18 @@
   scroll-padding-block-start: calc(2 * var(--dsh-work-header-size));
 }
 
-/* Face the work log directly against its summary. The opaque one-pixel
- * overlap covers fractional edges when the two scrollports move independently. */
+/* Keep the sticky surface flush at both edges as the two scrollports move. */
 .dsh-timeline .dsh-focused-turn__summary[aria-expanded='true'] {
   position: sticky;
   inset-block-start: 0;
   z-index: 4;
   inline-size: 100%;
   margin-block-end: 0;
+  border-radius: 0;
   background: var(--dsh-bg);
-  box-shadow: 0 1px 0 var(--dsh-bg);
+  box-shadow:
+    0 -1px 0 var(--dsh-bg),
+    0 1px 0 var(--dsh-bg);
 }
 
 .dsh-timeline
