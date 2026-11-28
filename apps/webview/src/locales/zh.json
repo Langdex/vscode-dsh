@@ -972,7 +972,6 @@
   "settings.updateFailed": "无法更新设置。",
   "settings.apply": "应用",
   "settings.applying": "应用中…",
-  "settings.customized": "自定义设置",
   "settings.providerAdvancedHint": "更多设置请在 DSH 配置文件的“{namespace}”中编辑。",
   "settings.providerNoEditableFields": "此服务商暂无可编辑的选项。",
   "settings.modelAdvanced": "模型高级设置",

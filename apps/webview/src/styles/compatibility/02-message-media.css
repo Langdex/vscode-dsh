@@ -32,10 +32,6 @@
 /* Model editor row contract: the compact row owns its own grid, so the
    surrounding editor collapses to one track instead of measuring at
    min-content width. The header wraps for the same reason. */
-.dsh-settings__provider-editor-head {
-  display: none;
-}
-
 .dsh-settings__model-editor-head > strong {
   min-width: 0;
   white-space: nowrap;

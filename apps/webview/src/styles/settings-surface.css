@@ -488,31 +488,59 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: currentColor;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-actions {
+#dsh-settings-panel-models :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 5rem);
   align-items: center;
+  justify-content: end;
   gap: 6px;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-actions .dsh-button {
+#dsh-settings-panel-models :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions):lang(zh) {
+  grid-auto-columns: minmax(0, 3.75rem);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions)
+  .dsh-button {
   min-height: 28px;
-  padding: 3px 9px;
-  border-color: transparent;
+  padding: 3px var(--dsh-space-1);
+  gap: var(--dsh-space-1);
+  border-color: var(--stg-line);
+  border-radius: 6px;
   background: transparent;
-  color: var(--dsh-muted);
+  color: var(--dsh-text);
   font-size: var(--dsh-font-size-xs);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-actions .dsh-button:hover:not(:disabled) {
-  border-color: transparent;
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions)
+  .dsh-button:where(:hover:not(:disabled)) {
+  border-color: var(--stg-line-strong);
   background: var(--stg-hover);
-  color: var(--dsh-text);
 }
 
-#dsh-settings-panel-models .dsh-button.dsh-settings__provider-remove {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--dsh-danger);
+#dsh-settings-panel-models .dsh-settings__provider-actions .dsh-settings__provider-edit-toggle {
+  border-color: var(--stg-line-strong);
+  background: var(--stg-hover);
+  font-weight: 600;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-edit-toggle:hover:not(:disabled) {
+  background: var(--stg-selected);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-edit-toggle[aria-expanded='true'] {
+  border-color: var(--dsh-accent-line);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-edit-toggle .dsh-icon {
+  stroke-width: 2.5;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-edit-toggle[aria-expanded='true'] .dsh-icon {
+  transform: rotate(180deg);
 }
 
 #dsh-settings-panel-models .dsh-button.dsh-settings__provider-remove:hover:not(:disabled) {
@@ -520,9 +548,23 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-danger);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove svg {
-  width: 13px;
-  height: 13px;
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-remove, .dsh-settings__provider-edit-toggle)
+  .dsh-icon {
+  width: var(--dsh-icon-size-sm);
+  height: var(--dsh-icon-size-sm);
+}
+
+@container dsh-settings-content (max-width: 25rem) {
+  #dsh-settings-panel-models .dsh-settings__provider-head:has(.dsh-settings__provider-remove) {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  #dsh-settings-panel-models
+    .dsh-settings__provider-head:has(.dsh-settings__provider-remove)
+    .dsh-settings__provider-actions {
+    grid-column: 1 / -1;
+  }
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-summary {
@@ -543,7 +585,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   gap: 8px 12px;
 }
 
-#dsh-settings-panel-models :is(.dsh-settings__credential-copy, .dsh-settings__credential-actions) {
+#dsh-settings-panel-models .dsh-settings__credential-copy {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -553,7 +595,6 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 #dsh-settings-panel-models .dsh-settings__credential-actions {
   margin-inline-start: auto;
-  gap: 6px;
 }
 
 #dsh-settings-panel-models .dsh-settings__credential-label {
@@ -588,21 +629,6 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 #dsh-settings-panel-models .dsh-settings__secret-dot[data-configured='true'] {
   background: var(--stg-blue);
-}
-
-#dsh-settings-panel-models .dsh-settings__provider-credential .dsh-button {
-  min-height: 28px;
-  padding: 3px 10px;
-  border-color: var(--stg-line);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--dsh-text);
-  font-size: var(--dsh-font-size-xs);
-}
-
-#dsh-settings-panel-models .dsh-settings__provider-credential .dsh-button:hover:not(:disabled) {
-  border-color: var(--stg-line-strong);
-  background: var(--stg-hover);
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-credential .dsh-icon-button {

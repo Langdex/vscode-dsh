@@ -972,7 +972,6 @@
   "settings.updateFailed": "Unable to update the setting.",
   "settings.apply": "Apply",
   "settings.applying": "Applying…",
-  "settings.customized": "Customized settings",
   "settings.providerAdvancedHint": "Edit additional settings under “{namespace}” in the DSH configuration file.",
   "settings.providerNoEditableFields": "This provider has no editable options.",
   "settings.modelAdvanced": "Advanced model settings",

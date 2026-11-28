@@ -147,15 +147,6 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
 
   return (
     <div className="dsh-settings__provider-editor">
-      <header className="dsh-settings__provider-editor-head">
-        <div>
-          <strong>
-            {settingsNs === 'llm-deepseek-account' ? t('settings.deepseekAccount') : props.provider.name}
-          </strong>
-          {props.provider.id === props.provider.name ? null : <code>{props.provider.id}</code>}
-        </div>
-        <span className="dsh-settings__provider-editor-scope">{settingsNs}</span>
-      </header>
       {!supported ? (
         <p className="dsh-settings__advanced-hint">
           {t('settings.providerAdvancedHint', { namespace: settingsNs })}
@@ -172,8 +163,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
             <p className="dsh-settings__advanced-hint">{t('settings.providerNoEditableFields')}</p>
           ) : null}
           {baseUrlPath === undefined && apiPath === undefined && !hasModelList ? null : (
-            <details className="dsh-settings__provider-editor-customized" open>
-              <summary>{t('settings.customized')}</summary>
+            <div className="dsh-settings__provider-editor-fields">
               {baseUrlPath === undefined ? null : (
                 <label className="dsh-settings__provider-editor-field">
                   <span>{t('settings.providerBaseUrl')}</span>
@@ -237,7 +227,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
                   onSave={() => Promise.resolve()}
                 />
               ) : null}
-            </details>
+            </div>
           )}
         </>
       )}

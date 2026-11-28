@@ -680,26 +680,12 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-settings__provider {
-  container: dsh-provider / inline-size;
   padding: 12px 14px;
   border-radius: 16px;
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-settings__provider-editor-head {
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-
-.dsh-app[data-conversation-layout='focused']
-  :is(.dsh-settings__provider-identity, .dsh-settings__provider-editor-head)
-  strong {
+.dsh-app[data-conversation-layout='focused'] .dsh-settings__provider-identity strong {
   font-weight: 500;
-}
-
-@container dsh-provider (max-width: 24rem) {
-  .dsh-app[data-conversation-layout='focused'] .dsh-settings__provider-editor-head > div {
-    flex-basis: 100%;
-  }
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-preset-card {

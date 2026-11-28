@@ -523,9 +523,7 @@
   min-width: 0;
 }
 
-.dsh-settings__runtime-update-head > *,
-.dsh-settings__provider-editor-head > div,
-.dsh-settings__provider-editor-scope {
+.dsh-settings__runtime-update-head > * {
   min-width: 0;
   overflow-wrap: break-word;
   word-break: normal;
@@ -536,7 +534,6 @@
 .dsh-settings__error,
 .dsh-settings__model-editor-note,
 .dsh-settings__summary,
-.dsh-settings__provider-editor-head code,
 .dsh-settings__custom-provider-head p,
 .dsh-presets__dialog-error,
 .dsh-app__connection-alert,
@@ -574,8 +571,7 @@
   word-break: normal;
 }
 
-.dsh-settings__custom-provider-head > *,
-.dsh-settings__provider-editor-head > * {
+.dsh-settings__custom-provider-head > * {
   min-width: 0;
 }
 

@@ -176,21 +176,6 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                     </span>
                   </div>
                   <div className="dsh-settings__provider-actions">
-                    {editable ? (
-                      <button
-                        className="dsh-button dsh-button--secondary dsh-button--compact"
-                        type="button"
-                        aria-expanded={isEditing}
-                        disabled={!dshSettingsSnapshotFresh || (busyField !== undefined && !isEditing)}
-                        onClick={() => {
-                          setSaveError(undefined)
-                          closeProviderAddition()
-                          setEditingProviderId(isEditing ? undefined : provider.id)
-                        }}
-                      >
-                        {isEditing ? t('settings.collapseProvider') : t('settings.editProvider')}
-                      </button>
-                    ) : null}
                     {(provider.settingsPath?.length ?? 0) > 0 ? (
                       <button
                         className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__provider-remove"
@@ -202,6 +187,22 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                       >
                         <Icon name="trash" />
                         {t('settings.removeProviderConfirm')}
+                      </button>
+                    ) : null}
+                    {editable ? (
+                      <button
+                        className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__provider-edit-toggle"
+                        type="button"
+                        aria-expanded={isEditing}
+                        disabled={!dshSettingsSnapshotFresh || (busyField !== undefined && !isEditing)}
+                        onClick={() => {
+                          setSaveError(undefined)
+                          closeProviderAddition()
+                          setEditingProviderId(isEditing ? undefined : provider.id)
+                        }}
+                      >
+                        {isEditing ? t('settings.collapseProvider') : t('settings.editProvider')}
+                        <Icon name="chevron-down" />
                       </button>
                     ) : null}
                   </div>
@@ -227,18 +228,6 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                             </span>
                           </span>
                           <span className="dsh-settings__credential-actions">
-                            <button
-                              className="dsh-button dsh-button--secondary dsh-button--compact"
-                              type="button"
-                              disabled={busyField !== undefined || field.writable === false}
-                              onClick={() =>
-                                runSecretAction(key, async () => {
-                                  await props.onConfigureSecret(provider.id, field.key)
-                                })
-                              }
-                            >
-                              {field.value === undefined ? t('settings.configure') : t('settings.replace')}
-                            </button>
                             {field.value === undefined ? null : (
                               <button
                                 className="dsh-button dsh-button--secondary dsh-button--compact"
@@ -256,6 +245,18 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                                 {t('settings.clearCredentialAction')}
                               </button>
                             )}
+                            <button
+                              className="dsh-button dsh-button--secondary dsh-button--compact"
+                              type="button"
+                              disabled={busyField !== undefined || field.writable === false}
+                              onClick={() =>
+                                runSecretAction(key, async () => {
+                                  await props.onConfigureSecret(provider.id, field.key)
+                                })
+                              }
+                            >
+                              {field.value === undefined ? t('settings.configure') : t('settings.replace')}
+                            </button>
                           </span>
                         </span>
                       )
