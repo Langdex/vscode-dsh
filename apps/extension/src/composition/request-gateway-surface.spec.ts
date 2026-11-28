@@ -15,6 +15,7 @@ const host = vi.hoisted(() => {
     focusFails: false,
     deliveryFails: false,
     sessionGate: undefined as Promise<void> | undefined,
+    setProviderSecret: vi.fn((): Promise<void> => Promise.resolve()),
   }
 })
 
@@ -108,6 +109,7 @@ function buildGateway(connection?: {
   host.focusFails = false
   host.deliveryFails = false
   host.sessionGate = undefined
+  host.setProviderSecret.mockClear()
   const sent: Sent[] = []
   const events: Sent[] = []
   const rejected = new Set<string>()
@@ -152,7 +154,10 @@ function buildGateway(connection?: {
     stopAllJobFollows: () => teardowns.push('job-follows'),
     backendService: {
       replayEvents: () => [],
-      requireBackend: () => ({ sessions: { rename: () => Promise.resolve(host.renamedTitle) } }),
+      requireBackend: () => ({
+        sessions: { rename: () => Promise.resolve(host.renamedTitle) },
+        credentials: { setSecret: host.setProviderSecret },
+      }),
     },
     editorContextProvider: { dispose: () => teardowns.push('editor-context') },
     connect: connection?.connect ?? (() => Promise.resolve()),
@@ -207,6 +212,27 @@ describe('request gateway editor surface routes', () => {
 
   beforeEach(() => {
     harness = buildGateway()
+  })
+
+  it('stores a submitted provider key without opening the native input or echoing the key', async () => {
+    const apiKey = 'test-replacement-key'
+    await harness.gateway.router.handle(
+      request('provider.secret.configure', 'replace-key', {
+        providerId: 'openai',
+        field: 'apiKeyEnv',
+        apiKey,
+      }),
+      'sidebar',
+    )
+    expect(host.setProviderSecret).toHaveBeenCalledExactlyOnceWith(
+      'openai',
+      'apiKeyEnv',
+      apiKey,
+      expect.any(AbortSignal),
+    )
+    const response = harness.sent.find((entry) => entry.requestId === 'replace-key')
+    expect(response).toMatchObject({ ok: true, payload: { configured: true } })
+    expect(JSON.stringify(response)).not.toContain(apiKey)
   })
 
   it('updates title-bar layout only from the sidebar, independently of connection and trust', async () => {

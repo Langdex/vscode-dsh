@@ -9,7 +9,7 @@ import { DshWebviewViewProvider } from '../view/dsh-webview-view-provider.js'
 import { EditorChatSurfaceManager } from '../view/editor-chat-surface-manager.js'
 import { WebviewMessageRouter } from '../view/message-router.js'
 import { publicWorkspaceSummary } from '../view/public-value.js'
-import { requestProviderSecret } from '../vscode/credential-input.js'
+import { normalizeOptionalProviderApiKey, requestProviderSecret } from '../vscode/credential-input.js'
 import { VSIX_UPDATE_SETTING } from '../vscode/extension-updates.js'
 import { createAttachmentRequestHandler, isAttachmentRequest } from './attachment-request-handler.js'
 import { CustomProviderRequests } from './custom-provider-requests.js'
@@ -576,13 +576,13 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     if (request.type === 'providers.list') return publicList(await modelUseCases.listProviders(signal))
     if (request.type === 'provider.secret.configure') {
       const backend = backendService.requireBackend()
-      const value = await requestProviderSecret(
-        vscode.window,
-        request.payload.providerId,
-        request.payload.field,
-      )
+      const { providerId, field, apiKey } = request.payload
+      const value =
+        apiKey === undefined
+          ? await requestProviderSecret(vscode.window, providerId, field)
+          : normalizeOptionalProviderApiKey(apiKey)
       if (value === undefined) return { configured: false, cancelled: true }
-      await backend.credentials.setSecret(request.payload.providerId, request.payload.field, value, signal)
+      await backend.credentials.setSecret(providerId, field, value, signal)
       return { configured: true }
     }
     if (request.type === 'provider.secret.remove')

@@ -451,7 +451,7 @@ export interface AppActions {
     draftId?: string,
     apiKey?: string,
   ): Promise<CustomProviderCreateResult>
-  configureProviderSecret(providerId: string, field: string): Promise<boolean>
+  configureProviderSecret(providerId: string, field: string, apiKey?: string): Promise<boolean>
   removeProviderSecret(providerId: string, field: string): Promise<void>
   /** Configure a plugin-owned credential without carrying the secret in the Webview. */
   configurePluginCredential(ref: string): Promise<boolean>

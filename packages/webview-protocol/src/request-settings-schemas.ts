@@ -16,7 +16,9 @@ export const settingsRequestSchemas = [
     .object({
       type: z.literal('provider.secret.configure'),
       ...requestBase,
-      payload: z.object({ providerId: id, field: id }).strict(),
+      payload: z
+        .object({ providerId: id, field: id, apiKey: z.string().max(8192).trim().min(1).optional() })
+        .strict(),
     })
     .strict(),
   z

@@ -1,4 +1,12 @@
-import type { Dispatch, ReactElement, SetStateAction } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactElement,
+  type SetStateAction,
+} from 'react'
 import type {
   CustomProviderCreateResult,
   CustomProviderDraft,
@@ -7,7 +15,9 @@ import type {
 } from '@dsh-vscode/domain'
 import type { Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
+import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
 import { ProviderSettingsEditor, type ProviderSettingChange } from './ProviderSettingsEditor.js'
@@ -77,6 +87,37 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
     saveCustomProvider,
   } = input
 
+  const [replacement, setReplacement] = useState<{ providerId: string; fieldKey: string }>()
+  const replacementProvider = orderedProviderRows.find((provider) => provider.id === replacement?.providerId)
+  const replacementField = replacementProvider?.fields.find(
+    (field) => field.key === replacement?.fieldKey && field.secret && field.value !== undefined,
+  )
+  const replacementOpen = replacementField !== undefined
+  if (replacement !== undefined && !replacementOpen) setReplacement(undefined)
+
+  const replacementTitleId = useId()
+  const replacementDialogRef = useRef<HTMLFormElement>(null)
+  const replacementTriggerRef = useRef<HTMLButtonElement>(null)
+  const apiKeyRef = useRef<HTMLInputElement>(null)
+  const closeReplacement = (): void => setReplacement(undefined)
+  const dismissReplacement = (): void => {
+    if (busyField !== undefined) return
+    setSaveError(undefined)
+    closeReplacement()
+  }
+  useDismissibleLayer({
+    open: replacementOpen,
+    refs: [replacementDialogRef],
+    trapFocus: true,
+    onDismiss: dismissReplacement,
+  })
+  useEffect(() => {
+    if (replacementOpen || busyField !== undefined) return
+    const trigger = replacementTriggerRef.current
+    replacementTriggerRef.current = null
+    if (trigger?.isConnected === true && !trigger.disabled) trigger.focus({ preventScroll: true })
+  }, [replacementOpen, busyField])
+
   /** The host-described model reasoning levels for one namespace, when any. */
   const reasoningLevelsFor = (namespace: string | undefined): readonly string[] | undefined =>
     dshState.status === 'ready' ? modelReasoningLevels(dshState.snapshot, namespace) : undefined
@@ -119,7 +160,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
           <Icon name="refresh" />
         </button>
       </div>
-      {saveError === undefined ? null : (
+      {saveError === undefined || replacementOpen ? null : (
         <p className="dsh-settings__error" role="alert">
           {saveError}
         </p>
@@ -249,11 +290,18 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                               className="dsh-button dsh-button--secondary dsh-button--compact"
                               type="button"
                               disabled={busyField !== undefined || field.writable === false}
-                              onClick={() =>
+                              aria-haspopup={field.value === undefined ? undefined : 'dialog'}
+                              onClick={(event) => {
+                                if (field.value !== undefined) {
+                                  replacementTriggerRef.current = event.currentTarget
+                                  setSaveError(undefined)
+                                  setReplacement({ providerId: provider.id, fieldKey: field.key })
+                                  return
+                                }
                                 runSecretAction(key, async () => {
                                   await props.onConfigureSecret(provider.id, field.key)
                                 })
-                              }
+                              }}
                             >
                               {field.value === undefined ? t('settings.configure') : t('settings.replace')}
                             </button>
@@ -365,6 +413,84 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         }
         canOpen={dshState.status === 'ready' && dshSettingsSnapshotFresh && dshState.snapshot.schema.writable}
       />
+      {replacementProvider === undefined || replacementField === undefined ? null : (
+        <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
+          <form
+            ref={replacementDialogRef}
+            className="dsh-modal-dialog dsh-settings__model-dialog dsh-settings__model-dialog--confirm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={replacementTitleId}
+            onSubmit={(event) => {
+              event.preventDefault()
+              const field = apiKeyRef.current
+              if (field === null || busyField !== undefined || replacementField.writable === false) return
+              const apiKey = field.value.trim()
+              field.value = ''
+              if (apiKey === '') {
+                setSaveError(t('settings.replacementApiKeyRequired'))
+                return
+              }
+              runSecretAction(
+                `${replacementProvider.id}:${replacementField.key}`,
+                async () => {
+                  const saved = await props
+                    .onConfigureSecret(replacementProvider.id, replacementField.key, apiKey)
+                    .catch(() => false)
+                  if (!saved) throw new Error(t('settings.replacementApiKeyFailed'))
+                },
+                closeReplacement,
+              )
+            }}
+          >
+            <header className="dsh-settings__model-dialog-head">
+              <h3 id={replacementTitleId}>
+                {t('settings.replaceApiKeyTitle', { provider: replacementProvider.name })}
+              </h3>
+            </header>
+            <div className="dsh-settings__model-dialog-body">
+              <label className="dsh-settings__provider-editor-field">
+                <span>{t('settings.replacementApiKey')}</span>
+                <input
+                  ref={apiKeyRef}
+                  type="password"
+                  autoFocus
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={8192}
+                  required
+                  readOnly={busyField !== undefined}
+                  onChange={() => setSaveError(undefined)}
+                />
+              </label>
+              {saveError === undefined ? null : (
+                <p className="dsh-settings__error" role="alert">
+                  {saveError}
+                </p>
+              )}
+            </div>
+            <footer className="dsh-settings__model-dialog-actions">
+              <button
+                className="dsh-button dsh-button--secondary dsh-button--compact"
+                type="button"
+                disabled={busyField !== undefined}
+                onClick={dismissReplacement}
+              >
+                {t('settings.cancel')}
+              </button>
+              <button
+                className="dsh-button dsh-button--primary dsh-button--compact"
+                type="submit"
+                disabled={busyField !== undefined || replacementField.writable === false}
+              >
+                {t(busyField === undefined ? 'settings.replace' : 'settings.saving')}
+              </button>
+            </footer>
+          </form>
+        </ModalWrapper>
+      )}
     </div>
   )
 }

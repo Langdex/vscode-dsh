@@ -87,7 +87,7 @@ Job 输出的 `at`/`next` 是 UTF-8 字节偏移，首次数据帧可合法重�
 - DSH 网络目标仅限经规范化校验的 HTTP(S) origin 和合法端口：本机发现默认只接受 `127.0.0.1`/`localhost`，`custom` 模式允许用户显式配置的远程地址；Webview 不直接联网、读文件或启动进程。
 - Extension Host 打包时拒绝 Schemastery 从字符串恢复回调，保留依赖代码定义的函数回调。设置的序列化 schema 仅作为数据读取。
 - Webview CSP 使用 nonce，禁止远程脚本、`unsafe-eval`、内联事件和任意 frame；模型 Markdown 禁止原始 HTML，链接只接受安全 scheme 并由 Host 打开。
-- Secret 由 Extension Host 和相应凭据服务处理。桌面连接地址和自定义服务商新建表单允许用户通过遮挡输入框向 Host 单向提交刚填写的值。自定义 API 密钥仅随手动获取模型和保存请求提交，保存后存于 DSH 凭据服务。Host 不回传已存凭据，界面状态只保留配置状态，密钥不进入日志或持久化 Webview 状态。
+- Secret 由 Extension Host 和相应凭据服务处理。桌面连接地址、自定义服务商新建表单及服务商 API 密钥替换弹窗允许用户通过遮挡输入框向 Host 单向提交刚填写的值。自定义 API 密钥仅随手动获取模型和保存请求提交，替换弹窗仅随确认操作提交。保存后的密钥存于 DSH 凭据服务。Host 不回传已存凭据，界面状态只保留配置状态，密钥不进入日志或持久化 Webview 状态。
 - 日志以字段 allowlist 为准，对 prompt、body、response、工具输入输出、token、authorization、password、secret 和路径做递归脱敏；诊断只发布有界的版本、状态、来源类别、可重连标志及脱敏日志。完整 endpoint、PID、环境变量和堆栈不外传。
 - 子进程直接 spawn 固定 executable 与参数数组，不使用 shell。附件、导出、文件打开和选择经用户操作与 VS Code API，由 Host 校验 Uri、工作区信任、路径穿越、符号链接、Zip Slip 和覆盖意图。
 - Permission、Plugin、安装、重启、删除、导出等副作用须由用户显式触发；未授予 Workspace Trust 时不自动启动高权限 Agent。
@@ -102,6 +102,6 @@ Checkpoint 与 Prompt Template 属于 Host 本地能力，不伪造 DSH RPC。�
 - **辅助侧边栏默认位置**：使用 VS Code 稳定贡献点注册 View，升级保留编辑器已保存的布局；移动位置使用原生选择器。
 - **编辑器区聊天是独立表面**：View 无法移动到编辑器区，因此编辑器区聊天由 `createWebviewPanel` 承载，每个会话一个标签并由序列化器在重载后恢复；Host 用表面注册表维护身份与路由，响应只回到发起的表面，一个表面释放不取消其他表面的请求、Job 跟读或编辑器上下文。新表面复用已有连接，仅定向接收当前状态和控制基线；不得因加入表面重新挂接共享服务。侧边栏始终可独立新建、切换和发送会话消息，编辑器标签的数量与生命周期不能覆盖侧边栏选择或隐藏其操作入口。
 - **版本化 Adapter**：上游变化在版本边界内消化，Domain、Application 和 Webview 不依赖上游类或版本判断。
-- **Secret 留在 Host**：普通 Webview 输入框不处理 Provider Secret，诊断和协议测试必须验证无泄漏。
+- **Secret 留在 Host**：Webview 只通过明确的密码表单提交用户刚填写的 Provider Secret，诊断和协议测试必须验证已存凭据及提交内容不会泄漏。
 
 编辑器集成是可失败的增强层：默认开启，受信任工作区中的受管启动通过扩展自有 overlay 加载随包 runtime factory，不经包管理器修改 profile；依赖从目标运行时解析，未来 CLI 先只读确认 overlay 入口。Host 独立协商配套协议，失败降级不改变正常会话。Webview 的有限状态与命名恢复操作经严格协议进入 Host，不携带档案路径或进程权限。首次安装默认自动配置，F5 采用相同信任与显式关闭限制；高级工作区开关及允许编辑配置持久化，快速会话切换串行释放与重建，显式关闭不被后台恢复覆盖。

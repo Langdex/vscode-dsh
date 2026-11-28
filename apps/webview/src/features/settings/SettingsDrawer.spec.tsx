@@ -1637,6 +1637,44 @@ describe('SettingsDrawer', () => {
     await waitFor(() => expect(onRefreshCatalog).toHaveBeenCalled())
   })
 
+  it('replaces a configured API key in a masked dialog and discards cancelled input', async () => {
+    const providers: readonly ModelProvider[] = [
+      {
+        ...baseProvider,
+        fields: baseProvider.fields.map((field) =>
+          field.secret ? { ...field, value: '[configured]' } : field,
+        ),
+      },
+    ]
+    const onConfigureSecret = vi.fn().mockResolvedValue(true)
+    const onRefreshCatalog = vi.fn().mockResolvedValue(undefined)
+    renderDrawer({ providers, onConfigureSecret, onRefreshCatalog })
+    fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
+    const trigger = await screen.findByRole('button', { name: 'Replace' })
+    const title = 'Replace API key for DeepSeek'
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: title })
+    const field = within(dialog).getByLabelText<HTMLInputElement>('New API key')
+    expect(document.activeElement).toBe(field)
+    expect(field.type).toBe('password')
+    expect(field.value).toBe('')
+    fireEvent.change(field, { target: { value: 'discarded-test-key' } })
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: title })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(onConfigureSecret).not.toHaveBeenCalled()
+
+    fireEvent.click(trigger)
+    const reopened = screen.getByRole('dialog', { name: title })
+    const reopenedField = within(reopened).getByLabelText<HTMLInputElement>('New API key')
+    expect(reopenedField.value).toBe('')
+    fireEvent.change(reopenedField, { target: { value: 'test-replacement-key' } })
+    fireEvent.click(within(reopened).getByRole('button', { name: 'Replace' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull())
+    expect(onConfigureSecret).toHaveBeenCalledExactlyOnceWith('deepseek', 'apiKeyEnv', 'test-replacement-key')
+    expect(onRefreshCatalog).toHaveBeenCalledOnce()
+  })
+
   it('edits a schema-advertised model list and imports discovered models', async () => {
     const provider: ModelProvider = {
       ...baseProvider,

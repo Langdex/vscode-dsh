@@ -124,12 +124,12 @@ export function createSettingsActions(host: SettingsActionHost): SettingsActionM
       if (result === undefined) throw new Error(translate('settings.providerCreateMalformed'))
       return result
     },
-    configureProviderSecret: async (providerId, field) => {
+    configureProviderSecret: async (providerId, field, apiKey) => {
       const result = object(
         await client.request<unknown>({
           type: 'provider.secret.configure',
           requestId: requestId(),
-          payload: { providerId, field },
+          payload: { providerId, field, ...(apiKey === undefined ? {} : { apiKey }) },
         }),
       )
       return result?.configured === true

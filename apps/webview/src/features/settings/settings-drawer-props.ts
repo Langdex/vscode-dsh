@@ -72,7 +72,7 @@ export interface SettingsDrawerProps {
     input: Omit<ModelDiscoveryInput, 'apiKey'>,
   ) => Promise<readonly DiscoveredModel[]>
   readonly onDiscoverCustomModels: (input: ModelDiscoveryInput) => Promise<readonly DiscoveredModel[]>
-  readonly onConfigureSecret: (providerId: string, field: string) => Promise<boolean>
+  readonly onConfigureSecret: (providerId: string, field: string, apiKey?: string) => Promise<boolean>
   readonly onRemoveSecret: (providerId: string, field: string) => Promise<void>
   /** Host-mediated plugin credential actions; the secret never enters the Webview. */
   readonly onConfigurePluginCredential?: (ref: string) => Promise<boolean>

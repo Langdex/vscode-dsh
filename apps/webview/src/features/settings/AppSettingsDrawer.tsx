@@ -143,7 +143,7 @@ export function AppSettingsDrawer({
       onCreateCustomProvider={(draft, draftId, apiKey) => store.createCustomProvider(draft, draftId, apiKey)}
       onDiscoverModels={(input) => store.discoverModels(input)}
       onDiscoverCustomModels={(input) => store.discoverCustomProviderModels(input)}
-      onConfigureSecret={(providerId, field) => store.configureProviderSecret(providerId, field)}
+      onConfigureSecret={store.configureProviderSecret}
       onRemoveSecret={(providerId, field) => store.removeProviderSecret(providerId, field)}
       onConfigurePluginCredential={(ref) => store.configurePluginCredential(ref)}
       onRemovePluginCredential={(ref) => store.removePluginCredential(ref)}
