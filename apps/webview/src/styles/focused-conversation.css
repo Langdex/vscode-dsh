@@ -103,7 +103,7 @@
   gap: var(--dsh-space-2);
   padding: var(--dsh-space-1) 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   font-size: var(--dsh-font-size-sm);
@@ -134,8 +134,7 @@
 }
 
 .dsh-focused-turn__summary > .dsh-icon,
-.dsh-focused-tools__summary > .dsh-icon,
-.dsh-focused-tools__failure > .dsh-icon {
+.dsh-focused-tools__summary > .dsh-icon {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
@@ -167,15 +166,21 @@
   padding-block: var(--dsh-space-2);
 }
 
-.dsh-focused-tools__failure {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
+.dsh-focused-tools__status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
   gap: var(--dsh-space-1);
-  margin: var(--dsh-space-1) 0;
   color: var(--dsh-danger);
-  font-size: var(--dsh-font-size-sm);
-  overflow-wrap: anywhere;
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-focused-tools__status::before {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 .dsh-focused-tools__pages {

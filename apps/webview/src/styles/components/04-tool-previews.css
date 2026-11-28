@@ -7,6 +7,7 @@
   width: 100%;
   padding: var(--dsh-space-1) var(--dsh-space-2) var(--dsh-space-1) 4.5em;
   border: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   font: inherit;
@@ -26,7 +27,7 @@
   min-width: 0;
   overflow: hidden;
   border: var(--dsh-border);
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-lg);
   color: var(--dsh-text);
   background: var(--dsh-code-surface);
 }
@@ -39,7 +40,6 @@
   padding: 2px var(--dsh-space-3);
   border-bottom: var(--dsh-border);
   color: var(--dsh-muted);
-  background: var(--dsh-surface-soft);
   font-size: var(--dsh-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -55,7 +55,7 @@
   padding: var(--dsh-space-1);
   border: var(--dsh-border);
   border-color: transparent;
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   cursor: pointer;
@@ -130,6 +130,7 @@
   width: 100%;
   padding: var(--dsh-space-1) 0;
   border: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   font: inherit;
@@ -155,7 +156,7 @@
   min-width: 0;
   overflow: hidden;
   border: var(--dsh-border);
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-lg);
   color: var(--dsh-text);
   background: var(--dsh-code-surface);
 }
@@ -166,8 +167,8 @@
   min-height: var(--dsh-control-height-compact);
   gap: var(--dsh-space-2);
   padding: var(--dsh-space-1) var(--dsh-space-3);
+  border-bottom: var(--dsh-border);
   color: var(--dsh-muted);
-  background: var(--dsh-surface-hover);
   font-size: var(--dsh-font-size-2xs);
 }
 
@@ -193,7 +194,7 @@
   padding: var(--dsh-space-1);
   border: var(--dsh-border);
   border-color: transparent;
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   cursor: pointer;
@@ -242,6 +243,7 @@
   width: 100%;
   padding: var(--dsh-space-1) 0;
   border: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   font: inherit;
@@ -260,7 +262,7 @@
   min-width: 0;
   overflow: hidden;
   border: var(--dsh-border);
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-lg);
   color: var(--dsh-text);
   background: var(--dsh-code-surface);
 }
@@ -271,16 +273,14 @@
   gap: var(--dsh-space-2);
   min-height: var(--dsh-control-height-compact);
   padding: var(--dsh-space-1) var(--dsh-space-3);
+  border-bottom: var(--dsh-border);
   color: var(--dsh-muted);
-  background: var(--dsh-surface-hover);
   font-size: var(--dsh-font-size-2xs);
 }
 
 .dsh-tool-search-preview__summary {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dsh-tool-search-preview__copy {
@@ -294,18 +294,16 @@
   padding: var(--dsh-space-1);
   border: var(--dsh-border);
   border-color: transparent;
-  border-radius: var(--dsh-radius-sm);
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-muted);
   background: transparent;
   cursor: pointer;
 }
 
-.dsh-tool-search-preview__copy:hover,
-.dsh-tool-search-preview__copy:focus-visible {
+.dsh-tool-search-preview__copy:hover {
   border-color: var(--dsh-control-border);
   color: var(--dsh-text);
   background: var(--dsh-surface-raised);
-  outline: none;
 }
 
 .dsh-tool-search-preview__copy > .dsh-icon {
@@ -336,12 +334,14 @@
 
 .dsh-tool-search-preview__file-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--dsh-space-2);
-  width: 100%;
+  width: calc(100% - 2 * var(--dsh-space-2));
   min-height: 1.45em;
-  padding: 0 var(--dsh-space-3);
+  margin-inline: var(--dsh-space-2);
+  padding: var(--dsh-space-1);
   border: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-text);
   background: transparent;
   font: inherit;
@@ -349,10 +349,15 @@
   cursor: pointer;
 }
 
-.dsh-tool-search-preview__file-header:hover,
-.dsh-tool-search-preview__file-header:focus-visible {
+.dsh-tool-search-preview__file-header:hover {
   background: var(--dsh-surface-hover);
-  outline: none;
+}
+
+.dsh-tool-search-preview__file-header > .dsh-icon {
+  flex: none;
+  width: var(--dsh-icon-size-sm);
+  height: var(--dsh-icon-size-sm);
+  color: var(--dsh-muted);
 }
 
 .dsh-tool-search-preview__file-path {
@@ -365,5 +370,7 @@
 
 .dsh-tool-search-preview__file-count {
   flex: none;
+  margin-inline-start: auto;
   color: var(--dsh-muted);
+  font-variant-numeric: tabular-nums;
 }

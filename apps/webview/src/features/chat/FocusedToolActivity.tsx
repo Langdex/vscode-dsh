@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
-import { toolFailureText, toolNameLabel } from '@dsh-vscode/ui'
+import { toolNameLabel, toolStatusLabel } from '@dsh-vscode/ui'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
 import { Icon } from '../../ui/Icon.js'
 import { ToolCallCollection, type ToolCallCollectionProps } from './ToolCallCollection.js'
@@ -48,7 +48,7 @@ export function FocusedToolActivity(
   const policy = focusedPresentationPolicy(props.transcriptView)
   const executed = props.tools.filter((node) => node.tool.preparation === undefined)
   const latest = props.tools.at(-1)
-  const failed = props.tools.filter(
+  const failed = props.tools.some(
     (node) =>
       node.tool.status === 'failed' ||
       node.tool.error !== undefined ||
@@ -56,7 +56,6 @@ export function FocusedToolActivity(
       terminalPresentationFailed(node.tool.presentation),
   )
   const preparing = latest?.tool.preparation !== undefined
-  const firstFailure = failed[0] === undefined ? undefined : toolFailureText(failed[0].tool, props.translate)
   const names = [...new Set(executed.map((node) => toolNameLabel(node.tool.name, props.translate)))]
     .slice(0, 3)
     .join(' · ')
@@ -97,15 +96,11 @@ export function FocusedToolActivity(
           {summary}
           {policy.liveProcessDetail && names !== '' ? ` · ${names}` : ''}
         </span>
+        {failed ? (
+          <span className="dsh-focused-tools__status">{toolStatusLabel('failed', props.translate)}</span>
+        ) : null}
         {policy.groupTools ? <Icon name={open ? 'chevron-down' : 'chevron-right'} /> : null}
       </button>
-      {failed.length === 0 ? null : (
-        <p className="dsh-focused-tools__failure" role="status">
-          <Icon name="alert" />
-          {props.translate('timeline.focused.failedTools', { count: failed.length })}
-          {firstFailure === undefined ? null : <span>{firstFailure}</span>}
-        </p>
-      )}
       <AnimatedDisclosure id={bodyId} open={visible} className="dsh-focused-tools__disclosure">
         <div className="dsh-focused-tools__body">
           {visible ? (

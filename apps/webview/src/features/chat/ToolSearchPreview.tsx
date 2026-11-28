@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react'
 import type { ToolSearchRenderProps } from '@dsh-vscode/ui'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
+import { Icon } from '../../ui/Icon.js'
 
 const DEFAULT_MAX_LINES = 16
 
@@ -130,7 +131,10 @@ function renderRow(row: SearchRow, toggleFile: (index: number) => void): ReactEl
       aria-expanded={!row.collapsed}
       onClick={() => toggleFile(row.index)}
     >
-      <span className="dsh-tool-search-preview__file-path">{row.path}</span>
+      <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />
+      <span className="dsh-tool-search-preview__file-path" title={row.path}>
+        {row.path}
+      </span>
       <span className="dsh-tool-search-preview__file-count">{row.count}</span>
     </button>
   )

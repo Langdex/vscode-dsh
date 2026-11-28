@@ -708,14 +708,14 @@ describe('focused conversation interactions', () => {
           tools={[tool]}
           expanded={new Set()}
           onExpandedChange={() => undefined}
-          translate={(key, params) =>
-            key === 'timeline.focused.failedTools' ? `${params?.count} failed tool calls` : key
-          }
+          translate={(key) => (key === 'toolcard.status.failed' ? 'Failed' : key)}
           transcriptView="standard"
         />
       </I18nProvider>,
     )
-    expect(screen.getByText('The operation failed')).toBeDefined()
+    const summary = screen.getByRole('button', { name: /timeline\.focused\.tools/ })
+    expect(within(summary).getByText('Failed')).toBeDefined()
+    expect(screen.queryByText('The operation failed')).toBeNull()
     view.unmount()
     render(
       session('standard', [
@@ -737,7 +737,7 @@ describe('focused conversation interactions', () => {
     expect(screen.queryByText('Tool calls: 1')).toBeNull()
   })
 
-  it('shows localized sandbox guidance in the failure summary and expanded tool details', () => {
+  it('keeps localized sandbox guidance in expanded tool details', () => {
     const tool = {
       kind: 'tool' as const,
       id: 'sandbox',
@@ -764,7 +764,7 @@ describe('focused conversation interactions', () => {
         />
       </ConversationLayoutProvider>,
     )
-    expect(screen.getAllByText('Sandbox permission guidance').length).toBeGreaterThan(1)
+    expect(within(screen.getByRole('alert')).getByText('Sandbox permission guidance')).toBeDefined()
     expect(view.container.textContent).not.toContain('SetNamedSecurityInfoW')
   })
 

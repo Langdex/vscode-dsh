@@ -693,6 +693,7 @@ button.dsh-timeline__presented-file-reveal:hover {
   gap: var(--dsh-space-2);
   padding: var(--dsh-tool-summary-padding);
   border: 0;
+  border-radius: var(--dsh-radius-md);
   color: var(--dsh-text);
   background: transparent;
   font-size: var(--dsh-font-size-sm);
