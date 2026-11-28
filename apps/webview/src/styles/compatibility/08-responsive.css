@@ -112,7 +112,6 @@
     display: none;
   }
 
-  .dsh-settings__model-picker-backdrop,
   .dsh-presets__modal-backdrop,
   .dsh-settings__backdrop,
   .dsh-session-dialog__backdrop,
@@ -124,7 +123,6 @@
   }
 
   .dsh-settings[role='dialog'],
-  .dsh-settings__model-picker,
   .dsh-presets__modal-backdrop > .dsh-presets__dialog,
   .dsh-session-dialog,
   .dsh-feedback-dialog,

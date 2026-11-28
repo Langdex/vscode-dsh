@@ -390,11 +390,6 @@
   border: 0;
 }
 
-.dsh-settings__model-picker-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .dsh-presets__modal-backdrop {
   position: fixed;
   z-index: 4000;
@@ -457,8 +452,7 @@
 .dsh-open-file-picker,
 .dsh-jobs-popover__menu,
 .dsh-session-dialog,
-.dsh-tool-error-modal,
-.dsh-settings__model-picker {
+.dsh-tool-error-modal {
   box-sizing: border-box;
 }
 
@@ -490,9 +484,7 @@
 
 .dsh-settings__runtime-update-head > *,
 .dsh-settings__provider-editor-head > div,
-.dsh-settings__provider-editor-scope,
-.dsh-settings__model-picker h3,
-.dsh-settings__model-picker li label > span {
+.dsh-settings__provider-editor-scope {
   min-width: 0;
   overflow-wrap: break-word;
   word-break: normal;
@@ -514,27 +506,12 @@
   word-break: normal;
 }
 
-.dsh-settings__model-picker h3,
-.dsh-settings__model-picker li label > span,
-.dsh-settings__model-picker li label > code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dsh-settings__model-picker li label > code {
-  max-width: 100%;
-  white-space: nowrap;
-}
-
-.dsh-settings__header,
-.dsh-settings__model-picker header,
-.dsh-settings__model-picker footer {
+.dsh-settings__header {
   min-width: 0;
   flex-wrap: wrap;
 }
 
-.dsh-settings__header h2,
-.dsh-settings__model-picker header h3 {
+.dsh-settings__header h2 {
   min-width: 0;
   overflow-wrap: break-word;
   word-break: normal;
@@ -607,13 +584,6 @@
 .dsh-session-switcher--headless .dsh-session-item__status {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.dsh-settings__provider-remove-dialog {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  word-break: normal;
 }
 
 /* rc.1 question parity: the mirror owns growth and the textarea owns the

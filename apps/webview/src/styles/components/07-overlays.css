@@ -40,7 +40,7 @@
   animation: dsh-overlay-fade-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter) both;
 }
 
-.dsh-modal-wrapper > [role='dialog'] {
+.dsh-modal-wrapper > :is([role='dialog'], [role='alertdialog']) {
   transform-origin: center;
   animation: dsh-pop-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter) backwards;
 }

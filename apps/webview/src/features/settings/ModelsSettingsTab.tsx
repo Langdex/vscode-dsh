@@ -7,6 +7,7 @@ import type {
 } from '@dsh-vscode/domain'
 import type { Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
@@ -377,37 +378,43 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         canOpen={dshState.status === 'ready' && dshSettingsSnapshotFresh && dshState.snapshot.schema.writable}
       />
       {pendingProvider === undefined ? null : (
-        <div
-          ref={removeDialogRef}
-          className="dsh-settings__provider-remove-dialog"
-          role="alertdialog"
-          aria-modal="true"
-          aria-label={t('settings.removeProvider')}
-        >
-          <h3>{t('settings.removeProviderHeading')}</h3>
-          <p>{t('settings.removeProviderPrompt', { provider: pendingProvider.name })}</p>
-          <div className="dsh-settings__risk-actions">
-            <button
-              className="dsh-button dsh-button--secondary dsh-button--compact"
-              type="button"
-              disabled={busyField !== undefined}
-              autoFocus
-              onClick={() => setRemovingProviderId(undefined)}
-            >
-              {t('settings.cancel')}
-            </button>
-            <button
-              className="dsh-button dsh-button--danger dsh-button--compact"
-              type="button"
-              disabled={busyField !== undefined}
-              onClick={() => void removeProvider(pendingProvider)}
-            >
-              {busyField === `remove-provider:${pendingProvider.id}`
-                ? t('settings.removingProvider')
-                : t('settings.removeProviderConfirm')}
-            </button>
+        <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
+          <div
+            ref={removeDialogRef}
+            className="dsh-modal-dialog dsh-settings__model-dialog dsh-settings__model-dialog--confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={t('settings.removeProvider')}
+          >
+            <header className="dsh-settings__model-dialog-head">
+              <h3>{t('settings.removeProviderHeading')}</h3>
+            </header>
+            <div className="dsh-settings__model-dialog-body">
+              <p>{t('settings.removeProviderPrompt', { provider: pendingProvider.name })}</p>
+            </div>
+            <footer className="dsh-settings__model-dialog-actions">
+              <button
+                className="dsh-button dsh-button--secondary dsh-button--compact"
+                type="button"
+                disabled={busyField !== undefined}
+                autoFocus
+                onClick={() => setRemovingProviderId(undefined)}
+              >
+                {t('settings.cancel')}
+              </button>
+              <button
+                className="dsh-button dsh-button--danger dsh-button--compact"
+                type="button"
+                disabled={busyField !== undefined}
+                onClick={() => void removeProvider(pendingProvider)}
+              >
+                {busyField === `remove-provider:${pendingProvider.id}`
+                  ? t('settings.removingProvider')
+                  : t('settings.removeProviderConfirm')}
+              </button>
+            </footer>
           </div>
-        </div>
+        </ModalWrapper>
       )}
     </div>
   )

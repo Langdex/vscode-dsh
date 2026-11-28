@@ -6,6 +6,7 @@ import type {
   ModelInputModality,
 } from '@dsh-vscode/domain'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
+import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { Icon } from '../../ui/Icon.js'
 import { useI18n } from '../../i18n.js'
 import { ModelReasoningEfforts } from './ModelReasoningEfforts.js'
@@ -351,15 +352,15 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
         </button>
       )}
       {candidates === undefined ? null : (
-        <div className="dsh-settings__model-picker-backdrop" role="presentation">
+        <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
           <section
             ref={pickerRef}
-            className="dsh-settings__model-picker"
+            className="dsh-modal-dialog dsh-settings__model-dialog"
             role="dialog"
             aria-modal="true"
             aria-label={t('settings.discoveredModels')}
           >
-            <header>
+            <header className="dsh-settings__model-dialog-head">
               <h3>{t('settings.discoveredModels')}</h3>
               <button
                 className="dsh-icon-button"
@@ -371,7 +372,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                 <Icon name="close" />
               </button>
             </header>
-            <div className="dsh-settings__model-picker-actions">
+            <div className="dsh-settings__model-dialog-body">
               <button
                 className="dsh-button dsh-button--secondary dsh-button--compact"
                 type="button"
@@ -384,30 +385,32 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
                   ? t('settings.deselectAllModels')
                   : t('settings.selectAllModels')}
               </button>
+              <ul className="dsh-settings__model-choices">
+                {candidates.map((model) => (
+                  <li key={model.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={picked.has(model.id)}
+                        onChange={() =>
+                          setPicked((current) => {
+                            const next = new Set(current)
+                            if (next.has(model.id)) next.delete(model.id)
+                            else next.add(model.id)
+                            return next
+                          })
+                        }
+                      />
+                      <span className="dsh-settings__model-choice-name">
+                        {model.label}
+                        {model.id === model.label ? null : <code>{model.id}</code>}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul>
-              {candidates.map((model) => (
-                <li key={model.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={picked.has(model.id)}
-                      onChange={() =>
-                        setPicked((current) => {
-                          const next = new Set(current)
-                          if (next.has(model.id)) next.delete(model.id)
-                          else next.add(model.id)
-                          return next
-                        })
-                      }
-                    />
-                    <span>{model.label}</span>
-                    <code>{model.id}</code>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <footer>
+            <footer className="dsh-settings__model-dialog-actions">
               <button
                 className="dsh-button dsh-button--secondary dsh-button--compact"
                 type="button"
@@ -424,7 +427,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
               </button>
             </footer>
           </section>
-        </div>
+        </ModalWrapper>
       )}
     </section>
   )

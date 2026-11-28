@@ -1384,50 +1384,157 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   font-size: var(--dsh-font-size-xs);
 }
 
-/* The confirmation floats over the drawer instead of landing as a stray block
- * at the end of the provider list. Its pseudo-element is the backdrop: it also
- * absorbs clicks, so the list underneath cannot be operated while it is open. */
-#dsh-settings-panel-models .dsh-settings__provider-remove-dialog {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: 60;
+.dsh-settings__model-dialog-backdrop {
+  /* Match the presets overlay: dim the drawer in either theme. */
+  background: rgb(0 0 0 / 48%);
+}
+
+.dsh-settings__model-dialog {
   display: grid;
-  gap: 10px;
-  width: min(22rem, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid var(--stg-line-strong);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(28rem, 100%);
+  max-height: min(38rem, calc(100dvh - 2 * var(--dsh-panel-gutter)));
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--stg-line-strong);
   border-radius: 12px;
-  background: var(--stg-panel);
-  box-shadow: 0 18px 48px #0000003d;
-  transform: translate(-50%, -50%);
+  background: var(--stg-card);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove-dialog::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #00000059;
+.dsh-settings__model-dialog--confirm {
+  width: min(23rem, 100%);
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove-dialog h3 {
+.dsh-settings__model-dialog-head,
+.dsh-settings__model-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.dsh-settings__model-dialog-head {
+  justify-content: space-between;
+  min-height: 46px;
+  border-bottom: 1px solid var(--stg-line-soft);
+}
+
+.dsh-settings__model-dialog-head h3 {
+  min-width: 0;
   margin: 0;
-  color: var(--dsh-text);
   font-size: var(--dsh-font-size-md);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove-dialog p {
+.dsh-settings__model-dialog-body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+}
+
+.dsh-settings__model-dialog-body p {
   margin: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-remove-dialog .dsh-settings__risk-actions {
+.dsh-settings__model-dialog-body > .dsh-button {
+  justify-self: end;
+}
+
+.dsh-settings__model-dialog-actions {
   justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--stg-line-soft);
+}
+
+.dsh-settings__model-dialog .dsh-button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-settings__model-dialog .dsh-button--secondary {
+  border-color: var(--stg-line);
+  background: transparent;
+  color: var(--dsh-text);
+}
+
+.dsh-settings__model-dialog .dsh-button--secondary:hover:not(:disabled) {
+  border-color: var(--stg-line-strong);
+  background: var(--stg-hover);
+}
+
+.dsh-settings__model-dialog .dsh-button--danger {
+  border-color: color-mix(in srgb, var(--dsh-danger) 50%, var(--stg-line));
+  background: var(--dsh-danger-bg);
+  color: var(--dsh-danger);
+}
+
+.dsh-settings__model-dialog .dsh-button--danger:hover:not(:disabled) {
+  border-color: var(--dsh-danger);
+  background: color-mix(in srgb, var(--dsh-danger) 18%, var(--stg-card));
+}
+
+.dsh-settings__model-choices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dsh-settings__model-choices label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dsh-settings__model-choices label:hover {
+  background: var(--stg-hover);
+}
+
+.dsh-settings__model-choices label:has(input:checked) {
+  border-color: var(--stg-line);
+  background: var(--stg-blue-soft);
+}
+
+.dsh-settings__model-choices label:has(input:focus-visible) {
+  outline: 1px solid var(--dsh-focus-ring);
+  outline-offset: -1px;
+}
+
+.dsh-settings__model-choices input {
+  margin: 0;
+  accent-color: var(--stg-blue);
+}
+
+.dsh-settings__model-choice-name {
+  min-width: 0;
+  font-size: var(--dsh-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.dsh-app .dsh-settings__model-choice-name code {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  background: transparent;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
 }
 
 @media (forced-colors: active) {
