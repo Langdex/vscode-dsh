@@ -22,7 +22,7 @@ import { CustomProviderCard, type CustomProviderTemplate } from './CustomProvide
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
 import { ProviderSettingsEditor } from './ProviderSettingsEditor.js'
 import { SettingsDisclosure } from './SettingsDisclosure.js'
-import { modelReasoningLevels } from './provider-helpers.js'
+import { isDeepSeekAccountProvider, modelReasoningLevels } from './provider-helpers.js'
 import type { ProviderSettingsFlows } from './provider-settings-flows.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import type { DshSettingsState } from './general-controls.js'
@@ -173,33 +173,41 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         <ul className="dsh-settings__providers">
           {orderedProviderRows.map((provider) => {
             const providerModels = modelsByProvider.get(provider.id) ?? []
-            const providerName =
-              provider.settingsNs === 'llm-deepseek-account' ? t('settings.deepseekAccount') : provider.name
-            const secretFields = provider.fields.filter((field) => field.secret)
+            const isAccount = isDeepSeekAccountProvider(provider)
+            const providerName = isAccount ? t('settings.deepseekAccount') : provider.name
+            const secretFields = isAccount ? [] : provider.fields.filter((field) => field.secret)
+            const hasCredential = secretFields.some((field) => field.value !== undefined)
             const editable =
+              !isAccount &&
               dshState.status === 'ready' &&
               dshSettingsSnapshotFresh &&
               provider.settingsNs !== undefined &&
               provider.settingsNs.trim() !== ''
-            const isEditing = editingProviderId === provider.id
+            const isEditing = !isAccount && editingProviderId === provider.id
             const editorId = `${providerEditorId}-${encodeURIComponent(provider.id)}`
             return (
-              <li
-                className="dsh-settings__provider"
-                key={provider.id}
-                data-active={provider.active === true ? 'true' : undefined}
-              >
+              <li className="dsh-settings__provider" key={provider.id}>
                 <div className="dsh-settings__provider-head">
                   <span className="dsh-settings__provider-mark" aria-hidden="true">
                     {providerMark(providerName, provider.id)}
                   </span>
                   <div className="dsh-settings__provider-identity">
-                    <span className="dsh-settings__provider-name">
-                      <strong title={provider.id}>{providerName}</strong>
-                      {provider.active === true ? (
-                        <span className="dsh-settings__provider-active" title={t('settings.activeProvider')}>
-                          {t('settings.active')}
+                    <span className="dsh-settings__provider-name-row">
+                      <strong className="dsh-settings__provider-name" title={provider.id}>
+                        {providerName}
+                      </strong>
+                      {isAccount ? (
+                        <span className="dsh-settings__provider-sign-in">
+                          <span className="dsh-settings__provider-status-dot" aria-hidden="true" />
+                          {t('settings.accountSignedIn')}
                         </span>
+                      ) : hasCredential ? (
+                        <span
+                          className="dsh-settings__provider-status-dot"
+                          role="img"
+                          aria-label={t('settings.configured')}
+                          title={t('settings.configured')}
+                        />
                       ) : null}
                     </span>
                     <span className="dsh-settings__provider-meta">
@@ -216,7 +224,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                     </span>
                   </div>
                   <div className="dsh-settings__provider-actions">
-                    {(provider.settingsPath?.length ?? 0) > 0 ? (
+                    {!isAccount && (provider.settingsPath?.length ?? 0) > 0 ? (
                       <button
                         className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__provider-remove"
                         type="button"

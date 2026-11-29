@@ -155,19 +155,13 @@
   font-size: var(--dsh-font-size-xs);
 }
 
-.dsh-settings__provider-kind,
-.dsh-settings__provider-active {
+.dsh-settings__provider-kind {
   flex: none;
   padding: 1px 6px;
   border-radius: 999px;
   font-size: var(--dsh-font-size-2xs);
   border: 1px solid var(--dsh-control-border);
   color: var(--dsh-muted);
-}
-
-.dsh-settings__provider-active {
-  color: var(--dsh-chart-green, var(--dsh-success));
-  border-color: color-mix(in srgb, var(--dsh-chart-green, var(--dsh-success)) 45%, transparent);
 }
 
 .dsh-settings__model-editor-head,

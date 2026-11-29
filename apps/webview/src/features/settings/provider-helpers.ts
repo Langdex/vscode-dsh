@@ -74,14 +74,23 @@ export function isConfiguredProvider(provider: ModelProvider, settings: DshSetti
   )
 }
 
+export function isDeepSeekAccountProvider(provider: ModelProvider): boolean {
+  return provider.id === 'deepseek-account'
+}
+
 export function providerRowOrder(provider: ModelProvider): number {
-  if (provider.id === 'deepseek-account') return 0
+  if (isDeepSeekAccountProvider(provider)) return 0
   if (provider.id === 'deepseek-official' || provider.settingsNs === 'llm-deepseek') return 1
   return 2
 }
 
 export function isAddableProvider(provider: ModelProvider, settings: DshSettingsSnapshot): boolean {
-  if (provider.configurable === false || isConfiguredProvider(provider, settings)) return false
+  if (
+    isDeepSeekAccountProvider(provider) ||
+    provider.configurable === false ||
+    isConfiguredProvider(provider, settings)
+  )
+    return false
   const namespace = provider.settingsNs?.trim()
   const settingsPath = provider.settingsPath
   // A whole-section provider (for example the shipped DeepSeek namespace) is

@@ -12,6 +12,7 @@ import {
   deriveCustomProviderTemplate,
   isAddableProvider,
   isConfiguredProvider,
+  isDeepSeekAccountProvider,
   isValidGeneralSettingChange,
   namespaceInPath,
   providerRowOrder,
@@ -531,7 +532,9 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const orderedProviderRows = providerRows
     .filter(
       (provider) =>
-        provider.id !== 'deepseek-account' || (modelsByProvider.get(provider.id)?.length ?? 0) > 0,
+        !isDeepSeekAccountProvider(provider) ||
+        (props.accountLifecycle?.status !== 'signed-out' &&
+          (modelsByProvider.get(provider.id)?.length ?? 0) > 0),
     )
     .sort((left, right) => providerRowOrder(left) - providerRowOrder(right))
   const changeAutoCheckUpdates = (enabled: boolean): void => {

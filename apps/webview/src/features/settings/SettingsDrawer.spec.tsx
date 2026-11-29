@@ -1390,6 +1390,7 @@ describe('SettingsDrawer', () => {
     expect(await screen.findByText('DeepSeek')).toBeDefined()
     expect(await screen.findByText('Missing')).toBeDefined()
     expect(screen.queryByText('Configured')).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Configured' })).toBeNull()
     expect(await screen.findByText('1 provider · 2 models')).toBeDefined()
     expect(await screen.findByRole('button', { name: 'Configure' })).toBeDefined()
   })
@@ -1436,7 +1437,7 @@ describe('SettingsDrawer', () => {
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2)
   })
 
-  it('shows DeepSeek Account only with a non-empty catalog and keeps it before the official DeepSeek row', async () => {
+  it('shows the signed-in DeepSeek Account as read-only and marks the configured API provider', async () => {
     const accountProvider: ModelProvider = {
       id: 'deepseek-account',
       name: 'DeepSeek Account',
@@ -1444,7 +1445,7 @@ describe('SettingsDrawer', () => {
       configurable: true,
       settingsNs: 'llm-deepseek-account',
       settingsPath: [],
-      fields: [],
+      fields: [{ key: 'apiKeyEnv', label: 'API key', secret: true, required: true, writable: true }],
     }
     const officialProvider: ModelProvider = {
       ...baseProvider,
@@ -1452,7 +1453,7 @@ describe('SettingsDrawer', () => {
       name: 'DeepSeek',
       settingsNs: 'llm-deepseek',
       settingsPath: [],
-      fields: [],
+      fields: baseProvider.fields.map((field) => (field.secret ? { ...field, value: '••••' } : field)),
     }
     const accountModel: ModelDescriptor = {
       id: 'account-chat',
@@ -1497,6 +1498,24 @@ describe('SettingsDrawer', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain('DeepSeek Account')
     expect(rows[1]?.textContent).toContain('DeepSeek')
+    const accountRow = within(screen.getByText('DeepSeek Account').closest('li')!)
+    expect(accountRow.getByText('Signed in')).toBeDefined()
+    expect(accountRow.queryByRole('button')).toBeNull()
+    expect(accountRow.queryByText('Missing')).toBeNull()
+    const officialRow = within(screen.getByText('DeepSeek').closest('li')!)
+    expect(officialRow.getByRole('button', { name: 'Edit' })).toBeDefined()
+    expect(officialRow.getByRole('img', { name: 'Configured' })).toBeDefined()
+    expect(officialRow.getByText('Configured')).toBeDefined()
+
+    view.rerender(
+      drawerElement({
+        providers: [officialProvider, accountProvider],
+        models: [officialModel, accountModel],
+        accountLifecycle: { status: 'signed-out', attempt: null },
+        onLoadDshSettings: vi.fn().mockResolvedValue(snapshot),
+      }),
+    )
+    expect(screen.queryByText('DeepSeek Account')).toBeNull()
   })
 
   it('switches between catalog and custom forms in the shared add panel', async () => {

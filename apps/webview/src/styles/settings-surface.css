@@ -370,10 +370,6 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   border-color: var(--stg-line-strong);
 }
 
-/* `active` is reported per provider, so several cards can carry it at once.
- * Highlighting the whole card turns the list into a stack of blue frames; the
- * small pill next to the name is enough to say "this account is in use". */
-
 #dsh-settings-panel-models .dsh-settings__provider-head {
   grid-template-columns: 30px minmax(0, 1fr) auto;
   align-items: center;
@@ -401,14 +397,14 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   min-width: 0;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-name {
+#dsh-settings-panel-models .dsh-settings__provider-name-row {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-#dsh-settings-panel-models .dsh-settings__provider-name strong {
+#dsh-settings-panel-models .dsh-settings__provider-name {
   min-width: 0;
   overflow: hidden;
   color: var(--dsh-text);
@@ -417,6 +413,23 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-sign-in {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--stg-blue-ink);
+  font-size: var(--dsh-font-size-xs);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stg-blue);
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-meta {
@@ -469,28 +482,6 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   content: '·';
   margin-inline-end: 6px;
   opacity: 0.75;
-}
-
-#dsh-settings-panel-models .dsh-settings__provider-active {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 4px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--stg-blue) 13%, transparent);
-  color: var(--stg-blue-ink);
-  font-size: var(--dsh-font-size-2xs);
-  font-weight: 500;
-  line-height: 1.7;
-}
-
-#dsh-settings-panel-models .dsh-settings__provider-active::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 #dsh-settings-panel-models :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions) {
