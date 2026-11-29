@@ -282,7 +282,9 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
           {t('settings.cancel')}
         </button>
         <button
-          className="dsh-button dsh-button--primary dsh-button--compact"
+          className={`dsh-button dsh-button--primary dsh-button--compact${
+            props.addingFromCatalog === true ? '' : ' dsh-settings__provider-apply'
+          }`}
           type="button"
           disabled={disabled || !supported}
           onClick={() => void save()}
