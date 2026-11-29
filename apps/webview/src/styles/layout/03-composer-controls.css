@@ -384,12 +384,42 @@
   overflow: hidden;
 }
 
-/* The status row is a sibling of the composer form (both direct children of
- * `.dsh-compose-area`), so the collapse rule has to target that parent; the
- * `.dsh-unified-composer` scope never matched and left an empty 8px row. */
-.dsh-compose-area > .dsh-composer__status:has(.dsh-stats-line[aria-hidden='true']),
-.dsh-compose-area > .dsh-composer__status:empty {
-  display: none;
+/* The first usage receipt grows its own row so the input above it moves with it. */
+.dsh-conversation-stats {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-rows: 0fr;
+  width: min(100%, var(--dsh-timeline-content-max-width));
+  margin-inline: auto;
+  opacity: 0;
+}
+
+.dsh-conversation-stats:has(.dsh-stats-line:not([aria-hidden='true'])) {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.dsh-conversation-stats__clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 2px;
+}
+
+.dsh-conversation-stats .dsh-composer__status {
+  margin-block-start: var(--dsh-space-2);
+}
+
+.dsh-app[data-conversation-layout='focused'] .dsh-conversation-stats {
+  padding-inline: var(--dsh-space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-conversation-stats {
+    transition:
+      grid-template-rows var(--dsh-motion-duration-slow) ease-in-out,
+      opacity var(--dsh-motion-duration-slow) ease-in-out;
+  }
 }
 
 /* Attached context stays visible; actions and transient progress belong to the

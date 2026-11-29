@@ -948,10 +948,13 @@ describe('App connected rendering', () => {
     )
     expect(createSession).not.toHaveBeenCalled()
 
+    const statisticsSlot = document.querySelector('.dsh-conversation-stats')
+    expect(statisticsSlot).not.toBeNull()
     act(() => {
       publish({ ...state, pendingSession: { ...pending, createdSessionId: 's1' } })
       publish(opened)
     })
+    expect(document.querySelector('.dsh-conversation-stats')).toBe(statisticsSlot)
     const timeline = screen.getByTestId('timeline')
     expect(timeline.getAttribute('data-awaiting-first-prompt')).toBe('true')
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' }).value).toBe('Hello')

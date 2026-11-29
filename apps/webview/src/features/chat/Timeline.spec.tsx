@@ -566,6 +566,22 @@ describe('Timeline', () => {
     expect(container.querySelector('.dsh-timeline__empty')).not.toBeNull()
   })
 
+  it('starts the session entrance when the delayed first message arrives', () => {
+    const { container, rerender } = render(
+      <Timeline sessionId="session-1" nodes={[]} streaming={false} awaitingFirstPrompt />,
+    )
+    const content = container.querySelector('.dsh-timeline__content')
+    expect(content?.classList.contains('dsh-timeline__content--session-enter')).toBe(false)
+    rerender(
+      <Timeline
+        sessionId="session-1"
+        nodes={[{ kind: 'user-message', id: 'first', markdown: 'Hello' }]}
+        streaming={false}
+      />,
+    )
+    expect(content?.classList.contains('dsh-timeline__content--session-enter')).toBe(true)
+  })
+
   it('drops count-based virtualization when the hinted history window shrinks', () => {
     const initialNodes: readonly TimelineNode[] = Array.from({ length: 24 }, (_, index) => ({
       kind: 'user-message' as const,

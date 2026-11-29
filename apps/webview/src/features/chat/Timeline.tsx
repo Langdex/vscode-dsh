@@ -823,7 +823,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
         <div
           key={props.sessionId}
           ref={contentRef}
-          className="dsh-timeline__content dsh-timeline__content--session-enter"
+          className={`dsh-timeline__content${displayNodes.length > 0 ? ' dsh-timeline__content--session-enter' : ''}`}
         >
           <div
             ref={virtualizedReady ? virtualized.containerRef : undefined}

@@ -579,7 +579,7 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
 }
 
 .dsh-timeline__content--session-enter {
-  animation: dsh-overlay-fade-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter) backwards;
+  animation: dsh-overlay-fade-in var(--dsh-motion-duration-slow) ease-in-out backwards;
 }
 
 .dsh-runtime-status__loading-indicator {

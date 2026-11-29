@@ -1,4 +1,5 @@
 import { SessionStartupView } from './features/sessions/SessionStartupView.js'
+import { ConversationBody } from './features/sessions/ConversationBody.js'
 import { useCallback, useState, type ReactElement } from 'react'
 import { AppErrorBoundary } from './features/errors/AppErrorBoundary.js'
 import { AppSettingsDrawer } from './features/settings/AppSettingsDrawer.js'
@@ -378,7 +379,22 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           onOpenLinkedSession={scheduleOnOpenLinkedSession}
           connectionEpoch={state.connectionEpoch ?? 0}
         />
-        <section className="dsh-app__body">
+        <ConversationBody
+          posture={
+            backend.kind !== 'connected'
+              ? undefined
+              : active !== undefined
+                ? 'session'
+                : state.pendingSession !== undefined
+                  ? 'draft'
+                  : undefined
+          }
+          statistics={
+            active !== undefined && (subagentReadOnlyReason === undefined || activeRunning)
+              ? composerStatus
+              : undefined
+          }
+        >
           {backend.kind === 'runtime-missing' ? (
             <RuntimeMissingView
               searchedLocations={backend.searchedLocations}
@@ -842,9 +858,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           submitError={composerSubmitError}
                           onDismissSubmitError={composerOnDismissSubmitError}
                         />
-                        {composerStatus === undefined ? null : (
-                          <div className="dsh-composer__status">{composerStatus}</div>
-                        )}
                       </>
                     ) : (
                       <div className="dsh-subagent-readonly" role="status">
@@ -863,7 +876,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
               )}
             </>
           )}
-        </section>
+        </ConversationBody>
       </main>
     </AppErrorBoundary>
   )
