@@ -1005,6 +1005,79 @@ describe('Composer', () => {
     expect(onDraftChange).toHaveBeenCalledWith('/plan ')
   })
 
+  it.each([
+    ['suggestions', 'accepted'],
+    ['suggestions', 'rejected'],
+    ['plus menu', 'accepted'],
+  ] as const)(
+    'clears the compact prefix immediately from %s for an eventually %s command',
+    async (source, outcome) => {
+      let settle: (() => void) | undefined
+      const onCommand = vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            settle = outcome === 'accepted' ? resolve : () => reject(new Error('Compaction failed'))
+          }),
+      )
+      const onSubmit = vi.fn()
+      function Host(): ReactElement {
+        const [draft, setDraft] = useState('/com')
+        return (
+          <Composer
+            {...baseProps()}
+            draft={draft}
+            commands={[{ name: 'compact', description: 'Compact context' }]}
+            onCommand={onCommand}
+            onSubmit={onSubmit}
+            onDraftChange={setDraft}
+          />
+        )
+      }
+      render(<Host />)
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
+      if (source === 'plus menu') {
+        fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
+        fireEvent.click(screen.getByText('Commands', { selector: 'summary span' }))
+        fireEvent.click(screen.getByRole('menuitem', { name: /\/compact/ }))
+      } else {
+        fireEvent.mouseDown(screen.getByRole('option', { name: /\/compact/ }))
+      }
+      expect(textarea.value).toBe('')
+      expect(screen.queryByRole('listbox', { name: 'Commands' })).toBeNull()
+      fireEvent.keyDown(textarea, { key: 'Enter' })
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(onCommand).toHaveBeenCalledExactlyOnceWith('/compact', [], expect.any(AbortSignal))
+
+      if (outcome === 'accepted') fireEvent.change(textarea, { target: { value: 'Next message' } })
+      await act(() => {
+        settle?.()
+        return Promise.resolve()
+      })
+      expect(textarea.value).toBe(outcome === 'accepted' ? 'Next message' : '/com')
+      expect(screen.queryByRole('listbox', { name: 'Commands' }) === null).toBe(outcome === 'accepted')
+    },
+  )
+
+  it('runs a bare command from the plus menu and keeps the text already in the composer', () => {
+    const onCommand = vi.fn()
+    const onDraftChange = vi.fn()
+    render(
+      <Composer
+        {...baseProps()}
+        draft="Keep this draft"
+        commands={[{ name: 'compact', description: 'Compact context' }]}
+        onCommand={onCommand}
+        onDraftChange={onDraftChange}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
+    fireEvent.click(screen.getByText('Commands', { selector: 'summary span' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /\/compact/ }))
+    expect(screen.queryByRole('dialog', { name: 'Editor context' })).toBeNull()
+    expect(onDraftChange).not.toHaveBeenCalled()
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith('/compact', [], expect.any(AbortSignal))
+  })
+
   it('executes a no-input command directly when its row is picked on Enter', () => {
     const onCommand = vi.fn()
     const onDraftChange = vi.fn()

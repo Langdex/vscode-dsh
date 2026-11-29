@@ -14,6 +14,7 @@ import { normalizeClientCommandText } from '../../app/client-commands.js'
 import { permissionOptions } from './SessionControls.js'
 import {
   commandInputOptions,
+  leadingSlashCommandLine,
   referenceMention,
   referenceQueryToken,
   slashCommandQuery,
@@ -78,7 +79,11 @@ export function useComposerMenuState(
   readonly setReferenceDismissed: Dispatch<SetStateAction<string | undefined>>
   readonly pickMenuRow: (row: CommandMenuRow) => void
   readonly adjudicateCommandLine: (command: DynamicCommand, args: string) => void
-  readonly applyCommandSelection: (selection: CommandPaletteSelection, executeNoInput: boolean) => void
+  readonly applyCommandSelection: (
+    selection: CommandPaletteSelection,
+    executeNoInput: boolean,
+    source?: 'extras',
+  ) => void
   readonly insertCommand: (command: DynamicCommand) => void
   readonly selectReference: (candidate: ReferenceCandidate) => void
   readonly commandSubmitting: boolean
@@ -180,7 +185,11 @@ export function useComposerMenuState(
     if (onCommand === undefined) return
     submitCommand(args === '' ? `/${command.name}` : `/${command.name} ${args}`)
   }
-  const applyCommandSelection = (selection: CommandPaletteSelection, executeNoInput: boolean): void => {
+  const applyCommandSelection = (
+    selection: CommandPaletteSelection,
+    executeNoInput: boolean,
+    source?: 'extras',
+  ): void => {
     const command = selection.command
     if (
       executeNoInput &&
@@ -197,7 +206,7 @@ export function useComposerMenuState(
       command.input === undefined &&
       onCommand !== undefined
     ) {
-      submitCommand(`/${command.name}`)
+      submitCommand(`/${command.name}`, source)
       return
     }
     props.onDraftChange(
@@ -206,30 +215,33 @@ export function useComposerMenuState(
         : `/${command.name} ${selection.argument}`,
     )
   }
-  const submitCommand = (command: string): void => {
-    if (onCommand === undefined) return
-    // One command gesture at a time. The draft and the command menu survive
-    // until the Host accepts the line, so a second Enter during a slow command
-    // (compaction) re-enters the same adjudication and would execute the
-    // command twice.
-    if (commandSubmitInFlight.current || props.submissionBlocked === true) return
+  const submitCommand = (command: string, source?: 'extras'): void => {
+    if (onCommand === undefined || commandSubmitInFlight.current || props.submissionBlocked === true) return
+    const submittedDraft = props.draft
+    const draftCommand = leadingSlashCommandLine(submittedDraft)
+    const clearDraft =
+      source !== 'extras' ||
+      (draftCommand !== undefined && draftCommand.args === '' && command.startsWith(`/${draftCommand.name}`))
+    if (source === 'extras') {
+      actions.closeExtras()
+      queueMicrotask(actions.focusTextarea)
+    }
+    // Compaction can take a while before the command result comes back.
+    const clearWhileRunning = clearDraft && command === '/compact'
     const controller = new AbortController()
     commandController.current = controller
     const result = onCommand(command, props.attachments, controller.signal)
+    if (clearWhileRunning) props.onDraftChange('')
     if (result !== undefined && typeof result.then === 'function') {
       commandSubmitInFlight.current = true
       setCommandSubmitting(true)
       void result.then(
-        // The Host owns the submitted line once it is accepted; text typed
-        // while the command ran is a different draft and has to survive.
         () => {
           commandSubmitInFlight.current = false
           commandController.current = undefined
           setCommandSubmitting(false)
-          if (controller.signal.aborted) return
-          // The dispatched line may be the normalized form of what the user
-          // typed (`/moveto:editor` is submitted as `/moveto editor`), so the
-          // draft is compared after the same rewrite.
+          if (controller.signal.aborted || !clearDraft || clearWhileRunning) return
+          // Client command shorthand is rewritten before dispatch.
           props.onDraftChange((current) =>
             normalizeClientCommandText(current).trim() === command ? '' : current,
           )
@@ -238,9 +250,10 @@ export function useComposerMenuState(
           commandSubmitInFlight.current = false
           commandController.current = undefined
           setCommandSubmitting(false)
+          if (clearWhileRunning) props.onDraftChange((current) => current || submittedDraft)
         },
       )
-    } else props.onDraftChange('')
+    } else if (clearDraft && !clearWhileRunning) props.onDraftChange('')
   }
   const insertCommand = (command: DynamicCommand): void => {
     const nextDraft = `/${command.name}${command.input === undefined ? '' : ' '}`

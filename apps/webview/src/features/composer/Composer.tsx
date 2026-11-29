@@ -841,7 +841,17 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                 <ComposerCommandActions
                   commands={props.commands}
                   disabled={props.disabled || inputBlocked}
-                  onInsert={insertCommand}
+                  onInsert={(command) => {
+                    if (
+                      command.name === 'compact' &&
+                      command.input === undefined &&
+                      onCommand !== undefined
+                    ) {
+                      applyCommandSelection({ command }, true, 'extras')
+                      return
+                    }
+                    insertCommand(command)
+                  }}
                 />
               </div>
             )}
