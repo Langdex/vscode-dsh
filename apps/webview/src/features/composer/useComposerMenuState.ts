@@ -84,7 +84,7 @@ export function useComposerMenuState(
     executeNoInput: boolean,
     source?: 'extras',
   ) => void
-  readonly insertCommand: (command: DynamicCommand) => void
+  readonly insertCommand: (command: DynamicCommand, argument?: string) => void
   readonly selectReference: (candidate: ReferenceCandidate) => void
   readonly commandSubmitting: boolean
   readonly cancelCommand: () => void
@@ -255,8 +255,8 @@ export function useComposerMenuState(
       )
     } else if (clearDraft && !clearWhileRunning) props.onDraftChange('')
   }
-  const insertCommand = (command: DynamicCommand): void => {
-    const nextDraft = `/${command.name}${command.input === undefined ? '' : ' '}`
+  const insertCommand = (command: DynamicCommand, argument = ''): void => {
+    const nextDraft = `/${command.name}${command.input === undefined ? '' : ` ${argument}`}`
     actions.setPendingCursor(nextDraft.length)
     setReferenceCursor(nextDraft.length)
     setReferenceDismissed(undefined)

@@ -11,20 +11,6 @@ export const PROMPT_TEMPLATE_VARIABLES = [
 
 export type PromptTemplateVariable = (typeof PROMPT_TEMPLATE_VARIABLES)[number]
 export type PromptTemplateScope = 'workspace' | 'global' | 'session'
-export const PROMPT_MODES = ['ask', 'plan', 'act', 'debug', 'review'] as const
-export type PromptMode = (typeof PROMPT_MODES)[number]
-
-export interface PromptModeCapabilities {
-  readonly planCommandAvailable: boolean
-}
-
-export interface PromptModeResolution {
-  readonly mode: PromptMode
-  readonly supported: boolean
-  readonly planEnabled: boolean
-  readonly reason?: string
-}
-
 export interface PromptTemplateSummary {
   readonly templateId: string
   readonly title: string
@@ -90,23 +76,6 @@ export interface PromptTemplateRepository {
     signal?: AbortSignal,
   ): Promise<PromptTemplateSummary>
   delete(templateId: string, owner: PromptTemplateOwner, signal?: AbortSignal): Promise<void>
-}
-
-/** Resolve a semantic workflow mode without inventing provider/tool or permission ids. */
-export function resolvePromptMode(
-  mode: PromptMode,
-  capabilities: PromptModeCapabilities,
-): PromptModeResolution {
-  if (!isPromptMode(mode)) throw invalidTemplate('Prompt mode is invalid.')
-  if (mode === 'plan' && !capabilities.planCommandAvailable) {
-    return {
-      mode,
-      supported: false,
-      planEnabled: false,
-      reason: 'The connected DSH session does not advertise the plan command.',
-    }
-  }
-  return { mode, supported: true, planEnabled: mode === 'plan' }
 }
 
 export function normalizePromptTemplateDraft(input: PromptTemplateDraft): PromptTemplateDraft {
@@ -179,10 +148,6 @@ export function promptTemplateSummary(template: PromptTemplate): PromptTemplateS
 
 export function isPromptTemplateVariable(value: string): value is PromptTemplateVariable {
   return (PROMPT_TEMPLATE_VARIABLES as readonly string[]).includes(value)
-}
-
-export function isPromptMode(value: string): value is PromptMode {
-  return (PROMPT_MODES as readonly string[]).includes(value)
 }
 
 function referencedVariables(value: string): readonly string[] {

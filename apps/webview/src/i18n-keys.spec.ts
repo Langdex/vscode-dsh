@@ -28,12 +28,7 @@ import type {
   WorkflowSummary,
 } from '@dsh-vscode/domain'
 import type { FeedbackCategory, RunningInputMode, SubagentDiagnosticView } from '@dsh-vscode/domain'
-import {
-  CONNECTION_PHASES,
-  CONNECTION_LOG_PHASES,
-  CONNECTION_LOG_STATUSES,
-  PROMPT_MODES,
-} from '@dsh-vscode/domain'
+import { CONNECTION_PHASES, CONNECTION_LOG_PHASES, CONNECTION_LOG_STATUSES } from '@dsh-vscode/domain'
 import { CONVERSATION_FONT_SIZE_OPTIONS, THEME_PREFERENCE_OPTIONS } from './app/ui-preferences.js'
 import type { PresetCopyBlocker } from './features/settings/PresetManager.js'
 import type { Locale } from './i18n.js'
@@ -453,7 +448,6 @@ describe('webview translation keys', () => {
       ['plugins.phase.', Object.keys(PLUGIN_PHASE)],
       ['approval.risk.', Object.keys(APPROVAL_RISK)],
       ['export.format.', Object.keys(EXPORT_FORMAT)],
-      ['controls.workflowMode.', PROMPT_MODES],
       ['diagnostics.state.', Object.keys(DIAGNOSTICS_STATE)],
       ['diagnostics.endpoint.', Object.keys(DIAGNOSTICS_ENDPOINT)],
       ['runtime.status.', Object.keys(RUNTIME_STATUS_TEMPLATE)],

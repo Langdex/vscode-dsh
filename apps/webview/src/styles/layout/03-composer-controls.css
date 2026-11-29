@@ -137,6 +137,12 @@
   overflow: visible;
 }
 
+.dsh-composer__prompt-field {
+  position: relative;
+  --dsh-prompt-padding: var(--dsh-space-2);
+  --dsh-prompt-line-height: 1.45;
+}
+
 .dsh-unified-composer .dsh-composer__textarea {
   display: block;
   width: 100%;
@@ -145,13 +151,29 @@
   min-height: var(--dsh-composer-input-min-height);
   box-sizing: border-box;
   max-height: var(--dsh-composer-active-max-height, min(10rem, 33dvh));
-  padding: var(--dsh-space-2);
+  padding: var(--dsh-prompt-padding);
   resize: none;
   border: 0;
   outline: 0;
   color: var(--dsh-input-text);
   background: transparent;
-  line-height: 1.45;
+  line-height: var(--dsh-prompt-line-height);
+}
+
+.dsh-composer__command-hint {
+  position: absolute;
+  inset-block-start: var(--dsh-prompt-padding);
+  inset-inline: var(--dsh-prompt-padding);
+  overflow: hidden;
+  color: var(--dsh-muted);
+  line-height: var(--dsh-prompt-line-height);
+  white-space: pre;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.dsh-composer__command-hint > span {
+  visibility: hidden;
 }
 
 .dsh-unified-composer[data-running='true'],

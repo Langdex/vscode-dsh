@@ -23,7 +23,6 @@ import type {
   ModelCatalogFailure,
   ModelDescriptor,
   ModelSelection,
-  PromptMode,
   PromptAttachment,
   QueuedInput,
   RunningInputMode,
@@ -123,7 +122,6 @@ export interface ComposerProps {
   readonly estimatedContextTokens?: number
   readonly contextWindowTokens?: number
   readonly contextBreakdown?: ContextBreakdown
-  readonly promptMode?: PromptMode
   readonly configurationDisabled?: boolean
   readonly presetMutable?: boolean
   readonly attachmentPreviews?: Readonly<Record<string, string>>
@@ -131,7 +129,6 @@ export interface ComposerProps {
    * Host refusal); the lightbox must say so instead of loading forever. */
   readonly attachmentPreviewFailures?: readonly string[]
   readonly onConfigurationChange?: (configuration: AgentConfiguration) => void | Promise<void>
-  readonly onPromptModeChange?: (mode: PromptMode) => void
   readonly onCommand?: (
     command: string,
     attachments?: readonly PromptAttachment[],
@@ -190,6 +187,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
   const quotes = props.quotes
   const previousQuotes = useRef(quotes)
   const hintId = useId()
+  const commandHintId = useId()
   const pendingCursorRef = useRef<number | undefined>(undefined)
   const promptRecall = useRef<
     | {
@@ -361,6 +359,27 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
     },
     [onCommand],
   )
+  const goalCommand = props.commands?.find((command) => command.name === 'goal' && command.source !== 'skill')
+  const planCommand = props.commands?.find((command) => command.name === 'plan' && command.source !== 'skill')
+  const planActive = configuration?.planModeKnown !== false && configuration?.planMode === true
+  const planAcceptsTask = planCommand?.input?.hint === '[off|message]'
+  const planLabel = t(planActive ? 'controls.planOff' : planAcceptsTask ? 'composer.plan' : 'controls.planOn')
+  const shortcutHint =
+    goalCommand?.input !== undefined && props.draft === '/goal '
+      ? t('composer.goalPrompt')
+      : planAcceptsTask && props.draft === '/plan '
+        ? t('composer.planPrompt')
+        : undefined
+  const prepareShortcut = (command: DynamicCommand): void => {
+    // Keep draft text when promoting it into a command or switching shortcuts.
+    const argument = props.draft.replace(/^\/(?:goal|plan)(?:[ \t]+|$)/u, '')
+    if (props.draft === `/${command.name} ${argument}`) {
+      changeExtrasOpen(false)
+      textareaRef.current?.focus({ preventScroll: true })
+      return
+    }
+    insertCommand(command, argument)
+  }
   const renderSessionControls = (
     surface: NonNullable<SessionControlsProps['surface']>,
   ): ReactElement | null => {
@@ -388,12 +407,10 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         : { estimatedContextTokens: props.estimatedContextTokens }),
       ...(props.contextWindowTokens === undefined ? {} : { contextWindowTokens: props.contextWindowTokens }),
       ...(props.contextBreakdown === undefined ? {} : { contextBreakdown: props.contextBreakdown }),
-      ...(props.promptMode === undefined ? {} : { promptMode: props.promptMode }),
       ...(props.modelPickerOpenRequest === undefined
         ? {}
         : { modelPickerOpenRequest: props.modelPickerOpenRequest }),
       ...(props.agentTeam === undefined ? {} : { agentTeam: props.agentTeam }),
-      ...(props.onPromptModeChange === undefined ? {} : { onPromptModeChange: props.onPromptModeChange }),
       onChange: onConfigurationChange,
       onCommand: handleSessionCommand,
     }
@@ -714,60 +731,68 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             ))}
           </ul>
         ) : null}
-        <textarea
-          ref={textareaRef}
-          className="dsh-composer__textarea"
-          aria-label={t('composer.prompt')}
-          aria-describedby={focused ? hintId : undefined}
-          value={props.draft}
-          disabled={inputBlocked}
-          {...(menuOpen || referenceMenuOpen ? { 'aria-autocomplete': 'list' } : {})}
-          {...(commandListboxOpen
-            ? { 'aria-haspopup': 'listbox', 'aria-controls': COMMAND_MENU_ID }
-            : referenceListboxOpen
-              ? { 'aria-haspopup': 'listbox', 'aria-controls': REFERENCE_MENU_ID }
-              : {})}
-          {...(referenceListboxOpen && referenceHighlightValue !== undefined
-            ? { 'aria-activedescendant': referenceMenuOptionId(referenceHighlightValue) }
-            : commandListboxOpen && highlight !== undefined
-              ? { 'aria-activedescendant': commandMenuOptionId(highlight) }
-              : {})}
-          onChange={(event) => {
-            promptRecall.current = undefined
-            const value = event.target.value
-            fitComposerTextarea(event.currentTarget, focused ? { minimum: 42, maximum: 240 } : undefined)
-            const cursor =
-              event.currentTarget.selectionStart === 0 && props.draft.length === 0
-                ? value.length
-                : event.currentTarget.selectionStart
-            setReferenceCursor(cursor)
-            props.onDraftChange(value)
-            props.onCommandQueryChange?.(slashCommandQuery(value))
-            const token = referenceQueryToken(value, cursor)
-            props.onReferenceQueryChange?.(token?.query, token?.quoted ?? false)
-          }}
-          onSelect={(event) => {
-            const cursor = event.currentTarget.selectionStart
-            setReferenceCursor(cursor)
-            const token = referenceQueryToken(event.currentTarget.value, cursor)
-            props.onReferenceQueryChange?.(token?.query, token?.quoted ?? false)
-          }}
-          onKeyDown={onKeyDown}
-          onBeforeInput={deleteEmbeddedReferenceBeforeInput}
-          onPaste={onPaste}
-          onCompositionStart={() => {
-            composing.current = true
-          }}
-          onCompositionEnd={() => {
-            // Safari delivers the closing keydown AFTER compositionend, so
-            // clearing the guard is deferred one tick (official 10ms window).
-            window.setTimeout(() => {
-              composing.current = false
-            }, 10)
-          }}
-          placeholder={t(focused ? 'composer.focusedPlaceholder' : 'composer.placeholder')}
-          rows={1}
-        />
+        <div className="dsh-composer__prompt-field">
+          <textarea
+            ref={textareaRef}
+            className="dsh-composer__textarea"
+            aria-label={t('composer.prompt')}
+            aria-describedby={shortcutHint === undefined ? (focused ? hintId : undefined) : commandHintId}
+            value={props.draft}
+            disabled={inputBlocked}
+            {...(menuOpen || referenceMenuOpen ? { 'aria-autocomplete': 'list' } : {})}
+            {...(commandListboxOpen
+              ? { 'aria-haspopup': 'listbox', 'aria-controls': COMMAND_MENU_ID }
+              : referenceListboxOpen
+                ? { 'aria-haspopup': 'listbox', 'aria-controls': REFERENCE_MENU_ID }
+                : {})}
+            {...(referenceListboxOpen && referenceHighlightValue !== undefined
+              ? { 'aria-activedescendant': referenceMenuOptionId(referenceHighlightValue) }
+              : commandListboxOpen && highlight !== undefined
+                ? { 'aria-activedescendant': commandMenuOptionId(highlight) }
+                : {})}
+            onChange={(event) => {
+              promptRecall.current = undefined
+              const value = event.target.value
+              fitComposerTextarea(event.currentTarget, focused ? { minimum: 42, maximum: 240 } : undefined)
+              const cursor =
+                event.currentTarget.selectionStart === 0 && props.draft.length === 0
+                  ? value.length
+                  : event.currentTarget.selectionStart
+              setReferenceCursor(cursor)
+              props.onDraftChange(value)
+              props.onCommandQueryChange?.(slashCommandQuery(value))
+              const token = referenceQueryToken(value, cursor)
+              props.onReferenceQueryChange?.(token?.query, token?.quoted ?? false)
+            }}
+            onSelect={(event) => {
+              const cursor = event.currentTarget.selectionStart
+              setReferenceCursor(cursor)
+              const token = referenceQueryToken(event.currentTarget.value, cursor)
+              props.onReferenceQueryChange?.(token?.query, token?.quoted ?? false)
+            }}
+            onKeyDown={onKeyDown}
+            onBeforeInput={deleteEmbeddedReferenceBeforeInput}
+            onPaste={onPaste}
+            onCompositionStart={() => {
+              composing.current = true
+            }}
+            onCompositionEnd={() => {
+              // Safari delivers the closing keydown AFTER compositionend, so
+              // clearing the guard is deferred one tick (official 10ms window).
+              window.setTimeout(() => {
+                composing.current = false
+              }, 10)
+            }}
+            placeholder={t(focused ? 'composer.focusedPlaceholder' : 'composer.placeholder')}
+            rows={1}
+          />
+          {shortcutHint === undefined ? null : (
+            <div className="dsh-composer__command-hint" id={commandHintId}>
+              <span aria-hidden="true">{props.draft}</span>
+              {shortcutHint}
+            </div>
+          )}
+        </div>
         <span
           className="dsh-sr-only dsh-composer__suggestion-status"
           role="status"
@@ -784,7 +809,8 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             onSelect={selectReference}
           />
         )}
-        {referenceToken !== undefined ||
+        {shortcutHint !== undefined ||
+        referenceToken !== undefined ||
         commandQuery === undefined ||
         props.commands === undefined ||
         props.commands.length === 0 ? null : (
@@ -841,6 +867,49 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                   props.onSelectOpenFile(candidateId)
                 }}
               />
+              {goalCommand?.input === undefined || onCommand === undefined ? null : (
+                <button
+                  className="dsh-composer__extra-action"
+                  type="button"
+                  aria-label={t('composer.goal')}
+                  aria-describedby={`${commandHintId}-goal`}
+                  disabled={props.disabled || inputBlocked || sending}
+                  onClick={() => prepareShortcut(goalCommand)}
+                >
+                  <Icon name="target" />
+                  <span>{t('composer.goal')}</span>
+                  <small id={`${commandHintId}-goal`} className="dsh-composer__extra-description">
+                    {t('composer.goalDescription')}
+                  </small>
+                </button>
+              )}
+              {planCommand === undefined || onCommand === undefined ? null : (
+                <button
+                  className="dsh-composer__extra-action"
+                  type="button"
+                  aria-label={planLabel}
+                  aria-describedby={planActive || !planAcceptsTask ? undefined : `${commandHintId}-plan`}
+                  disabled={props.disabled || inputBlocked || sending}
+                  aria-pressed={configuration?.planModeKnown === false ? undefined : planActive}
+                  onClick={() => {
+                    if (!planActive && planAcceptsTask) {
+                      prepareShortcut(planCommand)
+                      return
+                    }
+                    changeExtrasOpen(false)
+                    handleSessionCommand(planActive ? '/plan off' : '/plan')
+                    textareaRef.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  <Icon name="plan" />
+                  <span>{planLabel}</span>
+                  {planActive || !planAcceptsTask ? null : (
+                    <small id={`${commandHintId}-plan`} className="dsh-composer__extra-description">
+                      {t('composer.planDescription')}
+                    </small>
+                  )}
+                </button>
+              )}
             </div>
             {props.commands === undefined || props.commands.length === 0 ? null : (
               <div className="dsh-composer__extras-section">
@@ -861,7 +930,9 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                 />
               </div>
             )}
-            {configuration === undefined || onConfigurationChange === undefined ? null : (
+            {props.presetMutable ||
+            configuration === undefined ||
+            onConfigurationChange === undefined ? null : (
               <div className="dsh-composer__extras-section">{renderSessionControls('secondary')}</div>
             )}
           </ComposerExtrasMenu>

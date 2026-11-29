@@ -51,7 +51,6 @@ import type {
   PromptTemplate,
   PromptTemplateDraft,
   PromptTemplateInsertion,
-  PromptMode,
   PromptTemplateScope,
   PromptTemplateSummary,
   PromptTemplateUpdate,
@@ -262,7 +261,6 @@ export interface AppState extends SessionModelDirectoryState {
   readonly promptTemplates: readonly PromptTemplateSummary[]
   readonly promptTemplatesLoading: boolean
   /** Local semantic workflow profile; only DSH-advertised commands can change host state. */
-  readonly promptMode: PromptMode
   readonly permissions: readonly PermissionRequest[]
   readonly questions: readonly UserQuestion[]
   /** Host-side `ui-conversation.busyEnter` preference driving the composer. */
@@ -424,7 +422,6 @@ export interface AppActions {
     patch: PromptTemplateUpdate,
   ): Promise<PromptTemplateSummary | undefined>
   deletePromptTemplate(templateId: string): Promise<void>
-  setPromptMode(mode: PromptMode): Promise<boolean>
   listOpenFiles(): Promise<readonly OpenFileCandidate[]>
   attachOpenFile(
     candidateId: string,

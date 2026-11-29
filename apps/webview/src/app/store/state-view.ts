@@ -79,7 +79,6 @@ export const STATE_VIEW_KEYS_D = [
   'checkpointsLoading',
   'promptTemplates',
   'promptTemplatesLoading',
-  'promptMode',
   'permissions',
   'questions',
   'busyEnter',

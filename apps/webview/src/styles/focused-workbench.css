@@ -48,11 +48,14 @@
   border-color: var(--dsh-focus-ring);
 }
 
+.dsh-app[data-conversation-layout='focused'] .dsh-composer__prompt-field {
+  --dsh-prompt-padding: 4px;
+  --dsh-prompt-line-height: 1.7;
+}
+
 .dsh-app[data-conversation-layout='focused'] .dsh-composer__textarea {
   min-height: 42px;
   max-height: var(--dsh-composer-active-max-height, min(240px, 33dvh));
-  padding: 4px;
-  line-height: 1.7;
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-composer__toolbar {
@@ -240,7 +243,7 @@
   margin-block: 4px 0;
 }
 
-/* Secondary actions are menu rows, not three compressed toolbar cells. */
+/* Stack secondary actions as menu rows in the focused layout. */
 .dsh-app[data-conversation-layout='focused']
   .dsh-session-controls--secondary
   .dsh-session-controls__selectors {
@@ -248,9 +251,7 @@
   gap: 4px;
 }
 
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-controls--secondary
-  :is(.dsh-select-menu__trigger, .dsh-session-controls__plan) {
+.dsh-app[data-conversation-layout='focused'] .dsh-session-controls--secondary .dsh-select-menu__trigger {
   min-height: 32px;
   border-color: transparent;
   background: transparent;
@@ -258,7 +259,7 @@
 
 .dsh-app[data-conversation-layout='focused']
   .dsh-session-controls--secondary
-  :is(.dsh-select-menu__trigger, .dsh-session-controls__plan):hover:not(:disabled) {
+  .dsh-select-menu__trigger:hover:not(:disabled) {
   background: var(--dsh-surface-hover);
 }
 

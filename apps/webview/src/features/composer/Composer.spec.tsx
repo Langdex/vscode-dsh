@@ -319,6 +319,84 @@ describe('Composer', () => {
     expect(screen.queryByRole('button', { name: 'Choose an open file' })).toBeNull()
   })
 
+  it.each([
+    { name: 'goal', label: 'Goal', hint: 'Enter a goal to work toward', commandHint: '<goal>' },
+    { name: 'plan', label: 'Plan', hint: 'Describe what you want to plan', commandHint: '[off|message]' },
+  ])('prepares the advertised $name shortcut in the input and sends its argument', async (shortcut) => {
+    const onCommand = vi.fn()
+    function Host(): ReactElement {
+      const [draft, setDraft] = useState('')
+      return (
+        <Composer
+          {...baseProps()}
+          commands={[
+            { name: shortcut.name, description: shortcut.label, input: { hint: shortcut.commandHint } },
+          ]}
+          draft={draft}
+          onDraftChange={setDraft}
+          onCommand={onCommand}
+        />
+      )
+    }
+    render(<Host />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
+    fireEvent.click(screen.getByRole('button', { name: shortcut.label }))
+    const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
+    expect(textarea.value).toBe(`/${shortcut.name} `)
+    expect(textarea.getAttribute('aria-describedby')).toBe(screen.getByText(shortcut.hint).id)
+    await act(() => Promise.resolve())
+    expect(document.activeElement).toBe(textarea)
+    expect(onCommand).not.toHaveBeenCalled()
+
+    fireEvent.change(textarea, { target: { value: `/${shortcut.name} fix the parser` } })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith(
+      `/${shortcut.name} fix the parser`,
+      [],
+      expect.any(AbortSignal),
+    )
+  })
+
+  it('keeps draft text and toggles plan mode through the advertised command when appropriate', () => {
+    const configuration: AgentConfiguration = {
+      preset: 'standard',
+      toolMode: 'native',
+      permissionPreset: 'workspace-write',
+      planMode: false,
+      model: { providerId: '', modelId: '' },
+    }
+    const props = { ...baseProps(), draft: 'Fix the parser', onCommand: vi.fn() }
+    const view = render(<Composer {...props} configuration={configuration} commands={commandFixtures()} />)
+    const openMenu = (): void => {
+      fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
+    }
+    openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Goal' }))
+    expect(props.onDraftChange).toHaveBeenLastCalledWith('/goal Fix the parser')
+
+    openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on plan mode' }))
+    expect(props.onCommand).toHaveBeenLastCalledWith('/plan')
+
+    view.rerender(
+      <Composer
+        {...props}
+        configuration={{ ...configuration, planMode: true }}
+        commands={commandFixtures()}
+      />,
+    )
+    openMenu()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off plan mode', pressed: true }))
+    expect(props.onCommand).toHaveBeenLastCalledWith('/plan off')
+    expect(props.onDraftChange).toHaveBeenCalledTimes(1)
+
+    view.rerender(<Composer {...props} configuration={configuration} commands={[]} />)
+    openMenu()
+    expect(screen.queryByRole('button', { name: 'Goal' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /plan/i })).toBeNull()
+  })
+
   it('ingests pasted files instead of pasting their bytes into the draft', () => {
     const onIngestFiles = vi.fn()
     render(<Composer {...baseProps()} onIngestFiles={onIngestFiles} />)

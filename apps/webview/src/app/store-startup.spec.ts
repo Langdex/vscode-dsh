@@ -1402,7 +1402,7 @@ describe('AppStore startup session restoration', () => {
     store.dispose()
   })
 
-  it('maps semantic workflow profiles to the advertised plan command without inventing a command', async () => {
+  it('updates the session plan state after DSH accepts the plan command', async () => {
     const client = new StartupClient((request) => {
       if (request.type === 'command.list')
         return [{ name: 'plan', description: 'Toggle plan mode', source: 'builtin' }]
@@ -1412,15 +1412,15 @@ describe('AppStore startup session restoration', () => {
     const store = createAppStore(client as unknown as ProtocolClient)
 
     await store.initialize()
-    await expect(store.setPromptMode('plan')).resolves.toBe(true)
-    await expect(store.setPromptMode('review')).resolves.toBe(true)
+    await expect(store.executeCommand(activeSession.id, '/plan')).resolves.toBe(true)
+    expect(store.configuration?.planMode).toBe(true)
+    await expect(store.executeCommand(activeSession.id, '/plan off')).resolves.toBe(true)
 
     const commandRequests = client.requests.filter(
       (request): request is Extract<WebviewRequest, { readonly type: 'command.execute' }> =>
         request.type === 'command.execute',
     )
     expect(commandRequests.map((request) => request.payload.command)).toEqual(['/plan', '/plan off'])
-    expect(store.promptMode).toBe('review')
     expect(store.configuration?.planMode).toBe(false)
     store.dispose()
   })

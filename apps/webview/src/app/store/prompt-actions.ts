@@ -2,16 +2,13 @@ import type { MessageAttachment, PromptAttachment, RunningInputMode } from '@dsh
 import { translate } from '../../i18n.js'
 import type { ProtocolClient } from '../protocol-client.js'
 import { requestId } from './ids.js'
-import { applyKnownCommand, promptModeAfterCommand } from './agent-config.js'
+import { applyKnownCommand } from './agent-config.js'
 import type { ActiveSubagent, AppState, StateSetter } from './types.js'
 import { object } from './unknown-record.js'
-
-type CommandPromptMode = NonNullable<ReturnType<typeof promptModeAfterCommand>>
 
 export interface PromptActionDependencies {
   readonly client: ProtocolClient
   readonly getState: () => AppState
-  readonly rememberPromptMode: (mode: CommandPromptMode) => void
   readonly setState: StateSetter
 }
 
@@ -31,7 +28,7 @@ export function createPromptActions(deps: PromptActionDependencies): {
     signal?: AbortSignal,
   ) => Promise<void>
 } {
-  const { client, getState, rememberPromptMode, setState } = deps
+  const { client, getState, setState } = deps
   const executeCommandRequest = async (
     sessionId: string,
     command: string,
@@ -58,16 +55,8 @@ export function createPromptActions(deps: PromptActionDependencies): {
     if (result !== undefined && result?.kind !== 'success') throw new Error(translate('app.error.dshMode'))
     setState((current) => {
       if (current.activeSessionId !== sessionId || current.configuration === undefined) return current
-      const nextConfiguration = applyKnownCommand(current.configuration, command)
-      const nextPromptMode = promptModeAfterCommand(current.promptMode, command)
-      return {
-        ...current,
-        configuration: nextConfiguration,
-        ...(nextPromptMode === undefined ? {} : { promptMode: nextPromptMode }),
-      }
+      return { ...current, configuration: applyKnownCommand(current.configuration, command) }
     })
-    const nextPromptMode = promptModeAfterCommand(getState().promptMode, command)
-    if (nextPromptMode !== undefined) rememberPromptMode(nextPromptMode)
     return 'executed'
   }
 

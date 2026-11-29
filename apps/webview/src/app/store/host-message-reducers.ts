@@ -581,7 +581,6 @@ export function withoutConnectionScopedSurfaces(state: AppState): AppState {
     tasksOmittedSessions: 0,
     promptTemplates: [],
     promptTemplatesLoading: false,
-    promptMode: 'ask',
     permissions: [],
     questions: [],
     subagents: EMPTY_SUBAGENT_CATALOG,

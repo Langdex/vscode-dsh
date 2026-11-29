@@ -63,7 +63,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     composerOnPickAttachment,
     composerOnPopupSelect,
     composerOnPreviewEditorContext,
-    composerOnPromptModeChange,
     composerOnReferenceQueryChange,
     composerOnRemoveAttachment,
     composerOnRemoveEditorContext,
@@ -813,13 +812,11 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           {...(contextPressure?.breakdown === undefined
                             ? {}
                             : { contextBreakdown: contextPressure.breakdown })}
-                          promptMode={state.promptMode}
                           configurationDisabled={backend.kind !== 'connected'}
                           presetMutable={
                             activeSubagent === undefined && active.blank && active.status === 'idle'
                           }
                           onConfigurationChange={composerOnConfigurationChange}
-                          onPromptModeChange={composerOnPromptModeChange}
                           onCommand={composerOnCommand}
                           onOpenSkillDocument={(skillId) => {
                             void store

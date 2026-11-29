@@ -1,10 +1,9 @@
-import type { ModelSelection, PromptMode, SubagentCatalog } from '@dsh-vscode/domain'
+import type { ModelSelection, SubagentCatalog } from '@dsh-vscode/domain'
 import type { AppState } from './types.js'
 
 export interface ComposerPreferences {
   readonly model?: ModelSelection
   readonly openFileId?: string
-  readonly promptMode?: PromptMode
 }
 
 export interface PersistedWebviewState {
@@ -94,7 +93,6 @@ export function createInitialState(composerPreferences: ComposerPreferences): Ap
     checkpointsLoading: false,
     promptTemplates: [],
     promptTemplatesLoading: false,
-    promptMode: composerPreferences.promptMode ?? 'ask',
     permissions: [],
     questions: [],
     busyEnter: 'queue',

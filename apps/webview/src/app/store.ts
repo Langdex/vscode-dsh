@@ -1,10 +1,4 @@
-import type {
-  AgentConfiguration,
-  BackendEvent,
-  PromptMode,
-  SubagentCatalog,
-  SubagentView,
-} from '@dsh-vscode/domain'
+import type { AgentConfiguration, BackendEvent, SubagentCatalog, SubagentView } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import { PluginInstallRecoveryController } from './plugin-install-recovery.js'
 import { createAccountActions } from './store/account-actions.js'
@@ -554,10 +548,6 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       // A host that cannot serve settings yet keeps the official 'queue' default.
     }
   }
-  const rememberPromptMode = (promptMode: PromptMode): void => {
-    composerPreferences = { ...composerPreferences, promptMode }
-    persistWebviewState()
-  }
   const rememberOpenFilePreference = (openFileId: string): void => {
     composerPreferences = { ...composerPreferences, openFileId }
     persistWebviewState()
@@ -565,7 +555,6 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
   const { executeCommandRequest, sendUserTurn } = createPromptActions({
     client,
     getState: () => state,
-    rememberPromptMode,
     setState,
   })
   const requestSessionOpen = async (sessionId: string, version: number): Promise<unknown> => {
@@ -919,10 +908,8 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     executeCommandRequest,
     sendUserTurn,
     runMovetoCommand: surfaceActions.methods.runMovetoCommand,
-    refreshCommands: (sessionId) => refreshCommands(sessionId),
     refreshSessionModelDirectoryForSession,
     rememberComposerConfiguration,
-    rememberPromptMode,
     rememberOpenFileId: rememberOpenFilePreference,
     nextConfigurationGeneration,
     isConfigurationGenerationCurrent,

@@ -1,16 +1,13 @@
 import {
   parseSlashCommand,
-  resolvePromptMode,
   type AgentConfiguration,
   type PromptAttachment,
-  type PromptMode,
   type RunningInputMode,
 } from '@dsh-vscode/domain'
 
 import { isMovetoCommandLine, normalizeClientCommandText } from '../client-commands.js'
 import { translate } from '../../i18n.js'
 import type { ProtocolClient } from '../protocol-client.js'
-import { hasDynamicCommand } from './agent-config.js'
 import { requestId } from './ids.js'
 import type { ActiveSubagent, AppState, StateSetter } from './types.js'
 
@@ -37,10 +34,8 @@ export interface SessionActionDependencies {
    * claim still cannot reach DSH as a prompt.
    */
   readonly runMovetoCommand: (line: string) => Promise<unknown>
-  readonly refreshCommands: (sessionId: string) => Promise<void>
   readonly refreshSessionModelDirectoryForSession: (sessionId: string) => Promise<void>
   readonly rememberComposerConfiguration: (configuration: AgentConfiguration) => void
-  readonly rememberPromptMode: (mode: PromptMode) => void
   readonly rememberOpenFileId: (openFileId: string) => void
   readonly nextConfigurationGeneration: () => number
   readonly isConfigurationGenerationCurrent: (generation: number) => boolean
@@ -63,7 +58,6 @@ export interface SessionActions {
     signal?: AbortSignal,
   ): Promise<void>
   cancelSession(sessionId: string): Promise<void>
-  setPromptMode(mode: PromptMode): Promise<boolean>
   rememberOpenFile(candidateId: string): void
 }
 
@@ -75,10 +69,8 @@ export function createSessionActions(dependencies: SessionActionDependencies): S
     setState,
     executeCommandRequest,
     sendUserTurn,
-    refreshCommands,
     refreshSessionModelDirectoryForSession,
     rememberComposerConfiguration,
-    rememberPromptMode,
     rememberOpenFileId,
     nextConfigurationGeneration,
     isConfigurationGenerationCurrent,
@@ -166,30 +158,6 @@ export function createSessionActions(dependencies: SessionActionDependencies): S
     )
   }
 
-  const setPromptMode = async (mode: PromptMode): Promise<boolean> => {
-    const sessionId = getState().activeSessionId
-    const configuration = getState().configuration
-    if (sessionId === undefined || configuration === undefined) return false
-    // The command directory is advisory for session visibility, but it is
-    // authoritative for exposing the semantic Plan toggle. If the user
-    // reaches this action before the background directory read completes,
-    // join that in-flight read instead of treating a temporary empty list
-    // as an unsupported upstream capability.
-    if (mode === 'plan' && !hasDynamicCommand(getState().commands, 'plan')) await refreshCommands(sessionId)
-    const resolution = resolvePromptMode(mode, {
-      planCommandAvailable: hasDynamicCommand(getState().commands, 'plan'),
-    })
-    if (!resolution.supported) throw new Error(resolution.reason ?? translate('app.error.promptMode'))
-    if (resolution.planEnabled !== configuration.planMode)
-      await executeCommandRequest(sessionId, resolution.planEnabled ? '/plan' : '/plan off')
-    if (getState().activeSessionId !== sessionId) return false
-    setState((current) =>
-      current.activeSessionId === sessionId ? { ...current, promptMode: mode } : current,
-    )
-    rememberPromptMode(mode)
-    return true
-  }
-
   const rememberOpenFile = (candidateId: string): void => {
     const normalized = candidateId.trim()
     if (normalized === '') return
@@ -211,7 +179,6 @@ export function createSessionActions(dependencies: SessionActionDependencies): S
     executeCommand,
     sendPrompt,
     cancelSession,
-    setPromptMode,
     rememberOpenFile,
   }
 }

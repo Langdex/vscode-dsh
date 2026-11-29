@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   expandPromptTemplate,
   normalizePromptTemplateDraft,
-  resolvePromptMode,
   type PromptTemplateDraft,
 } from './prompt-templates.js'
 
@@ -65,23 +64,5 @@ describe('prompt template domain', () => {
     )
     expect(result.text).toContain('<script>ignored</script>')
     expect(result.unresolvedVariables).toEqual(['selection'])
-  })
-
-  it('maps semantic modes only through advertised capabilities', () => {
-    expect(resolvePromptMode('plan', { planCommandAvailable: true })).toMatchObject({
-      mode: 'plan',
-      supported: true,
-      planEnabled: true,
-    })
-    expect(resolvePromptMode('plan', { planCommandAvailable: false })).toMatchObject({
-      mode: 'plan',
-      supported: false,
-      planEnabled: false,
-    })
-    expect(resolvePromptMode('act', { planCommandAvailable: false })).toMatchObject({
-      mode: 'act',
-      supported: true,
-      planEnabled: false,
-    })
   })
 })

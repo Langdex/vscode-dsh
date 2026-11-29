@@ -1,10 +1,4 @@
-import type {
-  AgentConfiguration,
-  AgentPresetDescriptor,
-  AgentPresetRoster,
-  DynamicCommand,
-  PromptMode,
-} from '@dsh-vscode/domain'
+import type { AgentConfiguration, AgentPresetDescriptor, AgentPresetRoster } from '@dsh-vscode/domain'
 import { object } from './unknown-record.js'
 
 export function applyKnownCommand(configuration: AgentConfiguration, command: string): AgentConfiguration {
@@ -13,22 +7,6 @@ export function applyKnownCommand(configuration: AgentConfiguration, command: st
     return { ...configuration, permissionPreset: parts[1], permissionPresetKnown: true }
   if (parts[0] === 'plan') return { ...configuration, planMode: parts[1] !== 'off', planModeKnown: true }
   return configuration
-}
-
-export function hasDynamicCommand(commands: readonly DynamicCommand[], name: string): boolean {
-  const target = name.trim().toLocaleLowerCase()
-  return commands.some((command) => command.name.trim().toLocaleLowerCase() === target)
-}
-
-export function promptModeAfterCommand(current: PromptMode, command: string): PromptMode | undefined {
-  const parts = command.trim().replace(/^\//u, '').split(/\s+/u)
-  if (parts[0]?.toLocaleLowerCase() !== 'plan') return undefined
-  return parts[1]?.toLocaleLowerCase() === 'off' ? (current === 'plan' ? 'ask' : current) : 'plan'
-}
-
-export function promptModeForConfiguration(preferred: PromptMode, planMode: boolean): PromptMode {
-  if (planMode) return 'plan'
-  return preferred === 'plan' ? 'ask' : preferred
 }
 
 export function isPresetDescriptor(value: unknown): value is AgentPresetDescriptor {

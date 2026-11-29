@@ -153,6 +153,16 @@
   text-align: start;
 }
 
+.dsh-composer__extra-description {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dsh-composer__extra-action:hover:not(:disabled),
 .dsh-composer__extra-action:focus-visible {
   background: var(--dsh-surface-hover);
@@ -289,20 +299,18 @@
 
 .dsh-session-controls--secondary .dsh-session-controls__selectors {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   min-width: 0;
   gap: var(--dsh-space-1);
 }
 
-.dsh-session-controls--secondary .dsh-session-controls__selectors > .dsh-select-menu,
-.dsh-session-controls--secondary .dsh-session-controls__selectors > .dsh-session-controls__plan {
+.dsh-session-controls--secondary .dsh-session-controls__selectors > .dsh-select-menu {
   width: 100%;
   min-width: 0;
   max-width: none;
 }
 
-.dsh-session-controls--secondary .dsh-select-menu__trigger,
-.dsh-session-controls--secondary .dsh-session-controls__plan {
+.dsh-session-controls--secondary .dsh-select-menu__trigger {
   display: inline-flex;
   align-items: center;
   width: 100%;
@@ -331,30 +339,6 @@
   z-index: 80;
   width: min(18rem, calc(100vw - var(--dsh-space-4)));
   min-width: min(12rem, calc(100vw - var(--dsh-space-4)));
-}
-
-/* The workflow picker occupies the right grid cell. Mirror its popup to the
- * right edge so its full width remains inside the viewport on narrow panels. */
-.dsh-session-controls--secondary .dsh-session-controls__workflow-mode .dsh-select-menu__menu {
-  right: 0;
-  left: auto;
-}
-
-.dsh-session-controls--secondary .dsh-session-controls__plan {
-  gap: var(--dsh-space-2);
-}
-
-.dsh-session-controls--secondary .dsh-session-controls__plan:hover:not(:disabled),
-.dsh-session-controls--secondary .dsh-session-controls__plan:focus-visible {
-  color: var(--dsh-text);
-  background: var(--dsh-surface-hover);
-}
-
-.dsh-session-controls__plan-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dsh-composer__extras-panel .dsh-open-file-picker {

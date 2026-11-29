@@ -17,7 +17,6 @@ import type {
   MessageFeedbackRating,
   MessageImageReference,
   PromptAttachment,
-  PromptMode,
   SessionSummary,
   RunningInputMode,
 } from '@dsh-vscode/domain'
@@ -664,13 +663,6 @@ const useAppControllerImpl = () => {
       }
     },
   )
-  const composerOnPromptModeChange = useStableCallback((mode: PromptMode): void => {
-    void store
-      .setPromptMode(mode)
-      .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : t('app.error.promptMode')),
-      )
-  })
   const composerOnCommand = useStableCallback(
     async (
       command: string,
@@ -953,7 +945,6 @@ const useAppControllerImpl = () => {
     composerOnPickAttachment,
     composerOnPopupSelect,
     composerOnPreviewEditorContext,
-    composerOnPromptModeChange,
     composerOnReferenceQueryChange,
     composerOnRemoveAttachment,
     composerOnRemoveEditorContext,

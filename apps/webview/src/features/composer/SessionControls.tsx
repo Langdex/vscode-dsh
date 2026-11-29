@@ -6,14 +6,11 @@ import {
   type ModelCatalogFailure,
   type ModelDescriptor,
   type ModelSelection,
-  PROMPT_MODES,
-  type PromptMode,
-  isPromptMode,
 } from '@dsh-vscode/domain'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
-import { Icon, type IconName } from '../../ui/Icon.js'
+import type { IconName } from '../../ui/Icon.js'
 import { ModelPicker, type ModelPickerProps } from '../models/ModelPicker.js'
 import { useI18n, type Translate } from '../../i18n.js'
 import { ContextMeter } from './ContextMeter.js'
@@ -49,8 +46,6 @@ export interface SessionControlsProps {
   readonly estimatedContextTokens?: number
   readonly contextWindowTokens?: number
   readonly contextBreakdown?: ContextBreakdown
-  /** Local semantic workflow profile; Plan is enabled only by an advertised DSH command. */
-  readonly promptMode?: PromptMode
   readonly disabled: boolean
   readonly presetMutable: boolean
   readonly modelPickerOpenRequest?: number
@@ -60,12 +55,11 @@ export interface SessionControlsProps {
   readonly surface?: 'all' | 'primary' | 'secondary' | 'model' | 'permission'
   readonly onChange: (configuration: AgentConfiguration) => void | Promise<void>
   readonly onCommand: (command: string) => void
-  readonly onPromptModeChange?: (mode: PromptMode) => void
 }
 
 export const SessionControls = memo(function SessionControls(props: SessionControlsProps): ReactElement {
   const { t } = useI18n()
-  const { configuration, onChange, onCommand, onPromptModeChange } = props
+  const { configuration, onChange, onCommand } = props
   const showPrimary = props.surface !== 'secondary'
   const showSecondary =
     props.surface === undefined || props.surface === 'all' || props.surface === 'secondary'
@@ -140,23 +134,6 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
   )
   const permissionCommandAvailable =
     props.configurationDraft === true || hasCommand(props.commands, 'permission')
-  const planCommandAvailable = useMemo(() => hasCommand(props.commands, 'plan'), [props.commands])
-  const promptModeOptions = useMemo<SelectMenuOption[]>(
-    () =>
-      PROMPT_MODES.map((mode) => ({
-        value: mode,
-        label: t(`controls.workflowMode.${mode}`),
-        ...(mode === 'plan' && !planCommandAvailable ? { disabled: true } : {}),
-      })),
-    [planCommandAvailable, t],
-  )
-  const promptModeLabel = useMemo(
-    () =>
-      props.promptMode === undefined
-        ? t('controls.workflowMode.ask')
-        : t(`controls.workflowMode.${props.promptMode}`),
-    [props.promptMode, t],
-  )
   const permissionMenuOptions = useMemo<SelectMenuOption[]>(
     () =>
       availablePermissionPresets.map((preset) => ({
@@ -173,12 +150,6 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
       void Promise.resolve(onChange({ ...configuration, preset })).catch(() => undefined)
     },
     [configuration, onChange],
-  )
-  const handlePromptModeChange = useCallback(
-    (mode: string): void => {
-      if (isPromptMode(mode)) onPromptModeChange?.(mode)
-    },
-    [onPromptModeChange],
   )
   const handleModelChange = useCallback(
     (model: ModelSelection): void | Promise<void> => onChange({ ...configuration, model }),
@@ -203,10 +174,6 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
       applyPermissionPreset(preset)
     },
     [applyPermissionPreset, riskContext],
-  )
-  const handlePlanToggle = useCallback(
-    (): void => onCommand(configuration.planMode ? '/plan off' : '/plan'),
-    [configuration.planMode, onCommand],
   )
   const contextWindowTokens = positiveTokenCount(props.contextWindowTokens)
   /**
@@ -334,24 +301,6 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
       <div ref={selectorsRef} className="dsh-session-controls__selectors">
         {showSecondary && !props.presetMutable ? modeMenu : null}
         {showModel && props.presetMutable ? modeMenu : null}
-        {showSecondary && props.promptMode !== undefined && props.onPromptModeChange !== undefined ? (
-          <SelectMenu
-            className="dsh-session-controls__workflow-mode"
-            icon="sparkles"
-            displayLabel
-            label={promptModeLabel}
-            ariaLabel={t('controls.workflowMode')}
-            title={
-              props.promptMode === 'plan' && !planCommandAvailable
-                ? t('controls.workflowModeUnavailable')
-                : t('controls.workflowModeHint')
-            }
-            value={props.promptMode}
-            options={promptModeOptions}
-            disabled={props.disabled}
-            onChange={handlePromptModeChange}
-          />
-        ) : null}
         {showModel ? (
           <ModelPicker
             models={props.models}
@@ -394,42 +343,6 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
             }
             onChange={handlePermissionChange}
           />
-        ) : null}
-        {showSecondary ? (
-          <>
-            <button
-              className="dsh-session-controls__access dsh-session-controls__plan"
-              type="button"
-              aria-label={
-                props.configuration.planModeKnown === false
-                  ? t('controls.planUnknown')
-                  : props.configuration.planMode
-                    ? t('controls.planOff')
-                    : t('controls.planOn')
-              }
-              aria-pressed={
-                props.configuration.planModeKnown === false ? undefined : props.configuration.planMode
-              }
-              title={
-                planCommandAvailable
-                  ? props.configuration.planMode
-                    ? t('controls.planOff')
-                    : t('controls.planOn')
-                  : t('controls.planUnavailable')
-              }
-              disabled={props.disabled || !planCommandAvailable}
-              onClick={handlePlanToggle}
-            >
-              <Icon name="plan" />
-              <span className="dsh-session-controls__plan-label">
-                {props.configuration.planModeKnown === false
-                  ? t('controls.planUnknown')
-                  : props.configuration.planMode
-                    ? t('controls.planOff')
-                    : t('controls.planOn')}
-              </span>
-            </button>
-          </>
         ) : null}
       </div>
       {showModel && contextLabel !== undefined ? (

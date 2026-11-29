@@ -317,8 +317,7 @@
   flex: 0 0 auto;
 }
 
-.dsh-session-controls__access,
-.dsh-session-controls__plan {
+.dsh-session-controls__access {
   width: 2rem;
   min-width: 2rem;
   padding: var(--dsh-space-1);

@@ -1,9 +1,4 @@
-import {
-  isPromptMode,
-  type QuestionAnswer,
-  type SessionSummary,
-  type WorkspaceSummary,
-} from '@dsh-vscode/domain'
+import { type QuestionAnswer, type SessionSummary, type WorkspaceSummary } from '@dsh-vscode/domain'
 import { parseSessionProjection } from './event-values.js'
 import type { PersistedWebviewState } from './initial-state.js'
 import { isAgentConfiguration, normalizedModelSelection } from './model-catalog.js'
@@ -131,14 +126,11 @@ export function readPersistedWebviewState(value: unknown): PersistedWebviewState
   const model = normalizedModelSelection(raw?.model)
   const openFileId =
     typeof raw?.openFileId === 'string' && raw.openFileId.trim() !== '' ? raw.openFileId : undefined
-  const promptMode =
-    typeof raw?.promptMode === 'string' && isPromptMode(raw.promptMode) ? raw.promptMode : undefined
   return {
     version: 1,
     composerPreferences: {
       ...(model === undefined ? {} : { model }),
       ...(openFileId === undefined ? {} : { openFileId }),
-      ...(promptMode === undefined ? {} : { promptMode }),
     },
     ...(typeof root?.activeSessionId === 'string' && root.activeSessionId.trim() !== ''
       ? { activeSessionId: root.activeSessionId }

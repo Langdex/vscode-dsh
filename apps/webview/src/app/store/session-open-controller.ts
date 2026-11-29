@@ -3,7 +3,6 @@ import type { GoalView, JobView, QueuedInput, SubagentCatalog, SubagentView } fr
 import type { ProtocolClient } from '../protocol-client.js'
 import { requestId } from './ids.js'
 import { createDefaultConfiguration, isAgentConfiguration } from './model-catalog.js'
-import { promptModeForConfiguration } from './agent-config.js'
 import { loadSessionModelDirectory, mergeSessionModelDirectory } from './session-model-directory.js'
 import type { CommandDirectoryCache } from './command-directory.js'
 import { isGoalView, isJobView, isQueuedInput, nonEmptyString } from './event-values.js'
@@ -307,10 +306,6 @@ export function createSessionOpenController(host: SessionOpenHost): {
             checkpointsLoading: false,
             promptTemplates: [],
             promptTemplatesLoading: false,
-            promptMode: promptModeForConfiguration(
-              current.promptMode,
-              isAgentConfiguration(detail?.configuration) ? detail.configuration.planMode : false,
-            ),
             commands: commandDirectory.peek(sessionId) ?? [],
           }),
           initialMessages,
@@ -451,7 +446,6 @@ export function createSessionOpenController(host: SessionOpenHost): {
             checkpointsLoading: false,
             promptTemplates: [],
             promptTemplatesLoading: false,
-            promptMode: 'ask',
           }),
           initialMessages,
           projectionSequences,
