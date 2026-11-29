@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -16,6 +17,7 @@ import { Icon } from '../../ui/Icon.js'
 import { MarkdownContent } from '../chat/MarkdownContent.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 type Request = AppStore['workspaceBrowser']
 type Project = { id: string; name: string; count: number; canOpen: boolean }
@@ -40,6 +42,7 @@ export function WorkspaceBrowserGroups(props: {
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
 }): ReactElement {
   const { t } = useI18n()
+  const disclosureId = useId()
   const { open: browserOpen, request } = props
   const [projects, setProjects] = useState<Project[]>([])
   const [rows, setRows] = useState<Record<string, Row[]>>({})
@@ -136,7 +139,7 @@ export function WorkspaceBrowserGroups(props: {
   }
   return (
     <div className="dsh-workspace-browser">
-      {props.workspaces.map((workspace) => (
+      {props.workspaces.map((workspace, index) => (
         <section key={workspace.id} className="dsh-workspace-browser__group">
           <div className="dsh-workspace-browser__current-header">
             <button
@@ -144,20 +147,26 @@ export function WorkspaceBrowserGroups(props: {
               type="button"
               aria-label={t('sessions.browser.toggle', { name: workspace.name })}
               aria-expanded={!collapsedCurrent.has(workspace.id)}
+              aria-controls={`${disclosureId}-current-${index}`}
               onClick={() => setCollapsedCurrent((previous) => toggle(previous, workspace.id))}
             >
-              <Icon name={collapsedCurrent.has(workspace.id) ? 'chevron-right' : 'chevron-down'} />
+              <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
             </button>
             <div>{props.renderHeader(workspace)}</div>
             <small>{t('sessions.browser.current')}</small>
           </div>
-          {collapsedCurrent.has(workspace.id) ? null : props.renderCurrent(workspace)}
+          <AnimatedDisclosure
+            id={`${disclosureId}-current-${index}`}
+            open={!collapsedCurrent.has(workspace.id)}
+          >
+            {props.renderCurrent(workspace)}
+          </AnimatedDisclosure>
         </section>
       ))}
       {others.length === 0 ? null : (
         <p className="dsh-workspace-browser__label">{t('sessions.browser.others')}</p>
       )}
-      {others.map((project) => {
+      {others.map((project, index) => {
         const matches = rows[project.id]?.filter(
           (row) =>
             (props.archiveFilter === 'all' || row.archived === (props.archiveFilter === 'archived')) &&
@@ -174,17 +183,18 @@ export function WorkspaceBrowserGroups(props: {
               className="dsh-workspace-browser__heading"
               type="button"
               aria-expanded={open}
+              aria-controls={`${disclosureId}-other-${index}`}
               onClick={() => {
                 setExpanded((previous) => toggle(previous, project.id))
                 if (!open) void load(project.id)
               }}
             >
-              <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+              <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
               <Icon name="folder" />
               <strong>{project.name}</strong>
               <small>{project.count}</small>
             </button>
-            {!open ? null : (
+            <AnimatedDisclosure id={`${disclosureId}-other-${index}`} open={open}>
               <div className="dsh-workspace-browser__sessions">
                 {matches === undefined ? (
                   error ? (
@@ -218,7 +228,7 @@ export function WorkspaceBrowserGroups(props: {
                   ))
                 )}
               </div>
-            )}
+            </AnimatedDisclosure>
           </section>
         )
       })}

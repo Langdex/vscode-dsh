@@ -477,6 +477,7 @@
 }
 
 .dsh-session-switcher__results {
+  position: relative;
   display: grid;
   flex: 1 1 auto;
   align-content: start;
@@ -486,6 +487,28 @@
   overflow: auto;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+}
+
+.dsh-session-switcher__results .dsh-session-switcher__list--leaving {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  pointer-events: none;
+}
+
+.dsh-session-switcher__results
+  .dsh-disclosure[data-open='true'][data-moving='false']
+  > .dsh-disclosure__inner {
+  overflow: visible;
+}
+
+.dsh-workspace-browser__chevron,
+.dsh-session-switcher__archived-toggle .dsh-session-switcher__chevron {
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
+}
+
+.dsh-workspace-browser [aria-expanded='true'] > .dsh-workspace-browser__chevron {
+  transform: rotate(90deg);
 }
 
 /* Collections inside the scroller never scroll or cap themselves: capping a

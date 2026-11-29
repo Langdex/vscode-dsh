@@ -21,6 +21,7 @@ import type {
   WorkspaceSummary,
 } from '@dsh-vscode/domain'
 import { PopoverCard } from '../../components/common/PopoverCard.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
@@ -28,6 +29,7 @@ import { Icon } from '../../ui/Icon.js'
 import { displaySessionTitle } from './session-title.js'
 import { DeleteSessionDialog, RemoveWorkspaceDialog, RenameDialog } from './session-drawer-dialogs.js'
 import { SessionRow, WorkspaceCard } from './session-list-rows.js'
+import { SessionListMotion } from './SessionListMotion.js'
 import { useI18n } from '../../i18n.js'
 import {
   ARCHIVE_FILTERS,
@@ -127,6 +129,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
    * opened one takes the keyboard back when it closes. */
   const dialogTriggerRef = useRef<HTMLElement | null>(null)
   const panelId = useId()
+  const archivedBodyId = `${panelId}-archived`
   const renameDialogId = useId()
   const isControlled = props.open !== undefined
   const [dockState, setDockState] = useState({ requested: props.open, open: true })
@@ -703,7 +706,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               {moveError}
             </p>
           )}
-          <div className="dsh-session-switcher__results">
+          <SessionListMotion>
             {props.browseWorkspaces ? (
               <>
                 <WorkspaceBrowserGroups
@@ -794,6 +797,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   className="dsh-session-switcher__archived-toggle"
                   type="button"
                   aria-expanded={archivedOpen}
+                  aria-controls={archivedBodyId}
                   disabled={archiveFilter === 'archived'}
                   onClick={() => setArchivedOpen((current) => !current)}
                 >
@@ -808,30 +812,32 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                     <Icon name="chevron-down" />
                   </span>
                 </button>
-                {archivedOpen ? (
-                  <div className="dsh-session-switcher__archived-body">
-                    {archivedLoading ? (
-                      <p className="dsh-session-switcher__empty">{t('sessions.archivedLoading')}</p>
-                    ) : filteredArchivedSessions.length === 0 ? (
-                      <p className="dsh-session-switcher__empty">{t('sessions.archivedEmpty')}</p>
-                    ) : (
-                      <ul className="dsh-session-switcher__list" aria-label={t('sessions.archived')}>
-                        {filteredArchivedSessions.map((session) => {
-                          const workspace = props.workspaces.find(
-                            (candidate) => candidate.id === session.workspaceId,
-                          )
-                          const workspaceName =
-                            workspace === undefined ? undefined : displayWorkspaceName(workspace.name)
-                          return renderSessionRow(session, workspaceName)
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                ) : null}
+                <AnimatedDisclosure
+                  className="dsh-session-switcher__archived-body"
+                  id={archivedBodyId}
+                  open={archivedOpen}
+                >
+                  {archivedLoading ? (
+                    <p className="dsh-session-switcher__empty">{t('sessions.archivedLoading')}</p>
+                  ) : filteredArchivedSessions.length === 0 ? (
+                    <p className="dsh-session-switcher__empty">{t('sessions.archivedEmpty')}</p>
+                  ) : (
+                    <ul className="dsh-session-switcher__list" aria-label={t('sessions.archived')}>
+                      {filteredArchivedSessions.map((session) => {
+                        const workspace = props.workspaces.find(
+                          (candidate) => candidate.id === session.workspaceId,
+                        )
+                        const workspaceName =
+                          workspace === undefined ? undefined : displayWorkspaceName(workspace.name)
+                        return renderSessionRow(session, workspaceName)
+                      })}
+                    </ul>
+                  )}
+                </AnimatedDisclosure>
               </section>
             )}
             {query === '' ? null : workspaceNavigation}
-          </div>
+          </SessionListMotion>
         </PopoverCard>
       ) : null}
       {renameTarget === undefined || typeof document === 'undefined'

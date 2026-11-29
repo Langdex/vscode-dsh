@@ -40,7 +40,16 @@ it('previews history with the normal chat cards and keeps reading separate from 
       renderCurrent={() => null}
     />,
   )
-  fireEvent.click(await screen.findByRole('button', { name: /Other project/ }))
+  const project = await screen.findByRole('button', { name: /Other project/ })
+  fireEvent.click(project)
+  await screen.findByRole('button', { name: /Review changes/ })
+  const panel = document.getElementById(project.getAttribute('aria-controls') ?? '')
+  fireEvent.click(project)
+  expect(panel?.hasAttribute('inert')).toBe(true)
+  expect(screen.queryByRole('button', { name: /Review changes/ })).toBeNull()
+  fireEvent.click(project)
+  expect(panel?.hasAttribute('inert')).toBe(false)
+  expect(request.mock.calls.filter(([action]) => action === 'sessions')).toHaveLength(1)
   fireEvent.click(await screen.findByRole('button', { name: /Review changes/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Review changes' })
   await within(dialog).findByText('Please review the changes.')
