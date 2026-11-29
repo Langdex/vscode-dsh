@@ -10,7 +10,7 @@ export function StatsDetails(props: {
   const rows = statisticsRows(props.stats, props.usage, t, locale)
   if (rows.length === 0) return null
   return (
-    <details className="dsh-stats-details">
+    <details className="dsh-stats-details dsh-native-disclosure">
       <summary>{t('stats.details')}</summary>
       <dl>
         {rows.map((row) => (

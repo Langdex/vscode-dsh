@@ -206,7 +206,7 @@ const ToolCardView = memo(function ToolCardView(props: ToolCardViewProps): React
       onClickCapture={(event) => {
         if (!(event.target instanceof Element)) return
         const trigger = event.target.closest<HTMLElement>(
-          'summary, .dsh-tool-row__toggle, .dsh-tool-row__summary[aria-expanded], .dsh-tool-card__summary[aria-expanded]',
+          '.dsh-tool-row__toggle, .dsh-tool-row__summary[aria-expanded], .dsh-tool-card__summary[aria-expanded]',
         )
         if (
           trigger !== null &&
@@ -228,12 +228,14 @@ const ToolCardView = memo(function ToolCardView(props: ToolCardViewProps): React
         renderWeb: renderToolWeb,
         ...(props.onOpenLink === undefined ? {} : { onOpenLink: props.onOpenLink }),
       })}
-      {expanded && (node.tool.images?.length ?? 0) > 0 ? (
-        <MessageImages
-          images={node.tool.images ?? []}
-          translate={props.translate}
-          {...(props.onLoadImage === undefined ? {} : { loadImage: props.onLoadImage })}
-        />
+      {node.tool.images !== undefined && node.tool.images.length > 0 ? (
+        <AnimatedDisclosure open={expanded}>
+          <MessageImages
+            images={node.tool.images}
+            translate={props.translate}
+            {...(props.onLoadImage === undefined ? {} : { loadImage: props.onLoadImage })}
+          />
+        </AnimatedDisclosure>
       ) : null}
       {tree.children.length === 0 ? null : (
         <div

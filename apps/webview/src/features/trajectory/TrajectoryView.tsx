@@ -310,13 +310,13 @@ function TrajectoryInspector(props: {
           )}
         </dl>
         {record.inputDetail === undefined ? null : (
-          <details className="dsh-trajectory-inspector__block" open>
+          <details className="dsh-trajectory-inspector__block dsh-native-disclosure" open>
             <summary>{t('trajectory.input')}</summary>
             <pre>{record.inputDetail}</pre>
           </details>
         )}
         {record.outputDetail === undefined ? null : (
-          <details className="dsh-trajectory-inspector__block" open>
+          <details className="dsh-trajectory-inspector__block dsh-native-disclosure" open>
             <summary>
               {t('trajectory.output')}
               {record.isError ? ` · ${t('trajectory.failed')}` : ''}
@@ -325,7 +325,7 @@ function TrajectoryInspector(props: {
           </details>
         )}
         {record.thinkingDetail === undefined ? null : (
-          <details className="dsh-trajectory-inspector__block">
+          <details className="dsh-trajectory-inspector__block dsh-native-disclosure">
             <summary>{t('timeline.thinking')}</summary>
             <pre>{record.thinkingDetail}</pre>
           </details>

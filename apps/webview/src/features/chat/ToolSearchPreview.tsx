@@ -1,5 +1,7 @@
-import { useState, type ReactElement } from 'react'
+import { useState, useId, type ReactElement } from 'react'
 import type { ToolSearchRenderProps } from '@dsh-vscode/ui'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
@@ -37,16 +39,16 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
   const { t: defaultTranslate } = useI18n()
   const translate = props.translate ?? defaultTranslate
   const [expanded, setExpanded] = useState(false)
+  const foldId = useId()
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set())
   const rows = toRows(props.view, collapsed)
   const shown = shownCount(props.view)
   const empty = rows.length === 0
   const hidden = Math.max(0, rows.length - DEFAULT_MAX_LINES)
-  const capped = hidden > 0 && !expanded
   const headLines = Math.ceil(DEFAULT_MAX_LINES / 2)
   const tailLines = DEFAULT_MAX_LINES - headLines
-  const head = capped ? rows.slice(0, headLines) : rows
-  const naturalTail = capped ? rows.slice(rows.length - tailLines) : []
+  const head = hidden > 0 ? rows.slice(0, headLines) : rows
+  const naturalTail = hidden > 0 ? rows.slice(rows.length - tailLines) : []
   const tailLead = naturalTail[0]
   const tailHeader =
     tailLead?.type === 'match' && !head.some((row) => row.type === 'file' && row.index === tailLead.fileIndex)
@@ -79,32 +81,35 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
         <div className="dsh-tool-search-preview__empty">{translate('toolrow.presentation.noResults')}</div>
       ) : (
         <div className="dsh-tool-search-preview__body" tabIndex={0}>
-          {head.map((row) => (
-            <div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>
-          ))}
+          {renderRows(head, toggleFile)}
           {hidden > 0 ? (
             <button
               type="button"
               className="dsh-tool-search-preview__fold"
               aria-expanded={expanded}
+              aria-controls={foldId}
               aria-label={
                 expanded
                   ? translate('toolrow.presentation.collapseSearchLines')
                   : translate('toolrow.presentation.expandSearchLines', { count: hidden })
               }
-              onClick={() => setExpanded((value) => !value)}
+              onClick={(event) => {
+                preserveDisclosurePosition(event.currentTarget)
+                setExpanded((value) => !value)
+              }}
             >
               {expanded
                 ? translate('toolrow.presentation.collapseSearchLines')
                 : translate('toolrow.presentation.expandSearchLines', { count: hidden })}
             </button>
           ) : null}
-          {tailHeader === undefined ? null : (
-            <div key={`tail-header:${rowKey(tailHeader)}`}>{renderRow(tailHeader, toggleFile)}</div>
-          )}
-          {tail.map((row) => (
-            <div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>
-          ))}
+          {hidden > 0 ? (
+            <AnimatedDisclosure id={foldId} open={expanded} className="dsh-tool-preview-fold">
+              {expanded ? renderRows(rows.slice(headLines, rows.length - tail.length), toggleFile) : null}
+            </AnimatedDisclosure>
+          ) : null}
+          {tailHeader === undefined || expanded ? null : renderRow(tailHeader, toggleFile)}
+          {renderRows(tail, toggleFile)}
         </div>
       )}
       {props.recovery === undefined ? null : (
@@ -112,6 +117,32 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
       )}
     </div>
   )
+}
+
+function renderRows(rows: readonly SearchRow[], toggleFile: (index: number) => void): ReactElement[] {
+  const blocks: ReactElement[] = []
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]
+    if (row === undefined) continue
+    if (row.type !== 'file') {
+      blocks.push(<div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>)
+      continue
+    }
+    const matches: ReactElement[] = []
+    for (let next = rows[index + 1]; next?.type === 'match'; next = rows[index + 1]) {
+      matches.push(<div key={rowKey(next)}>{renderRow(next, toggleFile)}</div>)
+      index += 1
+    }
+    blocks.push(
+      <div key={rowKey(row)}>
+        {renderRow(row, toggleFile)}
+        <AnimatedDisclosure open={!row.collapsed} className="dsh-tool-preview-fold">
+          {matches}
+        </AnimatedDisclosure>
+      </div>,
+    )
+  }
+  return blocks
 }
 
 function renderRow(row: SearchRow, toggleFile: (index: number) => void): ReactElement {
@@ -129,7 +160,10 @@ function renderRow(row: SearchRow, toggleFile: (index: number) => void): ReactEl
       type="button"
       className="dsh-tool-search-preview__file-header"
       aria-expanded={!row.collapsed}
-      onClick={() => toggleFile(row.index)}
+      onClick={(event) => {
+        preserveDisclosurePosition(event.currentTarget)
+        toggleFile(row.index)
+      }}
     >
       <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />
       <span className="dsh-tool-search-preview__file-path" title={row.path}>

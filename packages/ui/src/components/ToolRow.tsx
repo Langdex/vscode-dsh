@@ -20,6 +20,7 @@ import { ToolIcon } from '../tool-row-icons.js'
 import { toolRowModel } from '../tool-row-model.js'
 import { removeDuplicateErrorPresentation } from '../tool-row-sections.js'
 import { label } from '../tool-row-text.js'
+import { AnimatedDisclosure } from './AnimatedDisclosure.js'
 import { FocusedToolSummary } from './FocusedToolSummary.js'
 
 export type { ToolRowVariant, ToolRowState, ToolRowModel } from '../tool-row-model.js'
@@ -145,6 +146,7 @@ export function ToolRow(props: ToolRowProps): ReactElement {
           type="button"
           className="dsh-tool-row__summary"
           aria-expanded={expanded && hasDetails}
+          aria-controls={contentId}
           aria-label={model.state === 'preparing' ? `${model.title} · ${summary} · ${status}` : detailsAria}
           title={detailsAria}
           onClick={onToggle}
@@ -186,7 +188,11 @@ export function ToolRow(props: ToolRowProps): ReactElement {
           {collapsedFetchUrl}
         </button>
       ) : null}
-      <div id={contentId} hidden={!expanded || !hasDetails}>
+      <AnimatedDisclosure
+        id={contentId}
+        open={expanded && hasDetails}
+        className="dsh-tool-details-disclosure"
+      >
         {expanded && hasDetails ? (
           <div className="dsh-tool-row__details">
             {model.autoReviewOutput === undefined ? (
@@ -236,7 +242,7 @@ export function ToolRow(props: ToolRowProps): ReactElement {
             )}
           </div>
         ) : null}
-      </div>
+      </AnimatedDisclosure>
     </article>
   )
 }

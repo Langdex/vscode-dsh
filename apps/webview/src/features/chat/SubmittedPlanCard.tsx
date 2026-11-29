@@ -10,19 +10,20 @@ export function SubmittedPlanCard(props: {
   readonly onOpenLink?: ((href: string) => void) | undefined
 }): ReactElement | null {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [hasOpened, setHasOpened] = useState(false)
   const plan = props.tool.submittedPlan
   if (plan === undefined) return null
   return (
     <details
-      className="dsh-submitted-plan"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="dsh-submitted-plan dsh-native-disclosure"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setHasOpened(true)
+      }}
     >
-      <summary title={plan.title}>
+      <summary title={plan.title} onClick={() => setHasOpened(true)}>
         {t('plans.submitted')}: {plan.title}
       </summary>
-      {open ? (
+      {hasOpened ? (
         <div className="dsh-submitted-plan__body" tabIndex={0}>
           <CopyButton className="dsh-message-actions__button" text={plan.markdown} translate={t} />
           <MarkdownContent

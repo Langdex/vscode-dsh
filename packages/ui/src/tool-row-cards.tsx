@@ -344,7 +344,11 @@ function renderSearchMatches(
       ) : (
         <div className="dsh-tool-row__search-files">
           {view.files.map((file, index) => (
-            <details className="dsh-tool-row__search-file" key={file.path} open={index === 0}>
+            <details
+              className="dsh-tool-row__search-file dsh-native-disclosure"
+              key={file.path}
+              open={index === 0}
+            >
               <summary>
                 <span>{file.path}</span>
                 <span className="dsh-tool-row__search-count">{file.matches.length}</span>

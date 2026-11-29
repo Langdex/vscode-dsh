@@ -723,6 +723,11 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
   gap: var(--dsh-space-2);
 }
 
+/* The tool collection already animates its inner grid and owns its inert state. */
+.dsh-timeline__tool-collection::details-content {
+  content-visibility: visible;
+}
+
 .dsh-timeline__tool-collection,
 .dsh-timeline__assistant-tools > .dsh-timeline__tool-collection {
   display: block;

@@ -40,7 +40,7 @@ export function CodeContextAttachment({
     return (
       <details
         ref={previewRef}
-        className="dsh-message-context"
+        className="dsh-message-context dsh-native-disclosure"
         open={expanded}
         onToggle={(event) => setExpanded(event.currentTarget.open)}
       >

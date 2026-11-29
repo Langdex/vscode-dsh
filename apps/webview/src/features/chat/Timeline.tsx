@@ -18,6 +18,7 @@ import {
   useTailEntrance,
   type ScrollAnchor,
 } from '../../components/common/index.js'
+import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { Icon } from '../../ui/Icon.js'
 import { useI18n } from '../../i18n.js'
 import type { PerformanceUsageMode, TranscriptViewMode } from '../../app/ui-preferences.js'
@@ -272,9 +273,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     }
     openLinkWasOpen.current = openLinkError !== undefined
   }, [openLinkError])
-  const rememberOpenLinkTrigger = (event: MouseEvent<HTMLDivElement>): void => {
+  const handleTimelineClickCapture = (event: MouseEvent<HTMLDivElement>): void => {
     const target = event.target
     if (!(target instanceof Element) || target.closest('[role="dialog"]') !== null) return
+    const summary = target.closest<HTMLElement>('.dsh-native-disclosure > summary')
+    if (summary !== null) preserveDisclosurePosition(summary)
     const control = target.closest<HTMLElement>('button, [href], [tabindex]')
     if (control !== null) openLinkTriggerRef.current = control
   }
@@ -777,7 +780,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       aria-labelledby={props.panelLabelledBy}
       tabIndex={props.panelId === undefined ? undefined : 0}
       className="dsh-timeline-shell"
-      onClickCapture={rememberOpenLinkTrigger}
+      onClickCapture={handleTimelineClickCapture}
     >
       <div
         ref={scrollRef}

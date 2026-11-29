@@ -1,5 +1,7 @@
-import { useMemo, useState, type ReactElement } from 'react'
+import { useMemo, useState, useId, type ReactElement } from 'react'
 import type { ToolTerminalRenderProps } from '@dsh-vscode/ui'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
 
@@ -17,8 +19,8 @@ export function ToolTerminalPreview(props: ToolTerminalRenderProps): ReactElemen
   const output = props.view.output ?? ''
   const lines = useMemo(() => outputLines(output), [output])
   const [expanded, setExpanded] = useState(false)
+  const foldId = useId()
   const hidden = Math.max(0, lines.length - DEFAULT_MAX_LINES)
-  const capped = hidden > 0 && !expanded
   const headLines = Math.ceil(DEFAULT_MAX_LINES / 2)
   const tailLines = DEFAULT_MAX_LINES - headLines
   const status = terminalStatus(props.view, translate)
@@ -40,43 +42,47 @@ export function ToolTerminalPreview(props: ToolTerminalRenderProps): ReactElemen
       {empty ? (
         <div className="dsh-tool-terminal-preview__empty">{translate('toolrow.presentation.noOutput')}</div>
       ) : (
-        <pre className="dsh-tool-terminal-preview__body" tabIndex={0}>
-          {(capped ? lines.slice(0, headLines) : lines).map((line, index) => (
-            <span className="dsh-tool-terminal-preview__line" key={`${index}:${line}`}>
-              {line}
-            </span>
-          ))}
+        <div className="dsh-tool-terminal-preview__body" tabIndex={0}>
+          {renderLines(hidden > 0 ? lines.slice(0, headLines) : lines, 0)}
           {hidden > 0 ? (
             <button
               type="button"
               className="dsh-tool-terminal-preview__fold"
               aria-expanded={expanded}
+              aria-controls={foldId}
               aria-label={
                 expanded
                   ? translate('toolrow.presentation.collapseTerminalLines')
                   : translate('toolrow.presentation.expandTerminalLines', { count: hidden })
               }
-              onClick={() => setExpanded((value) => !value)}
+              onClick={(event) => {
+                preserveDisclosurePosition(event.currentTarget)
+                setExpanded((value) => !value)
+              }}
             >
               {expanded
                 ? translate('toolrow.presentation.collapseTerminalLines')
                 : translate('toolrow.presentation.expandTerminalLines', { count: hidden })}
             </button>
           ) : null}
-          {capped
-            ? lines.slice(lines.length - tailLines).map((line, index) => (
-                <span
-                  className="dsh-tool-terminal-preview__line"
-                  key={`${lines.length - tailLines + index}:${line}`}
-                >
-                  {line}
-                </span>
-              ))
-            : null}
-        </pre>
+          {hidden > 0 ? (
+            <AnimatedDisclosure id={foldId} open={expanded} className="dsh-tool-preview-fold">
+              {expanded ? renderLines(lines.slice(headLines, lines.length - tailLines), headLines) : null}
+            </AnimatedDisclosure>
+          ) : null}
+          {hidden > 0 ? renderLines(lines.slice(-tailLines), lines.length - tailLines) : null}
+        </div>
       )}
     </div>
   )
+}
+
+function renderLines(lines: readonly string[], start: number): ReactElement[] {
+  return lines.map((line, index) => (
+    <span className="dsh-tool-terminal-preview__line" key={start + index}>
+      {line}
+    </span>
+  ))
 }
 
 function outputLines(output: string): readonly string[] {

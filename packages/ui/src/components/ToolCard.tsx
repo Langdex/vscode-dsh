@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useId, type ReactElement } from 'react'
 import type { ToolCallView, ToolLocationView } from '@dsh-vscode/domain'
 import {
   formatToolText,
@@ -7,6 +7,7 @@ import {
   type PresentationTranslate,
 } from '../tool-presentation.js'
 import { toolStatusLabel } from '../tool-status.js'
+import { AnimatedDisclosure } from './AnimatedDisclosure.js'
 import { ToolRow } from './ToolRow.js'
 
 export interface ToolCardProps {
@@ -20,6 +21,7 @@ export interface ToolCardProps {
 }
 
 export function ToolCard(props: ToolCardProps): ReactElement {
+  const contentId = useId()
   if (props.tool.preparation !== undefined) return <ToolRow {...props} />
   const presentation = toolPresentation(props.tool, props.translate)
   const request = presentation.request
@@ -50,7 +52,8 @@ export function ToolCard(props: ToolCardProps): ReactElement {
       <button
         type="button"
         className="dsh-tool-card__summary"
-        aria-expanded={props.expanded}
+        aria-expanded={props.expanded && hasDetails}
+        aria-controls={contentId}
         aria-label={detailsAria(props.expanded ? 'collapse' : 'expand')}
         title={props.expanded ? collapseTitle : expandTitle}
         onClick={props.onToggle}
@@ -91,54 +94,60 @@ export function ToolCard(props: ToolCardProps): ReactElement {
           </span>
         ) : null}
       </button>
-      {props.expanded && hasDetails ? (
-        <div className="dsh-tool-card__details">
-          {request.map((block, index) => (
-            <section
-              className="dsh-tool-card__section"
-              key={`request:${block.label}:${index}`}
-              aria-label={block.label}
-            >
-              <h4>{block.label}</h4>
-              <p tabIndex={0}>{block.content}</p>
-            </section>
-          ))}
-          {response.map((block, index) => (
-            <section
-              className="dsh-tool-card__section"
-              key={`response:${block.label}:${index}`}
-              aria-label={block.label}
-            >
-              <h4>{block.label}</h4>
-              <p tabIndex={0}>{block.content}</p>
-            </section>
-          ))}
-          {targets.length === 0 ? null : (
-            <div
-              className="dsh-tool-card__targets"
-              aria-label={props.translate === undefined ? 'Open' : props.translate('toolcard.openTargets')}
-            >
-              {targets.map((target) => (
-                <button
-                  key={`${target.href}:${target.label}`}
-                  type="button"
-                  className="dsh-tool-card__target"
-                  title={target.href}
-                  onClick={() => props.onOpenLink?.(target.href)}
-                >
-                  <span>{target.label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {failure === undefined ? null : (
-            <section className="dsh-tool-card__section dsh-tool-card__section--error" role="alert">
-              <h4>{errorLabel}</h4>
-              <p tabIndex={0}>{errorText}</p>
-            </section>
-          )}
-        </div>
-      ) : null}
+      <AnimatedDisclosure
+        id={contentId}
+        open={props.expanded && hasDetails}
+        className="dsh-tool-details-disclosure"
+      >
+        {props.expanded && hasDetails ? (
+          <div className="dsh-tool-card__details">
+            {request.map((block, index) => (
+              <section
+                className="dsh-tool-card__section"
+                key={`request:${block.label}:${index}`}
+                aria-label={block.label}
+              >
+                <h4>{block.label}</h4>
+                <p tabIndex={0}>{block.content}</p>
+              </section>
+            ))}
+            {response.map((block, index) => (
+              <section
+                className="dsh-tool-card__section"
+                key={`response:${block.label}:${index}`}
+                aria-label={block.label}
+              >
+                <h4>{block.label}</h4>
+                <p tabIndex={0}>{block.content}</p>
+              </section>
+            ))}
+            {targets.length === 0 ? null : (
+              <div
+                className="dsh-tool-card__targets"
+                aria-label={props.translate === undefined ? 'Open' : props.translate('toolcard.openTargets')}
+              >
+                {targets.map((target) => (
+                  <button
+                    key={`${target.href}:${target.label}`}
+                    type="button"
+                    className="dsh-tool-card__target"
+                    title={target.href}
+                    onClick={() => props.onOpenLink?.(target.href)}
+                  >
+                    <span>{target.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {failure === undefined ? null : (
+              <section className="dsh-tool-card__section dsh-tool-card__section--error" role="alert">
+                <h4>{errorLabel}</h4>
+                <p tabIndex={0}>{errorText}</p>
+              </section>
+            )}
+          </div>
+        ) : null}
+      </AnimatedDisclosure>
     </article>
   )
 }

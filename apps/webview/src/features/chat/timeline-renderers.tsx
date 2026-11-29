@@ -135,7 +135,7 @@ export function renderTimelineNode(
       )
     case 'compaction':
       return (
-        <details className="dsh-timeline__card dsh-timeline__card--event">
+        <details className="dsh-timeline__card dsh-timeline__card--event dsh-native-disclosure">
           <summary className="dsh-timeline__card-header">
             <div className="dsh-timeline__card-heading">
               <span className="dsh-message-avatar dsh-message-avatar--system" aria-hidden="true">
@@ -211,7 +211,7 @@ export function renderTimelineNode(
     }
     case 'event-group':
       return (
-        <details className="dsh-timeline__event-group">
+        <details className="dsh-timeline__event-group dsh-native-disclosure">
           <summary className="dsh-timeline__event-group-summary">
             <span className="dsh-timeline__event-group-heading">
               <Icon name="terminal" />
@@ -228,7 +228,7 @@ export function renderTimelineNode(
             {node.events.map((event) => (
               <li key={event.id} className="dsh-timeline__event-group-item">
                 <code title={event.name}>{event.name}</code>
-                <details className="dsh-timeline__event-payload">
+                <details className="dsh-timeline__event-payload dsh-native-disclosure">
                   <summary>{t('timeline.payload')}</summary>
                   <pre tabIndex={focused ? 0 : undefined}>{formatEventPayload(event.payload, t)}</pre>
                 </details>
@@ -272,7 +272,10 @@ export function renderTimelineNode(
                       <span>{attachment.name}</span>
                     </span>
                   ) : (
-                    <details className="dsh-message-context" key={`${attachment.name}:${index}`}>
+                    <details
+                      className="dsh-message-context dsh-native-disclosure"
+                      key={`${attachment.name}:${index}`}
+                    >
                       <summary title={attachment.name}>
                         <Icon name="file" />
                         <span>{attachment.name}</span>

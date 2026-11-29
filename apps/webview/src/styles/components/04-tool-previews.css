@@ -1,3 +1,13 @@
+.dsh-tool-preview-fold {
+  /* Keep long lines in the parent preview's horizontal scroll range. */
+  width: max-content;
+  min-width: 100%;
+}
+
+.dsh-tool-preview-fold > .dsh-disclosure__inner {
+  overflow: clip;
+}
+
 .dsh-tool-code-preview__token {
   white-space: pre;
 }

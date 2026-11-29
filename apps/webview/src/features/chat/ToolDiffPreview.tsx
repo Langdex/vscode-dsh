@@ -1,5 +1,7 @@
-import { useMemo, useState, type ReactElement } from 'react'
+import { useMemo, useState, useId, type ReactElement } from 'react'
 import type { ToolDiffRenderProps } from '@dsh-vscode/ui'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
 
@@ -28,15 +30,15 @@ export function ToolDiffPreview(props: ToolDiffRenderProps): ReactElement {
   const translate = props.translate ?? defaultTranslate
   const projection = useMemo(() => projectDiffs(props.diffs), [props.diffs])
   const [expanded, setExpanded] = useState(false)
+  const foldId = useId()
 
   if (projection.rows.length === 0) return <></>
 
   const hidden = Math.max(0, projection.rows.length - DEFAULT_MAX_LINES)
-  const capped = hidden > 0 && !expanded
   const headLines = Math.ceil(DEFAULT_MAX_LINES / 2)
   const tailLines = DEFAULT_MAX_LINES - headLines
-  const head = capped ? projection.rows.slice(0, headLines) : projection.rows
-  const tail = capped ? projection.rows.slice(projection.rows.length - tailLines) : []
+  const head = hidden > 0 ? projection.rows.slice(0, headLines) : projection.rows
+  const tail = hidden > 0 ? projection.rows.slice(projection.rows.length - tailLines) : []
 
   return (
     <div className="dsh-tool-diff-preview" data-diff="">
@@ -56,17 +58,30 @@ export function ToolDiffPreview(props: ToolDiffRenderProps): ReactElement {
               type="button"
               className="dsh-tool-diff-preview__fold"
               aria-expanded={expanded}
+              aria-controls={foldId}
               aria-label={
                 expanded
                   ? translate('toolrow.presentation.collapseDiffLines')
                   : translate('toolrow.presentation.expandDiffLines', { count: hidden })
               }
-              onClick={() => setExpanded((value) => !value)}
+              onClick={(event) => {
+                preserveDisclosurePosition(event.currentTarget)
+                setExpanded((value) => !value)
+              }}
             >
               {expanded
                 ? translate('toolrow.presentation.collapseDiffLines')
                 : translate('toolrow.presentation.expandDiffLines', { count: hidden })}
             </button>
+          ) : null}
+          {hidden > 0 ? (
+            <AnimatedDisclosure id={foldId} open={expanded} className="dsh-tool-preview-fold">
+              {expanded
+                ? projection.rows
+                    .slice(headLines, -tailLines)
+                    .map((row, index) => renderRow(row, headLines + index))
+                : null}
+            </AnimatedDisclosure>
           ) : null}
           {tail.map((row, index) => renderRow(row, projection.rows.length - tailLines + index))}
         </div>
