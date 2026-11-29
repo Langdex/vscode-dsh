@@ -18,6 +18,7 @@ import {
   useTailEntrance,
   type ScrollAnchor,
 } from '../../components/common/index.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { Icon } from '../../ui/Icon.js'
 import { useI18n } from '../../i18n.js'
@@ -883,9 +884,9 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
               </div>
               <div className="dsh-timeline__tail-complete">
                 {performanceUsage === 'detailed' ? (
-                  <div className="dsh-timeline__tail-usage" data-visible={tailUsage !== null}>
+                  <AnimatedDisclosure className="dsh-timeline__tail-usage" open={tailUsage !== null}>
                     {tailUsage}
-                  </div>
+                  </AnimatedDisclosure>
                 ) : null}
                 <div className="dsh-timeline__tail-actions" data-visible={tailActions !== null}>
                   {tailActions}

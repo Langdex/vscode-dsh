@@ -461,16 +461,20 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
   padding-block-end: 0;
 }
 
-.dsh-timeline[data-performance-usage='detailed']:has(.dsh-timeline__tail-footer) {
-  --dsh-timeline-footer-height: calc(2 * var(--dsh-timeline-footer-row) + var(--dsh-space-2));
-}
-
 .dsh-timeline[data-scroll-follow='pinned']:has(
     .dsh-timeline__tail-footer:not(
       :has(.dsh-timeline__turn-usage > :is([data-open='true'], [data-moving='true']))
     )
   ) {
-  scroll-padding-block-end: var(--dsh-timeline-footer-height);
+  scroll-padding-block-end: var(--dsh-timeline-footer-scroll-padding, var(--dsh-timeline-footer-height));
+}
+
+.dsh-timeline:has(
+  .dsh-timeline__tail-usage[data-open='true'] + .dsh-timeline__tail-actions[data-visible='true']
+) {
+  --dsh-timeline-footer-scroll-padding: calc(
+    var(--dsh-timeline-footer-height) + var(--dsh-timeline-footer-row)
+  );
 }
 
 .dsh-timeline__tail-footer {
@@ -482,8 +486,8 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
   background: var(--dsh-bg);
 }
 
-/* Both layers occupy the same slot. Only an explicitly opened disclosure
- * adds height above the minimum reserved for the selected usage mode. */
+/* The live status and completed actions share one row. The usage disclosure
+ * adds its own row only once the turn has statistics to show. */
 .dsh-timeline__tail-activity,
 .dsh-timeline__tail-complete {
   grid-area: 1 / 1;
@@ -492,13 +496,22 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
 }
 
 .dsh-timeline__tail-activity,
-.dsh-timeline__tail-usage,
 .dsh-timeline__tail-actions {
   transition: opacity var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
 }
 
+.dsh-timeline__tail-usage {
+  transition:
+    grid-template-rows var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure),
+    opacity var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
+}
+
+.dsh-timeline__tail-usage[data-open='true'][data-moving='false'] > .dsh-disclosure__inner {
+  overflow: visible;
+}
+
 .dsh-timeline__tail-footer[data-running='false'] .dsh-timeline__tail-activity,
-.dsh-timeline__tail-usage[data-visible='false'],
+.dsh-timeline__tail-usage[data-open='false'],
 .dsh-timeline__tail-actions[data-visible='false'] {
   opacity: 0;
   pointer-events: none;
@@ -507,14 +520,6 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
 .dsh-timeline__tail-complete {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-}
-
-.dsh-timeline[data-performance-usage='detailed'] .dsh-timeline__tail-complete {
-  grid-template-rows: minmax(var(--dsh-timeline-footer-row), auto) auto;
-}
-
-.dsh-timeline[data-performance-usage='detailed'] .dsh-timeline__tail-actions {
-  grid-row: 2;
 }
 
 .dsh-timeline__tail-usage .dsh-timeline__turn-usage-toggle {

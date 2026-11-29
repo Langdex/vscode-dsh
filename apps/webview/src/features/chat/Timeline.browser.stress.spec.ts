@@ -332,7 +332,6 @@ it.skipIf(browser === undefined)(
         await check()
       }
       let completionLayout: string | undefined
-      let detailedFooterHeight: number | undefined
       for (const scenario of [
         { order: 'async content resize', work: false, shortHistory: true },
         { order: 'async content resize', work: false },
@@ -444,7 +443,7 @@ it.skipIf(browser === undefined)(
               max: viewport.scrollHeight - viewport.clientHeight,
               gap: viewport.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom,
               footer: footer.getBoundingClientRect().height,
-              usage: footer.querySelector('summary') !== null });
+              usage: footer.querySelector('.dsh-timeline__turn-usage-toggle') !== null });
             if (frames.length === 1) window.finishReply(${JSON.stringify(scenario)});
             if (time - started < ${scenario.order === 'async content resize' ? 1550 : scenario.order === 'late turn end' || scenario.produced ? 900 : 520}) requestAnimationFrame(sample);
             else resolve(frames);
@@ -454,7 +453,7 @@ it.skipIf(browser === undefined)(
         const initial = samples[0]!
         expect(initial.max - initial.top, JSON.stringify({ scenario, initial })).toBeLessThanOrEqual(2)
         const moves = samples.slice(1).map((frame, index) => ({
-          pixelsUp: samples[index]!.line - frame.line,
+          pixelsUp: samples[index]!.line - frame.line - Math.max(0, frame.footer - initial.footer),
           frame,
         }))
         const largest = moves.reduce((a, b) => (a.pixelsUp >= b.pixelsUp ? a : b))
@@ -463,10 +462,16 @@ it.skipIf(browser === undefined)(
         )
         const final = samples.at(-1)!
         expect(final.max - final.top).toBeLessThanOrEqual(2)
-        expect(samples.every((frame) => Math.abs(frame.footer - initial.footer) <= 1)).toBe(true)
         expect(final.usage).toBe(scenario.usageMode !== 'compact')
-        if (scenario.usageMode === 'compact') expect(initial.footer).toBeLessThan(detailedFooterHeight!)
-        else detailedFooterHeight = initial.footer
+        const footerGrowth = final.footer - initial.footer
+        if (scenario.usageMode === 'compact') expect(Math.abs(footerGrowth)).toBeLessThanOrEqual(1)
+        else {
+          expect(footerGrowth).toBeGreaterThan(1)
+          expect(footerGrowth).toBeLessThan(initial.footer)
+          expect(samples.some(({ footer }) => footer > initial.footer + 1 && footer < final.footer - 1)).toBe(
+            true,
+          )
+        }
         if (scenario.order === 'async content resize') expect(final.max - initial.max).toBeGreaterThan(300)
         if (scenario.produced) {
           const files = await evaluate(`(() => {
