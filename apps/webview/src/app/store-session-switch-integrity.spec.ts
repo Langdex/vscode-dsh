@@ -104,11 +104,14 @@ function hostOnlyNotice(sessionId: string, hostSequence: number, text: string): 
 }
 
 function hostOnlyCommand(sessionId: string, hostSequence: number, commandInput: string): HostMessage {
+  // A successful command whose lifecycle is not rendered specially keeps its
+  // input row; its completion notice belongs to the toolbar instead. Compaction
+  // is the exception: it replaces both with one summary row.
   return event(hostSequence, 'notice', {
     sessionId,
     level: 'info',
     text: 'Command finished.',
-    commandName: 'compact',
+    commandName: 'goal',
     commandPhase: 'done',
     commandInput,
   })
@@ -161,7 +164,7 @@ describe('AppStore session switch integrity', () => {
   it('keeps a command-input row when the session is switched away and back', async () => {
     const { client, store } = open()
     await store.openSession(SESSION_A)
-    client.emit(hostOnlyCommand(SESSION_A, 13, '/compact'))
+    client.emit(hostOnlyCommand(SESSION_A, 13, '/goal ship the refactor'))
     await settle()
     expect(nodeIds(store)).toEqual(['command-input:-1', 'notice:-1'])
 

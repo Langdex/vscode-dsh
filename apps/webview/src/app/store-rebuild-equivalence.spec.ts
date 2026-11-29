@@ -208,6 +208,16 @@ function buildFixture(): readonly HostMessage[] {
     emit('turn.started', { sessionId: SESSION_ID, turn: 2, sequence: 12 }),
     emit('step.started', { sessionId: SESSION_ID, turn: 2, step: 1, time: 1_790_000_000_050, sequence: 13 }),
     // Host-only rows: no durable DSH cursor, only the Host publication counter.
+    // A plain command keeps its input row and completion notice; compaction is
+    // projected as a single summary row instead, so both are covered here.
+    emit('notice', {
+      sessionId: SESSION_ID,
+      level: 'info',
+      text: 'Command finished.',
+      commandName: 'goal',
+      commandPhase: 'done',
+      commandInput: '/goal ship the refactor',
+    }),
     emit('notice', {
       sessionId: SESSION_ID,
       level: 'info',
