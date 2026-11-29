@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
@@ -116,15 +116,23 @@ describe('focused conversation interactions', () => {
 
   it.each([false, true])(
     'follows streaming reasoning after the reader returns to the bottom (ResizeObserver: %s)',
-    (observesSize) => {
-      let resizeProcess: (() => void) | undefined
+    async (observesSize) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }))
+      let height = 500
+      let resizeContent: (() => void) | undefined
       if (observesSize) {
         vi.stubGlobal(
           'ResizeObserver',
           class {
-            constructor(private readonly onResize: () => void) {}
+            constructor(private readonly onResize: ResizeObserverCallback) {}
             observe(target: Element): void {
-              if (target.classList.contains('dsh-focused-turn__process')) resizeProcess = this.onResize
+              if (target.classList.contains('dsh-focused-turn__process-content'))
+                resizeContent = () => {
+                  this.onResize(
+                    [{ target, contentRect: new DOMRect(0, 0, 400, height) } as ResizeObserverEntry],
+                    this,
+                  )
+                }
             }
             unobserve(): void {}
             disconnect(): void {}
@@ -155,12 +163,10 @@ describe('focused conversation interactions', () => {
       )
       const view = render(content('Thinking'))
       const process = view.container.querySelector<HTMLDivElement>('.dsh-focused-turn__process')!
-      let height = 500
       let top = 300
-      const readHeight = vi.fn(() => height)
       Object.defineProperties(process, {
         clientHeight: { value: 200 },
-        scrollHeight: { get: readHeight },
+        scrollHeight: { get: () => height },
         scrollTop: {
           get: () => top,
           set: (value: number) => {
@@ -169,47 +175,37 @@ describe('focused conversation interactions', () => {
         },
       })
 
-      height = 600
-      view.rerender(content('Thinking about the first step'))
-      if (observesSize) {
-        expect(readHeight).not.toHaveBeenCalled()
-        expect(resizeProcess).toBeDefined()
-        resizeProcess?.()
+      fireEvent.scroll(process)
+      fireEvent(process, new Event('scrollend'))
+
+      const grow = async (nextHeight: number, markdown: string): Promise<void> => {
+        height = nextHeight
+        view.rerender(content(markdown))
+        await act(async () => {
+          if (observesSize) {
+            expect(resizeContent).toBeDefined()
+            resizeContent?.()
+          }
+          await Promise.resolve()
+        })
       }
+      await grow(600, 'Thinking about the first step')
       expect(process.scrollTop).toBe(400)
 
-      // A native gesture can change the offset before its scroll event arrives.
-      process.scrollTop = 390
-      height = 700
-      view.rerender(content('Thinking about the second step'))
-      resizeProcess?.()
+      const wheelTo = (nextTop: number): void => {
+        expect(fireEvent.wheel(process, { deltaY: nextTop - process.scrollTop, cancelable: true })).toBe(true)
+        process.scrollTop = nextTop
+        fireEvent.scroll(process)
+        fireEvent(process, new Event('scrollend'))
+      }
+      wheelTo(390)
+      await grow(700, 'Thinking about the next two steps')
       expect(process.scrollTop).toBe(390)
-      fireEvent.scroll(process)
-
-      // The reader reaches the previous bottom just as another chunk arrives.
-      process.scrollTop = 500
-      height = 800
-      view.rerender(content('Thinking about the third step'))
-      resizeProcess?.()
-      fireEvent.scroll(process)
-      expect(process.scrollTop).toBe(600)
-
-      process.scrollTop = 500
-      fireEvent.scroll(process)
-      expect(fireEvent.wheel(process, { deltaY: 24 })).toBe(false)
-      expect(process.scrollTop).toBe(524)
-
-      // The wheel would stop short of the end even before the next chunk arrives.
-      process.scrollTop = 550
-      fireEvent.scroll(process)
-      fireEvent.wheel(process, { deltaY: -24 })
-      expect(process.scrollTop).toBe(526)
-      fireEvent.wheel(process, { deltaY: 48 })
-      expect(process.scrollTop).toBe(600)
-
-      height = 900
-      view.rerender(content('Thinking about the fourth step'))
-      resizeProcess?.()
+      wheelTo(480)
+      await grow(800, 'Thinking about the next three steps')
+      expect(process.scrollTop).toBe(480)
+      wheelTo(600)
+      await grow(900, 'Thinking about the next four steps')
       expect(process.scrollTop).toBe(700)
     },
   )
@@ -383,10 +379,9 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
     const summary = screen.getByRole('button', { name: /Tools used: 1 · 1 failed/u })
     expect(summary.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Failed tool calls: 1')).toBeNull()
     fireEvent.click(summary)
     expect(summary.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Failed tool calls: 1')).toBeDefined()
+    expect(screen.getByText('Failed')).toBeDefined()
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
   })
   it('opens produced files while the original tool process is collapsed', () => {

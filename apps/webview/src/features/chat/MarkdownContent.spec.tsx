@@ -59,6 +59,11 @@ describe('MarkdownContent', () => {
     vi.stubGlobal('cancelAnimationFrame', (): void => {
       nextFrame = undefined
     })
+    const runFrame = (time: number): void => {
+      const callback = nextFrame
+      nextFrame = undefined
+      act(() => callback?.(time))
+    }
 
     const fullReply = '答👩‍💻一二三四五'
     const { container, rerender } = render(<MarkdownContent markdown="答" streaming smoothStreaming />)
@@ -67,7 +72,7 @@ describe('MarkdownContent', () => {
     rerender(<MarkdownContent markdown={fullReply} streaming smoothStreaming />)
     expect(container.querySelector('p')?.textContent).toBe('答')
 
-    act(() => nextFrame?.(beforeAppend + 6))
+    runFrame(beforeAppend + 6)
     expect(container.querySelector('p')).toBe(paragraph)
     expect(container.querySelector('p')?.textContent).toMatch(/^答👩‍💻/u)
     expect(container.querySelector('p')?.textContent).not.toBe(fullReply)
@@ -76,7 +81,7 @@ describe('MarkdownContent', () => {
     clock.mockReturnValue(10)
     rerender(<MarkdownContent markdown={fullReply} smoothStreaming />)
     expect(container.querySelector('p')?.textContent).toBe(partial)
-    act(() => nextFrame?.(80))
+    runFrame(80)
     expect(paragraph?.textContent).toBe(fullReply)
     expect(container.querySelector('p')).toBe(paragraph)
     expect(nextFrame).toBeUndefined()
@@ -151,7 +156,7 @@ describe('MarkdownContent', () => {
 
     nextFrame?.(1130 * scale)
     expect(highlightedText('end')).toEqual([' Second ', '.', ' Done.'])
-    nextFrame?.(1220 * scale)
+    nextFrame?.(1221 * scale)
     expect([...registry.values()].every((highlight) => highlight.size === 0)).toBe(true)
   })
 

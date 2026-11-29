@@ -171,7 +171,11 @@ describe('New Session draft', () => {
             ? ['session.create', 'session.open', 'session.sendPrompt']
             : ['session.create', 'session.setAgentTeamMode', 'session.open', 'session.sendPrompt'],
         )
-        if (enabled !== undefined) expect(steps[1]?.payload).toEqual({ sessionId: 'created', enabled })
+        if (enabled !== undefined) {
+          const teamStep = steps[1]
+          if (teamStep?.type !== 'session.setAgentTeamMode') throw new Error('Missing Team mode step')
+          expect(teamStep.payload).toEqual({ sessionId: 'created', enabled })
+        }
       } finally {
         store.dispose()
       }

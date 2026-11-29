@@ -81,7 +81,10 @@ describe('Drawer', () => {
       vi.advanceTimersByTime(500)
     })
     expect(dialog.isConnected).toBe(true)
-    await act(async () => finish())
+    await act(async () => {
+      finish()
+      await finished
+    })
     expect(dialog.isConnected).toBe(false)
   })
 

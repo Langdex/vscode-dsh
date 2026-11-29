@@ -44,7 +44,7 @@ interface ModelsSettingsTabProps {
   readonly setAddingProviderMode: (mode: ProviderAddMode) => void
   readonly closeProviderAddition: () => void
   readonly requestRemoval: (providerId: string, trigger: HTMLButtonElement, fieldKey?: string) => void
-  readonly runSecretAction: (key: string, action: () => Promise<void>) => void
+  readonly runSecretAction: ProviderSettingsFlows['runSecretAction']
   readonly saveProviderChanges: ProviderSettingsFlows['saveProviderChanges']
   readonly addableProviders: readonly ModelProvider[]
   readonly addingProvider: ModelProvider | undefined

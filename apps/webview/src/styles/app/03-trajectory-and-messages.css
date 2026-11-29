@@ -496,7 +496,7 @@
 .dsh-message-quote__mark {
   flex: none;
   color: var(--dsh-info);
-  font-size: 1.25em;
+  font-size: var(--dsh-font-size-lg);
   font-weight: 700;
   line-height: 1;
 }

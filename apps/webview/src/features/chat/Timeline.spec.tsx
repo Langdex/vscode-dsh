@@ -286,12 +286,14 @@ describe('Timeline', () => {
     fireEvent.scroll(timeline)
     expect(timeline.scrollTop).toBe(550)
 
-    expect(fireEvent.wheel(timeline, { deltaY: 24 })).toBe(false)
-    expect(timeline.scrollTop).toBe(600)
+    expect(fireEvent.wheel(timeline, { deltaY: 50, cancelable: true })).toBe(true)
+    timeline.scrollTop = 600
+    fireEvent.scroll(timeline)
+    expect(timeline.dataset.scrollFollow).toBe('pinned')
+    fireEvent(timeline, new Event('scrollend'))
 
     height = 1_100
     view.rerender(content('Streaming reply with more content'))
-    fireEvent.scroll(timeline)
     await act(async () => {
       await Promise.resolve()
     })
@@ -647,7 +649,11 @@ describe('Timeline', () => {
       copyButton.focus()
       expect(document.activeElement).toBe(copyButton)
 
-      fireEvent.wheel(timeline, { deltaY: -120 })
+      timeline.scrollTop = 4_600
+      fireEvent.scroll(timeline)
+      fireEvent.wheel(timeline, { deltaY: -4_400 })
+      timeline.scrollTop = 200
+      fireEvent.scroll(timeline)
       expect(container.querySelector('.dsh-timeline__row[data-index="47"]')).toBeNull()
       view.rerender(
         <Timeline
@@ -981,7 +987,10 @@ describe('Timeline', () => {
     expect(loadOlder).toHaveBeenCalledOnce()
     expect(timeline.scrollTop).toBe(480)
     expect(timeline.dataset.scrollFollow).toBe('free')
-    await act(async () => finishPage())
+    await act(async () => {
+      finishPage()
+      await Promise.resolve()
+    })
   })
 
   it('keeps memoized row actions wired to the latest parent callback', () => {

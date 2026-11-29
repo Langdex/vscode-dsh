@@ -18,6 +18,7 @@ import {
 } from './focused-timeline-projection.js'
 import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
+import { createNodeSignatureProjector } from './timeline-projection.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import { producedFilePaths, renderProducedFiles } from './timeline-produced-files.js'
 
@@ -109,6 +110,8 @@ function FocusedProcess(props: {
     revealed ||
     (!context.expandedDetails.has(collapsedId) && (live || context.expandedDetails.has(processId)))
   const followLiveWork = open && live && context.running && !revealed
+  const lastWork = members.at(-1)?.node
+  const projectSignature = useMemo(() => createNodeSignatureProjector(), [])
   const {
     scrollRef: processRef,
     contentRef: processContentRef,
@@ -116,7 +119,7 @@ function FocusedProcess(props: {
     restoreScrollAnchor,
   } = useScrollFollow({
     sessionId: processId,
-    contentKey: members.at(-1)?.node.id ?? '',
+    contentKey: typeof ResizeObserver === 'undefined' ? projectSignature(lastWork) : (lastWork?.id ?? ''),
     itemCount: open ? members.length : 0,
     autoFollow: followLiveWork,
     smoothTailGrowth: true,

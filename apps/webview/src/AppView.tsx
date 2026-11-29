@@ -455,7 +455,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         ? {
                             agentTeam: {
                               enabled: state.pendingSession.agentTeamEnabled,
-                              onChange: store.setPendingAgentTeamMode,
+                              onChange: (enabled: boolean) => store.setPendingAgentTeamMode(enabled),
                             },
                           }
                         : {})}

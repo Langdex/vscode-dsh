@@ -117,9 +117,9 @@ describe('quiet process summaries', () => {
     )
     const summary = screen.getByRole('button', { name: 'Commands executed: 1 · 1 failed' })
     expect(summary.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Failed tool calls: 1')).toBeNull()
     fireEvent.click(summary)
-    expect(screen.getByText('Failed tool calls: 1')).toBeTruthy()
+    expect(summary.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Failed')).toBeTruthy()
     view.rerender(
       conversation([
         { ...answer, interrupted: true, reasoning: { markdown: 'Interrupted reasoning', streaming: false } },

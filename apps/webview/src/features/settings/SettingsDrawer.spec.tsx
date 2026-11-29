@@ -660,8 +660,8 @@ describe('SettingsDrawer', () => {
     const props = { onLoadSettings, onConfigureConnection }
     const view = renderDrawer(props)
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-    const field = await screen.findByLabelText('Desktop VS Code connection address')
-    fireEvent.click(screen.getByText('Enter a connection address manually'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter a connection address manually' }))
+    const field = screen.getByLabelText('Desktop VS Code connection address')
     fireEvent.change(field, { target: { value: 'http://127.0.0.1:43120/?token=fixture-draft' } })
     fireEvent.click(screen.getByRole('radio', { name: /DSH CLI/ }))
     fireEvent.click(screen.getByRole('radio', { name: /DSH Desktop/ }))
@@ -674,6 +674,7 @@ describe('SettingsDrawer', () => {
     view.rerender(drawerElement({ ...props, open: false }))
     view.rerender(drawerElement(props))
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enter a connection address manually' }))
     expect(await screen.findByLabelText('Desktop VS Code connection address')).toHaveProperty('value', '')
     expect(onConfigureConnection).not.toHaveBeenCalled()
   })
@@ -937,6 +938,7 @@ describe('SettingsDrawer', () => {
   it('does not report a connected host as disconnected when its version is unavailable', async () => {
     renderDrawer({ connected: true, connectedDshVersion: undefined })
     fireEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Environment details' }))
     await waitFor(() => expect(screen.getByText(/version unavailable/i)).toBeDefined())
     expect(screen.queryByText('not connected')).toBeNull()
   })

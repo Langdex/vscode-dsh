@@ -559,14 +559,6 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
   line-height: 1.6;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dsh-timeline__tail-activity,
-  .dsh-timeline__tail-usage,
-  .dsh-timeline__tail-actions {
-    transition: none;
-  }
-}
-
 .dsh-timeline__activity-copy {
   min-width: 0;
   overflow: hidden;
