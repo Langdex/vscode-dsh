@@ -25,6 +25,10 @@ export function splitMessageQuotes(text: string): readonly MessagePart[] {
   const lines = text.split(/\r\n?|\n/u)
   const parts: MessagePart[] = []
   let cursor = 0
+  const appendText = (end: number): void => {
+    const content = lines.slice(cursor, end).join('\n')
+    if (content.trim() !== '') parts.push({ kind: 'text', text: content })
+  }
   for (const token of markdown.parse(text, {})) {
     if (token.type !== 'blockquote_open' || token.level !== 0 || token.map === null) continue
     const [start, end] = token.map
@@ -34,11 +38,12 @@ export function splitMessageQuotes(text: string): readonly MessagePart[] {
     if (!quoted.every((line) => quotePrefix.test(line))) continue
     const content = quoted.map((line) => line.replace(quotePrefix, '')).join('\n')
     if (content.trim() === '') continue
-    if (start > cursor) parts.push({ kind: 'text', text: lines.slice(cursor, start).join('\n') })
+    appendText(start)
     parts.push({ kind: 'quote', text: content })
-    cursor = end
+    // composeQuotedPrompt adds one blank line after each quoted excerpt.
+    cursor = lines[end]?.trim() === '' ? end + 1 : end
   }
   if (parts.length === 0) return [{ kind: 'text', text }]
-  if (cursor < lines.length) parts.push({ kind: 'text', text: lines.slice(cursor).join('\n') })
+  appendText(lines.length)
   return parts
 }
