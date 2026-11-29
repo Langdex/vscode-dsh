@@ -60,28 +60,125 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Chromium can resolve currentColor inside a highlight's color-mix() to
    * black in dark themes. Use the same theme token as the conversation text. */
-  ::highlight(dsh-stream-fade-initial) {
+  /* Thirty increasing opacities, sampled across the 500 ms text fade. */
+  ::highlight(dsh-stream-fade-0) {
     color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 10%, transparent);
   }
 
-  ::highlight(dsh-stream-fade-early) {
-    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 28%, transparent);
+  ::highlight(dsh-stream-fade-1) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 14.5%, transparent);
   }
 
-  ::highlight(dsh-stream-fade-mid) {
-    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 46%, transparent);
+  ::highlight(dsh-stream-fade-2) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 18.8%, transparent);
   }
 
-  ::highlight(dsh-stream-fade-late) {
-    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 66%, transparent);
+  ::highlight(dsh-stream-fade-3) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 23.2%, transparent);
   }
 
-  ::highlight(dsh-stream-fade-settle) {
-    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 83%, transparent);
+  ::highlight(dsh-stream-fade-4) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 27.4%, transparent);
   }
 
-  ::highlight(dsh-stream-fade-end) {
-    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 95%, transparent);
+  ::highlight(dsh-stream-fade-5) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 31.5%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-6) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 35.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-7) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 39.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-8) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 43.5%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-9) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 47.3%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-10) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 51%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-11) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 54.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-12) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 58.2%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-13) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 61.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-14) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 64.9%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-15) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 68.2%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-16) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 71.3%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-17) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 74.3%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-18) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 77.2%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-19) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 80%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-20) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 82.7%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-21) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 85.2%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-22) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 87.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-23) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 89.9%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-24) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 92%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-25) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 93.9%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-26) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 95.6%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-27) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 97.2%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-28) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 98.5%, transparent);
+  }
+
+  ::highlight(dsh-stream-fade-29) {
+    color: color-mix(in srgb, var(--dsh-stream-text-color, var(--dsh-text)) 99.5%, transparent);
   }
 }
 

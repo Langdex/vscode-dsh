@@ -3,7 +3,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
-import { motionScale } from '../../app/motion.js'
 import { MarkdownContent } from './MarkdownContent.js'
 import { useStreamingTextFade } from './useStreamingTextFade.js'
 import {
@@ -123,41 +122,67 @@ describe('MarkdownContent', () => {
     const contentRef = { current: container }
     const existingText = '已显示。'.repeat(48)
     container.innerHTML = `<p>${existingText}</p>`
-    const scale = motionScale()
-    const clock = vi.spyOn(performance, 'now').mockReturnValue(100 * scale)
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100)
     const { rerender } = renderHook(
       ({ revision, streaming }) => useStreamingTextFade(contentRef, revision, streaming, true),
       { initialProps: { revision: 'original', streaming: true } },
     )
-    const highlightedText = (stage: string): string[] =>
+    const highlightedText = (stage: number): string[] =>
       Array.from(registry.get(`dsh-stream-fade-${stage}`) ?? [], (range) => range.toString())
-    expect(highlightedText('initial')).toEqual([existingText.slice(-160)])
+    const initialTail = existingText.slice(-160)
+    expect(highlightedText(0)).toEqual([initialTail])
+    nextFrame?.(117)
+    expect(highlightedText(0)).toEqual([])
+    expect(highlightedText(1)).toEqual([initialTail])
+    nextFrame?.(134)
+    expect(highlightedText(1)).toEqual([])
+    expect(highlightedText(2)).toEqual([initialTail])
 
-    clock.mockReturnValue(625 * scale)
+    clock.mockReturnValue(625)
     container.innerHTML = `<p>${existingText} <strong>First</strong> batch.</p>`
     rerender({ revision: 'first', streaming: true })
-    expect(highlightedText('initial')).toEqual([' ', 'First', ' batch.'])
+    expect(highlightedText(0)).toEqual([' ', 'First', ' batch.'])
 
-    clock.mockReturnValue(700 * scale)
+    clock.mockReturnValue(700)
     container.innerHTML = `<p>${existingText} <strong>First</strong> batch. Second <code>skip()</code>.</p>`
     rerender({ revision: 'second', streaming: true })
-    expect(highlightedText('early')).toEqual([' ', 'First', ' batch.'])
-    expect(highlightedText('initial')).toEqual([' Second ', '.'])
+    expect(highlightedText(4)).toEqual([' ', 'First', ' batch.'])
+    expect(highlightedText(0)).toEqual([' Second ', '.'])
 
-    clock.mockReturnValue(720 * scale)
+    clock.mockReturnValue(720)
     container.innerHTML = `<p>${existingText} <strong>First</strong> batch. Second <code>skip()</code>. Done.</p>`
     rerender({ revision: 'complete', streaming: false })
-    expect(highlightedText('initial')).toEqual([' Second ', '.', ' Done.'])
+    expect(highlightedText(1)).toEqual([' Second ', '.'])
+    expect(highlightedText(0)).toEqual([' Done.'])
 
-    clock.mockReturnValue(735 * scale)
+    clock.mockReturnValue(735)
     container.innerHTML = `<p>${existingText} <strong>First</strong> batch. Second <code>skip()</code>.<em> Done.</em></p>`
     rerender({ revision: 'remapped', streaming: false })
-    expect(highlightedText('initial')).toEqual([' Second ', '.', ' Done.'])
+    expect(highlightedText(2)).toEqual([' Second ', '.'])
+    expect(highlightedText(0)).toEqual([' Done.'])
 
-    nextFrame?.(1130 * scale)
-    expect(highlightedText('end')).toEqual([' Second ', '.', ' Done.'])
-    nextFrame?.(1221 * scale)
+    nextFrame?.(1130)
+    expect(highlightedText(25)).toEqual([' Second ', '.'])
+    expect(highlightedText(24)).toEqual([' Done.'])
+    nextFrame?.(1210)
+    expect(highlightedText(29)).toEqual([' Done.'])
+    nextFrame?.(1220)
     expect([...registry.values()].every((highlight) => highlight.size === 0)).toBe(true)
+
+    clock.mockReturnValue(1300)
+    rerender({ revision: 'new stream', streaming: true })
+    const completedParagraph = container.innerHTML
+    clock.mockReturnValue(1900)
+    container.innerHTML = `<div data-dsh-markdown-frozen>${completedParagraph}</div><div data-dsh-markdown-tail><p>新</p></div>`
+    rerender({ revision: 'new paragraph', streaming: true })
+    expect(highlightedText(0)).toEqual(['新'])
+
+    clock.mockReturnValue(2500)
+    const tail = container.querySelector('[data-dsh-markdown-tail]')
+    if (tail === null) throw new Error('Missing streaming paragraph')
+    tail.innerHTML = '<p>新段</p>'
+    rerender({ revision: 'next packet', streaming: true })
+    expect(highlightedText(0)).toEqual(['段'])
   })
 
   it('requires an explicit gesture before delegating a Markdown link', () => {

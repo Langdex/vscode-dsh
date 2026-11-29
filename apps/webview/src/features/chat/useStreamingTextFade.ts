@@ -1,18 +1,12 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { useMotionScale } from '../../app/motion.js'
 
-// Each visible batch eases out on its own clock, even when the next batch arrives.
+// Keep streamed text on its own clock so panel motion does not stretch the visible steps.
 const FADE_DURATION_MS = 500
+const FADE_STAGE_COUNT = 30 // Keep in sync with the highlight rules in 03-markdown.css.
 const INITIAL_TAIL_LENGTH = 160
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-const FADE_STAGES = [
-  { name: 'dsh-stream-fade-initial', until: 40 },
-  { name: 'dsh-stream-fade-early', until: 100 },
-  { name: 'dsh-stream-fade-mid', until: 170 },
-  { name: 'dsh-stream-fade-late', until: 260 },
-  { name: 'dsh-stream-fade-settle', until: 370 },
-  { name: 'dsh-stream-fade-end', until: FADE_DURATION_MS },
-]
+const FADE_STAGES = Array.from({ length: FADE_STAGE_COUNT }, (_, index) => `dsh-stream-fade-${index}`)
 
 interface FadeBatch {
   readonly start: number
@@ -26,7 +20,7 @@ export function useStreamingTextFade(
   streaming: boolean,
   enabled: boolean,
 ): void {
-  const motion = useMotionScale()
+  const reduceMotion = useMotionScale() === 0
   const previous = useRef<{ text: string; batches: readonly FadeBatch[]; streaming: boolean } | undefined>(
     undefined,
   )
@@ -37,7 +31,7 @@ export function useStreamingTextFade(
     const registry = globalThis.CSS?.highlights
     if (
       !enabled ||
-      motion === 0 ||
+      reduceMotion ||
       registry === undefined ||
       typeof Highlight !== 'function' ||
       window.matchMedia?.('(forced-colors: active)').matches === true
@@ -63,12 +57,10 @@ export function useStreamingTextFade(
     const prior = previous.current
     const now = performance.now()
     const append = prior !== undefined && text.startsWith(prior.text)
-    const batches = append
-      ? prior.batches.filter(({ arrivedAt }) => now - arrivedAt < FADE_DURATION_MS * motion)
-      : []
+    const batches = append ? prior.batches.filter(({ arrivedAt }) => now - arrivedAt < FADE_DURATION_MS) : []
     let start = append ? prior.text.length : text.length
     const precedingParagraph =
-      !streaming && prior?.streaming === true && !append
+      prior?.streaming === true && !append
         ? (paragraph.previousElementSibling ??
           paragraph.closest('[data-dsh-markdown-tail]')?.previousElementSibling?.lastElementChild)
         : undefined
@@ -78,8 +70,7 @@ export function useStreamingTextFade(
       prior.text !== '' &&
       precedingParagraph.textContent?.startsWith(prior.text) === true
     if ((streaming && prior === undefined) || appendedParagraph) {
-      // A reply can mount with its first packet already present. Bound the
-      // fade when a whole paragraph arrives in the first or last packet.
+      // Bound the fade when a reply first mounts or a new paragraph arrives.
       const tailStart = Math.max(0, text.length - INITIAL_TAIL_LENGTH)
       start = graphemes.segment(text).containing(tailStart)?.index ?? tailStart
     }
@@ -117,11 +108,12 @@ export function useStreamingTextFade(
     let frame: number | undefined
     const paint = (timestamp: number): void => {
       for (const { range, arrivedAt } of ranges) {
-        const stage = FADE_STAGES.find(({ until }) => timestamp - arrivedAt < until * motion)
-        let highlight = stage === undefined ? undefined : registry.get(stage.name)
+        const elapsed = Math.max(0, timestamp - arrivedAt)
+        const stage = FADE_STAGES[Math.floor((elapsed * FADE_STAGE_COUNT) / FADE_DURATION_MS)]
+        let highlight = stage === undefined ? undefined : registry.get(stage)
         if (stage !== undefined && highlight === undefined) {
           highlight = new Highlight()
-          registry.set(stage.name, highlight)
+          registry.set(stage, highlight)
         }
         const current = active.get(range)
         if (current === highlight) continue
@@ -140,5 +132,5 @@ export function useStreamingTextFade(
       if (frame !== undefined) window.cancelAnimationFrame(frame)
       for (const [range, highlight] of active) highlight.delete(range)
     }
-  }, [contentRef, renderedTail, streaming, enabled, motion])
+  }, [contentRef, renderedTail, streaming, enabled, reduceMotion])
 }
