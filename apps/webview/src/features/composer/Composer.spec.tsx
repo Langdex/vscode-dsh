@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentConfiguration, DynamicCommand } from '@dsh-vscode/domain'
 import { I18nProvider, LOCALE_EXPLICIT_STORAGE_KEY, LOCALE_STORAGE_KEY, setActiveLocale } from '../../i18n.js'
 import { Composer } from './Composer.js'
+import { PopupSelectRegistry } from '../commands/popupSelectRegistry.js'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 
 function baseProps(): Parameters<typeof Composer>[0] {
@@ -1091,6 +1092,28 @@ describe('Composer', () => {
     expect(onDraftChange).toHaveBeenCalledWith('/plan ')
   })
 
+  it('closes /model suggestions as soon as it opens the model picker', () => {
+    const onPopupSelect = vi.fn()
+    const onDraftChange = vi.fn()
+    const popupSelects = new PopupSelectRegistry()
+    popupSelects.register({ command: 'model', onOpen: vi.fn() })
+    render(
+      <Composer
+        {...baseProps()}
+        draft="/model"
+        commands={[{ name: 'model', description: 'Select a model' }]}
+        popupSelects={popupSelects}
+        onPopupSelect={onPopupSelect}
+        onDraftChange={onDraftChange}
+      />,
+    )
+
+    fireEvent.mouseDown(screen.getByRole('option', { name: /\/model/ }))
+    expect(onPopupSelect).toHaveBeenCalledExactlyOnceWith('model')
+    expect(onDraftChange).toHaveBeenCalledExactlyOnceWith('')
+    expect(screen.queryByRole('listbox', { name: 'Commands' })).toBeNull()
+  })
+
   it.each([
     ['suggestions', 'accepted'],
     ['suggestions', 'rejected'],
@@ -1229,8 +1252,6 @@ describe('Composer', () => {
     // rewritten into the one shape every parser accepts before dispatch.
     expect(onCommand).toHaveBeenCalledWith('/moveto editor', [], expect.any(AbortSignal))
     expect(onSubmit).not.toHaveBeenCalled()
-    // The dispatched line is the rewritten form, so an exact-string comparison
-    // would leave the short form sitting in the draft after it ran.
     expect(onDraftChange).toHaveBeenCalledWith('')
   })
 
@@ -1270,10 +1291,7 @@ describe('Composer', () => {
   })
 
   it('executes a command once while its Host acceptance is still in flight', async () => {
-    // A slow command (compaction) leaves the draft and the command menu in
-    // place until the Host accepts the line, so a second Enter re-enters the
-    // same adjudication. One command gesture at a time: the in-flight
-    // submission must swallow the repeat, not execute the command twice.
+    // The pending command retains its draft until the Host accepts it.
     let admit: (() => void) | undefined
     const onCommand = vi.fn(
       () =>

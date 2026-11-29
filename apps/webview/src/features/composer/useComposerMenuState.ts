@@ -153,6 +153,7 @@ export function useComposerMenuState(
   if (menuHighlightFor !== commandQuery) {
     setMenuHighlightFor(commandQuery)
     setMenuHighlight(undefined)
+    setMenuDismissed(undefined)
   }
   if (referenceHighlightFor !== referenceKey) {
     setReferenceHighlightFor(referenceKey)
@@ -183,6 +184,14 @@ export function useComposerMenuState(
    * submits only the exact token. */
   const adjudicateCommandLine = (command: DynamicCommand, args: string): void => {
     if (onCommand === undefined) return
+    if (
+      args === '' &&
+      props.onPopupSelect !== undefined &&
+      commandDispatchKind(command, props.popupSelects) === 'popupSelect'
+    ) {
+      applyCommandSelection({ command }, true)
+      return
+    }
     submitCommand(args === '' ? `/${command.name}` : `/${command.name} ${args}`)
   }
   const applyCommandSelection = (
@@ -191,12 +200,26 @@ export function useComposerMenuState(
     source?: 'extras',
   ): void => {
     const command = selection.command
+    const line = `/${command.name}`
+    const draftLine = normalizeClientCommandText(props.draft).trim()
+    const draftCommand = leadingSlashCommandLine(props.draft)
+    const clearDraft =
+      source !== 'extras' ||
+      draftLine === line ||
+      (line === '/compact' &&
+        draftCommand !== undefined &&
+        draftCommand.args === '' &&
+        command.name.startsWith(draftCommand.name))
     if (
       executeNoInput &&
       selection.argument === undefined &&
       commandDispatchKind(command, props.popupSelects) === 'popupSelect' &&
       props.onPopupSelect !== undefined
     ) {
+      if (commandSubmitInFlight.current || props.submissionBlocked === true) return
+      dismissCommandMenu()
+      if (source === 'extras') actions.closeExtras()
+      if (clearDraft) props.onDraftChange('')
       props.onPopupSelect(command.name)
       return
     }
@@ -206,7 +229,11 @@ export function useComposerMenuState(
       command.input === undefined &&
       onCommand !== undefined
     ) {
-      submitCommand(`/${command.name}`, source)
+      submitCommand(line, { clearDraft, closeExtras: source === 'extras' })
+      return
+    }
+    if (source === 'extras') {
+      insertCommand(command, selection.argument)
       return
     }
     props.onDraftChange(
@@ -215,17 +242,22 @@ export function useComposerMenuState(
         : `/${command.name} ${selection.argument}`,
     )
   }
-  const submitCommand = (command: string, source?: 'extras'): void => {
-    if (onCommand === undefined || commandSubmitInFlight.current || props.submissionBlocked === true) return
-    const submittedDraft = props.draft
-    const draftCommand = leadingSlashCommandLine(submittedDraft)
-    const clearDraft =
-      source !== 'extras' ||
-      (draftCommand !== undefined && draftCommand.args === '' && command.startsWith(`/${draftCommand.name}`))
-    if (source === 'extras') {
+  const dismissCommandMenu = (): void => {
+    setMenuDismissed(commandQuery)
+    setMenuHighlight(undefined)
+  }
+  const submitCommand = (
+    command: string,
+    { clearDraft = true, closeExtras = false }: { clearDraft?: boolean; closeExtras?: boolean } = {},
+  ): void => {
+    if (onCommand === undefined) return
+    if (commandSubmitInFlight.current || props.submissionBlocked === true) return
+    dismissCommandMenu()
+    if (closeExtras) {
       actions.closeExtras()
       queueMicrotask(actions.focusTextarea)
     }
+    const submittedDraft = props.draft
     // Compaction can take a while before the command result comes back.
     const clearWhileRunning = clearDraft && command === '/compact'
     const controller = new AbortController()
@@ -236,21 +268,21 @@ export function useComposerMenuState(
       commandSubmitInFlight.current = true
       setCommandSubmitting(true)
       void result.then(
+        // The Host owns the submitted line once it is accepted; text typed
+        // while the command ran is a different draft and has to survive.
         () => {
           commandSubmitInFlight.current = false
           commandController.current = undefined
           setCommandSubmitting(false)
           if (controller.signal.aborted || !clearDraft || clearWhileRunning) return
-          // Client command shorthand is rewritten before dispatch.
-          props.onDraftChange((current) =>
-            normalizeClientCommandText(current).trim() === command ? '' : current,
-          )
+          props.onDraftChange((current) => (current === submittedDraft ? '' : current))
         },
         () => {
           commandSubmitInFlight.current = false
           commandController.current = undefined
           setCommandSubmitting(false)
           if (clearWhileRunning) props.onDraftChange((current) => current || submittedDraft)
+          setMenuDismissed((current) => (current === commandQuery ? undefined : current))
         },
       )
     } else if (clearDraft && !clearWhileRunning) props.onDraftChange('')

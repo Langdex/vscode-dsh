@@ -586,6 +586,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }
     }
     if (
+      menuOpen &&
       commandPaletteSelection !== undefined &&
       event.key === 'Tab' &&
       !composing.current &&
@@ -822,7 +823,6 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             query={commandQuery}
             rows={menuRows}
             argumentOptions={commandArgumentOptions}
-            {...(props.popupSelects === undefined ? {} : { popupSelects: props.popupSelects })}
             {...(menuDismissed === undefined ? {} : { dismissedFor: menuDismissed })}
             {...(highlight === undefined ? {} : { highlight })}
             onExecute={(name, argument) => {
@@ -830,7 +830,6 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               if (command === undefined) return
               applyCommandSelection({ command, ...(argument === undefined ? {} : { argument }) }, true)
             }}
-            onPopupSelect={(name) => props.onPopupSelect?.(name)}
           />
         )}
       </div>
@@ -915,18 +914,8 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               <div className="dsh-composer__extras-section">
                 <ComposerCommandActions
                   commands={props.commands}
-                  disabled={props.disabled || inputBlocked}
-                  onPick={(command) => {
-                    if (
-                      command.name === 'compact' &&
-                      command.input === undefined &&
-                      onCommand !== undefined
-                    ) {
-                      applyCommandSelection({ command }, true, 'extras')
-                      return
-                    }
-                    insertCommand(command)
-                  }}
+                  disabled={props.disabled || inputBlocked || sending}
+                  onPick={(command) => applyCommandSelection({ command }, true, 'extras')}
                 />
               </div>
             )}
