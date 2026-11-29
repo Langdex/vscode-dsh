@@ -86,6 +86,14 @@ function contextOpenFileIds(items: readonly EditorContextItem[]): string[] {
   )
 }
 
+/** Whether the projected transcript for this Session already shows a prompt. */
+function transcriptShowsPrompt(timeline: AppState['timeline'], sessionId: string): boolean {
+  return (
+    timeline.sessionId === sessionId &&
+    timeline.nodes.some((node) => node.kind === 'user-message' || node.kind === 'turn-terminal')
+  )
+}
+
 export function useComposerAttachments(deps: ComposerAttachmentDependencies): ComposerAttachments {
   const {
     store,
@@ -97,24 +105,30 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     imageLimits,
     hasPendingSession,
     subagentEntries,
+    timeline,
   } = deps
   const mountedRef = deps.mountedRef
   const [attachments, setAttachments] = useState<PromptAttachment[]>([])
   const [firstPromptHandoff, setFirstPromptHandoff] = useState<{ readonly sessionId: string }>()
   const firstPromptVisible =
-    firstPromptHandoff !== undefined &&
-    deps.timeline.sessionId === firstPromptHandoff.sessionId &&
-    deps.timeline.nodes.some((node) => node.kind === 'user-message' || node.kind === 'turn-terminal')
+    firstPromptHandoff !== undefined && transcriptShowsPrompt(timeline, firstPromptHandoff.sessionId)
   useEffect(() => {
     if (firstPromptHandoff === undefined) return
-    const current = store.getState()
-    const ownsView =
-      current.activeSessionId === firstPromptHandoff.sessionId ||
-      current.pendingSession?.createdSessionId === firstPromptHandoff.sessionId
-    if (firstPromptVisible || !ownsView) {
-      setFirstPromptHandoff((handoff) => (handoff === firstPromptHandoff ? undefined : handoff))
+    const { sessionId: handoffSessionId } = firstPromptHandoff
+    // The projected timeline and the pending Session both arrive through the
+    // store, so one subscription reports every transition that can retire the
+    // handoff; the mount check covers a change that landed before it began.
+    const release = (): void => {
+      const current = store.getState()
+      const ownsView =
+        current.activeSessionId === handoffSessionId ||
+        current.pendingSession?.createdSessionId === handoffSessionId
+      if (transcriptShowsPrompt(current.timeline, handoffSessionId) || !ownsView)
+        setFirstPromptHandoff((handoff) => (handoff === firstPromptHandoff ? undefined : handoff))
     }
-  }, [activeSessionId, firstPromptHandoff, firstPromptVisible, hasPendingSession, store])
+    release()
+    return store.subscribe(release)
+  }, [firstPromptHandoff, store])
   const [attachmentPreviews, setAttachmentPreviews] = useState<Record<string, string>>({})
   const [attachmentPreviewFailures, setAttachmentPreviewFailures] = useState<readonly string[]>([])
   const [openFileCandidates, setOpenFileCandidates] = useState<readonly OpenFileCandidate[]>([])
