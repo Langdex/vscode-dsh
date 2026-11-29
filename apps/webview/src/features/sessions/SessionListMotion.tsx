@@ -21,8 +21,8 @@ function layoutTop(element: HTMLElement, scroller: HTMLElement): number {
   let top = 0
   for (let node: HTMLElement | null = element; node !== null && node !== scroller;) {
     top += node.offsetTop
-    const parent = node.offsetParent
-    node = parent instanceof HTMLElement ? parent : null
+    const offsetParent: Element | null = node.offsetParent
+    node = offsetParent instanceof HTMLElement ? offsetParent : null
   }
   return top
 }
