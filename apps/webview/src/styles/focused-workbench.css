@@ -48,13 +48,9 @@
   border-color: var(--dsh-focus-ring);
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-composer__quick-tools {
-  background: var(--dsh-widget-bg);
-}
-
 .dsh-app[data-conversation-layout='focused'] .dsh-composer__textarea {
   min-height: 42px;
-  max-height: min(240px, 33dvh);
+  max-height: var(--dsh-composer-active-max-height, min(240px, 33dvh));
   padding: 4px;
   line-height: 1.7;
 }

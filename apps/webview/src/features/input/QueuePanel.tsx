@@ -1,6 +1,7 @@
 import { useLayoutEffect, memo, useId, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { MessageImageReference, QueuedInput, RunningInputMode } from '@dsh-vscode/domain'
 import type { TranscriptWindow } from '@dsh-vscode/webview-protocol'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { MessageImages } from '../chat/MessageImages.js'
@@ -33,6 +34,32 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
   const items = [...handoff.pending, ...queueItems.filter((item) => !handoff.confirmed.has(item.id))]
   const pendingIds = new Set(handoff.pending.map((item) => item.id))
   const multiple = items.length > 1
+  const expanded = multiple && !collapsed
+  const listVisible = !multiple || expanded
+  const ids = items.map((item) => item.id)
+  const [rows, setRows] = useState({ ids, slots: ids, visible: listVisible })
+  if (
+    rows.visible !== listVisible ||
+    ids.length !== rows.ids.length ||
+    ids.some((id, index) => id !== rows.ids[index])
+  ) {
+    const slots = [...ids]
+    if (listVisible && rows.visible) {
+      const current = new Set(ids)
+      // Leave a slot at the old position while the removed row folds away.
+      rows.slots.forEach((id, index) => {
+        if (!current.has(id)) slots.splice(index, 0, id)
+      })
+    }
+    setRows({ ids, slots, visible: listVisible })
+  }
+  const forgetSlot = (id: string): void => {
+    setRows((current) =>
+      current.ids.includes(id) || !current.slots.includes(id)
+        ? current
+        : { ...current, slots: current.slots.filter((slot) => slot !== id) },
+    )
+  }
   const remove = (id: string): void => {
     handoff.markRemoval(id)
     try {
@@ -44,110 +71,127 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
   }
   // Queue snapshots own pending input. A transient idle/awaiting-input status
   // does not mean that DSH consumed it, so never hide a still-pending row.
-  if (items.length === 0) return null
+  if (rows.slots.length === 0) return null
 
-  const expanded = multiple && !collapsed
-  const listVisible = items.length === 1 || expanded
+  const positions = new Map(items.map((item, index) => [item.id, { item, index }]))
 
   return (
-    <section className="dsh-queue" aria-label={t('queue.title')}>
-      {multiple ? (
-        <button
-          className="dsh-queue__header"
-          type="button"
-          aria-controls={listId}
-          aria-expanded={expanded}
-          onClick={() => setCollapsed((current) => !current)}
-        >
-          <Icon name="list" className="dsh-queue__header-icon" />
-          <span className="dsh-queue__header-label">{t('queue.title')}</span>
-          <span className="dsh-queue__count">{items.length}</span>
-          <Icon name={expanded ? 'chevron-down' : 'chevron-right'} className="dsh-queue__header-chevron" />
-        </button>
-      ) : null}
-      <ol id={listId} className="dsh-queue__list" hidden={!listVisible}>
-        {listVisible
-          ? items.map((item, index) => (
-              <li key={item.id}>
-                <div className="dsh-queue__item-main">
-                  {pendingIds.has(item.id) ? null : (
-                    <span className="dsh-queue__status" data-mode={item.mode} aria-live="polite">
-                      {t(item.mode === 'steer' ? 'queue.status.steering' : 'queue.status.queued')}
-                    </span>
-                  )}
-                  {item.images !== undefined && item.images.length > 0 ? (
-                    <MessageImages
-                      images={item.images}
-                      translate={t}
-                      {...(props.onLoadImage === undefined ? {} : { loadImage: props.onLoadImage })}
-                    />
-                  ) : null}
-                  {item.files === undefined || item.files.length === 0 ? null : (
-                    <span className="dsh-queue__files" aria-label={t('timeline.attachedFiles')}>
-                      {item.files.map((name, fileIndex) => (
-                        <span className="dsh-queue__file" key={`${name}:${fileIndex}`} title={name}>
-                          <Icon name="file" />
-                          <span>{name}</span>
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                  {pendingIds.has(item.id) ? (
-                    <div className="dsh-queue__handoff">
-                      <span className="dsh-queue__handoff-status">{t('queue.syncing')}</span>
-                      <div className="dsh-queue__handoff-text">{item.text}</div>
-                    </div>
-                  ) : (
-                    <QueueItemEditor item={item} position={index + 1} onEdit={props.onEdit} />
-                  )}
-                </div>
-                <div className="dsh-queue__item-actions">
-                  {pendingIds.has(item.id) ? null : (
-                    <button
-                      className="dsh-icon-button"
-                      type="button"
-                      aria-label={t('queue.edit', { position: index + 1 })}
-                      title={item.textOnly ? t('queue.editHint') : t('queue.editWithAttachments')}
-                      disabled={!item.textOnly}
-                      onClick={(event) => {
-                        const editor = event.currentTarget.closest('li')?.querySelector('textarea')
-                        editor?.focus()
-                        editor?.select()
-                      }}
-                    >
-                      <Icon name="edit" />
-                    </button>
-                  )}
-                  <button
-                    className="dsh-icon-button"
-                    type="button"
-                    aria-label={t(pendingIds.has(item.id) ? 'queue.dismiss' : 'queue.remove', {
-                      position: index + 1,
-                    })}
-                    onClick={() => (pendingIds.has(item.id) ? handoff.dismiss(item.id) : remove(item.id))}
-                  >
-                    <Icon name={pendingIds.has(item.id) ? 'close' : 'trash'} />
-                  </button>
-                  {pendingIds.has(item.id) || item.mode !== 'queue' ? null : (
-                    <button
-                      className="dsh-icon-button dsh-queue__steer"
-                      type="button"
-                      aria-label={`${t('queue.mode', { position: index + 1 })}: ${t('queue.mode.steer')}`}
-                      title={t('queue.mode.steer')}
-                      disabled={!props.running}
-                      onClick={() => props.onModeChange(item.id, 'steer')}
-                    >
-                      <Icon name="arrow-up" />
-                      <span>{t('queue.mode.steer')}</span>
-                    </button>
-                  )}
-                </div>
+    <section className="dsh-queue" data-empty={items.length === 0} aria-label={t('queue.title')}>
+      <AnimatedDisclosure open={multiple}>
+        {multiple ? (
+          <button
+            className="dsh-queue__header"
+            type="button"
+            aria-controls={listId}
+            aria-expanded={expanded}
+            onClick={() => setCollapsed((current) => !current)}
+          >
+            <Icon name="list" className="dsh-queue__header-icon" />
+            <span className="dsh-queue__header-label">{t('queue.title')}</span>
+            <span className="dsh-queue__count">{items.length}</span>
+            <Icon name="chevron-right" className="dsh-queue__header-chevron" />
+          </button>
+        ) : null}
+      </AnimatedDisclosure>
+      <AnimatedDisclosure id={listId} open={listVisible}>
+        <ol className="dsh-queue__list">
+          {rows.slots.map((id) => {
+            const entry = positions.get(id)
+            return (
+              <li key={id} aria-hidden={entry === undefined || undefined}>
+                <AnimatedDisclosure
+                  open={entry !== undefined}
+                  onClosed={entry === undefined ? () => forgetSlot(id) : undefined}
+                >
+                  {entry === undefined ? null : renderRow(entry.item, entry.index)}
+                </AnimatedDisclosure>
               </li>
-            ))
-          : null}
-      </ol>
+            )
+          })}
+        </ol>
+      </AnimatedDisclosure>
     </section>
   )
+
+  function renderRow(item: QueuedInput, index: number): ReactElement {
+    const pending = pendingIds.has(item.id)
+    return (
+      <div className="dsh-queue__row">
+        {pending ? (
+          <span className="dsh-queue__status">{t('queue.syncing')}</span>
+        ) : (
+          <span className="dsh-queue__status" data-mode={item.mode} aria-live="polite">
+            {t(item.mode === 'steer' ? 'queue.status.steering' : 'queue.status.queued')}
+          </span>
+        )}
+        <div className="dsh-queue__item-main">
+          {pending ? (
+            <div className="dsh-queue__handoff">{item.text}</div>
+          ) : (
+            <QueueItemEditor item={item} position={index + 1} onEdit={props.onEdit} />
+          )}
+          {item.images !== undefined && item.images.length > 0 ? (
+            <MessageImages
+              images={item.images}
+              translate={t}
+              {...(props.onLoadImage === undefined ? {} : { loadImage: props.onLoadImage })}
+            />
+          ) : null}
+          {item.files === undefined || item.files.length === 0 ? null : (
+            <span className="dsh-queue__files" aria-label={t('timeline.attachedFiles')}>
+              {item.files.map((name, fileIndex) => (
+                <span className="dsh-queue__file" key={`${name}:${fileIndex}`} title={name}>
+                  <Icon name="file" />
+                  <span>{name}</span>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+        <div className="dsh-queue__item-actions">
+          {pending ? null : (
+            <button
+              className="dsh-icon-button"
+              type="button"
+              aria-label={t('queue.edit', { position: index + 1 })}
+              title={item.textOnly ? t('queue.editHint') : t('queue.editWithAttachments')}
+              disabled={!item.textOnly}
+              onClick={(event) => {
+                const editor = event.currentTarget.closest('li')?.querySelector('textarea')
+                editor?.focus()
+                editor?.select()
+              }}
+            >
+              <Icon name="edit" />
+            </button>
+          )}
+          <button
+            className="dsh-icon-button"
+            type="button"
+            aria-label={t(pending ? 'queue.dismiss' : 'queue.remove', {
+              position: index + 1,
+            })}
+            onClick={() => (pending ? handoff.dismiss(item.id) : remove(item.id))}
+          >
+            <Icon name={pending ? 'close' : 'trash'} />
+          </button>
+          {pending || item.mode !== 'queue' ? null : (
+            <button
+              className="dsh-icon-button dsh-queue__steer"
+              type="button"
+              aria-label={`${t('queue.mode', { position: index + 1 })}: ${t('queue.mode.steer')}`}
+              title={t('queue.mode.steer')}
+              disabled={!props.running}
+              onClick={() => props.onModeChange(item.id, 'steer')}
+            >
+              <Icon name="arrow-up" />
+              <span>{t('queue.mode.steer')}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
 })
 
 function isThenable(value: void | Promise<void>): value is Promise<void> {
@@ -230,7 +274,9 @@ function QueueItemEditor(props: {
       // than losing what it holds.
       readOnly={!props.item.textOnly}
       title={props.item.textOnly ? t('queue.editHint') : t('queue.editWithAttachments')}
-      onBlur={commitIfChanged}
+      onBlur={(event) => {
+        if (event.currentTarget.closest('[inert]') === null) commitIfChanged()
+      }}
       onKeyDown={(event) => {
         // An IME composition's Enter confirms the candidate, never the row.
         if (event.nativeEvent.isComposing || event.keyCode === 229) return

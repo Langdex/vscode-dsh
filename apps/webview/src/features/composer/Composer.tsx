@@ -312,7 +312,19 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
     },
   )
   const sending = isSubmitting || commandSubmitting
-  const stoppable = sending || props.running
+  const busyEnter = props.busyEnter ?? 'queue'
+  const sendMode = resolveSubmitMode(props.running, false, busyEnter)
+  const enterModeLabel = t(busyEnter === 'steer' ? 'queue.mode.steer' : 'queue.mode.queue')
+  const acceleratedModeLabel = t(busyEnter === 'steer' ? 'queue.mode.queue' : 'queue.mode.steer')
+  const canSendWhileRunning = props.running && !inputBlocked && !empty
+  const stoppable = sending || (props.running && !canSendWhileRunning)
+  const primaryLabel = sending
+    ? t('composer.cancelSend')
+    : stoppable
+      ? t('composer.stopResponse')
+      : props.running
+        ? t(sendMode === 'steer' ? 'composer.steerMessage' : 'composer.queueMessage')
+        : t('composer.sendMessage')
   const cancel = (): void => {
     cancelSubmission()
     cancelCommand()
@@ -585,13 +597,14 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       steerQueuedInputs()
       return
     }
-    submit(resolveSubmitMode(props.running, accelerated, props.busyEnter ?? 'queue'))
+    submit(resolveSubmitMode(props.running, accelerated, busyEnter))
   }
   const previews = props.attachmentPreviews ?? EMPTY_ATTACHMENT_PREVIEWS
   return (
     <UnifiedComposer
       ref={composerRef}
       className={`dsh-composer${dragging ? ' dsh-composer--dragging' : ''}`}
+      data-running={props.running}
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -612,9 +625,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }}
       onSubmit={(event) => {
         event.preventDefault()
-        // The primary button is Stop while running (input stays free); the
-        // implicit form submit only exists for the idle Send path.
-        if (!props.running && !sending) submit('queue')
+        if (!stoppable) submit(sendMode)
       }}
     >
       {dropState !== undefined ? (
@@ -703,16 +714,6 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             ))}
           </ul>
         ) : null}
-        <ComposerQuickTools
-          disabled={props.disabled || inputBlocked || props.attachmentsDisabled === true}
-          loading={props.editorContextLoading === true}
-          availableKinds={editorContextAvailableKinds}
-          onPickAttachment={() => {
-            changeExtrasOpen(false)
-            props.onPickAttachment()
-          }}
-          {...(props.onCaptureEditorContext === undefined ? {} : { onCapture: props.onCaptureEditorContext })}
-        />
         <textarea
           ref={textareaRef}
           className="dsh-composer__textarea"
@@ -848,57 +849,81 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               <div className="dsh-composer__extras-section">{renderSessionControls('secondary')}</div>
             )}
           </ComposerExtrasMenu>
+          <ComposerQuickTools
+            disabled={props.disabled || inputBlocked || props.attachmentsDisabled === true}
+            loading={props.editorContextLoading === true}
+            availableKinds={editorContextAvailableKinds}
+            onPickAttachment={() => {
+              changeExtrasOpen(false)
+              props.onPickAttachment()
+            }}
+            {...(props.onCaptureEditorContext === undefined
+              ? {}
+              : { onCapture: props.onCaptureEditorContext })}
+          />
           {renderSessionControls('permission')}
           <span
             id={hintId}
             className={focused ? 'dsh-sr-only' : 'dsh-composer__hint'}
-            title={props.running ? t('composer.runningHint') : t('composer.idleHint')}
+            title={
+              props.running
+                ? t('composer.runningHint', { enter: enterModeLabel, accelerated: acceleratedModeLabel })
+                : t('composer.idleHint')
+            }
           >
-            {props.running ? t('composer.runningHintShort') : t('composer.idleHintShort')}
+            {props.running
+              ? t('composer.runningHintShort', { enter: enterModeLabel, accelerated: acceleratedModeLabel })
+              : t('composer.idleHintShort')}
           </span>
         </div>
         {configuration === undefined || onConfigurationChange === undefined ? null : (
           <div className="dsh-composer__toolbar-controls">{renderSessionControls('model')}</div>
         )}
         <span className="dsh-composer__toolbar-balance" aria-hidden="true" />
-        <button
-          className={`dsh-button dsh-composer__submit ${stoppable ? 'dsh-button--danger' : 'dsh-button--primary'}`}
-          type={stoppable ? 'button' : 'submit'}
-          onClick={stoppable ? cancel : undefined}
-          aria-label={
-            sending
-              ? t('composer.cancelSend')
-              : props.running
-                ? t('composer.stopResponse')
-                : t('composer.sendMessage')
-          }
-          title={
-            sending
-              ? t('composer.cancelSend')
-              : props.running
-                ? t('composer.stopResponse')
-                : t('composer.sendMessage')
-          }
-          aria-busy={sending}
-          onMouseDown={(event) => {
-            if (!focused || event.button !== 0 || props.disabled) return
-            event.preventDefault()
-            textareaRef.current?.focus({ preventScroll: true })
-          }}
-          disabled={props.disabled || (!stoppable && inputBlocked) || (!stoppable && empty)}
-        >
-          {sending ? (
-            <svg className="dsh-composer__sending" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="m9 9 6 6m0-6-6 6" />
-            </svg>
-          ) : (
-            <Icon name={props.running ? 'stop' : focused ? 'arrow-up' : 'send'} />
-          )}
-          <span className="dsh-composer__send-label">
-            {stoppable ? t('composer.stop') : t('composer.send')}
-          </span>
-        </button>
+        <div className="dsh-composer__toolbar-actions">
+          {canSendWhileRunning && !sending ? (
+            <button
+              className="dsh-icon-button dsh-composer__stop"
+              type="button"
+              aria-label={t('composer.stopResponse')}
+              title={t('composer.stopResponse')}
+              onClick={cancel}
+              disabled={props.disabled}
+            >
+              <Icon name="stop" />
+            </button>
+          ) : null}
+          <button
+            className={`dsh-button dsh-composer__submit ${stoppable ? 'dsh-button--danger' : 'dsh-button--primary'}`}
+            type={stoppable ? 'button' : 'submit'}
+            onClick={stoppable ? cancel : undefined}
+            aria-label={primaryLabel}
+            title={primaryLabel}
+            aria-busy={sending}
+            onMouseDown={(event) => {
+              if (!focused || event.button !== 0 || props.disabled) return
+              event.preventDefault()
+              textareaRef.current?.focus({ preventScroll: true })
+            }}
+            disabled={props.disabled || (!stoppable && (inputBlocked || empty))}
+          >
+            {sending ? (
+              <svg className="dsh-composer__sending" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="m9 9 6 6m0-6-6 6" />
+              </svg>
+            ) : (
+              <Icon name={stoppable ? 'stop' : focused ? 'arrow-up' : 'send'} />
+            )}
+            <span className="dsh-composer__send-label">
+              {stoppable
+                ? t('composer.stop')
+                : props.running
+                  ? t(sendMode === 'steer' ? 'queue.mode.steer' : 'queue.mode.queue')
+                  : t('composer.send')}
+            </span>
+          </button>
+        </div>
       </div>
       {previewedAttachment === undefined ? null : (
         <AttachmentLightbox

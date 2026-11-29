@@ -35,14 +35,15 @@ function disclosureReducer(state: DisclosureState, action: DisclosureAction): Di
  * `keepClosedContent` is set, which suits panels that show a collapsed preview.
  */
 export function AnimatedDisclosure(props: {
-  readonly id: string
+  readonly id?: string
   readonly open: boolean
   readonly className?: string | undefined
   readonly children: ReactNode
   readonly keepClosedContent?: boolean | undefined
   readonly onOpened?: (() => void) | undefined
+  readonly onClosed?: (() => void) | undefined
 }): ReactElement {
-  const { id, open, className, children, onOpened } = props
+  const { id, open, className, children, onOpened, onClosed } = props
   const keepClosedContent = props.keepClosedContent === true
   const panel = useRef<HTMLDivElement>(null)
   const [state, dispatch] = useReducer(disclosureReducer, {
@@ -87,6 +88,10 @@ export function AnimatedDisclosure(props: {
   useLayoutEffect(() => {
     if (open && !moving) onOpened?.()
   }, [moving, onOpened, open])
+
+  useLayoutEffect(() => {
+    if (!open && !moving && step > 0) onClosed?.()
+  }, [moving, onClosed, open, step])
 
   return (
     <div

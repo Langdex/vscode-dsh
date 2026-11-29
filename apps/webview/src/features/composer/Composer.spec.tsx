@@ -238,7 +238,7 @@ describe('Composer', () => {
     expect(onExtrasOpenChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps attachment and context shortcuts outside the menu without adding a loading row', async () => {
+  it('keeps attachment and context shortcuts in the toolbar without adding a loading row', async () => {
     const props = {
       ...baseProps(),
       editorContext: [],
@@ -259,6 +259,7 @@ describe('Composer', () => {
     rerender(<Composer {...props} editorContextLoading />)
     expect(composerForm().querySelector('.dsh-composer__context-rail')).toBeNull()
     const tools = screen.getByRole('group', { name: 'Editor context' })
+    expect(tools.closest('.dsh-composer__toolbar-start')).toBeTruthy()
     expect(tools.getAttribute('aria-busy')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Add current file to DSH context' }))
     await act(() => Promise.resolve())
@@ -657,6 +658,27 @@ describe('Composer', () => {
     fireEvent.keyDown(textarea, { key: 'Enter' })
     expect(onSubmit).toHaveBeenCalledWith('queue', expect.any(AbortSignal))
     expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['queue', 'Queue message'],
+    ['steer', 'Steer with this message'],
+  ] as const)('sends a new running draft in %s mode while keeping Stop available', (busyEnter, label) => {
+    const onSubmit = vi.fn()
+    const onCancel = vi.fn()
+    const props = { ...baseProps(), running: true, busyEnter, onSubmit, onCancel }
+    const view = render(<Composer {...props} />)
+
+    expect(screen.queryByRole('button', { name: label })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop response' })).toBeTruthy()
+
+    view.rerender(<Composer {...props} draft="follow-up" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Stop response' }))
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(onSubmit).toHaveBeenCalledWith(busyEnter, expect.any(AbortSignal))
+    expect(onCancel).toHaveBeenCalledOnce()
   })
 
   it('steers a running draft with the accelerated chord by default', () => {

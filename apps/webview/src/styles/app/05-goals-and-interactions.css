@@ -267,7 +267,8 @@
 }
 
 .dsh-queue__list {
-  max-height: min(40vh, 26rem);
+  display: block;
+  max-height: min(24dvh, 14rem);
   gap: 0;
   margin: 0;
   overflow-y: auto;
@@ -281,10 +282,6 @@
   overscroll-behavior: contain;
 }
 
-.dsh-queue__list[hidden] {
-  display: none;
-}
-
 .dsh-goal-strip__list li {
   min-width: 0;
   padding: var(--dsh-space-2);
@@ -292,16 +289,16 @@
   border-radius: var(--dsh-radius-sm);
 }
 
-.dsh-queue__list li {
+.dsh-queue__row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
   column-gap: var(--dsh-space-2);
   row-gap: var(--dsh-space-1);
   padding: var(--dsh-space-1) var(--dsh-space-3);
 }
 
-.dsh-queue__list li + li {
+.dsh-queue__list > li + li .dsh-queue__row {
   border-top: 1px solid color-mix(in srgb, var(--dsh-border-color) 40%, transparent);
 }
 
@@ -311,27 +308,27 @@
 
 .dsh-queue__item-main textarea,
 .dsh-queue__handoff {
-  grid-column: 2;
-  grid-row: 1;
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  max-height: min(4.8em, 12dvh);
   width: 100%;
   min-width: 0;
   min-height: var(--dsh-control-height-compact);
   padding: var(--dsh-space-1);
   font-size: var(--dsh-font-size-sm);
   align-self: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  line-height: var(--dsh-line-height-body);
 }
 
 .dsh-queue__item-main textarea {
-  max-height: 14rem;
   border: 1px solid transparent;
   border-radius: var(--dsh-radius-sm);
   background: transparent;
   color: var(--dsh-text);
   resize: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow-y: auto;
-  line-height: var(--dsh-line-height-body);
 }
 
 /* Editing stays discoverable without a second filled box inside the dock. */
@@ -345,22 +342,8 @@
   background: var(--dsh-widget-bg);
 }
 
-.dsh-queue__handoff-text {
-  max-height: 14rem;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.dsh-queue__handoff-status {
-  display: block;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-xs);
-  margin-bottom: var(--dsh-space-1);
-}
-
 .dsh-queue__item-actions {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1;
   flex: 0 0 auto;
   flex-wrap: nowrap;
@@ -396,8 +379,8 @@
 .dsh-queue__status {
   grid-column: 1;
   grid-row: 1;
-  align-self: start;
-  margin-block-start: var(--dsh-space-1);
+  align-self: center;
+  justify-self: start;
   padding: 2px var(--dsh-space-1);
   border-radius: var(--dsh-radius-sm);
   background: var(--dsh-surface-soft);

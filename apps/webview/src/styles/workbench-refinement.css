@@ -939,31 +939,6 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   }
 }
 
-/* Quick tools own a real column, so focus/hover expansion cannot cover text. */
-.dsh-app[data-conversation-layout] .dsh-unified-composer .dsh-composer__input-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 6px;
-}
-.dsh-app[data-conversation-layout] .dsh-unified-composer .dsh-composer__input-shell .dsh-composer__textarea {
-  grid-column: 1;
-  grid-row: 1;
-  box-sizing: border-box;
-  padding-inline-end: 4px;
-}
-.dsh-app[data-conversation-layout] .dsh-unified-composer .dsh-composer__quick-tools {
-  position: relative;
-  inset: auto;
-  grid-column: 2;
-  grid-row: 1;
-  align-self: start;
-  justify-self: end;
-  max-width: none;
-  margin-block-start: var(--dsh-space-1);
-  background: transparent;
-}
-
 /* Workspace navigation is grouped; only current roots expose editing controls. */
 .dsh-workspace-browser {
   display: flex;

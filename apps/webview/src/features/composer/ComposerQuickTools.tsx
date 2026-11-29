@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { EditorContextActions } from './EditorContextActions.js'
 
-/** The current file stays visible; attachments and other context actions expand on focus. */
+/** Attachments and the current file stay visible; other context actions appear on hover or focus. */
 export function ComposerQuickTools(props: {
   readonly disabled: boolean
   readonly loading: boolean

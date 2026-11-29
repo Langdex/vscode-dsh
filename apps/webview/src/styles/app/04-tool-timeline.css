@@ -1014,7 +1014,7 @@ button.dsh-timeline__produced-chip:hover {
   flex: 0 0 auto;
   margin-inline: auto;
   overflow: hidden;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--dsh-radius-md);
   background: transparent;
 }
 
@@ -1054,6 +1054,11 @@ button.dsh-timeline__produced-chip:hover {
 
 .dsh-queue__header-chevron {
   margin-inline-start: auto;
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
+}
+
+.dsh-queue__header[aria-expanded='true'] > .dsh-queue__header-chevron {
+  transform: rotate(90deg);
 }
 
 .dsh-goal-bar__content,

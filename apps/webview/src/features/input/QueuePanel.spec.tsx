@@ -117,6 +117,37 @@ describe('QueuePanel', () => {
     expect(screen.getAllByText('same text')).toHaveLength(1)
   })
 
+  it('keeps a deleted row inert until its closing animation finishes', async () => {
+    const first = queuedInput('first')
+    const second = queuedInput('second')
+    const onRemove = vi.fn()
+    const view = render(handoffView([first, second], [], onRemove))
+    const disclosure = screen.getByDisplayValue('first').closest('.dsh-disclosure')
+    expect(disclosure).not.toBeNull()
+    let finishAnimation: () => void = () => undefined
+    const finished = new Promise<void>((resolve) => {
+      finishAnimation = resolve
+    })
+    Object.defineProperty(disclosure, 'getAnimations', {
+      value: () => [{ finished }],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 1' }))
+    expect(onRemove).toHaveBeenCalledWith(first.id)
+    view.rerender(handoffView([second], [], onRemove))
+
+    expect(disclosure?.hasAttribute('inert')).toBe(true)
+    expect(screen.getByDisplayValue('first')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Edit queued prompt 1' })).toBe(
+      screen.getByDisplayValue('second'),
+    )
+    await act(async () => {
+      finishAnimation()
+      await finished
+    })
+    expect(screen.queryByDisplayValue('first')).toBeNull()
+  })
+
   it('keeps removed queue text visible until the matching durable message renders, without duplication or resending', () => {
     const item = queuedInput('queued-message', 'First line\nSecond line')
     const remove = vi.fn()

@@ -48,7 +48,7 @@ const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
 ]
 
 /**
- * Editor-context capture shortcuts. The floating toolbar owns placement; this
+ * Editor-context capture shortcuts. The composer toolbar owns placement; this
  * component owns the action transaction and its local error state.
  */
 export function EditorContextActions(props: EditorContextActionsProps): ReactElement {

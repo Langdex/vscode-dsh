@@ -19,7 +19,7 @@ export interface ComposerAttachmentActionsProps {
   readonly onSelectOpenFile: (candidateId: string) => void
 }
 
-/** Open-file choices supplement the direct floating attachment button. */
+/** Open-file choices supplement the direct attachment button. */
 export function ComposerAttachmentActions(props: ComposerAttachmentActionsProps): ReactElement | null {
   const { t } = useI18n()
   const attachedOpenFileIds = new Set(props.attachedOpenFileIds)

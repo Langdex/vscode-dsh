@@ -1,12 +1,22 @@
 /* Composer frame ----------------------------------------------------------- */
 
 .dsh-compose-area {
+  --dsh-compose-gap: var(--dsh-space-2);
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   min-width: 0;
-  gap: var(--dsh-space-2);
+  gap: var(--dsh-compose-gap);
   padding-top: 0;
+}
+
+.dsh-compose-area > .dsh-queue:has(+ *) {
+  margin-block-end: 0;
+  transition: margin-block-end var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
+}
+
+.dsh-compose-area > .dsh-queue[data-empty='true']:has(+ *) {
+  margin-block-end: calc(-1 * var(--dsh-compose-gap));
 }
 
 /* Wide panels center the conversation column; every surface that shares the
@@ -133,7 +143,8 @@
   min-width: 0;
   /* Keep the empty state aligned with Composer's 42px intrinsic minimum. */
   min-height: var(--dsh-composer-input-min-height);
-  max-height: min(10rem, 33dvh);
+  box-sizing: border-box;
+  max-height: var(--dsh-composer-active-max-height, min(10rem, 33dvh));
   padding: var(--dsh-space-2);
   resize: none;
   border: 0;
@@ -143,31 +154,23 @@
   line-height: 1.45;
 }
 
-.dsh-app .dsh-unified-composer .dsh-composer__input-shell .dsh-composer__textarea {
-  padding-inline-end: 40px;
+.dsh-unified-composer[data-running='true'],
+.dsh-queue + .dsh-unified-composer {
+  --dsh-composer-active-max-height: min(7rem, 20dvh);
 }
 
 .dsh-composer__quick-tools {
-  position: absolute;
-  z-index: 10;
-  inset-block-start: var(--dsh-space-1);
-  inset-inline-end: var(--dsh-space-1);
+  position: relative;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  max-width: calc(100% - var(--dsh-space-2));
   gap: 2px;
-  padding: 2px;
-  border-radius: var(--dsh-radius-md);
-  background: var(--dsh-input-bg);
-  transition: background-color var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard);
 }
 
-.dsh-unified-composer .dsh-composer__quick-attach,
 .dsh-composer__quick-tools [data-context-kind]:not([data-context-kind='file']) {
   display: none;
 }
 
-.dsh-composer__input-shell:is(:hover, :focus-within) .dsh-composer__quick-attach,
 .dsh-composer__quick-tools:is(:hover, :focus-within) [data-context-kind]:not([data-context-kind='file']) {
   display: inline-flex;
   animation: dsh-overlay-fade-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter) backwards;
@@ -198,8 +201,9 @@
 
 .dsh-composer__quick-tools .dsh-composer__context-status {
   position: absolute;
-  inset-block-start: 100%;
-  inset-inline-end: 0;
+  z-index: 10;
+  inset-block-end: 100%;
+  inset-inline-start: 0;
   padding: var(--dsh-space-1);
   border-radius: var(--dsh-radius-sm);
   background: var(--dsh-widget-bg);
@@ -352,8 +356,19 @@
   white-space: nowrap;
 }
 
-.dsh-unified-composer .dsh-composer__submit {
+.dsh-unified-composer .dsh-composer__toolbar-actions {
+  display: flex;
   grid-area: submit;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--dsh-space-1);
+}
+
+.dsh-unified-composer .dsh-composer__stop:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--dsh-danger);
+}
+
+.dsh-unified-composer .dsh-composer__submit {
   align-self: center;
   min-width: 2.25rem;
   min-height: 2.25rem;
