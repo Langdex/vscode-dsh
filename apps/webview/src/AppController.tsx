@@ -424,6 +424,7 @@ const useAppControllerImpl = () => {
     activeSessionId,
     imageLimits,
     hasPendingSession: state.pendingSession !== undefined,
+    timeline: state.timeline,
     subagentEntries: state.subagents.entries,
     editorContext: state.editorContext,
     mountedRef,

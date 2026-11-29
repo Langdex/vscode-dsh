@@ -964,8 +964,18 @@ describe('App connected rendering', () => {
       acknowledge()
       await receipt
     })
-    expect(timeline.getAttribute('data-awaiting-first-prompt')).toBe('false')
+    expect(timeline.getAttribute('data-awaiting-first-prompt')).toBe('true')
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' }).value).toBe('')
+    act(() => {
+      publish({
+        ...state,
+        timeline: {
+          ...state.timeline,
+          nodes: [{ kind: 'user-message', id: 'first-message', markdown: 'Hello' }],
+        },
+      })
+    })
+    expect(timeline.getAttribute('data-awaiting-first-prompt')).toBe('false')
   })
 
   it('keeps a failed active prompt for retry without rendering an untrusted error message', async () => {

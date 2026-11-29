@@ -6,7 +6,7 @@ import type {
   SessionSummary,
   SubagentCatalog,
 } from '@dsh-vscode/domain'
-import type { AppStore, OpenFileCandidate, ReferenceCandidate } from './store.js'
+import type { AppState, AppStore, OpenFileCandidate, ReferenceCandidate } from './store.js'
 import {
   readDraft,
   readDraftQuotes,
@@ -48,6 +48,7 @@ export interface ComposerAttachmentDependencies {
   readonly setSubmitError: (message: string | undefined) => void
   readonly active: SessionSummary | undefined
   readonly activeSessionId: string | undefined
+  readonly timeline: AppState['timeline']
   readonly imageLimits: ImageAttachmentLimits | undefined
   readonly hasPendingSession: boolean
   readonly subagentEntries: SubagentCatalog['entries']
@@ -100,6 +101,20 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
   const mountedRef = deps.mountedRef
   const [attachments, setAttachments] = useState<PromptAttachment[]>([])
   const [firstPromptHandoff, setFirstPromptHandoff] = useState<{ readonly sessionId: string }>()
+  const firstPromptVisible =
+    firstPromptHandoff !== undefined &&
+    deps.timeline.sessionId === firstPromptHandoff.sessionId &&
+    deps.timeline.nodes.some((node) => node.kind === 'user-message' || node.kind === 'turn-terminal')
+  useEffect(() => {
+    if (firstPromptHandoff === undefined) return
+    const current = store.getState()
+    const ownsView =
+      current.activeSessionId === firstPromptHandoff.sessionId ||
+      current.pendingSession?.createdSessionId === firstPromptHandoff.sessionId
+    if (firstPromptVisible || !ownsView) {
+      setFirstPromptHandoff((handoff) => (handoff === firstPromptHandoff ? undefined : handoff))
+    }
+  }, [activeSessionId, firstPromptHandoff, firstPromptVisible, hasPendingSession, store])
   const [attachmentPreviews, setAttachmentPreviews] = useState<Record<string, string>>({})
   const [attachmentPreviewFailures, setAttachmentPreviewFailures] = useState<readonly string[]>([])
   const [openFileCandidates, setOpenFileCandidates] = useState<readonly OpenFileCandidate[]>([])
@@ -379,6 +394,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     const attachmentSnapshot = attachments
     const pending = active === undefined ? before.pendingSession : undefined
     let handoff: { readonly sessionId: string } | undefined
+    let accepted = false
     const submittedDraftKey = (): string | undefined =>
       handoff === undefined || store.getState().pendingSession?.revision === pending?.revision
         ? draftKey
@@ -504,6 +520,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
         return
       }
       if (!mountedRef.current || Boolean(signal?.aborted)) return
+      accepted = true
       const admitted = store.getState()
       // The Host has accepted the prompt. Some runtimes omit the request ID
       // or transform the displayed text, so timeline matching is only useful
@@ -535,7 +552,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       })
       .finally(() => {
         stopHandoffWatch?.()
-        if (handoff !== undefined && mountedRef.current)
+        if (!accepted && handoff !== undefined && mountedRef.current)
           setFirstPromptHandoff((current) => (current === handoff ? undefined : current))
       })
   }
@@ -662,7 +679,11 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     attachingOpenFileId,
     visibleReferenceCandidates,
     visibleReferenceLoading,
-    awaitingFirstPrompt: firstPromptHandoff !== undefined && firstPromptHandoff.sessionId === activeSessionId,
+    // The receipt can clear the composer before the transcript receives the message.
+    awaitingFirstPrompt:
+      firstPromptHandoff !== undefined &&
+      firstPromptHandoff.sessionId === activeSessionId &&
+      !firstPromptVisible,
     discardAttachmentDrafts,
     removeAttachmentDrafts,
     composerOnReferenceQueryChange,
