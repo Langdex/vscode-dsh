@@ -42,7 +42,6 @@
 
 .dsh-plugin-configuration {
   display: grid;
-  gap: 10px;
   min-width: 0;
   margin-bottom: 18px;
 }
@@ -70,6 +69,7 @@
 .dsh-plugin-configuration__section-body {
   display: grid;
   gap: 3px;
+  margin-block-start: 10px;
 }
 
 .dsh-plugin-configuration__intro {
@@ -91,7 +91,7 @@
   font-size: var(--dsh-icon-size);
   line-height: 1;
   transform: rotate(0deg);
-  transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 .dsh-plugin-configuration__chevron--open {

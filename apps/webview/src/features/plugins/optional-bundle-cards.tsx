@@ -2,6 +2,7 @@ import type { ManagedPluginEntry, PluginBundleChangeResult, PluginManagerBundle 
 import type { ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 import { failureKey, localized, pluginTitle, resultText } from './optional-bundle-model.js'
 
 export type Notice =
@@ -86,7 +87,7 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           aria-controls={open ? bodyId : undefined}
           onClick={() => props.onToggle()}
         >
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+          <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
           <span className="dsh-optional-bundles__title-row">
             <strong>{title}</strong>
             {bundle.version === undefined ? null : (
@@ -185,8 +186,8 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           {resultText(t, notice.result)}
         </p>
       ) : null}
-      {open ? (
-        <div className="dsh-optional-bundles__body" id={bodyId}>
+      <SettingsDisclosure id={bodyId} open={open}>
+        <div className="dsh-optional-bundles__body">
           {description === undefined ? null : <p>{description}</p>}
           <p className="dsh-optional-bundles__muted">
             {t(bundle.installed ? 'plugins.bundles.profileDependency' : 'plugins.bundles.dshProvided')}
@@ -211,7 +212,7 @@ export function BundleCard(props: BundleCardProps): ReactElement {
             </ul>
           )}
         </div>
-      ) : null}
+      </SettingsDisclosure>
     </li>
   )
 }

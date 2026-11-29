@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 import {
   canRecoverGithubInstall,
   catalogOf,
@@ -401,7 +402,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             disabled={installBusy}
             onClick={() => setSectionOpen((current) => !current)}
           >
-            <Icon name={sectionRevealed ? 'chevron-down' : 'chevron-right'} />
+            <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
             <span>{t('plugins.bundles.title')}</span>
           </button>
         </h2>
@@ -430,8 +431,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
         </div>
       </header>
 
-      {sectionRevealed ? (
-        <div className="dsh-optional-bundles__section-body" id={SECTION_BODY_ID} aria-busy={loading}>
+      <SettingsDisclosure id={SECTION_BODY_ID} open={sectionRevealed}>
+        <div className="dsh-optional-bundles__section-body" aria-busy={loading}>
           {loading ? (
             <p className="dsh-optional-bundles__muted" role="status">
               {t('plugins.manager.loading')}
@@ -748,7 +749,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                         aria-controls={standaloneOpen ? STANDALONE_BODY_ID : undefined}
                         onClick={() => setStandaloneOpen((current) => !current)}
                       >
-                        <Icon name={standaloneOpen ? 'chevron-down' : 'chevron-right'} />
+                        <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
                         <span>{t('plugins.manager.plugin.standalone')}</span>
                       </button>
                     )}
@@ -756,8 +757,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                       {t('plugins.manager.entryCount', { count: filteredStandalonePlugins.length })}
                     </span>
                   </h3>
-                  {searching || standaloneOpen ? (
-                    <ul className="dsh-optional-bundles__plugins" id={STANDALONE_BODY_ID}>
+                  <SettingsDisclosure id={STANDALONE_BODY_ID} open={searching || standaloneOpen}>
+                    <ul className="dsh-optional-bundles__plugins">
                       {filteredStandalonePlugins.map((plugin) => (
                         <PluginRow
                           key={`${plugin.entryId}:${plugin.entryId}`}
@@ -771,13 +772,13 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                         />
                       ))}
                     </ul>
-                  ) : null}
+                  </SettingsDisclosure>
                 </section>
               ) : null}
             </>
           ) : null}
         </div>
-      ) : null}
+      </SettingsDisclosure>
     </section>
   )
 }

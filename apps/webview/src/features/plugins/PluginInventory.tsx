@@ -9,6 +9,7 @@ import {
 import { useEffect, useId, useMemo, useState, type ReactElement } from 'react'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { Icon } from '../../ui/Icon.js'
+import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 import { useI18n, type Translate } from '../../i18n.js'
 
 export interface PluginInventoryProps {
@@ -141,7 +142,7 @@ function GroupToggle(props: {
       aria-controls={props.open ? props.bodyId : undefined}
       onClick={props.onToggle}
     >
-      <Icon name={props.open ? 'chevron-down' : 'chevron-right'} />
+      <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
       <span>{props.label}</span>
     </button>
   )
@@ -208,8 +209,8 @@ function PluginCard(props: {
           <Icon name="chevron-down" />
         </span>
       </button>
-      {props.expanded ? (
-        <div className="dsh-plugin-inventory__card-details" id={props.detailId}>
+      <SettingsDisclosure id={props.detailId} open={props.expanded}>
+        <div className="dsh-plugin-inventory__card-details">
           {entry.meta?.description === undefined ? null : (
             <p>{pluginLocalizedText(entry.meta.description, locale)}</p>
           )}
@@ -240,7 +241,7 @@ function PluginCard(props: {
             )}
           </dl>
         </div>
-      ) : null}
+      </SettingsDisclosure>
     </li>
   )
 }
@@ -464,8 +465,8 @@ export function PluginInventory(props: PluginInventoryProps): ReactElement {
                   </span>
                 </div>
                 {selectedPreset.broken === undefined ? null : <p role="alert">{selectedPreset.broken}</p>}
-                {openGroupsInEffect.has('session') ? (
-                  <div className="dsh-plugin-inventory__group-body" id={sessionBodyId}>
+                <SettingsDisclosure id={sessionBodyId} open={openGroupsInEffect.has('session')}>
+                  <div className="dsh-plugin-inventory__group-body">
                     <code className="dsh-plugin-inventory__preset-id">{selectedPreset.id}</code>
                     {sessionRows.length === 0 && selectedPreset.broken === undefined ? (
                       <p className="dsh-settings__empty">{t('plugins.inventory.sessionEmpty')}</p>
@@ -527,7 +528,7 @@ export function PluginInventory(props: PluginInventoryProps): ReactElement {
                       </div>
                     ) : null}
                   </div>
-                ) : null}
+                </SettingsDisclosure>
               </section>
             )}
 
@@ -553,8 +554,8 @@ export function PluginInventory(props: PluginInventoryProps): ReactElement {
                   {countLabel(filteredGlobal.length, globalEntries.length, searching, t)}
                 </span>
               </div>
-              {openGroupsInEffect.has('global') ? (
-                <div className="dsh-plugin-inventory__group-body" id={globalBodyId}>
+              <SettingsDisclosure id={globalBodyId} open={openGroupsInEffect.has('global')}>
+                <div className="dsh-plugin-inventory__group-body">
                   {globalEntries.length === 0 ? (
                     <p className="dsh-settings__empty">{t('plugins.empty')}</p>
                   ) : null}
@@ -581,7 +582,7 @@ export function PluginInventory(props: PluginInventoryProps): ReactElement {
                     </ul>
                   ) : null}
                 </div>
-              ) : null}
+              </SettingsDisclosure>
             </section>
             {searching && resultCount === 0 ? (
               <p className="dsh-settings__empty" role="status">

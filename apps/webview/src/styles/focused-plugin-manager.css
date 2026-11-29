@@ -39,7 +39,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 12px;
+}
+
+.dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__section-body {
+  margin-block-start: 12px;
 }
 
 .dsh-app[data-conversation-layout='focused']
@@ -170,6 +173,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.dsh-app[data-conversation-layout='focused'] .dsh-plugin-manager__standalone {
+  row-gap: 0;
+}
+
+.dsh-app[data-conversation-layout='focused'] .dsh-plugin-manager__standalone .dsh-optional-bundles__plugins {
+  margin-block-start: 12px;
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__item {

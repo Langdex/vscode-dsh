@@ -5,6 +5,7 @@ import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 
 export interface PluginConfigurationProps {
   readonly snapshot: DshSettingsSnapshot | undefined
@@ -201,7 +202,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
             aria-controls={sectionOpen ? sectionBodyId : undefined}
             onClick={() => setSectionOpen((current) => !current)}
           >
-            <Icon name={sectionOpen ? 'chevron-down' : 'chevron-right'} />
+            <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
             <span>{t('plugins.config.heading')}</span>
           </button>
         </h3>
@@ -209,8 +210,8 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
           {t('plugins.inventory.totalCount', { count: cards.length })}
         </span>
       </div>
-      {sectionOpen ? (
-        <div className="dsh-plugin-configuration__section-body" id={sectionBodyId}>
+      <SettingsDisclosure id={sectionBodyId} open={sectionOpen}>
+        <div className="dsh-plugin-configuration__section-body">
           {cards.length === 0 ? (
             <p className="dsh-settings__empty">{t('plugins.config.empty')}</p>
           ) : (
@@ -271,8 +272,8 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
                         <Icon name="chevron-down" />
                       </span>
                     </button>
-                    {open ? (
-                      <div className="dsh-plugin-configuration__body" id={detailsId}>
+                    <SettingsDisclosure id={detailsId} open={open}>
+                      <div className="dsh-plugin-configuration__body">
                         {!snapshot.schema.writable ? (
                           <p className="dsh-plugin-configuration__readonly" role="status">
                             {t('plugins.config.readOnly')}
@@ -436,14 +437,14 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
                           </button>
                         </div>
                       </div>
-                    ) : null}
+                    </SettingsDisclosure>
                   </li>
                 )
               })}
             </ul>
           )}
         </div>
-      ) : null}
+      </SettingsDisclosure>
     </section>
   )
 }

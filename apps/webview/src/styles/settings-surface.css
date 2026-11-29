@@ -1020,8 +1020,9 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* Group headers are plain rows: a hairline above, nothing around them. */
 #dsh-settings-panel-plugins .dsh-plugin-inventory__group {
+  --dsh-plugin-group-spacing: 0px;
+
   display: grid;
-  gap: 0;
   padding: 0;
   border: 0;
   background: transparent;
