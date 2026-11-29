@@ -121,7 +121,6 @@
   max-width: 100%;
   min-height: 28px;
   gap: 6px;
-  margin-bottom: var(--dsh-space-1);
   padding: 3px 0;
   font-size: var(--dsh-font-size-xs);
 }
@@ -162,9 +161,13 @@
   white-space: nowrap;
 }
 
-.dsh-focused-turn__answer,
+.dsh-focused-turn__group + .dsh-focused-turn__answer,
 .dsh-focused-turn__answer + .dsh-focused-turn__group {
-  margin-top: var(--dsh-space-3);
+  margin-block-start: var(--dsh-space-1);
+}
+
+.dsh-focused-turn__answer + .dsh-focused-turn__answer {
+  margin-block-start: var(--dsh-space-3);
 }
 
 .dsh-focused-tools__disclosure > .dsh-disclosure__inner > .dsh-focused-tools__body {
@@ -272,7 +275,6 @@
   inset-block-start: 0;
   z-index: 4;
   inline-size: 100%;
-  margin-block-end: 0;
   border-radius: 0;
   background: var(--dsh-bg);
   box-shadow:
