@@ -131,13 +131,6 @@
   pointer-events: none;
 }
 
-@keyframes dsh-session-stage-enter {
-  from {
-    opacity: 0;
-    transform: translateY(var(--dsh-space-3));
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .dsh-conversation > .dsh-new-chat:not(.dsh-new-chat--connection, .dsh-new-chat--leaving),
   .dsh-conversation__views {

@@ -411,7 +411,7 @@ button.dsh-timeline__turn-terminal-title > .dsh-icon {
   flex: 0 0 12px;
   width: 12px;
   height: 12px;
-  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 button.dsh-timeline__turn-terminal-title[aria-expanded='true'] > .dsh-icon {
@@ -494,7 +494,7 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
 .dsh-timeline__tail-activity,
 .dsh-timeline__tail-usage,
 .dsh-timeline__tail-actions {
-  transition: opacity var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+  transition: opacity var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
 }
 
 .dsh-timeline__tail-footer[data-running='false'] .dsh-timeline__tail-activity,
@@ -811,7 +811,7 @@ button.dsh-timeline__turn-terminal-title[aria-expanded='true']:dir(rtl) > .dsh-i
 }
 
 .dsh-timeline__tool-group[open] > .dsh-timeline__tool-group-list {
-  animation: dsh-overlay-fade-in var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-enter) backwards;
+  animation: dsh-overlay-fade-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter) backwards;
 }
 
 .dsh-timeline__tool-group-disclosure {

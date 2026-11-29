@@ -93,6 +93,13 @@
   }
 }
 
+@keyframes dsh-session-stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--dsh-space-3));
+  }
+}
+
 @keyframes dsh-toast-in {
   from {
     opacity: 0;
@@ -260,6 +267,7 @@
   --dsh-line-height-relaxed: 1.55;
   --dsh-motion-base-fast: 120ms;
   --dsh-motion-base-standard: 180ms;
+  --dsh-motion-base-disclosure: var(--dsh-motion-base-standard);
   --dsh-motion-base-slow: 240ms;
   --dsh-motion-base-loop-shimmer: 1.4s;
   --dsh-motion-base-loop-pulse: 1.8s;
@@ -281,7 +289,7 @@
       var(--dsh-motion-system-factor, 1)
   );
   --dsh-motion-duration-disclosure: calc(
-    var(--dsh-motion-base-standard) * var(--dsh-motion-duration-factor, 1) *
+    var(--dsh-motion-base-disclosure) * var(--dsh-motion-duration-factor, 1) *
       var(--dsh-motion-system-factor, 1)
   );
   --dsh-motion-duration-loop-shimmer: calc(
@@ -297,6 +305,7 @@
       var(--dsh-motion-system-factor, 1)
   );
   --dsh-motion-ease-standard: cubic-bezier(0.22, 0.75, 0.2, 1);
+  --dsh-motion-ease-disclosure: cubic-bezier(0.2, 0.4, 0.3, 1);
   --dsh-motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --dsh-motion-ease-exit: cubic-bezier(0.3, 0, 1, 1);
   --dsh-motion-ease-emphasized-enter: var(--dsh-motion-ease-enter);
@@ -1032,7 +1041,7 @@
   display: grid;
   grid-template-rows: 0fr;
   min-width: 0;
-  transition: grid-template-rows var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+  transition: grid-template-rows var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 .dsh-disclosure[data-open='true'] {

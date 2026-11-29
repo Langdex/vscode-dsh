@@ -390,7 +390,7 @@
   flex: 0 0 12px;
   width: 12px;
   height: 12px;
-  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 .dsh-timeline__turn-usage-toggle[aria-expanded='true'] > .dsh-icon {

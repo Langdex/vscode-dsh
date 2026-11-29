@@ -347,7 +347,7 @@
 }
 
 .dsh-focused-turn__disclosure[data-open='true'] .dsh-focused-turn__process-content {
-  animation: dsh-overlay-fade-in var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-enter) backwards;
+  animation: dsh-overlay-fade-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter) backwards;
 }
 
 .dsh-focused-turn__process-content > div + div {

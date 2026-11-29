@@ -17,11 +17,13 @@ describe('motion system', () => {
     const tokens = {
       '--dsh-motion-base-fast': '120ms',
       '--dsh-motion-base-standard': '180ms',
+      '--dsh-motion-base-disclosure': 'var(--dsh-motion-base-standard)',
       '--dsh-motion-base-slow': '240ms',
       '--dsh-motion-base-loop-shimmer': '1.4s',
       '--dsh-motion-base-loop-pulse': '1.8s',
       '--dsh-motion-base-loop-breathe': '2.8s',
       '--dsh-motion-ease-standard': 'cubic-bezier(0.22, 0.75, 0.2, 1)',
+      '--dsh-motion-ease-disclosure': 'cubic-bezier(0.2, 0.4, 0.3, 1)',
       '--dsh-motion-ease-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
       '--dsh-motion-ease-exit': 'cubic-bezier(0.3, 0, 1, 1)',
       '--dsh-motion-ease-emphasized-enter': 'var(--dsh-motion-ease-enter)',
@@ -44,6 +46,7 @@ describe('motion system', () => {
       'dsh-slide-out-start',
       'dsh-pop-in',
       'dsh-rise-in',
+      'dsh-session-stage-enter',
       'dsh-toast-in',
       'dsh-retry-shimmer',
       'dsh-spin',
@@ -75,7 +78,7 @@ describe('motion system', () => {
 
   it('releases entry transforms so nested fixed menus keep viewport coordinates', () => {
     const entries =
-      /animation:\s*dsh-(?:surface-enter|slide-in-(?:start|end)|pop-in|rise-in|toast-in|pop-once)\b([^;]*);/gu
+      /animation:\s*dsh-(?:surface-enter|slide-in-(?:start|end)|pop-in|rise-in|session-stage-enter|toast-in|pop-once)\b([^;]*);/gu
     for (const styles of [uiStyles, ...webviewStyles]) {
       for (const declaration of styles.matchAll(entries)) {
         expect(declaration[1]).toContain('backwards')

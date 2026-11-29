@@ -853,7 +853,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   flex: 0 0 14px;
   inline-size: 14px;
   block-size: 14px;
-  transition: rotate var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-standard);
+  transition: rotate var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 .dsh-settings__connection-disclosure-toggle[aria-expanded='false'] .dsh-icon {
