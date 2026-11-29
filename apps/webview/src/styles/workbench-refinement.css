@@ -123,7 +123,7 @@
 }
 .dsh-runtime-connection__emblem[data-loading='true'] .dsh-icon {
   animation: dsh-spin var(--dsh-motion-duration-loop-shimmer) linear
-    var(--dsh-motion-loop-iterations, infinite);
+    var(--dsh-motion-loop-iterations, infinite) reverse;
 }
 .dsh-runtime-connection__subtitle {
   color: var(--dsh-muted);
