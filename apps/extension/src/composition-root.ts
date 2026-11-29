@@ -396,7 +396,8 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   let checkingPair = false
   let lastAutomaticAvailable: boolean | undefined
   let lastPairAvailable = true
-  const pairingTimer = setInterval(() => {
+  let pairingTimer: NodeJS.Timeout | undefined
+  const checkDesktopPairing = (): void => {
     if (
       checkingPair ||
       desktopRecoveryDepth > 0 ||
@@ -470,12 +471,11 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
       .finally(() => {
         checkingPair = false
       })
-  }, 3000)
-  pairingTimer.unref()
+  }
   context.subscriptions.push({
     dispose: () => {
       pairingLifetime.abort()
-      clearInterval(pairingTimer)
+      if (pairingTimer !== undefined) clearInterval(pairingTimer)
       stopWatchingConnection()
     },
   })
@@ -520,8 +520,24 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     isEnabled: () => vscode.workspace.getConfiguration().get<boolean>(VSIX_UPDATE_SETTING, true),
     publish: (update) => postEvent('extension.update', update),
   })
+  const startChatBackgroundWork = (): void => {
+    if (pairingTimer !== undefined || pairingLifetime.signal.aborted) return
+    pairingTimer = setInterval(checkDesktopPairing, 3000)
+    pairingTimer.unref()
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration(VSIX_UPDATE_SETTING))
+          void extensionUpdates.configurationChanged().catch(() => undefined)
+      }),
+      vscode.window.onDidChangeWindowState(({ focused }) => {
+        if (focused) void extensionUpdates.check()
+      }),
+    )
+    void extensionUpdates.check()
+  }
   const gateway = createRequestGateway({
     extensionUpdates,
+    startChatBackgroundWork,
     prepareEditorSession: (sessionId, signal) => commands.editorCompanion.prepareSession(sessionId, signal),
     transcript,
     resyncView: async () => {
@@ -645,19 +661,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   })
 
   const root: CompositionRoot = {
-    start: () => {
-      context.subscriptions.push(
-        vscode.workspace.onDidChangeConfiguration((event) => {
-          if (event.affectsConfiguration(VSIX_UPDATE_SETTING))
-            void extensionUpdates.configurationChanged().catch(() => undefined)
-        }),
-        vscode.window.onDidChangeWindowState(({ focused }) => {
-          if (focused) void extensionUpdates.check()
-        }),
-      )
-      void extensionUpdates.check()
-      return commands.start()
-    },
+    start: commands.start,
     dispose: () => {
       extensionUpdates.dispose()
       transcript.dispose()

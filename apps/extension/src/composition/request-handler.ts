@@ -272,6 +272,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       return { updated: true }
     }
     if (request.type === 'app.ready') {
+      if (surfaceId !== undefined && surfaces.get(surfaceId) !== undefined) deps.startChatBackgroundWork?.()
       // Preconnect may have published its progress before this Webview could
       // receive it. Replay the current phase before joining the slow operation;
       // surface assignment still waits for connection completion below.

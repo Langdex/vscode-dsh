@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError, type BackendState } from '@dsh-vscode/domain'
+import * as vscode from 'vscode'
 
 const host = vi.hoisted(() => {
   const panels: {
@@ -101,6 +102,7 @@ interface Harness {
 function buildGateway(connection?: {
   readonly getState: () => BackendState
   readonly connect: () => Promise<unknown>
+  readonly startChatBackgroundWork?: () => void
 }): Harness {
   host.panels.length = 0
   host.commands = []
@@ -126,6 +128,7 @@ function buildGateway(connection?: {
     })
   }
   const gateway = createRequestGateway({
+    startChatBackgroundWork: connection?.startChatBackgroundWork,
     transcript: transcriptWindowFixture(),
     post: (message: unknown) => {
       record(sent, undefined, message)
@@ -491,6 +494,33 @@ describe('request gateway editor surface routes', () => {
       },
     ])
   })
+
+  it.each(['sidebar', 'restored editor'] as const)(
+    'defers background checks until the %s chat is ready',
+    async (kind) => {
+      const startChatBackgroundWork = vi.fn()
+      const connect = vi.fn(() => Promise.resolve())
+      harness = buildGateway({ getState: () => ({ kind: 'idle' }), connect, startChatBackgroundWork })
+      expect(startChatBackgroundWork).not.toHaveBeenCalled()
+      expect(connect).not.toHaveBeenCalled()
+
+      let surfaceId = 'sidebar'
+      if (kind === 'sidebar') harness.openSidebar(false)
+      else {
+        const panel = vscode.window.createWebviewPanel(
+          'dsh.chatPanel',
+          'Restored chat',
+          vscode.ViewColumn.Active,
+        )
+        surfaceId = harness.gateway.editorSurfaces.adopt(panel, 'session-1').surfaceId
+      }
+      expect(startChatBackgroundWork).not.toHaveBeenCalled()
+
+      await harness.gateway.router.handle(request('app.ready', 'ready-to-connect'), surfaceId)
+      expect(startChatBackgroundWork).toHaveBeenCalledOnce()
+      expect(connect).toHaveBeenCalledOnce()
+    },
+  )
 
   it('replays preconnect progress before waiting for the connection to finish', async () => {
     let finish!: () => void

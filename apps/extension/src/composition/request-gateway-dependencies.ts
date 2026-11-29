@@ -29,6 +29,7 @@ import type { ExtensionUpdates } from '../vscode/extension-updates.js'
 
 export interface RequestGatewayDependencies {
   readonly extensionUpdates?: ExtensionUpdates
+  readonly startChatBackgroundWork?: () => void
   readonly prepareEditorSession?: (sessionId: string, signal: AbortSignal) => Promise<void>
   readonly transcript: TranscriptWindowRegistry
   readonly resyncView?: () => Promise<void>
