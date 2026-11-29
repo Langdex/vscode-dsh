@@ -26,9 +26,9 @@ describe('EditorContextActions', () => {
     await waitFor(() => expect(onCapture).toHaveBeenCalledWith('selection'))
   })
 
-  it('does not infer symbol support when the Host reports another context kind', () => {
+  it('does not expose a toolbar shortcut when the Host only reports file capture', () => {
     render(<EditorContextActions disabled={false} availableKinds={['file']} onCapture={vi.fn()} />)
 
-    expect(screen.queryByRole('button', { name: 'Add current symbol to DSH context' })).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

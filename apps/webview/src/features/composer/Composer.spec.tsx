@@ -239,20 +239,18 @@ describe('Composer', () => {
     expect(onExtrasOpenChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps the editor shortcut in the toolbar and puts file attachments in the plus menu', async () => {
+  it('keeps selection capture in the toolbar and file attachments in the plus menu', async () => {
     const props = {
       ...baseProps(),
       editorContext: [],
-      editorContextAvailableKinds: ['file', 'symbol'] as const,
+      editorContextAvailableKinds: ['file', 'selection', 'symbol'] as const,
       onCaptureEditorContext: vi.fn(),
       onRemoveEditorContext: vi.fn(),
       onPreviewEditorContext: vi.fn(),
     }
     const { rerender } = render(<Composer {...props} />)
     expect(composerForm().querySelector('.dsh-composer__context-rail')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Add current file to DSH context' }).dataset.contextKind).toBe(
-      'file',
-    )
+    expect(screen.queryByRole('button', { name: 'Add current file to DSH context' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Attach file' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
     fireEvent.click(screen.getByRole('button', { name: 'Attach file' }))
@@ -264,14 +262,14 @@ describe('Composer', () => {
     const tools = screen.getByRole('group', { name: 'Editor context' })
     expect(tools.closest('.dsh-composer__toolbar-start')).toBeTruthy()
     expect(tools.getAttribute('aria-busy')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Add current file to DSH context' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected text to DSH context' }))
     await act(() => Promise.resolve())
-    expect(props.onCaptureEditorContext).toHaveBeenCalledWith('file')
+    expect(props.onCaptureEditorContext).toHaveBeenCalledWith('selection')
     rerender(<Composer {...props} />)
     expect(composerForm().querySelector('.dsh-composer__context-rail')).toBeNull()
     expect(tools.getAttribute('aria-busy')).toBe('false')
-    rerender(<Composer {...props} editorContextAvailableKinds={['symbol']} />)
-    expect(screen.queryByRole('button', { name: 'Add current file to DSH context' })).toBeNull()
+    rerender(<Composer {...props} editorContextAvailableKinds={['file', 'symbol']} />)
+    expect(screen.queryByRole('group', { name: 'Editor context' })).toBeNull()
   })
 
   it('returns focus without a frame wait and keeps the open-file picker collapsed after command insertion', async () => {

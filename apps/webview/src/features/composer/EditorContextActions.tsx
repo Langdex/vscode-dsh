@@ -14,16 +14,9 @@ export interface EditorContextActionsProps {
 interface EditorContextAction {
   readonly kind: EditorContextKind
   readonly icon: IconName
-  readonly labelKey:
-    | 'composer.contextSelection'
-    | 'composer.contextFile'
-    | 'composer.contextDiagnostic'
-    | 'composer.contextSymbol'
+  readonly labelKey: 'composer.contextSelection' | 'composer.contextDiagnostic' | 'composer.contextSymbol'
   readonly descriptionKey:
-    | 'composer.addSelectionContext'
-    | 'composer.addFileContext'
-    | 'composer.addDiagnosticContext'
-    | 'composer.addSymbolContext'
+    'composer.addSelectionContext' | 'composer.addDiagnosticContext' | 'composer.addSymbolContext'
 }
 
 const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
@@ -34,18 +27,16 @@ const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
     descriptionKey: 'composer.addSelectionContext',
   },
   {
-    kind: 'file',
-    icon: 'file',
-    labelKey: 'composer.contextFile',
-    descriptionKey: 'composer.addFileContext',
-  },
-  {
     kind: 'diagnostic',
     icon: 'alert',
     labelKey: 'composer.contextDiagnostic',
     descriptionKey: 'composer.addDiagnosticContext',
   },
 ]
+
+export function hasEditorContextActions(availableKinds: readonly EditorContextKind[]): boolean {
+  return CONTEXT_ACTIONS.some((action) => availableKinds.includes(action.kind))
+}
 
 /**
  * Editor-context capture shortcuts. The composer toolbar owns placement; this
@@ -76,7 +67,6 @@ export function EditorContextActions(props: EditorContextActionsProps): ReactEle
             className="dsh-composer__extra-action"
             type="button"
             key={action.kind}
-            data-context-kind={action.kind}
             aria-label={description}
             title={description}
             disabled={props.disabled || capturing !== undefined}
