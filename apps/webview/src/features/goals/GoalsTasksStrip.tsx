@@ -103,7 +103,7 @@ export const GoalsTasksStrip = memo(function GoalsTasksStrip(
         data-open={open}
         hidden={!open}
       >
-        <div className="dsh-disclosure__inner">
+        <div className="dsh-disclosure__inner" tabIndex={open ? 0 : undefined}>
           {activeGoal === undefined ? null : (
             <GoalBar
               goals={goals}

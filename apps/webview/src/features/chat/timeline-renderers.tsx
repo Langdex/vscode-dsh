@@ -17,6 +17,7 @@ import { ReasoningDisclosure } from './ReasoningDisclosure.js'
 import { ToolCallCollection, type ToolTimelineNode } from './ToolCallCollection.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { focusedPresentationPolicy } from './focused-presentation-policy.js'
+import { TodoItems } from '../goals/TodoList.js'
 import { WorkflowRunCard } from '../workflows/WorkflowDrawer.js'
 import { Icon } from '../../ui/Icon.js'
 import type { TranscriptViewMode } from '../../app/ui-preferences.js'
@@ -119,28 +120,17 @@ export function renderTimelineNode(
       )
     case 'todo':
       return (
-        <section className="dsh-timeline__card dsh-timeline__card--event">
-          <header className="dsh-timeline__card-header">
-            <div className="dsh-timeline__card-heading">
-              <span className="dsh-message-avatar dsh-message-avatar--system" aria-hidden="true">
-                <Icon name="check" />
-              </span>
+        <section className="dsh-todo-list dsh-todo-list--timeline" aria-label={t('app.todo')}>
+          <header className="dsh-todo-list__header">
+            <span className="dsh-todo-list__heading">
+              <Icon name="list" />
               <strong>{t('app.todo')}</strong>
-            </div>
-            <span className="dsh-timeline__card-meta">
+            </span>
+            <span className="dsh-todo-list__progress">
               {t('timeline.items', { count: node.todos.length })}
             </span>
           </header>
-          <ul className="dsh-timeline__event-list">
-            {node.todos.map((todo) => (
-              <li key={todo.id}>
-                <span className="dsh-timeline__event-title">{todo.content}</span>
-                <span className={`dsh-status-pill dsh-status-pill--${todo.status}`}>
-                  {t(`todo.status.${todo.status}`)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <TodoItems todos={node.todos} t={t} />
         </section>
       )
     case 'compaction':

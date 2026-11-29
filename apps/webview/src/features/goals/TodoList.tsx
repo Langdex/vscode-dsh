@@ -1,27 +1,26 @@
-import { memo, useMemo, useState, type ReactElement } from 'react'
+import { memo, useId, useMemo, useState, type ReactElement } from 'react'
 import type { TodoView } from '@dsh-vscode/domain'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
-import { useI18n } from '../../i18n.js'
+import { useI18n, type Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 
 export interface TodoListProps {
   readonly todos: readonly TodoView[]
 }
 
-/** Persistent task progress directly above the composer. */
+/** Current task progress in the conversation toolbar. */
 export const TodoList = memo(function TodoList({ todos }: TodoListProps): ReactElement | null {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
+  const listId = useId()
   const { completed, current } = useMemo(() => summarizeTodos(todos), [todos])
   if (todos.length === 0) return null
   return (
     <section
-      className={`dsh-todo-list${open ? '' : ' dsh-todo-list--collapsed'}`}
+      className="dsh-todo-list"
       aria-label={t('todo.aria')}
       onClick={(event) => {
-        // The collapsed card has intentional outer padding around the header.
-        // Treat that otherwise empty surface as part of the same hit target;
-        // clicks on the header or expanded task rows keep their own behavior.
+        // Clicking the surrounding padding is equivalent to clicking the header.
         if (event.target === event.currentTarget) setOpen((currentOpen) => !currentOpen)
       }}
     >
@@ -29,61 +28,66 @@ export const TodoList = memo(function TodoList({ todos }: TodoListProps): ReactE
         className="dsh-todo-list__toggle"
         type="button"
         aria-expanded={open}
+        aria-controls={listId}
         aria-label={open ? t('todo.collapse') : t('todo.expand')}
         onClick={() => setOpen((currentOpen) => !currentOpen)}
       >
-        <span className="dsh-todo-list__collapsed-copy">
-          <span className="dsh-todo-list__heading">
-            <Icon name="list" />
-            <strong>{t('todo.title')}</strong>
-          </span>
-          <span className="dsh-todo-list__progress" role="status">
-            {t('todo.progress', { completed, total: todos.length })}
-          </span>
-          {open || current === undefined ? null : (
-            <>
-              <TodoStateIcon status={current.status} />
-              <ContentFlow as="span" className="dsh-todo-list__current" title={current.content}>
-                {current.content}
-              </ContentFlow>
-              <span className="dsh-todo-list__status">{t(`todo.status.${current.status}`)}</span>
-            </>
-          )}
+        <span className="dsh-todo-list__heading">
+          <Icon name="list" />
+          <strong>{t('todo.title')}</strong>
+        </span>
+        <span className="dsh-todo-list__progress" role="status">
+          {t('todo.progress', { completed, total: todos.length })}
         </span>
         <span className="dsh-todo-list__chevron" aria-hidden="true">
           <Icon name="chevron-down" />
         </span>
+        {open || current === undefined ? null : (
+          <span className={`dsh-todo-list__item dsh-todo-list__item--${current.status}`}>
+            <TodoStateIcon status={current.status} />
+            <ContentFlow as="span" variant="truncate" title={current.content}>
+              {current.content}
+            </ContentFlow>
+            <span className="dsh-todo-list__status">{t(`todo.status.${current.status}`)}</span>
+          </span>
+        )}
       </button>
-      <div className="dsh-disclosure dsh-todo-list__disclosure" data-open={open}>
+      <div className="dsh-disclosure dsh-todo-list__disclosure" data-open={open} id={listId}>
         <div className="dsh-disclosure__inner">
-          <ol className="dsh-todo-list__items" aria-hidden={!open} tabIndex={open ? 0 : -1}>
-            {todos.map((todo) => (
-              <li className={`dsh-todo-list__item dsh-todo-list__item--${todo.status}`} key={todo.id}>
-                <TodoStateIcon status={todo.status} />
-                <ContentFlow as="span" className="dsh-todo-list__content">
-                  {todo.content}
-                </ContentFlow>
-                <span className="dsh-todo-list__status">{t(`todo.status.${todo.status}`)}</span>
-              </li>
-            ))}
-          </ol>
+          <TodoItems todos={todos} t={t} hidden={!open} />
         </div>
       </div>
     </section>
   )
 })
 
+export function TodoItems(props: {
+  readonly todos: readonly TodoView[]
+  readonly t: Translate
+  readonly hidden?: boolean
+}): ReactElement {
+  return (
+    <ol className="dsh-todo-list__items" aria-hidden={props.hidden}>
+      {props.todos.map((todo) => (
+        <li className={`dsh-todo-list__item dsh-todo-list__item--${todo.status}`} key={todo.id}>
+          <TodoStateIcon status={todo.status} />
+          <ContentFlow as="span" className="dsh-todo-list__content" variant="preserve-breaks">
+            {todo.content}
+          </ContentFlow>
+          <span className="dsh-todo-list__status">{props.t(`todo.status.${todo.status}`)}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 interface TodoSummary {
   readonly completed: number
-  readonly inProgress: number
-  readonly pending: number
   readonly current: TodoView | undefined
 }
 
 function summarizeTodos(todos: readonly TodoView[]): TodoSummary {
   let completed = 0
-  let inProgress = 0
-  let pending = 0
   let firstInProgress: TodoView | undefined
   let firstPending: TodoView | undefined
 
@@ -91,18 +95,14 @@ function summarizeTodos(todos: readonly TodoView[]): TodoSummary {
     if (todo.status === 'completed') {
       completed += 1
     } else if (todo.status === 'in-progress') {
-      inProgress += 1
       firstInProgress ??= todo
     } else {
-      pending += 1
       firstPending ??= todo
     }
   }
 
   return {
     completed,
-    inProgress,
-    pending,
     current: firstInProgress ?? firstPending,
   }
 }

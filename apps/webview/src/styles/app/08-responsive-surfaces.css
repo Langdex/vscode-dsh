@@ -120,81 +120,145 @@
 
 .dsh-todo-list {
   min-width: 0;
-  padding: var(--dsh-space-1) var(--dsh-space-2);
-  border: var(--dsh-border);
-  border-radius: var(--dsh-radius-md);
-  background: var(--dsh-surface-raised);
+  padding-inline: var(--dsh-space-2);
 }
 
-/* Own the collapsed geometry after the base rule; compatibility loads first. */
-.dsh-todo-list--collapsed {
-  margin-bottom: 0;
-  padding: var(--dsh-space-1) var(--dsh-space-2);
+.dsh-todo-list--timeline {
+  padding: var(--dsh-space-2) var(--dsh-space-3);
+  border: var(--dsh-border);
+  border-radius: var(--dsh-radius-md);
+}
+
+.dsh-todo-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dsh-space-2);
+  min-width: 0;
 }
 
 .dsh-todo-list__toggle {
-  min-height: var(--dsh-control-height-compact);
-}
-
-.dsh-todo-list__summary,
-.dsh-todo-list__heading,
-.dsh-todo-list__progress,
-.dsh-todo-list__item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  gap: var(--dsh-space-1) var(--dsh-space-2);
+  width: 100%;
   min-width: 0;
+  min-height: var(--dsh-control-height-compact);
+  padding: var(--dsh-space-1) 0;
+  border: 0;
+  border-radius: var(--dsh-radius-sm);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsh-todo-list__toggle:hover:not(:disabled) {
+  background: transparent;
+}
+
+.dsh-todo-list__toggle:hover .dsh-todo-list__chevron {
+  color: var(--dsh-link);
+}
+
+.dsh-todo-list__toggle:focus-visible {
+  outline: 2px solid var(--dsh-focus, var(--dsh-accent));
+  outline-offset: 2px;
+}
+
+.dsh-todo-list__toggle > .dsh-todo-list__item {
+  grid-column: 1 / -1;
+  padding-block: var(--dsh-space-1) 0;
+}
+
+.dsh-todo-list__heading {
+  display: inline-flex;
+  align-items: center;
   gap: var(--dsh-space-2);
+  font-size: var(--dsh-font-size-sm);
 }
 
-.dsh-todo-list__summary {
-  justify-content: space-between;
+.dsh-todo-list__heading .dsh-icon,
+.dsh-todo-list__chevron,
+.dsh-todo-list__progress,
+.dsh-todo-list__status {
+  color: var(--dsh-muted);
 }
 
-.dsh-todo-list__heading,
-.dsh-todo-list__item {
-  overflow-wrap: break-word;
-  word-break: normal;
+.dsh-todo-list__progress,
+.dsh-todo-list__status {
+  font-size: var(--dsh-font-size-2xs);
 }
 
-/* The strip is a one-line dock: the fixed short label must never spend its flex
- * room on a per-character vertical stack at sidebar widths. The live task text
- * and the progress counter are the shrinking parts. */
-.dsh-todo-list__heading,
-.dsh-goal-strip__heading {
-  flex: 0 0 auto;
-  white-space: nowrap;
+.dsh-todo-list__chevron {
+  display: inline-flex;
+  flex: none;
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
+}
+
+.dsh-todo-list__toggle[aria-expanded='true'] .dsh-todo-list__chevron {
+  transform: rotate(180deg);
 }
 
 .dsh-todo-list__items {
-  display: grid;
-  max-height: var(--dsh-dock-content-max-height);
-  gap: var(--dsh-space-1);
   margin: var(--dsh-space-1) 0 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  border-block-start: var(--dsh-border);
   list-style: none;
 }
 
-.dsh-todo-list__item--completed {
+.dsh-todo-list__item {
+  display: grid;
+  grid-template-columns: var(--dsh-icon-size-sm) minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--dsh-space-2);
+  padding-block: var(--dsh-space-2);
+  font-size: var(--dsh-font-size-sm);
+  line-height: 1.5;
+}
+
+.dsh-todo-list__items > li + li {
+  border-block-start: 1px solid color-mix(in srgb, var(--dsh-border-color) 65%, transparent);
+}
+
+.dsh-todo-list__status {
+  padding-block-start: 1px;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.dsh-todo-list__state-icon {
+  display: inline-grid;
+  place-items: center;
+  block-size: 1.5em;
   color: var(--dsh-muted);
-  text-decoration: line-through;
+}
+
+.dsh-todo-list__state-icon .dsh-icon {
+  width: var(--dsh-icon-size-sm);
+  height: var(--dsh-icon-size-sm);
 }
 
 .dsh-todo-list__pending-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--dsh-muted);
+  background: currentColor;
 }
 
 .dsh-todo-list__state-icon--completed {
   color: var(--dsh-success);
 }
 
-.dsh-todo-list__state-icon--in-progress {
+.dsh-todo-list__item--in-progress :is(.dsh-todo-list__state-icon, .dsh-todo-list__status) {
   color: var(--dsh-info);
+}
+
+.dsh-todo-list__item--completed .dsh-todo-list__content {
+  color: var(--dsh-muted);
+  text-decoration: line-through;
 }
 
 @media (max-width: 52rem) {

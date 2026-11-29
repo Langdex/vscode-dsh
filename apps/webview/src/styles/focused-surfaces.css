@@ -313,7 +313,7 @@
   font-weight: 500;
 }
 
-.dsh-app[data-conversation-layout='focused'] :is(.dsh-goal-strip__list li, .dsh-todo-list li) {
+.dsh-app[data-conversation-layout='focused'] .dsh-goal-strip__list li {
   min-height: 28px;
   padding: 4px 0;
   border: 0;

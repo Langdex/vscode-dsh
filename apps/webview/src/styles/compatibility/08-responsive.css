@@ -107,10 +107,6 @@
 }
 
 @media (max-width: 360px) {
-  .dsh-todo-list__status {
-    display: none;
-  }
-
   .dsh-presets__modal-backdrop,
   .dsh-settings__backdrop,
   .dsh-session-dialog__backdrop,
