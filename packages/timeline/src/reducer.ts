@@ -22,7 +22,8 @@ import { closeLateTool, closeTurn, hasTurnFailureWithText, invalidateTurnTail } 
 import { completeTurnUsage } from './usage-tracking.js'
 import { addWorkflowMember, settleWorkflowMember, updateWorkflow } from './workflow-projection.js'
 
-const EMPTY_COMMAND_MODES: Readonly<Record<string, 'plan' | 'permission'>> = Object.freeze({})
+type TrackedCommand = 'plan' | 'permission' | 'compact'
+const EMPTY_COMMAND_MODES: Readonly<Record<string, TrackedCommand>> = Object.freeze({})
 
 type TransientDeltaEvent = Extract<BackendEvent, { readonly type: 'message.delta' | 'reasoning.delta' }>
 type LiveTimelineNode = Extract<TimelineNode, { readonly kind: 'assistant-message' | 'reasoning' }>
@@ -128,14 +129,14 @@ export function reduceTimeline(
     recordClosedTurn,
     forgetTurnUsage,
   } = turnTracking
-  let commandModes: Record<string, 'plan' | 'permission'> | undefined
+  let commandModes: Record<string, TrackedCommand> | undefined
 
   let eventCount = state.eventCount
   let nodeChangeStart: number | undefined = nodesMayChange ? undefined : state.nodeChangeStart
 
-  const readCommandModes = (): Readonly<Record<string, 'plan' | 'permission'>> =>
+  const readCommandModes = (): Readonly<Record<string, TrackedCommand>> =>
     commandModes ?? state.commandModes ?? EMPTY_COMMAND_MODES
-  const ensureCommandModes = (): Record<string, 'plan' | 'permission'> => {
+  const ensureCommandModes = (): Record<string, TrackedCommand> => {
     if (commandModes === undefined) commandModes = { ...(state.commandModes ?? EMPTY_COMMAND_MODES) }
     return commandModes
   }
@@ -870,30 +871,30 @@ export function reduceTimeline(
     case 'queue.updated':
       break
     case 'notice': {
-      // Command lifecycle start events are implementation details. The
-      // matching command/done notice carries the useful final state and is
-      // rendered on its own, so one user action produces one visible notice.
-      const explicitModeName = modeCommandName(event.commandName)
-      const modeName =
-        explicitModeName !== undefined
-          ? explicitModeName
-          : event.commandId === undefined
-            ? undefined
-            : readCommandModes()[event.commandId]
-      if (event.commandPhase === 'run' && event.commandId !== undefined && modeName !== undefined) {
-        if (readCommandModes()[event.commandId] !== modeName) ensureCommandModes()[event.commandId] = modeName
+      const commandId = event.commandId
+      const command =
+        trackedCommandName(event.commandName) ??
+        (commandId === undefined ? undefined : readCommandModes()[commandId])
+      if (event.commandPhase === 'run' && commandId !== undefined && command !== undefined) {
+        if (readCommandModes()[commandId] !== command) ensureCommandModes()[commandId] = command
       }
-      const modeCommand = modeName !== undefined
-      if (event.commandInput !== undefined && !modeCommand)
+      if (event.commandInput !== undefined && command === undefined)
         upsert(nodes, {
           kind: 'command-input',
           id: `command-input:${input.sequence}`,
           text: event.commandInput,
         })
-      const hideNotice = modeCommand && event.level === 'info'
+      const compact = command === 'compact'
+      // Only a linked success already has a compaction summary. A standalone
+      // result (for example, no compactable history) still belongs in the chat.
+      const hideNotice =
+        command !== undefined &&
+        event.level === 'info' &&
+        (!compact || event.commandPhase === 'run' || event.commandSourceSequence !== undefined)
       // A failed turn also closes with the same text as its durable failure, and
       // only that row is replayed from history, so the turn keeps the surface.
-      const claimedByTurnFailure = event.level === 'error' && hasTurnFailureWithText(nodes, event.text)
+      const claimedByTurnFailure =
+        !compact && event.level === 'error' && hasTurnFailureWithText(nodes, event.text)
       if (
         !hideNotice &&
         !claimedByTurnFailure &&
@@ -903,6 +904,7 @@ export function reduceTimeline(
           kind: 'notice',
           id: `notice:${input.sequence}`,
           ...(event.transient === undefined ? {} : { transient: event.transient }),
+          ...(compact ? { commandName: command } : {}),
           level: event.level,
           text: event.text,
         })
@@ -1023,10 +1025,12 @@ function eventMayChangeTimelineNodes(event: BackendEvent, state: TimelineState):
   }
 }
 
-/** Plan and permission switches are control-plane state, not chat content. */
-function modeCommandName(commandName: string | undefined): 'plan' | 'permission' | undefined {
+/** Commands whose lifecycle needs a specialized transcript presentation. */
+function trackedCommandName(commandName: string | undefined): TrackedCommand | undefined {
   const normalized = commandName?.trim().toLocaleLowerCase()
-  return normalized === 'plan' || normalized === 'permission' ? normalized : undefined
+  return normalized === 'plan' || normalized === 'permission' || normalized === 'compact'
+    ? normalized
+    : undefined
 }
 
 function eventSessionId(event: BackendEvent): string | undefined {

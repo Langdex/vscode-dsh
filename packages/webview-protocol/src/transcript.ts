@@ -393,6 +393,7 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('notice'),
       ...base,
+      commandName: z.literal('compact').optional(),
       level: z.enum(['info', 'warning', 'error']),
       text,
       transient: z.literal('connection').optional(),

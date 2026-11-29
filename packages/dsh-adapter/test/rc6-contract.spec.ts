@@ -1060,6 +1060,27 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     })
   })
 
+  it('keeps the summary reference and user-facing errors from compaction command results', () => {
+    const done = { sessionId: 's1', commandId: 'compact-1' }
+    expect(rc6Mapper.event('command/done', { ...done, kind: 'success', sourceEventSeq: 4 })).toMatchObject({
+      type: 'notice',
+      commandPhase: 'done',
+      commandSourceSequence: 4,
+    })
+    expect(
+      rc6Mapper.event('command/done', {
+        ...done,
+        kind: 'error',
+        text: 'Compaction could not produce a useful summary.',
+      }),
+    ).toMatchObject({
+      type: 'notice',
+      commandId: 'compact-1',
+      level: 'error',
+      text: 'Compaction could not produce a useful summary.',
+    })
+  })
+
   it('keeps a slash-command line longer than 4096 characters', () => {
     // `command/run` records the parser's `args` — the raw text after the
     // command name, straight from the line the user submitted — with no length

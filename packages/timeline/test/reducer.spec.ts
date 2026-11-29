@@ -2053,6 +2053,56 @@ describe('reduceTimeline', () => {
     expect(withNotice.nodes.map((node) => node.kind)).toEqual(['turn-terminal', 'notice'])
   })
 
+  it.each([
+    { level: 'error', text: 'Compaction could not produce a useful summary.' },
+    { level: 'info', text: 'No compactable history yet.' },
+    { level: 'info', text: 'Compacted 12 history items.', source: 2 },
+  ] as const)('projects only the useful compaction result for $text', (outcome) => {
+    const started = reduceTimeline(initial, {
+      sequence: 1,
+      event: {
+        type: 'notice',
+        sessionId: 'session-1',
+        level: 'info',
+        text: 'compact started.',
+        commandId: 'compact-1',
+        commandName: 'compact',
+        commandPhase: 'run',
+        commandInput: '/compact',
+      },
+    })
+    expect(started.nodes).toEqual([])
+    const hasSummary = 'source' in outcome
+    const prior = hasSummary
+      ? reduceTimeline(started, {
+          sequence: 2,
+          event: {
+            type: 'compaction.updated',
+            sessionId: 'session-1',
+            compaction: { id: 'c1', phase: 'summary', summary: 'Kept the task list.' },
+          },
+        })
+      : started
+    const completed = reduceTimeline(prior, {
+      sequence: 3,
+      event: {
+        type: 'notice',
+        sessionId: 'session-1',
+        level: outcome.level,
+        text: outcome.text,
+        commandId: 'compact-1',
+        commandPhase: 'done',
+        ...(hasSummary ? { commandSourceSequence: outcome.source } : {}),
+      },
+    })
+    expect(completed.nodes).toMatchObject(
+      hasSummary
+        ? [{ kind: 'compaction', id: 'compaction:c1' }]
+        : [{ kind: 'notice', commandName: 'compact', level: outcome.level, text: outcome.text }],
+    )
+    expect(completed.commandModes).toBeUndefined()
+  })
+
   it('projects structured command/run input before its completion notice', () => {
     const next = reduceTimeline(initial, {
       sequence: 1,

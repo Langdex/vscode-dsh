@@ -187,13 +187,8 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
 }
 
 function retainDeliveredNode(node: TimelineNode): boolean {
-  if (
-    node.kind === 'notice' ||
-    node.kind === 'retry' ||
-    node.kind === 'turn-terminal' ||
-    node.kind === 'event'
-  )
-    return false
+  if (node.kind === 'notice') return node.commandName === 'compact'
+  if (node.kind === 'retry' || node.kind === 'turn-terminal' || node.kind === 'event') return false
   if (node.kind === 'tool') return node.tool.preparation === undefined
   if (node.kind === 'assistant-message') return !node.streaming && node.reasoning?.streaming !== true
   if (node.kind === 'reasoning') return !node.streaming

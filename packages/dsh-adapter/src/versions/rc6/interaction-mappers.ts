@@ -9,7 +9,15 @@ import type {
 import { attachedFileEnvelope } from '../../attachment-codec.js'
 import { assertCanonicalContentBlocks } from './canonical-events.js'
 import { contentText, messageImages } from './message-mappers.js'
-import { array, date, firstString, object, requiredArray, stringOr } from './value-guards.js'
+import {
+  array,
+  date,
+  firstString,
+  nonNegativeSafeSequence,
+  object,
+  requiredArray,
+  stringOr,
+} from './value-guards.js'
 import { recordOrUndefined as objectOrUndefined } from '../../repositories/shared/guards.js'
 
 export function commandNotice(name: string, data: Record<string, unknown>, sessionId: string): BackendEvent {
@@ -28,6 +36,9 @@ export function commandNotice(name: string, data: Record<string, unknown>, sessi
     ...(commandId === undefined ? {} : { commandId }),
     commandPhase: name === 'command/run' ? 'run' : 'done',
     ...(commandInput === undefined ? {} : { commandInput }),
+    ...(name === 'command/done' && status === 'success' && nonNegativeSafeSequence(data.sourceEventSeq)
+      ? { commandSourceSequence: data.sourceEventSeq }
+      : {}),
   }
 }
 

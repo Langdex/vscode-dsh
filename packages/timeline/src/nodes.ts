@@ -117,6 +117,7 @@ export type TimelineNode =
   | {
       readonly kind: 'notice'
       readonly transient?: 'connection'
+      readonly commandName?: 'compact'
       readonly id: string
       readonly level: 'info' | 'warning' | 'error'
       readonly text: string
@@ -155,7 +156,7 @@ export interface TimelineState {
   /** Number of raw unknown-event nodes; maintained incrementally by the reducer. */
   readonly eventCount?: number
   /** In-flight DSH command names used to classify command/done events. */
-  readonly commandModes?: Readonly<Record<string, 'plan' | 'permission'>>
+  readonly commandModes?: Readonly<Record<string, 'plan' | 'permission' | 'compact'>>
   readonly tokenUsage?: TokenUsage
   /** Open-turn attempt usage evidence; incomplete loaded windows remain hidden. */
   readonly turnUsageTracking?: Readonly<Record<string, TurnUsageTracking>>

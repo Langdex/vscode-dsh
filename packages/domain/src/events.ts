@@ -495,6 +495,8 @@ type BackendEventPayload =
       /** DSH command lifecycle identity shared by command/run and command/done. */
       readonly commandId?: string
       readonly commandPhase?: 'run' | 'done'
+      /** Earlier durable event that owns the successful command's presentation. */
+      readonly commandSourceSequence?: number
     }
   | {
       readonly type: 'unknown'

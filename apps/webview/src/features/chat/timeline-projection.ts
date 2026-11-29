@@ -120,13 +120,22 @@ export function createTimelineFactsProjector(): (
 }
 
 /**
- * Notices and retries reach the reader through the toolbar; only Turn
- * failures stay in the transcript, in Turn order, as a collapsible row.
- * Structural on purpose: the focused layout's `focused-turn` rows pass through.
+ * Keep compaction results and turn failures in the transcript. Other notices
+ * and retries reach the reader through the toolbar.
  */
-export function isHiddenTranscriptNode(node: { readonly kind: string; readonly reason?: string }): boolean {
+export function isHiddenTranscriptNode(
+  node: DisplayTimelineNode | { readonly kind: 'focused-turn' },
+): boolean {
   switch (node.kind) {
     case 'notice':
+      return node.commandName !== 'compact'
+    case 'compaction':
+      return (
+        node.compaction.phase === 'end' &&
+        !node.compaction.summary &&
+        node.compaction.replacedCount === undefined &&
+        node.compaction.estimatedTokens === undefined
+      )
     case 'retry':
       return true
     case 'turn-terminal':

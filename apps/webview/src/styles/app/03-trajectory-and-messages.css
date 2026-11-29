@@ -405,6 +405,53 @@
   transform: rotate(-90deg);
 }
 
+.dsh-timeline__compaction {
+  margin: 0;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+  line-height: var(--dsh-line-height-body);
+  overflow-wrap: anywhere;
+}
+
+.dsh-timeline__compaction-result {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--dsh-space-2);
+}
+
+.dsh-timeline__compaction-result > .dsh-icon {
+  align-self: center;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+}
+
+.dsh-timeline__compaction-result > [data-level='error'] {
+  color: var(--dsh-danger);
+}
+
+.dsh-timeline__compaction-toggle {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  inline-size: 100%;
+  min-block-size: var(--dsh-work-header-size);
+  padding-block: var(--dsh-space-1);
+}
+
+.dsh-timeline__compaction-toggle[aria-expanded='true'],
+.dsh-timeline__compaction-toggle:hover:not(:disabled) {
+  background: var(--dsh-work-header-background, var(--dsh-surface-raised));
+}
+
+.dsh-timeline__compaction-detail {
+  margin-inline-start: var(--dsh-space-2);
+  padding: var(--dsh-space-2) var(--dsh-space-3);
+  border-inline-start: var(--dsh-border);
+  color: var(--dsh-text);
+}
+
 .dsh-timeline__turn-usage dl {
   display: flex;
   flex-wrap: wrap;

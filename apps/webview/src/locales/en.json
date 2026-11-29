@@ -1436,6 +1436,7 @@
   "timeline.teamDelivery.wakeup": "Wakes the target",
   "timeline.items": "{count} items",
   "timeline.contextCompaction": "Context compaction",
+  "timeline.compactionRunning": "Compacting context…",
   "timeline.compactionEntries": "{count} entries",
   "timeline.compactionTokens": "~{count} tokens",
   "timeline.events": "Events",

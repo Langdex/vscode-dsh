@@ -2398,7 +2398,7 @@ describe('Timeline', () => {
     expect(screen.getByRole('button', { name: 'Branch into a new conversation' })).toBeDefined()
   })
 
-  it('keeps compaction accounting in the transcript and retries in toolbar notifications', () => {
+  it('shows compact results inline with expandable summaries and keeps retries in toolbar notifications', () => {
     const nodes: readonly TimelineNode[] = [
       {
         kind: 'retry',
@@ -2420,6 +2420,18 @@ describe('Timeline', () => {
           estimatedTokens: 8_400,
         },
       },
+      {
+        kind: 'compaction',
+        id: 'compaction:c2',
+        compaction: { id: 'c2', phase: 'end' },
+      },
+      {
+        kind: 'notice',
+        id: 'notice:compact',
+        commandName: 'compact',
+        level: 'error',
+        text: 'Compaction could not produce a useful summary.',
+      },
     ]
 
     render(<Timeline sessionId="session-1" nodes={nodes} streaming={false} />)
@@ -2427,6 +2439,15 @@ describe('Timeline', () => {
     expect(screen.queryByText(/Retrying \(attempt 3\)/u)).toBeNull()
     expect(screen.queryByText(/rate limited/u)).toBeNull()
     expect(screen.getByText('12 entries · ~8.4K tokens')).toBeDefined()
+    expect(screen.queryByText('end')).toBeNull()
+    expect(screen.getAllByText('Context compaction')).toHaveLength(2)
+    expect(screen.getByRole('alert').textContent).toContain('Compaction could not produce a useful summary.')
+    const toggle = screen.getByRole('button', { name: /Context compaction/u, expanded: false })
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Kept the task list.')).toBeDefined()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('renders text attachments as compact file items instead of Markdown bodies', () => {

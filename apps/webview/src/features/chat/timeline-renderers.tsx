@@ -135,20 +135,13 @@ export function renderTimelineNode(
       )
     case 'compaction':
       return (
-        <details className="dsh-timeline__card dsh-timeline__card--event dsh-native-disclosure">
-          <summary className="dsh-timeline__card-header">
-            <div className="dsh-timeline__card-heading">
-              <span className="dsh-message-avatar dsh-message-avatar--system" aria-hidden="true">
-                <Icon name="box" />
-              </span>
-              <strong>{t('timeline.contextCompaction')}</strong>
-            </div>
-            <span className="dsh-timeline__card-meta">{compactionMeta(node.compaction, t)}</span>
-          </summary>
-          {node.compaction.summary === undefined ? null : (
-            <MarkdownContent markdown={node.compaction.summary} onOpenLink={onOpenLink} />
-          )}
-        </details>
+        <CompactionDisclosure
+          compaction={node.compaction}
+          translate={t}
+          open={expanded.has(node.id)}
+          onOpenChange={reasoningExpandedChange(setExpanded, node.id)}
+          {...(onOpenLink === undefined ? {} : { onOpenLink })}
+        />
       )
     case 'retry':
       return (
@@ -190,6 +183,17 @@ export function renderTimelineNode(
         </article>
       )
     case 'notice':
+      if (node.commandName === 'compact')
+        return (
+          <p
+            className="dsh-timeline__compaction dsh-timeline__compaction-result"
+            role={node.level === 'error' ? 'alert' : 'status'}
+          >
+            <Icon name="terminal" />
+            <span>{t('timeline.contextCompaction')}</span>
+            <span data-level={node.level}>{node.text}</span>
+          </p>
+        )
       return (
         <p
           className={`dsh-timeline__notice dsh-timeline__notice--${node.level}`}
@@ -871,6 +875,59 @@ function TurnFailureDisclosure(props: {
         <div className="dsh-timeline__turn-terminal-detail">
           <span>{failure.message}</span>
           {failure.code === undefined ? null : <code>{failure.code}</code>}
+        </div>
+      </AnimatedDisclosure>
+    </div>
+  )
+}
+
+function CompactionDisclosure({
+  compaction,
+  translate: t,
+  open,
+  onOpenChange,
+  onOpenLink,
+}: {
+  readonly compaction: Extract<TimelineNode, { kind: 'compaction' }>['compaction']
+  readonly translate: Translate
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly onOpenLink?: TimelineNodeRenderContext['requestOpenLink']
+}): ReactElement {
+  const contentId = useId()
+  const summary = compaction.summary
+  const meta = compactionMeta(compaction, t)
+  const label = (
+    <span className="dsh-timeline__compaction-result">
+      <span>{t('timeline.contextCompaction')}</span>
+      {meta === '' ? null : <span>{meta}</span>}
+    </span>
+  )
+  if (!summary?.trim())
+    return (
+      <p className="dsh-timeline__compaction dsh-timeline__compaction-result">
+        <Icon name="terminal" />
+        {compaction.phase === 'start' ? t('timeline.compactionRunning') : label}
+      </p>
+    )
+  return (
+    <div className="dsh-timeline__compaction">
+      <button
+        className="dsh-timeline__turn-usage-toggle dsh-timeline__compaction-toggle"
+        type="button"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          onOpenChange(!open)
+        }}
+      >
+        <Icon name="chevron-right" />
+        {label}
+      </button>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__compaction-detail">
+          <MarkdownContent markdown={summary} onOpenLink={onOpenLink} />
         </div>
       </AnimatedDisclosure>
     </div>

@@ -1436,6 +1436,7 @@
   "timeline.teamDelivery.wakeup": "唤醒投递",
   "timeline.items": "{count} 项",
   "timeline.contextCompaction": "上下文压缩",
+  "timeline.compactionRunning": "正在压缩上下文…",
   "timeline.compactionEntries": "{count} 条记录",
   "timeline.compactionTokens": "约 {count} tokens",
   "timeline.events": "事件",

@@ -61,7 +61,6 @@ export function compactionMeta(
     parts.push(t('timeline.compactionEntries', { count: compaction.replacedCount }))
   if (compaction.estimatedTokens !== undefined)
     parts.push(t('timeline.compactionTokens', { count: formatTokenCount(compaction.estimatedTokens) }))
-  if (parts.length === 0) parts.push(compaction.phase)
   return parts.join(' · ')
 }
 
