@@ -167,11 +167,13 @@
   gap: 2px;
 }
 
-.dsh-composer__quick-tools [data-context-kind]:not([data-context-kind='file']) {
+.dsh-composer__quick-tools:has([data-context-kind='file'])
+  [data-context-kind]:not([data-context-kind='file']) {
   display: none;
 }
 
-.dsh-composer__quick-tools:is(:hover, :focus-within) [data-context-kind]:not([data-context-kind='file']) {
+.dsh-composer__quick-tools:has([data-context-kind='file']):is(:hover, :focus-within)
+  [data-context-kind]:not([data-context-kind='file']) {
   display: inline-flex;
   animation: dsh-overlay-fade-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter) backwards;
 }

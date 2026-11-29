@@ -15,8 +15,7 @@ export interface ComposerExtrasMenuProps {
 }
 
 /**
- * Secondary command, open-file and configuration actions. Direct attachment
- * and current-editor shortcuts live in the input's floating toolbar.
+ * Secondary attachment, command and configuration actions.
  */
 export function ComposerExtrasMenu(props: ComposerExtrasMenuProps): ReactElement {
   const dialogId = useId()

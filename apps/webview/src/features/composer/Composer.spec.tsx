@@ -238,7 +238,7 @@ describe('Composer', () => {
     expect(onExtrasOpenChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps attachment and context shortcuts in the toolbar without adding a loading row', async () => {
+  it('keeps the editor shortcut in the toolbar and puts file attachments in the plus menu', async () => {
     const props = {
       ...baseProps(),
       editorContext: [],
@@ -252,6 +252,8 @@ describe('Composer', () => {
     expect(screen.getByRole('button', { name: 'Add current file to DSH context' }).dataset.contextKind).toBe(
       'file',
     )
+    expect(screen.queryByRole('button', { name: 'Attach file' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
     fireEvent.click(screen.getByRole('button', { name: 'Attach file' }))
     expect(props.onPickAttachment).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog', { name: 'Editor context' })).toBeNull()

@@ -818,24 +818,30 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             anchorRef={composerRef}
             onOpenChange={changeExtrasOpen}
           >
-            <ComposerAttachmentActions
-              disabled={props.disabled || inputBlocked}
-              attachmentsDisabled={props.attachmentsDisabled === true}
-              openFileCandidates={openFileCandidates}
-              defaultOpenFileId={defaultOpenFileId}
-              openFilePickerOpen={props.openFilePickerOpen}
-              openFilePickerLoading={props.openFilePickerLoading}
-              attachedOpenFileIds={props.attachedOpenFileIds}
-              {...(props.attachingOpenFileId === undefined
-                ? {}
-                : { attachingOpenFileId: props.attachingOpenFileId })}
-              onToggleOpenFilePicker={props.onToggleOpenFilePicker}
-              onSelectOpenFile={(candidateId) => {
-                changeExtrasOpen(false)
-                if (props.openFilePickerOpen) props.onToggleOpenFilePicker()
-                props.onSelectOpenFile(candidateId)
-              }}
-            />
+            <div className="dsh-composer__extras-section dsh-composer__attachment-actions">
+              <ComposerAttachmentActions
+                disabled={props.disabled || inputBlocked}
+                attachmentsDisabled={props.attachmentsDisabled === true}
+                openFileCandidates={openFileCandidates}
+                defaultOpenFileId={defaultOpenFileId}
+                openFilePickerOpen={props.openFilePickerOpen}
+                openFilePickerLoading={props.openFilePickerLoading}
+                attachedOpenFileIds={props.attachedOpenFileIds}
+                {...(props.attachingOpenFileId === undefined
+                  ? {}
+                  : { attachingOpenFileId: props.attachingOpenFileId })}
+                onPickAttachment={() => {
+                  changeExtrasOpen(false)
+                  props.onPickAttachment()
+                }}
+                onToggleOpenFilePicker={props.onToggleOpenFilePicker}
+                onSelectOpenFile={(candidateId) => {
+                  changeExtrasOpen(false)
+                  if (props.openFilePickerOpen) props.onToggleOpenFilePicker()
+                  props.onSelectOpenFile(candidateId)
+                }}
+              />
+            </div>
             {props.commands === undefined || props.commands.length === 0 ? null : (
               <div className="dsh-composer__extras-section">
                 <ComposerCommandActions
@@ -863,10 +869,6 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             disabled={props.disabled || inputBlocked || props.attachmentsDisabled === true}
             loading={props.editorContextLoading === true}
             availableKinds={editorContextAvailableKinds}
-            onPickAttachment={() => {
-              changeExtrasOpen(false)
-              props.onPickAttachment()
-            }}
             {...(props.onCaptureEditorContext === undefined
               ? {}
               : { onCapture: props.onCaptureEditorContext })}

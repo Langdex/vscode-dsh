@@ -1,18 +1,17 @@
 import type { ReactElement } from 'react'
 import type { EditorContextKind } from '@dsh-vscode/domain'
 import { useI18n } from '../../i18n.js'
-import { Icon } from '../../ui/Icon.js'
 import { EditorContextActions } from './EditorContextActions.js'
 
-/** Attachments and the current file stay visible; other context actions appear on hover or focus. */
+/** The current file stays visible; other context actions appear on hover or focus. */
 export function ComposerQuickTools(props: {
   readonly disabled: boolean
   readonly loading: boolean
   readonly availableKinds: readonly EditorContextKind[]
-  readonly onPickAttachment: () => void
   readonly onCapture?: (kind: EditorContextKind) => Promise<void> | void
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useI18n()
+  if (!props.loading && (props.onCapture === undefined || props.availableKinds.length === 0)) return null
   return (
     <div
       className="dsh-composer__quick-tools"
@@ -20,16 +19,6 @@ export function ComposerQuickTools(props: {
       aria-label={t('composer.context')}
       aria-busy={props.loading}
     >
-      <button
-        type="button"
-        className="dsh-icon-button dsh-composer__quick-attach"
-        aria-label={t('composer.attach')}
-        title={t('composer.attach')}
-        disabled={props.disabled}
-        onClick={props.onPickAttachment}
-      >
-        <Icon name="paperclip" />
-      </button>
       {props.onCapture === undefined || props.availableKinds.length === 0 ? null : (
         <EditorContextActions
           disabled={props.disabled}
