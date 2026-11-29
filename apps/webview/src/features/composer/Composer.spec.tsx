@@ -298,6 +298,12 @@ describe('Composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose an open file' }))
     expect(screen.getByRole('dialog', { name: 'Open files' })).toBeDefined()
 
+    const commands = screen.getByRole('button', { name: 'Commands', expanded: false })
+    fireEvent.click(commands)
+    expect(commands.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(commands)
+    expect(screen.queryByRole('menu', { name: 'Commands' })).toBeNull()
+    fireEvent.click(commands)
     fireEvent.click(screen.getByRole('menuitem', { name: /\/goal/ }))
     expect(onExtrasOpenChange).toHaveBeenLastCalledWith(false)
     await act(async () => {
@@ -1117,7 +1123,7 @@ describe('Composer', () => {
       const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
       if (source === 'plus menu') {
         fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
-        fireEvent.click(screen.getByText('Commands', { selector: 'summary span' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Commands' }))
         fireEvent.click(screen.getByRole('menuitem', { name: /\/compact/ }))
       } else {
         fireEvent.mouseDown(screen.getByRole('option', { name: /\/compact/ }))
@@ -1151,7 +1157,7 @@ describe('Composer', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
-    fireEvent.click(screen.getByText('Commands', { selector: 'summary span' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Commands' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /\/compact/ }))
     expect(screen.queryByRole('dialog', { name: 'Editor context' })).toBeNull()
     expect(onDraftChange).not.toHaveBeenCalled()

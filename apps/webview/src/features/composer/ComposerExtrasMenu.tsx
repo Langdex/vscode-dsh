@@ -27,6 +27,8 @@ export function ComposerExtrasMenu(props: ComposerExtrasMenuProps): ReactElement
     menuRef,
     placement: 'above',
     align: 'start',
+    fitHeight: true,
+    observeMenuResize: false,
   })
 
   useDismissibleLayer({

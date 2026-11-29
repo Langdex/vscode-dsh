@@ -39,6 +39,21 @@ describe('useViewportMenuPosition', () => {
     }
   })
 
+  it.each([
+    { anchorTop: 420, above: true },
+    { anchorTop: 48, above: false },
+  ])('fits an expanding menu beside the anchor at $anchorTop', ({ anchorTop, above }) => {
+    render(<FlexibleMenuHarness naturalWidth={{ current: MENU_WIDTH }} anchorTop={anchorTop} fitHeight />)
+
+    const menu = screen.getByRole('menu')
+    expect(menu.dataset.flipY).toBe(String(above))
+    expect(menu.style.top).toBe(above ? 'auto' : `${anchorTop + 28}px`)
+    expect(menu.style.bottom).toBe(above ? `${window.innerHeight - anchorTop + 8}px` : 'auto')
+    expect(menu.style.getPropertyValue('--dsh-menu-available-height')).toBe(
+      above ? `${anchorTop - 16}px` : `${window.innerHeight - anchorTop - 36}px`,
+    )
+  })
+
   it('re-measures the stylesheet width after a narrow viewport clamped the menu', async () => {
     const naturalWidth = { current: MENU_WIDTH }
     render(<FlexibleMenuHarness naturalWidth={naturalWidth} stylesheetMinWidth={MENU_WIDTH} />)
@@ -80,10 +95,14 @@ function FlexibleMenuHarness({
   open = true,
   naturalWidth,
   stylesheetMinWidth = 0,
+  anchorTop = 700,
+  fitHeight = false,
 }: {
   open?: boolean
   naturalWidth: { current: number }
   stylesheetMinWidth?: number
+  anchorTop?: number
+  fitHeight?: boolean
 }): ReactElement {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -95,6 +114,7 @@ function FlexibleMenuHarness({
     align: 'end',
     gap: 8,
     margin: 8,
+    fitHeight,
   })
 
   return (
@@ -102,7 +122,7 @@ function FlexibleMenuHarness({
       <button
         ref={(node) => {
           anchorRef.current = node
-          if (node !== null) node.getBoundingClientRect = () => rect(900, 700, 80, 20)
+          if (node !== null) node.getBoundingClientRect = () => rect(900, anchorTop, 80, 20)
         }}
         type="button"
       >

@@ -13,6 +13,8 @@ export interface ViewportMenuPositionOptions {
    * anchor stable while that picker expands.
    */
   readonly observeMenuResize?: boolean
+  /** Anchor to the larger side and expose its available height for the popover's CSS. */
+  readonly fitHeight?: boolean
   readonly gap?: number
   readonly margin?: number
 }
@@ -30,6 +32,7 @@ export function useViewportMenuPosition({
   align = 'end',
   refreshKey,
   observeMenuResize = true,
+  fitHeight = false,
   gap = 8,
   margin = 8,
 }: ViewportMenuPositionOptions): CSSProperties | undefined {
@@ -68,7 +71,6 @@ export function useViewportMenuPosition({
       // the viewport. Lift it only after measuring that preferred width.
       menu.style.minWidth = '0'
       menu.style.width = `${width}px`
-      const height = Math.min(Math.max(menu.offsetHeight, 1), availableHeight)
       const direction = getComputedStyle(anchor).direction
       const alignedLeft =
         align === 'start'
@@ -79,24 +81,44 @@ export function useViewportMenuPosition({
             ? anchorRect.left
             : anchorRect.right - width
       const left = clamp(alignedLeft, margin, viewportWidth - width - margin)
-      const aboveTop = anchorRect.top - gap - height
       const belowTop = anchorRect.bottom + gap
-      const top =
-        placement === 'below'
-          ? belowTop + height <= viewportHeight - margin
-            ? belowTop
-            : Math.max(margin, aboveTop)
-          : aboveTop >= margin
-            ? aboveTop
-            : belowTop + height <= viewportHeight - margin
+      let verticalStyle: Pick<CSSProperties, 'top' | 'bottom'>
+      let room: number | undefined
+      let opensAbove: boolean
+      if (fitHeight) {
+        const aboveEdge = clamp(anchorRect.top - gap, margin, viewportHeight - margin)
+        const belowEdge = clamp(belowTop, margin, viewportHeight - margin)
+        const roomAbove = Math.max(0, aboveEdge - margin)
+        const roomBelow = Math.max(0, viewportHeight - margin - belowEdge)
+        // Keep the edge fixed as content animates, even when height reaches the cap.
+        opensAbove = roomAbove >= roomBelow
+        room = opensAbove ? roomAbove : roomBelow
+        verticalStyle = opensAbove
+          ? { top: 'auto', bottom: `${viewportHeight - aboveEdge}px` }
+          : { top: `${belowEdge}px`, bottom: 'auto' }
+      } else {
+        const height = Math.min(Math.max(menu.offsetHeight, 1), availableHeight)
+        const aboveTop = anchorRect.top - gap - height
+        const belowFits = belowTop + height <= viewportHeight - margin
+        const top =
+          placement === 'below'
+            ? belowFits
               ? belowTop
-              : Math.max(margin, Math.min(aboveTop, viewportHeight - height - margin))
+              : Math.max(margin, aboveTop)
+            : aboveTop >= margin
+              ? aboveTop
+              : belowFits
+                ? belowTop
+                : Math.max(margin, Math.min(aboveTop, viewportHeight - height - margin))
+        opensAbove = top < anchorRect.top
+        verticalStyle = { top: `${Math.max(margin, top)}px`, bottom: 'auto' }
+      }
 
-      const nextStyle: CSSProperties = {
+      const nextStyle: MenuPositionStyle = {
         position: 'fixed',
-        top: `${Math.max(margin, top)}px`,
+        ...verticalStyle,
+        '--dsh-menu-available-height': room === undefined ? undefined : `${room}px`,
         right: 'auto',
-        bottom: 'auto',
         left: `${left}px`,
         width: `${width}px`,
         minWidth: 0,
@@ -110,7 +132,7 @@ export function useViewportMenuPosition({
       menu.dataset.flipX = String(
         Math.abs(left + width - anchorRect.right) <= Math.abs(left - anchorRect.left),
       )
-      menu.dataset.flipY = String(top < anchorRect.top)
+      menu.dataset.flipY = String(opensAbove)
 
       setStyle((current) => (sameStyle(current, nextStyle) ? current : nextStyle))
     }
@@ -134,7 +156,7 @@ export function useViewportMenuPosition({
       menu?.removeAttribute('data-flip-x')
       menu?.removeAttribute('data-flip-y')
     }
-  }, [align, anchorRef, gap, margin, menuRef, observeMenuResize, open, placement, refreshKey])
+  }, [align, anchorRef, fitHeight, gap, margin, menuRef, observeMenuResize, open, placement, refreshKey])
 
   return open ? (style ?? { position: 'fixed', visibility: 'hidden' }) : undefined
 }
@@ -144,11 +166,17 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value))
 }
 
-function sameStyle(current: CSSProperties | undefined, next: CSSProperties): boolean {
+interface MenuPositionStyle extends CSSProperties {
+  '--dsh-menu-available-height'?: string | undefined
+}
+
+function sameStyle(current: MenuPositionStyle | undefined, next: MenuPositionStyle): boolean {
   return (
     current?.top === next.top &&
+    current?.bottom === next.bottom &&
     current?.left === next.left &&
     current?.width === next.width &&
+    current?.['--dsh-menu-available-height'] === next['--dsh-menu-available-height'] &&
     current?.visibility === next.visibility
   )
 }

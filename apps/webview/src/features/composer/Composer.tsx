@@ -916,7 +916,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                 <ComposerCommandActions
                   commands={props.commands}
                   disabled={props.disabled || inputBlocked}
-                  onInsert={(command) => {
+                  onPick={(command) => {
                     if (
                       command.name === 'compact' &&
                       command.input === undefined &&

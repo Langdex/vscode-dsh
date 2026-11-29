@@ -104,7 +104,12 @@
   display: grid;
   width: min(var(--dsh-menu-width), calc(100vw - var(--dsh-menu-viewport-inset)));
   max-width: calc(100vw - var(--dsh-menu-viewport-inset));
-  max-height: min(var(--dsh-menu-max-height), calc(100vh - var(--dsh-menu-viewport-inset)));
+  max-height: min(
+    24rem,
+    55dvh,
+    var(--dsh-menu-available-height, calc(100dvh - var(--dsh-menu-viewport-inset)))
+  );
+  align-content: start;
   gap: 0;
   padding: var(--dsh-space-2);
   font-size: var(--dsh-menu-font-size);
@@ -118,6 +123,7 @@
    * scroll owner. */
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .dsh-composer__extras-section {
@@ -182,24 +188,19 @@
 .dsh-composer__command-summary {
   display: flex;
   align-items: center;
+  width: 100%;
   min-width: 0;
   min-height: var(--dsh-menu-item-height);
   gap: var(--dsh-space-2);
   padding: var(--dsh-space-2);
+  border: 0;
   border-radius: var(--dsh-radius-md);
+  background: transparent;
   color: var(--dsh-text);
   cursor: pointer;
   font-size: inherit;
   line-height: inherit;
-  list-style: none;
-}
-
-.dsh-composer__command-summary::-webkit-details-marker {
-  display: none;
-}
-
-.dsh-composer__command-summary::marker {
-  content: '';
+  text-align: start;
 }
 
 .dsh-composer__command-summary:hover,
@@ -216,10 +217,10 @@
 
 .dsh-composer__command-summary > .dsh-icon:last-child {
   margin-inline-start: auto;
-  transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
-.dsh-composer__command-actions[open] .dsh-composer__command-summary > .dsh-icon:last-child {
+.dsh-composer__command-summary[aria-expanded='true'] > .dsh-icon:last-child {
   transform: rotate(180deg);
 }
 
@@ -244,17 +245,15 @@
 
 .dsh-composer__command-list {
   display: grid;
-  max-height: 12rem;
   gap: var(--dsh-space-1);
   margin: var(--dsh-space-1) 0 0;
   padding: 0 var(--dsh-space-1);
-  overflow: auto;
   list-style: none;
 }
 
 .dsh-composer__command-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: fit-content(34%) minmax(0, 1fr) fit-content(34%);
   align-items: center;
   min-width: 0;
   gap: var(--dsh-space-2);
@@ -271,12 +270,17 @@
 }
 
 .dsh-composer__command-item strong,
-.dsh-composer__command-item > span,
 .dsh-composer__command-item > small {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dsh-composer__command-item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .dsh-composer__command-item > span,
@@ -374,13 +378,12 @@
     gap: var(--dsh-space-1);
   }
 
-  .dsh-composer__command-item > :is(strong, span) {
+  .dsh-composer__command-item > strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow-wrap: anywhere;
     white-space: normal;
-    line-height: var(--dsh-line-height-body);
   }
 
   .dsh-open-file-picker__option {
