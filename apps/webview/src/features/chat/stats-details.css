@@ -62,6 +62,7 @@ button.dsh-stats-pill[aria-expanded='true'] {
   background: var(--dsh-surface-hover);
 }
 .dsh-stats-dialog {
+  position: fixed;
   z-index: 100;
   box-sizing: border-box;
   width: min(380px, calc(100vw - 16px));

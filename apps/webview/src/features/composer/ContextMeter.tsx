@@ -45,6 +45,7 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
     align: 'end',
     refreshKey: `${current}:${maximum ?? ''}:${percent ?? ''}:${segments.length}`,
   })
+  const detailsPositionReady = detailsPosition?.visibility === 'visible'
 
   useDismissibleLayer({
     open,
@@ -57,10 +58,11 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
   // trigger when it closes; without this, opening it announces nothing.
   const detailsWasOpen = useRef(false)
   useLayoutEffect(() => {
+    if (open && !detailsPositionReady) return
     if (open && !detailsWasOpen.current) detailsRef.current?.focus()
     if (detailsWasOpen.current && !open) triggerRef.current?.focus()
     detailsWasOpen.current = open
-  }, [open])
+  }, [detailsPositionReady, open])
 
   return (
     <span ref={rootRef} className="dsh-context-meter" {...(overflowing ? { 'data-overflow': 'true' } : {})}>

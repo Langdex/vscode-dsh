@@ -513,24 +513,11 @@
 }
 
 /* Reveal usage and actions as one footer below the produced files. */
-.dsh-focused-turn__footer {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-
-.dsh-focused-turn__footer[data-visible] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.dsh-focused-turn__footer > div {
-  min-width: 0;
-  min-height: 0;
+.dsh-focused-turn__footer > .dsh-disclosure__inner {
   overflow: clip;
 }
 
-.dsh-focused-turn__footer[data-visible] > div {
+.dsh-focused-turn__footer[data-open='true'] > .dsh-disclosure__inner {
   overflow-clip-margin: 4px;
 }
 
@@ -540,14 +527,6 @@
 
 .dsh-focused-turn__footer .dsh-timeline__turn-usage + .dsh-message-actions {
   margin-block-start: var(--dsh-space-1);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dsh-focused-turn__footer[data-visible] {
-    transition:
-      grid-template-rows var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure),
-      opacity var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
-  }
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-message-actions__button {

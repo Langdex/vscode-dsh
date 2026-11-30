@@ -883,14 +883,18 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                 />
               </div>
               <div className="dsh-timeline__tail-complete">
-                {performanceUsage === 'detailed' ? (
-                  <AnimatedDisclosure className="dsh-timeline__tail-usage" open={tailUsage !== null}>
-                    {tailUsage}
-                  </AnimatedDisclosure>
-                ) : null}
-                <div className="dsh-timeline__tail-actions" data-visible={tailActions !== null}>
+                <AnimatedDisclosure
+                  className="dsh-timeline__tail-usage dsh-scale-transition"
+                  open={tailUsage !== null}
+                >
+                  {tailUsage}
+                </AnimatedDisclosure>
+                <AnimatedDisclosure
+                  className="dsh-timeline__tail-actions dsh-scale-transition"
+                  open={tailActions !== null}
+                >
                   {tailActions}
-                </div>
+                </AnimatedDisclosure>
               </div>
             </div>
           ) : null}

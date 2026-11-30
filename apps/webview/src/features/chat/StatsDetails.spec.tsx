@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import type { SessionStatsProjection } from '@dsh-vscode/domain'
 import { StatsLine } from './StatsLine.js'
@@ -117,10 +117,50 @@ it('keeps focused readings stable while exclusive detail panels dismiss and retu
   expect(within(tokens).queryByText('1,234 ms')).toBeNull()
   fireEvent.keyDown(tokens, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(tokens.isConnected).toBe(false)
   expect(document.activeElement).toBe(triggers[1])
   fireEvent.click(triggers[0]!)
   fireEvent.pointerDown(document.body)
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('keeps the composer statistics visible through closing and dismisses portaled details immediately', async () => {
+  const content = (composerVisible: boolean): ReactElement => (
+    <ConversationLayoutProvider>
+      <StatsLine
+        composerVisible={composerVisible}
+        nodes={[]}
+        sessionStats={stats}
+        cacheHit={0}
+        usage={{ inputTokens: 10, outputTokens: 20 }}
+      />
+    </ConversationLayoutProvider>
+  )
+  const view = render(content(true))
+  const row = view.container.querySelector<HTMLElement>('.dsh-conversation-stats')!
+  const trigger = within(row).getAllByRole('button')[0]!
+  fireEvent.click(trigger)
+  expect(screen.getByRole('dialog')).toBeDefined()
+
+  let finishTransition!: () => void
+  const transition = new Promise<void>((resolve) => {
+    finishTransition = resolve
+  })
+  Object.defineProperty(row, 'getAnimations', {
+    value: () => [{ finished: transition }],
+  })
+  view.rerender(content(false))
+  expect(row.dataset.moving).toBe('true')
+  expect(row.contains(trigger)).toBe(true)
+  expect(row.hasAttribute('inert')).toBe(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  await act(async () => {
+    finishTransition()
+    await transition
+  })
+  expect(row.dataset.moving).toBe('false')
+  expect(row.contains(trigger)).toBe(false)
 })
 
 it('dismisses focused details when changing sessions or switching to compact readings', () => {

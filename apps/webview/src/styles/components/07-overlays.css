@@ -1,5 +1,32 @@
 /* Overlay and configuration surfaces -------------------------------------- */
 
+.dsh-scale-transition {
+  --dsh-scale-transition-ease: var(--dsh-motion-ease-exit);
+  opacity: 0;
+  transform: scale(var(--dsh-motion-scale-from));
+  transform-origin: top left;
+  transition:
+    transform var(--dsh-motion-duration-standard) var(--dsh-scale-transition-ease),
+    opacity var(--dsh-motion-duration-standard) var(--dsh-scale-transition-ease),
+    visibility var(--dsh-motion-duration-standard) var(--dsh-scale-transition-ease),
+    grid-template-rows var(--dsh-motion-duration-standard) var(--dsh-scale-transition-ease);
+}
+
+.dsh-scale-transition.dsh-disclosure {
+  transform-origin: center;
+}
+
+.dsh-scale-transition[data-open='true'] {
+  --dsh-scale-transition-ease: var(--dsh-motion-ease-enter);
+  opacity: 1;
+  transform: none;
+  transition-property: transform, opacity, grid-template-rows;
+}
+
+.dsh-scale-transition[data-open='false'] {
+  pointer-events: none;
+}
+
 .dsh-popover-card {
   min-width: 0;
   border: var(--dsh-border);
@@ -13,16 +40,25 @@
 }
 
 .dsh-popover-card[data-flip-x='true'],
+.dsh-scale-transition[data-flip-x='true'],
+.dsh-stats-dialog[data-flip-x='true'],
+.dsh-context-meter__details[data-flip-x='true'],
 .dsh-select-menu__menu[data-flip-x='true'] {
   transform-origin: top right;
 }
 
 .dsh-popover-card[data-flip-y='true'],
+.dsh-scale-transition[data-flip-y='true'],
+.dsh-stats-dialog[data-flip-y='true'],
+.dsh-context-meter__details[data-flip-y='true'],
 .dsh-select-menu__menu[data-flip-y='true'] {
   transform-origin: bottom left;
 }
 
 .dsh-popover-card[data-flip-x='true'][data-flip-y='true'],
+.dsh-scale-transition[data-flip-x='true'][data-flip-y='true'],
+.dsh-stats-dialog[data-flip-x='true'][data-flip-y='true'],
+.dsh-context-meter__details[data-flip-x='true'][data-flip-y='true'],
 .dsh-select-menu__menu[data-flip-x='true'][data-flip-y='true'] {
   transform-origin: bottom right;
 }

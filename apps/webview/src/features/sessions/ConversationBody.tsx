@@ -80,13 +80,7 @@ export class ConversationBody extends Component<ConversationBodyProps, object, C
     return (
       <section className="dsh-app__body" ref={this.body}>
         {this.props.children}
-        <div className="dsh-conversation-stats">
-          <div className="dsh-conversation-stats__clip">
-            {this.props.statistics === undefined ? null : (
-              <div className="dsh-composer__status">{this.props.statistics}</div>
-            )}
-          </div>
-        </div>
+        {this.props.statistics}
       </section>
     )
   }

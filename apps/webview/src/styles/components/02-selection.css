@@ -24,6 +24,11 @@
   font-size: var(--dsh-menu-font-size);
   font-weight: 400;
   line-height: var(--dsh-menu-line-height);
+}
+
+.dsh-select-menu__menu,
+.dsh-stats-dialog,
+.dsh-context-meter__details {
   transform-origin: top left;
   /* `backwards`, never `both`: an entry animation that fills forwards leaves
    * `transform: scale(1)` on the finished element, and any transform — even an

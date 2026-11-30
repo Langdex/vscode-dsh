@@ -5,8 +5,9 @@ import type { TimelineNode } from '@dsh-vscode/timeline'
 import { useI18n } from '../../i18n.js'
 import type { PerformanceUsageMode } from '../../app/ui-preferences.js'
 import { StatsDetails, statisticsRows } from './StatsDetails.js'
-import { StatsPopover } from './StatsPopover.js'
+import { StatsLineVisibility, StatsPopover } from './StatsPopover.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 export interface StatsLineProps {
   readonly sessionId?: string | undefined
@@ -19,6 +20,8 @@ export interface StatsLineProps {
   /** Whole-log DSH projection; the visible-node fold is only a fallback. */
   readonly sessionStats?: SessionStatsProjection | undefined
   readonly performanceUsage?: PerformanceUsageMode
+  /** When supplied, render in the composer statistics slot. */
+  readonly composerVisible?: boolean
 }
 
 type WindowStats = SessionStatsProjection
@@ -64,8 +67,20 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
     () => props.sessionStats ?? statsProjector(props.nodes, props.nodeChangeStart, props.nodeChangeBase),
     [props.nodeChangeBase, props.nodeChangeStart, props.nodes, props.sessionStats, statsProjector],
   )
-  if (stats.turns === 0 && props.usage === undefined)
-    return <div className="dsh-stats-line" aria-hidden="true" />
+  const renderLine = (line: ReactElement | null): ReactElement => {
+    if (props.composerVisible === undefined)
+      return line ?? <div className="dsh-stats-line" aria-hidden="true" />
+    const open = props.composerVisible && line !== null
+    return (
+      <StatsLineVisibility.Provider value={open}>
+        <AnimatedDisclosure className="dsh-conversation-stats" open={open}>
+          {open ? <div className="dsh-composer__status">{line}</div> : null}
+        </AnimatedDisclosure>
+      </StatsLineVisibility.Provider>
+    )
+  }
+  if (props.composerVisible === false || (stats.turns === 0 && props.usage === undefined))
+    return renderLine(null)
   const cachePercent =
     props.usage === undefined
       ? '0'
@@ -87,7 +102,7 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
       return <div className="dsh-stats-line" aria-hidden="true" data-performance-usage="compact" />
     // A named group, not a live region: every streaming frame changes the
     // numbers, and a status role would re-read the whole line each time.
-    return (
+    return renderLine(
       <div
         className="dsh-stats-line"
         role="group"
@@ -99,7 +114,7 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
         {props.usage === undefined ? null : (
           <span title={t('stats.cache')}>{t('stats.cacheShort', { percent: cachePercent })}</span>
         )}
-      </div>
+      </div>,
     )
   }
   if (focused) {
@@ -115,17 +130,17 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
       ...(tokenTotal === undefined ? [] : [t('stats.totalTokensValue', { count: formatTokens(tokenTotal) })]),
       t('stats.cacheShort', { percent: cachePercent }),
     ].join(' · ')
-    return (
+    return renderLine(
       <FocusedStatsLine
         key={props.sessionId}
         counts={counts}
         usageLabel={usageLabel}
         stats={stats}
         usage={props.usage}
-      />
+      />,
     )
   }
-  return (
+  return renderLine(
     <div
       className="dsh-stats-line"
       role="group"
@@ -167,7 +182,7 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
           )}
         </>
       )}
-    </div>
+    </div>,
   )
 })
 

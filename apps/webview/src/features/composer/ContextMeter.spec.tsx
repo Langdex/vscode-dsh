@@ -87,10 +87,12 @@ describe('ContextMeter', () => {
 
     const trigger = screen.getByRole('button')
     fireEvent.click(trigger)
-    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Context details' }))
+    const details = screen.getByRole('dialog', { name: 'Context details' })
+    expect(document.activeElement).toBe(details)
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(details.isConnected).toBe(false)
     expect(document.activeElement).toBe(trigger)
   })
 })

@@ -739,26 +739,31 @@ const useAppControllerImpl = () => {
   // Compact performance usage hides the line entirely (rather than upstream's
   // "speed + cache only" line): on this surface the setting is a visibility
   // switch, and the composer must not reserve a row when detail is off.
+  const composerStatsVisible =
+    performanceUsage !== 'compact' &&
+    activeSessionId !== undefined &&
+    (subagentReadOnlyReason === undefined || activeRunning)
   const composerStatus = useMemo(
-    () =>
-      performanceUsage === 'compact' ? undefined : (
-        <StatsLine
-          sessionId={activeSessionId}
-          nodes={state.timeline.nodes}
-          {...(state.timeline.nodeChangeStart === undefined
-            ? {}
-            : { nodeChangeStart: state.timeline.nodeChangeStart })}
-          {...(state.timeline.nodeChangeBase === undefined
-            ? {}
-            : { nodeChangeBase: state.timeline.nodeChangeBase })}
-          usage={composerUsage}
-          cacheHit={cacheHitRate(composerUsage)}
-          performanceUsage={performanceUsage}
-          {...(sessionStats === undefined ? {} : { sessionStats })}
-        />
-      ),
+    () => (
+      <StatsLine
+        composerVisible={composerStatsVisible}
+        sessionId={activeSessionId}
+        nodes={state.timeline.nodes}
+        {...(state.timeline.nodeChangeStart === undefined
+          ? {}
+          : { nodeChangeStart: state.timeline.nodeChangeStart })}
+        {...(state.timeline.nodeChangeBase === undefined
+          ? {}
+          : { nodeChangeBase: state.timeline.nodeChangeBase })}
+        usage={composerUsage}
+        cacheHit={cacheHitRate(composerUsage)}
+        performanceUsage={performanceUsage}
+        {...(sessionStats === undefined ? {} : { sessionStats })}
+      />
+    ),
     [
       activeSessionId,
+      composerStatsVisible,
       composerUsage,
       performanceUsage,
       sessionStats,

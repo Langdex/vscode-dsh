@@ -526,7 +526,7 @@ describe('focused conversation interactions', () => {
 
   it.each(['detailed', 'compact'] as const)(
     'settles the live reply inside the existing %s tail footer',
-    (usageMode) => {
+    async (usageMode) => {
       const answer = (streaming: boolean): TimelineNode => ({
         kind: 'assistant-message',
         id: 'answer',
@@ -553,10 +553,30 @@ describe('focused conversation interactions', () => {
 
       view.rerender(viewFor(false))
       expect(view.container.querySelector('.dsh-timeline__tail-footer')).toBe(footer)
-      expect(view.container.querySelector('.dsh-focused-turn__footer[data-visible]')).toBeNull()
+      expect(view.container.querySelector('.dsh-focused-turn__footer[data-open="true"]')).toBeNull()
       expect(within(footer).queryByRole('status')).toBeNull()
       expect(within(footer).queryByText('Token usage') !== null).toBe(usageMode === 'detailed')
       expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
+
+      const actions = footer.querySelector<HTMLElement>('.dsh-timeline__tail-actions')!
+      let finishTransition!: () => void
+      const transition = new Promise<void>((resolve) => {
+        finishTransition = resolve
+      })
+      Object.defineProperty(actions, 'getAnimations', {
+        value: () => [{ finished: transition }],
+      })
+      view.rerender(viewFor(true))
+      expect(actions.dataset.moving).toBe('true')
+      expect(actions.hasAttribute('inert')).toBe(true)
+      expect(actions.querySelector('button')).not.toBeNull()
+      expect(within(actions).queryByRole('button', { name: 'Copy' })).toBeNull()
+      await act(async () => {
+        finishTransition()
+        await transition
+      })
+      expect(actions.dataset.moving).toBe('false')
+      expect(actions.querySelector('button')).toBeNull()
     },
   )
 
@@ -572,7 +592,7 @@ describe('focused conversation interactions', () => {
     const turn = view.container.querySelector('.dsh-focused-turn')!
     const footer = turn.lastElementChild as HTMLElement
     const produced = turn.querySelector('.dsh-timeline__produced-files')!
-    expect(footer.className).toBe('dsh-focused-turn__footer')
+    expect(footer.classList.contains('dsh-focused-turn__footer')).toBe(true)
     // The footer closes the Turn: produced files first, controls after them.
     expect(produced.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

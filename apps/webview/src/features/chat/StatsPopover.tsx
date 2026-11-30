@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type ReactElement } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import { useI18n } from '../../i18n.js'
 import { Icon, type IconName } from '../../ui/Icon.js'
+
+export const StatsLineVisibility = createContext(true)
 
 /** A quiet reading with a separate, bounded detail surface, as in DSH's StatsPills. */
 export function StatsPopover(props: {
@@ -17,9 +19,16 @@ export function StatsPopover(props: {
   const id = useId()
   const anchorRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const position = useViewportMenuPosition({ open: props.open, anchorRef, menuRef: panelRef })
+  const lineVisible = useContext(StatsLineVisibility)
+  const open = props.open && lineVisible
+  const position = useViewportMenuPosition({
+    open,
+    anchorRef,
+    menuRef: panelRef,
+  })
+  const positionReady = position?.visibility === 'visible'
   useDismissibleLayer({
-    open: props.open,
+    open,
     refs: [anchorRef, panelRef],
     onDismiss: () => props.onOpenChange(false),
     onEscape: () => {
@@ -28,14 +37,14 @@ export function StatsPopover(props: {
     },
   })
   useEffect(() => {
-    if (!props.open) return
+    if (!open || !positionReady) return
     const panel = panelRef.current
     const anchor = anchorRef.current
     panel?.focus()
     return () => {
       if (panel?.contains(document.activeElement)) anchor?.focus()
     }
-  }, [props.open])
+  }, [open, positionReady])
   if (props.rows.length === 0)
     return (
       <span className="dsh-stats-pill">
@@ -51,14 +60,14 @@ export function StatsPopover(props: {
         className="dsh-stats-pill"
         aria-label={`${t('stats.details')}: ${props.label}`}
         aria-haspopup="dialog"
-        aria-expanded={props.open}
-        aria-controls={props.open ? id : undefined}
-        onClick={() => props.onOpenChange(!props.open)}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => props.onOpenChange(!open)}
       >
         <Icon name={props.icon} />
         <span>{props.label}</span>
       </button>
-      {props.open
+      {open && typeof document !== 'undefined'
         ? createPortal(
             <div
               ref={panelRef}

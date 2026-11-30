@@ -2903,7 +2903,14 @@ describe('App connected rendering', () => {
 
   it('keeps the performance line when performance usage is detailed', async () => {
     const readDshSettings = vi.fn().mockResolvedValue(dshUiSettingsSnapshot(undefined, undefined, 'detailed'))
-    currentStore = { ...storeFor(connectedState(true)), readDshSettings }
+    const state = connectedState(true)
+    currentStore = {
+      ...storeFor({
+        ...state,
+        timeline: { ...state.timeline, tokenUsage: { inputTokens: 12, outputTokens: 3 } },
+      }),
+      readDshSettings,
+    }
     const { container } = render(<App />)
 
     await waitFor(() => expect(readDshSettings).toHaveBeenCalled())

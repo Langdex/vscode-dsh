@@ -52,7 +52,8 @@ export function AnimatedDisclosure(props: {
     moving: false,
     children: open || keepClosedContent ? children : null,
   })
-  if (state.open !== open || ((open || keepClosedContent) && state.children !== children)) {
+  const canUpdateChildren = open || (keepClosedContent && !state.moving)
+  if (state.open !== open || (canUpdateChildren && state.children !== children)) {
     dispatch({ type: 'sync', open, children })
   }
   const { step, moving } = state

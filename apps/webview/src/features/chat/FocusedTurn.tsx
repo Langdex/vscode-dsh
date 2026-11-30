@@ -61,15 +61,13 @@ export function FocusedTurn(props: {
         context.onOpenLink === undefined ? undefined : context.requestOpenLink,
         context.t,
       )}
-      <div
-        className="dsh-focused-turn__footer"
-        data-visible={answerUsage !== null || answerActions !== null || undefined}
+      <AnimatedDisclosure
+        className="dsh-focused-turn__footer dsh-scale-transition"
+        open={answerUsage !== null || answerActions !== null}
       >
-        <div>
-          {answerUsage}
-          {answerActions}
-        </div>
-      </div>
+        {answerUsage}
+        {answerActions}
+      </AnimatedDisclosure>
     </section>
   )
 }

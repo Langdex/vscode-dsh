@@ -388,11 +388,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   ? 'draft'
                   : undefined
           }
-          statistics={
-            active !== undefined && (subagentReadOnlyReason === undefined || activeRunning)
-              ? composerStatus
-              : undefined
-          }
+          statistics={composerStatus}
         >
           {backend.kind === 'runtime-missing' ? (
             <RuntimeMissingView
