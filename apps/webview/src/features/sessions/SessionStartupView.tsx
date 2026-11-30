@@ -91,8 +91,8 @@ export function SessionStartupView({
       {startup?.kind === 'restoring' && startup.title ? (
         <p className="dsh-session-startup__title">{startup.title}</p>
       ) : null}
-      <div className="dsh-empty-workspace__actions">
-        {failed || timedOut ? (
+      {failed || timedOut ? (
+        <div className="dsh-empty-workspace__actions">
           <button
             className="dsh-button dsh-button--primary"
             onClick={() => {
@@ -102,11 +102,11 @@ export function SessionStartupView({
             <Icon name="refresh" />
             {t('runtime.retry')}
           </button>
-        ) : null}
-        <button className="dsh-button dsh-button--secondary" onClick={() => store.setDrawer('sessions')}>
-          {t('sessions.startup.browse')}
-        </button>
-      </div>
+          <button className="dsh-button dsh-button--secondary" onClick={() => store.setDrawer('sessions')}>
+            {t('sessions.startup.browse')}
+          </button>
+        </div>
+      ) : null}
     </section>
   )
 }
