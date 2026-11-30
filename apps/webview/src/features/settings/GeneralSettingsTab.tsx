@@ -57,10 +57,7 @@ export interface GeneralSettingsTabProps {
   readonly dshSettingsSnapshotFresh: boolean
   readonly retryDshSettings: () => void
   readonly savingPath: string | undefined
-  readonly riskPending: RiskPending | undefined
-  readonly setRiskPending: Dispatch<SetStateAction<RiskPending | undefined>>
-  readonly riskAcknowledged: boolean
-  readonly setRiskAcknowledged: Dispatch<SetStateAction<boolean>>
+  readonly requestRiskConfirmation: (change: RiskPending) => void
   readonly saveSetting: (path: string, value: unknown) => void
   readonly saveError: string | undefined
   readonly busyField: string | undefined
@@ -88,10 +85,7 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     dshSettingsSnapshotFresh,
     retryDshSettings,
     savingPath,
-    riskPending,
-    setRiskPending,
-    riskAcknowledged,
-    setRiskAcknowledged,
+    requestRiskConfirmation,
     saveSetting,
     saveError,
     busyField,
@@ -289,24 +283,12 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
                     savingPath !== undefined ||
                     !dshSettingsSnapshotFresh
                   }
-                  riskPending={riskPending?.path === row.path ? riskPending : undefined}
-                  riskAcknowledged={riskAcknowledged}
                   onPick={(value) => {
                     if (isRiskValue(value)) {
-                      setRiskAcknowledged(false)
-                      setRiskPending({ path: row.path, value })
+                      requestRiskConfirmation({ path: row.path, value })
                       return
                     }
                     saveSetting(row.path, value)
-                  }}
-                  onConfirmRisk={() => {
-                    if (riskPending === undefined || !riskAcknowledged) return
-                    saveSetting(riskPending.path, riskPending.value)
-                  }}
-                  onRiskAcknowledgedChange={setRiskAcknowledged}
-                  onCancelRisk={() => {
-                    setRiskAcknowledged(false)
-                    setRiskPending(undefined)
                   }}
                 />
               ))}

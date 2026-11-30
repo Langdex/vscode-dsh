@@ -6,7 +6,7 @@ import {
 } from '@dsh-vscode/domain'
 
 import type { DshTransport } from '../contracts.js'
-import { callRpc, unavailable } from '../versions/rc6/rpc.js'
+import { callRpc, unavailable, unwrapRpcResultValue } from '../versions/rc6/rpc.js'
 import {
   schemasteryChildEntries,
   schemasteryDictKeyValues,
@@ -33,6 +33,8 @@ interface SettingsDescription {
   readonly hasDocument: boolean
   readonly namespaces: readonly Namespace[]
 }
+
+const PERMISSION_DEFAULT_PATH = 'permission.defaultPreset'
 
 function settingsSchema(value: SettingsDescription): DshSettingsSchema {
   return {
@@ -102,7 +104,7 @@ export class Rc6SettingsRepository implements SettingsRepository {
   public constructor(private readonly transport: DshTransport) {}
 
   public async schema(signal?: AbortSignal): Promise<DshSettingsSchema> {
-    return settingsSchema(await this.describe(signal))
+    return (await this.readSnapshot(signal)).schema
   }
 
   public async readSnapshot(signal?: AbortSignal): Promise<{
@@ -110,9 +112,53 @@ export class Rc6SettingsRepository implements SettingsRepository {
     readonly values: Readonly<Record<string, unknown>>
   }> {
     const value = await this.describe(signal)
+    const schema = settingsSchema(value)
+    const values = settingsValues(value)
+    const field = schema.fields.find((entry) => entry.path === PERMISSION_DEFAULT_PATH)
+    if (field?.type !== 'string') return { schema, values }
+
+    // Recent DSH settings expose the writable field as a string. The
+    // permission catalog owns the permitted defaults and the inherited value.
+    const catalog = await this.readPermissionDefaults(signal)
+    if (catalog === undefined) return { schema, values }
+    const permission = asObject(values.permission)
+    const defaultPreset = permission.defaultPreset ?? catalog.defaultPreset
+    if (typeof defaultPreset !== 'string' || !catalog.options.includes(defaultPreset))
+      return { schema, values }
     return {
-      schema: settingsSchema(value),
-      values: settingsValues(value),
+      schema: {
+        ...schema,
+        fields: schema.fields.map((entry) =>
+          entry === field ? { ...entry, type: 'enum', enumValues: catalog.options } : entry,
+        ),
+      },
+      values: { ...values, permission: { ...permission, defaultPreset } },
+    }
+  }
+
+  private async readPermissionDefaults(
+    signal?: AbortSignal,
+  ): Promise<{ readonly defaultPreset: string; readonly options: readonly string[] } | undefined> {
+    const method = 'permissionPresets/catalog'
+    try {
+      const catalog = recordOrUndefined(
+        unwrapRpcResultValue<unknown>(await this.transport.remoteRequest(method, {}, signal), method),
+      )
+      if (typeof catalog?.defaultPreset !== 'string' || !Array.isArray(catalog.defaultOptions))
+        return undefined
+      const options = new Set<string>()
+      for (const option of catalog.defaultOptions) {
+        const id = recordOrUndefined(option)?.value
+        if (typeof id !== 'string' || id.trim() === '' || id === 'auto' || id === 'custom') return undefined
+        options.add(id)
+      }
+      return options.has(catalog.defaultPreset)
+        ? { defaultPreset: catalog.defaultPreset, options: [...options] }
+        : undefined
+    } catch {
+      signal?.throwIfAborted()
+      // An unavailable permission catalog must not prevent reading other preferences.
+      return undefined
     }
   }
 

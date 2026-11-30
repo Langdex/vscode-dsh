@@ -54,6 +54,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const feedbackHintId = useId()
   const removalTitleId = useId()
   const removalPromptId = useId()
+  const riskTitleId = useId()
+  const riskPromptId = useId()
   const { onLoadAccountDetails, onAcknowledgeAccountBonus, onOpenAccountPage } = props
   const refreshAccountDetails = useCallback((): void => {
     void onLoadAccountDetails?.()
@@ -119,6 +121,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const closeRef = useRef<HTMLButtonElement>(null)
   const sectionRef = useRef<HTMLElement | null>(null)
   const removeDialogRef = useRef<HTMLDivElement | null>(null)
+  const riskDialogRef = useRef<HTMLDivElement>(null)
+  const riskCancelRef = useRef<HTMLButtonElement>(null)
+  const riskTriggerRef = useRef<HTMLElement | null>(null)
+  const riskOpen = open && riskPending !== undefined
 
   const retryDshSettings = useStableCallback((): void => {
     const epoch = openEpochRef.current
@@ -213,6 +219,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     if (!open) {
       setSettingsState(undefined)
       setAutoCheckUpdatesError(false)
+      setRiskPending(undefined)
+      setRiskAcknowledged(false)
       // Clear the private draft before a closed drawer can reopen.
       setConnectionEndpoint('')
       // DSH settings can change outside this drawer while it is closed.
@@ -401,6 +409,36 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     },
     trapFocus: true,
   })
+  const closeRiskConfirmation = (): void => {
+    setRiskPending(undefined)
+    setRiskAcknowledged(false)
+  }
+  useLayoutEffect(() => {
+    if (!riskOpen) return
+    const trigger = document.activeElement
+    riskTriggerRef.current = trigger instanceof HTMLElement ? trigger : null
+    riskCancelRef.current?.focus()
+  }, [riskOpen])
+  useDismissibleLayer({
+    open: riskOpen,
+    refs: [riskDialogRef],
+    onDismiss: closeRiskConfirmation,
+    trapFocus: true,
+  })
+  useEffect(() => {
+    if (riskOpen) return
+    const trigger = riskTriggerRef.current
+    riskTriggerRef.current = null
+    if (!open || trigger === null) return
+    const target = trigger.isConnected && !trigger.matches(':disabled') ? trigger : closeRef.current
+    target?.focus({ preventScroll: true })
+  }, [open, riskOpen])
+  const riskConfirmDisabled =
+    !riskAcknowledged ||
+    savingPath !== undefined ||
+    !dshSettingsSnapshotFresh ||
+    dshState.status !== 'ready' ||
+    !dshState.snapshot.schema.writable
 
   const availableDshVersions = dshUpdate?.availableVersions ?? []
   const effectiveSelectedDshVersion =
@@ -587,10 +625,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     dshSettingsSnapshotFresh,
     retryDshSettings,
     savingPath,
-    riskPending,
-    setRiskPending,
-    riskAcknowledged,
-    setRiskAcknowledged,
+    requestRiskConfirmation: setRiskPending,
     saveSetting,
     saveError,
     busyField,
@@ -701,6 +736,51 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
             ),
           }}
         />
+        {riskOpen && riskPending !== undefined ? (
+          <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
+            <div
+              ref={riskDialogRef}
+              className="dsh-modal-dialog dsh-settings__model-dialog dsh-settings__model-dialog--confirm"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby={riskTitleId}
+              aria-describedby={riskPromptId}
+            >
+              <header className="dsh-settings__model-dialog-head">
+                <h3 id={riskTitleId}>{t('settings.fullAccessAria')}</h3>
+              </header>
+              <div className="dsh-settings__model-dialog-body">
+                <p id={riskPromptId}>{t('settings.fullAccessPrompt')}</p>
+                <label className="dsh-settings__model-dialog-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={riskAcknowledged}
+                    onChange={(event) => setRiskAcknowledged(event.currentTarget.checked)}
+                  />
+                  {t('settings.fullAccessAck')}
+                </label>
+              </div>
+              <footer className="dsh-settings__model-dialog-actions">
+                <button
+                  ref={riskCancelRef}
+                  className="dsh-button dsh-button--secondary dsh-button--compact"
+                  type="button"
+                  onClick={closeRiskConfirmation}
+                >
+                  {t('settings.cancel')}
+                </button>
+                <button
+                  className="dsh-button dsh-button--danger dsh-button--compact"
+                  type="button"
+                  disabled={riskConfirmDisabled}
+                  onClick={() => saveSetting(riskPending.path, riskPending.value)}
+                >
+                  {t('settings.fullAccessConfirm')}
+                </button>
+              </footer>
+            </div>
+          </ModalWrapper>
+        ) : null}
         {removalOpen && pendingProvider !== undefined ? (
           <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
             <div

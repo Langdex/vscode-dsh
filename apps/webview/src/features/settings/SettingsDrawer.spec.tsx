@@ -951,8 +951,10 @@ describe('SettingsDrawer', () => {
     expect(screen.getByRole('group', { name: 'Enter while running' })).toBeDefined()
     // Non-enum and non-General fields never gain a fabricated control.
     expect(screen.queryByRole('group', { name: 'timeoutMs' })).toBeNull()
-    // The current permission value renders as the pressed segment.
-    expect(screen.getByRole('button', { name: 'Workspace Write', pressed: true })).toBeDefined()
+    const permission = screen.getByRole('button', { name: 'Permission: Workspace Write' })
+    fireEvent.click(permission)
+    expect(screen.getByRole('option', { name: 'Workspace Write', selected: true })).toBeDefined()
+    fireEvent.click(permission)
   })
 
   it('renders the rc2 General preferences with their upstream defaults', async () => {
@@ -1293,7 +1295,8 @@ describe('SettingsDrawer', () => {
     const onLoadDshSettings = vi.fn().mockResolvedValue(fixture)
     renderDrawer({ onUpdateDshSetting, onLoadDshSettings })
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: 'Read Only' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Permission: Workspace Write' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Read Only' }))
     await waitFor(() =>
       expect(onUpdateDshSetting).toHaveBeenCalledWith('permission.defaultPreset', 'read-only', 1),
     )
@@ -1324,12 +1327,17 @@ describe('SettingsDrawer', () => {
     const onUpdateDshSetting = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onUpdateDshSetting })
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: 'Full Access' }))
+    const trigger = screen.getByRole('button', { name: 'Permission: Workspace Write' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('option', { name: 'Full Access' }))
     expect(onUpdateDshSetting).not.toHaveBeenCalled()
     const dialog = screen.getByRole('alertdialog', { name: 'Confirm full access' })
-    expect(dialog).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    expect(document.activeElement).toBe(cancel)
+    fireEvent.keyDown(cancel, { key: 'Escape' })
     expect(screen.queryByRole('alertdialog', { name: 'Confirm full access' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
     expect(onUpdateDshSetting).not.toHaveBeenCalled()
   })
 
@@ -1337,7 +1345,8 @@ describe('SettingsDrawer', () => {
     const onUpdateDshSetting = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onUpdateDshSetting })
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: 'Full Access' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Permission: Workspace Write' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Full Access' }))
     const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm full access' })
     expect(confirm.disabled).toBe(true)
     fireEvent.click(
@@ -1361,8 +1370,9 @@ describe('SettingsDrawer', () => {
     })
 
     expect(await screen.findByText(/DSH settings are read-only/i)).toBeDefined()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Read Only' }).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Read Only' }))
+    const permission = screen.getByRole<HTMLButtonElement>('button', { name: 'Permission: Workspace Write' })
+    expect(permission.disabled).toBe(true)
+    fireEvent.click(permission)
     expect(onUpdateDshSetting).not.toHaveBeenCalled()
   })
 
@@ -2282,7 +2292,7 @@ describe('SettingsDrawer', () => {
     const onLoadDshSettings = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second)
     const view = render(drawerElement({ onLoadDshSettings }))
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
-    expect(screen.getByRole('button', { name: 'Workspace Write', pressed: true })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Permission: Workspace Write' })).toBeDefined()
 
     view.rerender(drawerElement({ open: false, onLoadDshSettings }))
     view.rerender(drawerElement({ open: true, onLoadDshSettings }))
@@ -2295,8 +2305,8 @@ describe('SettingsDrawer', () => {
 
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
     expect(onLoadDshSettings).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('button', { name: 'Read Only', pressed: true })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Workspace Write', pressed: true })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Permission: Read Only' })).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Permission: Workspace Write' })).toBeNull()
   })
 
   it('ignores a snapshot read that lands after the drawer closed and re-reads on reopen', async () => {
@@ -2325,7 +2335,8 @@ describe('SettingsDrawer', () => {
     const onUpdateDshSetting = vi.fn().mockResolvedValue(undefined)
     const view = renderDrawer({ onLoadDshSettings, onUpdateDshSetting })
     await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
-    fireEvent.click(screen.getByRole('button', { name: 'Read Only' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Permission: Workspace Write' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Read Only' }))
     await waitFor(() => expect(onLoadDshSettings).toHaveBeenCalledTimes(2))
 
     // Close with the save's follow-up read in flight, then let it finish: it
@@ -2348,7 +2359,7 @@ describe('SettingsDrawer', () => {
       await Promise.resolve()
     })
     expect(await screen.findByRole('group', { name: 'Permission' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Read Only', pressed: true })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Permission: Read Only' })).toBeDefined()
     expect(onUpdateDshSetting).toHaveBeenCalledTimes(1)
   })
 })

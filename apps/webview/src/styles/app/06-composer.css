@@ -353,21 +353,9 @@
   flex: 0 0 auto;
 }
 
-.dsh-settings__risk label {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: var(--dsh-space-2);
-}
-
-.dsh-settings__risk label input[type='checkbox'] {
-  flex: 0 0 auto;
-}
-
 .dsh-session-controls__risk-actions,
 .dsh-interaction__actions,
 .dsh-session-dialog__actions,
-.dsh-settings__risk-actions,
 .dsh-plugin-configuration__footer,
 .dsh-presets__dialog-actions,
 .dsh-checkpoints-popover__dialog-actions,

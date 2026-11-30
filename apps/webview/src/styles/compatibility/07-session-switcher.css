@@ -517,14 +517,12 @@
 }
 
 .dsh-settings__toolbar,
-.dsh-settings__risk-actions,
 .dsh-presets__dialog-actions {
   min-width: 0;
   flex-wrap: wrap;
 }
 
 .dsh-settings__toolbar > *,
-.dsh-settings__risk-actions > *,
 .dsh-presets__dialog-actions > * {
   min-width: 0;
 }

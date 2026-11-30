@@ -1460,6 +1460,18 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-danger);
 }
 
+.dsh-settings__model-dialog-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-settings__model-dialog-checkbox input {
+  flex: none;
+  margin: 0;
+}
+
 .dsh-settings__model-dialog-body > .dsh-button {
   justify-self: end;
 }

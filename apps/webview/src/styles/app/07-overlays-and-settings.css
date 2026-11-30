@@ -497,17 +497,6 @@
   background: var(--dsh-info);
 }
 
-.dsh-settings__risk {
-  display: grid;
-  gap: var(--dsh-space-3);
-  padding: var(--dsh-space-3);
-  border: 1px solid var(--dsh-danger);
-  border-radius: var(--dsh-radius-md);
-  color: var(--dsh-danger);
-  background: var(--dsh-danger-bg);
-}
-
-.dsh-settings__risk p,
 .dsh-settings__note {
   margin: 0;
 }

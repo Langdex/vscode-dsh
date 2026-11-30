@@ -81,6 +81,71 @@ const DESCRIBE_FIXTURE = {
 }
 
 describe('Rc6SettingsRepository schema namespaces', () => {
+  it('uses the permission catalog for a string-valued default and preserves the write revision', async () => {
+    // DSH 0.2.2-rc.5, PermissionPresetService.Config and PermissionCatalog.
+    const permission = {
+      ns: 'permission',
+      schema: {
+        uid: 2,
+        refs: {
+          1: { type: 'string' },
+          2: { type: 'object', dict: { defaultPreset: 1 } },
+        },
+      },
+      value: {},
+      revision: 7,
+      applies: 'live',
+      secrets: [],
+    }
+    const calls: Call[] = []
+    const repository = new Rc6SettingsRepository({
+      ...transportFor(
+        {
+          'settings.describe': { ...DESCRIBE_FIXTURE, namespaces: [permission] },
+          'settings.mutate': { ...permission, revision: 8, value: { defaultPreset: 'team-safe' } },
+        },
+        calls,
+      ),
+      remoteRequest: <TResponse>(method: string, params: unknown) => {
+        calls.push({ method, params })
+        return Promise.resolve({
+          ok: true,
+          value: {
+            defaultPreset: 'workspace-write',
+            defaultOptions: [
+              { value: 'team-safe', name: 'Team safe' },
+              { value: 'workspace-write', name: 'Workspace write' },
+            ],
+            options: [{ value: 'auto', name: 'Auto' }],
+          },
+        } as TResponse)
+      },
+    })
+
+    expect(await repository.readSnapshot()).toMatchObject({
+      schema: {
+        fields: [
+          { path: 'permission.defaultPreset', type: 'enum', enumValues: ['team-safe', 'workspace-write'] },
+        ],
+        namespaces: [{ ns: 'permission', revision: 7 }],
+      },
+      values: { permission: { defaultPreset: 'workspace-write' } },
+    })
+    await repository.update('permission.defaultPreset', 'team-safe', 7)
+    expect(calls).toEqual([
+      { method: 'settings.describe', params: {} },
+      { method: 'permissionPresets/catalog', params: {} },
+      {
+        method: 'settings.mutate',
+        params: {
+          ns: 'permission',
+          ops: [{ op: 'set', path: ['defaultPreset'], value: 'team-safe' }],
+          expectedRevision: 7,
+        },
+      },
+    ])
+  })
+
   it('carries per-namespace user-layer and secret facts the field list cannot express', async () => {
     const repository = new Rc6SettingsRepository(transportFor({ 'settings.describe': DESCRIBE_FIXTURE }))
 

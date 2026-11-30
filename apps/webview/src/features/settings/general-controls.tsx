@@ -13,6 +13,7 @@ import {
   type ConversationFontSize,
 } from '../../app/ui-preferences.js'
 import { SettingRow } from '../../components/common/SettingCard.js'
+import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n, type Translate } from '../../i18n.js'
 import { formatSettingValue, settingValueAt } from './settings-values.js'
 
@@ -27,6 +28,8 @@ export interface RiskPending {
   readonly value: string
 }
 
+const PERMISSION_DEFAULT_PATH = 'permission.defaultPreset'
+
 /** Official General-section rows in upstream feature-slot order. A row renders
  * only when the DSH host schema advertises its field — the client never
  * fabricates a control for a namespace the host did not expose. */
@@ -37,7 +40,7 @@ export const GENERAL_SETTING_ROWS: readonly {
   readonly defaultValue?: string
 }[] = [
   {
-    path: 'permission.defaultPreset',
+    path: PERMISSION_DEFAULT_PATH,
     labelKey: 'settings.permission.label',
     hintKey: 'settings.permission.hint',
   },
@@ -167,17 +170,9 @@ interface GeneralSettingRowProps {
   readonly selectedValue?: string | undefined
   readonly saving: boolean
   readonly disabled: boolean
-  readonly riskPending: RiskPending | undefined
-  readonly riskAcknowledged: boolean
   readonly onPick: (value: string) => void
-  readonly onConfirmRisk: () => void
-  readonly onRiskAcknowledgedChange: (acknowledged: boolean) => void
-  readonly onCancelRisk: () => void
 }
 
-/** One official General row: renders only when the host schema advertises the
- * field, and only as a segmented enum picker (the upstream General section is
- * exclusively enum-valued rows). */
 type GeneralSettingRowDefinition = (typeof GENERAL_SETTING_ROWS)[number]
 
 /** Mirror of `GeneralSettingRow`'s own render guard: a row is visible when the
@@ -253,58 +248,41 @@ export function GeneralSettingRow(props: GeneralSettingRowProps): ReactElement |
         </>
       }
       control={
-        <div className="dsh-settings__segment" role="group" aria-label={props.row.label}>
-          {options.map((option) => (
-            <button
-              key={option}
-              className={`dsh-settings__segment-item${
-                option === currentLabel ? ' dsh-settings__segment-item--active' : ''
-              }`}
-              type="button"
-              aria-pressed={option === currentLabel}
+        props.row.path === PERMISSION_DEFAULT_PATH && currentLabel !== undefined ? (
+          <div role="group" aria-label={props.row.label}>
+            <SelectMenu
+              label={formatSettingValue(currentLabel, t)}
+              ariaLabel={props.row.label}
+              title={props.row.label}
+              value={currentLabel}
+              options={options.map((value) => ({ value, label: formatSettingValue(value, t) }))}
               disabled={props.disabled}
-              // The pressed segment already names the stored value: keep it in
-              // the tab order and readable as "selected", with a no-op click.
-              onClick={() => {
-                if (option !== currentLabel) props.onPick(option)
+              placement="below"
+              onChange={(value) => {
+                if (value !== currentLabel) props.onPick(value)
               }}
-            >
-              {formatSettingValue(option, t)}
-            </button>
-          ))}
-        </div>
-      }
-      footer={
-        props.riskPending === undefined ? undefined : (
-          <div className="dsh-settings__risk" role="alertdialog" aria-label={t('settings.fullAccessAria')}>
-            <span>{t('settings.fullAccessPrompt')}</span>
-            <label>
-              <input
-                type="checkbox"
-                checked={props.riskAcknowledged}
-                disabled={props.disabled}
-                onChange={(event) => props.onRiskAcknowledgedChange(event.currentTarget.checked)}
-              />
-              {t('settings.fullAccessAck')}
-            </label>
-            <div className="dsh-settings__risk-actions">
+            />
+          </div>
+        ) : (
+          <div className="dsh-settings__segment" role="group" aria-label={props.row.label}>
+            {options.map((option) => (
               <button
-                className="dsh-button dsh-button--danger dsh-button--compact"
+                key={option}
+                className={`dsh-settings__segment-item${
+                  option === currentLabel ? ' dsh-settings__segment-item--active' : ''
+                }`}
                 type="button"
-                disabled={props.disabled || !props.riskAcknowledged}
-                onClick={props.onConfirmRisk}
-              >
-                {t('settings.fullAccessConfirm')}
-              </button>
-              <button
-                className="dsh-button dsh-button--secondary dsh-button--compact"
-                type="button"
+                aria-pressed={option === currentLabel}
                 disabled={props.disabled}
-                onClick={props.onCancelRisk}
+                // The pressed segment already names the stored value: keep it in
+                // the tab order and readable as "selected", with a no-op click.
+                onClick={() => {
+                  if (option !== currentLabel) props.onPick(option)
+                }}
               >
-                {t('settings.cancel')}
+                {formatSettingValue(option, t)}
               </button>
-            </div>
+            ))}
           </div>
         )
       }
