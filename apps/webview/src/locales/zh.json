@@ -23,7 +23,6 @@
   "sessions.browser.unpin": "取消固定",
   "sessions.browser.pinnedParent": "已固定 · 父目录",
   "sessions.browser.pinnedChild": "已固定 · 子目录",
-  "sessions.browser.pinned": "已固定",
   "sessions.browser.parentFolder": "父目录",
   "sessions.browser.childFolder": "子目录",
   "sessions.browser.newInParent": "在 {name} 新建对话",

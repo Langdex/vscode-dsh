@@ -206,15 +206,16 @@ export function WorkspaceBrowserGroups(props: {
             </button>
             {workspace.pinnedFolder !== undefined ? (
               <>
-                <div
-                  className="dsh-workspace-browser__pinned-name"
-                  title={`${workspace.name} · ${t(workspace.pinnedFolder === 'child' ? 'sessions.browser.pinnedChild' : 'sessions.browser.pinnedParent')}`}
-                >
+                <div className="dsh-workspace-browser__pinned-name">
                   <Icon name="folder" />
                   <strong>{workspace.name}</strong>
                   <span className="dsh-workspace-browser__status">
                     <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
-                    {t('sessions.browser.pinned')}
+                    {t(
+                      workspace.pinnedFolder === 'child'
+                        ? 'sessions.browser.pinnedChild'
+                        : 'sessions.browser.pinnedParent',
+                    )}
                   </span>
                 </div>
                 <button

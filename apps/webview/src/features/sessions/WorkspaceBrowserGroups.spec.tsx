@@ -151,7 +151,8 @@ it.each([
   })
   expect(request).toHaveBeenCalledWith('pin', parent.id)
   view.rerender(controls([child, parent]))
-  expect(screen.getByText('Pinned')).toBeDefined()
+  const pinned = relation === 'parent' ? 'Pinned parent' : 'Pinned subfolder'
+  expect(screen.getByText(pinned)).toBeDefined()
   expect(screen.queryByText(badge)).toBeNull()
   const parentAction = screen.getByRole('button', { name: 'New conversation in Parent project' })
   const others = screen.getByText('Other workspaces')
@@ -169,5 +170,5 @@ it.each([
   await screen.findByRole('button', { name: 'Pin to This Window' })
   expect(screen.getByText(badge)).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Continue parent chat' })).toBeNull()
-  expect(screen.queryByText('Pinned')).toBeNull()
+  expect(screen.queryByText(pinned)).toBeNull()
 })

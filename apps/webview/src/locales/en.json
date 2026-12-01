@@ -23,7 +23,6 @@
   "sessions.browser.unpin": "Unpin",
   "sessions.browser.pinnedParent": "Pinned parent",
   "sessions.browser.pinnedChild": "Pinned subfolder",
-  "sessions.browser.pinned": "Pinned",
   "sessions.browser.parentFolder": "Parent folder",
   "sessions.browser.childFolder": "Subfolder",
   "sessions.browser.newInParent": "New conversation in {name}",
