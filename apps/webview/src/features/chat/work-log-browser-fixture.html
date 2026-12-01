@@ -41,14 +41,18 @@
           id: 't' + i,
           tool: {
             id: 't' + i,
-            name: 'ops_bash',
+            name: i === 0 ? 'read' : i === 1 ? 'todo_write' : 'ops_bash',
             category: 'execute',
             title: 'Read claimsEndpoint logic ' + i,
             status: 'completed',
             turn: 1,
             step: i + 1,
-            inputSummary: 'command ' + i,
+            inputSummary:
+              i === 1
+                ? JSON.stringify({ todos: [{ subject: 'Inspect the work log', status: 'pending' }] })
+                : 'command ' + i,
             outputSummary: 'result\n'.repeat(30),
+            ...(i < 2 ? { presentation: { phase: 'result', card: 'generic', content: ['Completed'] } } : {}),
             metadata: {},
           },
         })

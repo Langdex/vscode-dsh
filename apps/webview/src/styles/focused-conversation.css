@@ -274,8 +274,6 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 3;
-  min-block-size: var(--dsh-work-header-size);
-  block-size: var(--dsh-work-header-size);
   background: var(--dsh-work-header-background, var(--dsh-surface-raised));
   box-shadow: 0 1px 0 var(--dsh-work-header-background, var(--dsh-surface-raised));
 }
@@ -283,7 +281,7 @@
 .dsh-focused-tools:has(> .dsh-focused-tools__summary[aria-expanded='true']:not(:disabled))
   .dsh-focused-tools__body,
 .dsh-timeline__tool-group[open] .dsh-timeline__tool-group-list {
-  --dsh-work-child-inset: var(--dsh-work-header-size);
+  --dsh-work-child-inset: var(--dsh-tool-summary-height);
 }
 
 .dsh-focused-tools__body {

@@ -249,6 +249,48 @@ it.skipIf(browser === undefined)(
         ).toBe('false')
       }
       const checkToolHeader = async (): Promise<void> => {
+        const shifts = (await evaluate(`(async () => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          await Promise.allSettled(process.getAnimations({ subtree: true }).map(animation => animation.finished));
+          process.scrollTop = 0;
+          await new Promise(requestAnimationFrame);
+          const groups = [...process.querySelectorAll('.dsh-focused-tools__summary')].slice(0, 2);
+          const shifts = {};
+          async function check(trigger, label) {
+            const header = trigger.closest('.dsh-tool-row__summary') ?? trigger;
+            const geometry = () => {
+              const { top, height } = header.getBoundingClientRect();
+              return { top: top - process.getBoundingClientRect().top, height };
+            };
+            const before = geometry();
+            let shift = 0;
+            for (const expanded of [true, false]) {
+              trigger.click();
+              await new Promise(requestAnimationFrame);
+              if (trigger.getAttribute('aria-expanded') !== String(expanded)) throw new Error(label);
+              const sample = () => {
+                const next = geometry();
+                shift = Math.max(shift, Math.abs(next.top - before.top), Math.abs(next.height - before.height));
+              };
+              sample();
+              const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+              await Promise.allSettled(panel.getAnimations().map(animation => animation.finished));
+              sample();
+            }
+            shifts[label] = shift;
+          }
+          await check(groups[0], 'tool group');
+          await check(groups[1], 'to-do group');
+          groups[1].click();
+          await new Promise(requestAnimationFrame);
+          const todo = process.querySelector('.dsh-tool-row[data-tool="todo_write"]');
+          if (todo === null) throw new Error('missing to-do tool');
+          await Promise.allSettled(process.getAnimations({ subtree: true }).map(animation => animation.finished));
+          await check(todo.querySelector('.dsh-tool-row__toggle'), 'to-do details');
+          groups[1].click();
+          return shifts;
+        })()`)) as Record<string, number>
+        for (const [label, shift] of Object.entries(shifts)) expect.soft(shift, label).toBeLessThanOrEqual(1)
         await evaluate(`(() => {
           const process = document.querySelector('.dsh-focused-turn__process');
           process.scrollTop = 0;
