@@ -324,6 +324,68 @@ it.skipIf(browser === undefined)(
           document.querySelector('.dsh-focused-turn__process .dsh-focused-tools__summary').click();
         })()`)
       }
+      const checkToolPreviews = async (): Promise<void> => {
+        const results = (await evaluate(`(async () => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          const groups = process.querySelectorAll('.dsh-focused-tools__summary');
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          async function waitForMotion() {
+            await nextFrame();
+            await Promise.allSettled(process.getAnimations({ subtree: true }).map(animation => animation.finished));
+            await nextFrame();
+          }
+          const results = [];
+          async function check(scope, selector, label) {
+            const button = scope.querySelector(selector);
+            if (button === null) throw new Error('Missing ' + label);
+            button.scrollIntoView({ block: 'center' });
+            await nextFrame();
+            button.focus({ preventScroll: true });
+            const initiallyOpen = button.getAttribute('aria-expanded') === 'true';
+            let trigger = button;
+            for (const open of [!initiallyOpen, initiallyOpen]) {
+              const before = trigger.getBoundingClientRect();
+              trigger.click();
+              await waitForMotion();
+              trigger = scope.querySelector(selector);
+              const after = trigger.getBoundingClientRect();
+              results.push({ label: label + (open ? ' opens' : ' closes'),
+                changed: trigger.getAttribute('aria-expanded') === String(open), focused: document.activeElement === trigger,
+                shift: Math.max(Math.abs(after.top - before.top), Math.abs(after.height - before.height)) });
+            }
+          }
+          await waitForMotion();
+          for (const [index, toolName, preview] of [[0, 'read', 'code'], [2, 'grep', 'search'], [3, 'edit', 'diff'],
+            [4, 'bash', 'terminal'], [5, 'web_search', null]]) {
+            const group = groups[index];
+            group.scrollIntoView({ block: 'center' });
+            group.click();
+            await waitForMotion();
+            const tool = document.querySelector('[data-tool-call-id="t' + index + '"]');
+            const toggle = '.dsh-tool-row__toggle';
+            await check(tool, toggle, toolName + ' details');
+            if (preview !== null) {
+              tool.querySelector(toggle).click();
+              await waitForMotion();
+              await check(tool, '.dsh-tool-' + preview + '-preview__fold', preview + ' lines');
+              if (preview === 'search') {
+                await check(tool, '.dsh-tool-search-preview__file-header', 'search first file');
+                await check(tool, '.dsh-tool-search-preview__file-header:has([title="src/last.ts"])', 'search last file');
+              }
+              tool.querySelector(toggle).click();
+              await waitForMotion();
+            }
+            group.click();
+            await waitForMotion();
+          }
+          return results;
+        })()`)) as { label: string; changed: boolean; focused: boolean; shift: number }[]
+        for (const { label, changed, focused, shift } of results) {
+          expect.soft(changed, label).toBe(true)
+          expect.soft(focused, `${label} focus`).toBe(true)
+          expect.soft(shift, `${label} position`).toBeLessThanOrEqual(1)
+        }
+      }
       for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
         await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?mode=${mode}` })
         let ready = false
@@ -343,6 +405,7 @@ it.skipIf(browser === undefined)(
           await checkWorkLogWheel()
           await checkStickyReasoning()
           await checkToolHeader()
+          await checkToolPreviews()
         }
         for (let index = 0; index < 12; index++) {
           await evaluate(

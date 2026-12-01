@@ -120,6 +120,7 @@ function FocusedProcess(props: {
     contentKey: typeof ResizeObserver === 'undefined' ? projectSignature(lastWork) : (lastWork?.id ?? ''),
     itemCount: open ? members.length : 0,
     autoFollow: followLiveWork,
+    viewportOpen: open,
     smoothTailGrowth: true,
     bottomThreshold: 1,
   })

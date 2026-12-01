@@ -54,6 +54,8 @@ export interface ScrollFollowOptions {
   readonly keyboardNavigation?: boolean
   /** Only live log views follow growth automatically. */
   readonly autoFollow?: boolean
+  /** Attach scroll listeners when a disclosure mounts its viewport. */
+  readonly viewportOpen?: boolean
 }
 
 /** A reader position captured before a history prepend or layout change. */
@@ -726,7 +728,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
 
   useLayoutEffect(() => {
     const element = scrollRef.current
-    if (element === null) return
+    if (element === null || options.viewportOpen === false) return
     const nestedScrollConsumes = (target: EventTarget | null, deltaY?: number): boolean => {
       for (
         let node = target instanceof Element ? target : null;
@@ -888,6 +890,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     autoFollow,
     clearUserScrollLock,
     options.keyboardNavigation,
+    options.viewportOpen,
     scheduleScrollToLatest,
     scrollToLatest,
     updateJumpVisibility,

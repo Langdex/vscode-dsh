@@ -18,6 +18,50 @@
       import '/src/styles/focused-workbench.css'
       import '/src/styles/focused-surfaces.css'
       import '/src/styles/workbench-refinement.css'
+      const resultLines = Array.from({ length: 24 }, (_, index) => `Result line ${index + 1}`)
+      const toolResults = [
+        [
+          'read',
+          {
+            card: 'read',
+            path: 'src/example.ts',
+            offset: 0,
+            totalLines: resultLines.length,
+            lines: resultLines.map((text, index) => ({ number: index + 1, text })),
+          },
+        ],
+        ['todo_write', { card: 'generic', content: ['Completed'] }],
+        [
+          'grep',
+          {
+            card: 'search',
+            shape: 'matches',
+            truncated: false,
+            total: resultLines.length * 2,
+            files: ['src/first.ts', 'src/last.ts'].map((path) => ({
+              path,
+              matches: resultLines.map((line, index) => ({ lineNumber: index + 1, line })),
+            })),
+          },
+        ],
+        [
+          'edit',
+          {
+            card: 'diff',
+            diffs: [{ path: 'src/example.ts', oldText: null, newText: resultLines.join('\n') }],
+          },
+        ],
+        ['bash', { card: 'terminal', output: resultLines.join('\n'), exitCode: 0 }],
+        [
+          'web_search',
+          {
+            card: 'web',
+            kind: 'search',
+            truncated: false,
+            sources: [{ url: 'https://example.com/', title: 'Example result' }],
+          },
+        ],
+      ]
       const nodes = [{ kind: 'user-message', id: 'old-user', markdown: 'Investigate the project' }]
       for (let i = 0; i < 85; i++) {
         nodes.push({
@@ -36,12 +80,13 @@
           turn: 1,
           step: i + 1,
         })
+        const [name, presentation] = toolResults[i] ?? ['ops_bash']
         nodes.push({
           kind: 'tool',
           id: 't' + i,
           tool: {
             id: 't' + i,
-            name: i === 0 ? 'read' : i === 1 ? 'todo_write' : 'ops_bash',
+            name,
             category: 'execute',
             title: 'Read claimsEndpoint logic ' + i,
             status: 'completed',
@@ -52,7 +97,7 @@
                 ? JSON.stringify({ todos: [{ subject: 'Inspect the work log', status: 'pending' }] })
                 : 'command ' + i,
             outputSummary: 'result\n'.repeat(30),
-            ...(i < 2 ? { presentation: { phase: 'result', card: 'generic', content: ['Completed'] } } : {}),
+            ...(presentation === undefined ? {} : { presentation: { phase: 'result', ...presentation } }),
             metadata: {},
           },
         })

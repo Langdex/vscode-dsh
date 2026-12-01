@@ -44,11 +44,17 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
   const rows = toRows(props.view, collapsed)
   const shown = shownCount(props.view)
   const empty = rows.length === 0
-  const hidden = Math.max(0, rows.length - DEFAULT_MAX_LINES)
+  // Keep the head and tail boundaries fixed so a file keeps its header and
+  // focus when its matches collapse, including headers restored at the tail.
+  const hasFold = rows.length > DEFAULT_MAX_LINES
   const headLines = Math.ceil(DEFAULT_MAX_LINES / 2)
   const tailLines = DEFAULT_MAX_LINES - headLines
-  const head = hidden > 0 ? rows.slice(0, headLines) : rows
-  const naturalTail = hidden > 0 ? rows.slice(rows.length - tailLines) : []
+  const head = hasFold ? rows.slice(0, headLines) : rows
+  const naturalTail = hasFold ? rows.slice(-tailLines) : []
+  const hidden = hasFold
+    ? rows.slice(headLines, -tailLines).filter((row) => row.type !== 'match' || !collapsed.has(row.fileIndex))
+        .length
+    : 0
   const tailLead = naturalTail[0]
   const tailHeader =
     tailLead?.type === 'match' && !head.some((row) => row.type === 'file' && row.index === tailLead.fileIndex)
@@ -81,7 +87,7 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
         <div className="dsh-tool-search-preview__empty">{translate('toolrow.presentation.noResults')}</div>
       ) : (
         <div className="dsh-tool-search-preview__body" tabIndex={0}>
-          {renderRows(head, toggleFile)}
+          {renderRows(head, collapsed, toggleFile)}
           {hidden > 0 ? (
             <button
               type="button"
@@ -105,11 +111,13 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
           ) : null}
           {hidden > 0 ? (
             <AnimatedDisclosure id={foldId} open={expanded} className="dsh-tool-preview-fold">
-              {expanded ? renderRows(rows.slice(headLines, rows.length - tail.length), toggleFile) : null}
+              {expanded
+                ? renderRows(rows.slice(headLines, rows.length - tail.length), collapsed, toggleFile)
+                : null}
             </AnimatedDisclosure>
           ) : null}
           {tailHeader === undefined || expanded ? null : renderRow(tailHeader, toggleFile)}
-          {renderRows(tail, toggleFile)}
+          {renderRows(tail, collapsed, toggleFile)}
         </div>
       )}
       {props.recovery === undefined ? null : (
@@ -119,13 +127,18 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
   )
 }
 
-function renderRows(rows: readonly SearchRow[], toggleFile: (index: number) => void): ReactElement[] {
+function renderRows(
+  rows: readonly SearchRow[],
+  collapsed: ReadonlySet<number>,
+  toggleFile: (index: number) => void,
+): ReactElement[] {
   const blocks: ReactElement[] = []
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]
     if (row === undefined) continue
     if (row.type !== 'file') {
-      blocks.push(<div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>)
+      if (row.type !== 'match' || !collapsed.has(row.fileIndex))
+        blocks.push(<div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>)
       continue
     }
     const matches: ReactElement[] = []
@@ -186,7 +199,6 @@ function toRows(view: SearchView, collapsed: ReadonlySet<number>): SearchRow[] {
       index: fileIndex,
       collapsed: isCollapsed,
     })
-    if (isCollapsed) return
     file.matches.forEach((match, matchIndex) => {
       rows.push({
         type: 'match',
