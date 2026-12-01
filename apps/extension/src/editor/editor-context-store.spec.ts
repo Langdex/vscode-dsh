@@ -1,6 +1,7 @@
 import {
   AppError,
   EDITOR_CONTEXT_LIMITS,
+  parseEditorSelectionAttachment,
   type EditorContextItem,
   type EditorContextOwner,
   type EditorContextResolveInput,
@@ -67,6 +68,23 @@ function deferred<T>(): { readonly promise: Promise<T>; readonly resolve: (value
 }
 
 describe('EditorContextStore', () => {
+  it('sends a child folder selection with a session-relative path while retaining its original reference', async () => {
+    const store = new EditorContextStore()
+    const item = capture(store, 'const value = 1')
+    const [resolved] = await store.resolveForPrompt({
+      ...binding(),
+      contextRefs: [item.ref.contextRef],
+      promptPathPrefix: 'apps/frontend',
+    })
+    const data = resolved?.attachment.uri.split(',')[1] ?? ''
+    const selection = parseEditorSelectionAttachment(Buffer.from(data, 'base64').toString('utf8'))
+    expect(selection).toEqual({
+      sourceLink: 'apps/frontend/src/index.ts#L1C1-L1C16',
+      text: 'const value = 1',
+    })
+    expect(resolved?.attachment.name).toBe('apps/frontend/src/index.ts:1-1')
+    expect((await store.list(owner))[0]?.ref.relativePath).toBe('src/index.ts')
+  })
   it('replaces only the automatic draft selection and preserves manually attached snippets', async () => {
     const store = new EditorContextStore()
     const manual = capture(store, 'manual')

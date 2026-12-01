@@ -218,6 +218,9 @@ export class EditorContextStore {
   public async resolveForPrompt(input: EditorContextResolveInput): Promise<readonly ResolvedEditorContext[]> {
     this.assertOwner(input)
     if (input.contextRefs.length === 0) return []
+    const prefix = input.promptPathPrefix
+    if (prefix !== undefined && !isCanonicalWorkspaceRelativePath(prefix))
+      throw invalidContext('The editor context path is invalid.')
     if (input.contextRefs.length > this.limits.maxItems)
       throw contextLimit('The editor context reference count is too large.')
 
@@ -252,6 +255,8 @@ export class EditorContextStore {
           backendInstanceId: input.backendInstanceId,
           connectionGeneration: input.connectionGeneration,
         }
+        const promptPath =
+          prefix === undefined ? entry.ref.relativePath : `${prefix}/${entry.ref.relativePath}`
         result.push({
           contextRef: entry.ref.contextRef,
           contentHash: hashBytes(content.bytes),
@@ -260,7 +265,7 @@ export class EditorContextStore {
             uri: `data:${entry.mimeType};base64,${Buffer.from(
               entry.ref.kind === 'selection' && entry.ref.range !== undefined
                 ? encodeEditorSelectionAttachment(
-                    entry.ref.relativePath,
+                    promptPath,
                     entry.ref.range,
                     Buffer.from(content.bytes).toString('utf8'),
                   )
@@ -268,13 +273,13 @@ export class EditorContextStore {
             ).toString('base64')}`,
             name:
               entry.ref.kind === 'selection' && entry.ref.range !== undefined
-                ? `${entry.ref.relativePath}:${entry.ref.range.start.line + 1}-${
+                ? `${promptPath}:${entry.ref.range.start.line + 1}-${
                     entry.ref.range.end.line +
                     (entry.ref.range.end.column === 0 && entry.ref.range.end.line > entry.ref.range.start.line
                       ? 0
                       : 1)
                   }`
-                : entry.ref.relativePath,
+                : promptPath,
             mimeType: entry.mimeType,
           },
         })

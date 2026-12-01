@@ -4,6 +4,7 @@ import type { WorkspaceSummary } from '@dsh-vscode/domain'
 import { isCanonicalWorkspaceRelativePath } from '@dsh-vscode/domain'
 
 import { isPathWithin } from '../backend/path-safety.js'
+import { projectEditorSelectionLink } from '../navigation/link-target.js'
 import { publicEditorCompanionTool } from './editor-companion-public.js'
 
 /**
@@ -82,6 +83,11 @@ export function sanitizePublicValue(
   const result: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(publicSource)) {
     if (isSensitivePublicField(parentKey, key, entry, publicSource)) continue
+    if (key === 'sourceLink' && typeof entry === 'string') {
+      const link = projectEditorSelectionLink(entry, sessionCwd, roots)
+      if (link !== undefined) result[key] = link
+      continue
+    }
     if (
       publicSource.type === 'session.projection' &&
       publicSource.key === 'workingDirectory' &&

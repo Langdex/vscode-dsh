@@ -1,5 +1,5 @@
 import type * as vscode from 'vscode'
-import type { EditorContextOwner, SessionDetail, SessionSummary } from '@dsh-vscode/domain'
+import type { SessionSummary } from '@dsh-vscode/domain'
 import type {
   AdvancedAgentUseCases,
   BackendService,
@@ -24,6 +24,7 @@ import type { AttachmentStore } from '../attachments/attachment-store.js'
 import type { WebviewSurfaceRegistry } from '../view/webview-surface-registry.js'
 import type { SessionScope } from './session-scope.js'
 import type { ParentWorkspaces } from './parent-workspaces.js'
+import type { FeatureContext } from './feature-context.js'
 import type { PostHostMessage, PostHostMessageTo, PostSurfaceEvent } from './host-event-pipeline.js'
 import type { TranscriptWindowRegistry } from '../view/transcript-window-registry.js'
 import type { ExtensionUpdates } from '../vscode/extension-updates.js'
@@ -82,11 +83,7 @@ export interface RequestGatewayDependencies {
   readonly temporaryWorkspaceManager: TemporaryWorkspaceManager
   readonly attachmentTokens: AttachmentStore
   readonly editorContextUseCases: EditorContextUseCases
-  readonly contextOwnerForSession: (
-    session: SessionDetail,
-    requestedWorkspaceFolderId: string | undefined,
-    hasContext: boolean,
-  ) => EditorContextOwner
+  readonly contextOwnerForSession: FeatureContext['contextOwnerForSession']
   readonly currentFeatureSessionBinding: (sessionId: string) => {
     readonly sessionId: string
     readonly backendInstanceId: string

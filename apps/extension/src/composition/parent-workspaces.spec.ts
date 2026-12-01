@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type * as vscode from 'vscode'
 import { expect, it, vi } from 'vitest'
-import type { ConnectedBackend, WorkspaceSummary } from '@dsh-vscode/domain'
+import type { ConnectedBackend, SessionDetail, WorkspaceSummary } from '@dsh-vscode/domain'
+import { workspaceFolderId } from '../editor/workspace-path-guard.js'
+import { createFeatureContext } from './feature-context.js'
 import { createParentWorkspaces } from './parent-workspaces.js'
 
 vi.mock('vscode', () => ({
@@ -63,6 +65,42 @@ it('pins only proven local ancestors and persists them in workspace storage', as
     await expect(reopened.setPinned(parent, false, signal, () => true)).resolves.toBe(true)
     connection = { endpoint, ownership: 'external', localDesktopPairing: true } as ConnectedBackend
     expect(reopened.pinned(workspaces)).toEqual([])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('scopes parent-session editor context to an open descendant and resolves its prefix', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'dsh-parent-context-'))
+  try {
+    const parent = path.join(root, 'project')
+    const editorPath = path.join(parent, 'apps', 'frontend')
+    const outsidePath = path.join(root, 'project-other')
+    mkdirSync(editorPath, { recursive: true })
+    mkdirSync(outsidePath, { recursive: true })
+    const editor = { uri: { scheme: 'file', fsPath: editorPath } } as vscode.WorkspaceFolder
+    const outside = { uri: { scheme: 'file', fsPath: outsidePath } } as vscode.WorkspaceFolder
+    const connection = {
+      endpoint: { host: '127.0.0.1', port: 5000, baseUrl: 'http://127.0.0.1:5000' },
+      ownership: 'external',
+      localDesktopPairing: true,
+    }
+    const context = createFeatureContext({
+      backendService: { requireBackend: () => ({ connection }) } as never,
+      featureOwner: () => ({ ownerId: 'owner', ownerViewId: 'view', contextStoreGeneration: 1 }),
+      currentWorkspaceFolders: () => [editor, outside],
+      workspaceFolderIdForSession: () => undefined,
+      currentWorkspaceFolderId: () => workspaceFolderId(editor),
+    })
+    const session = { cwd: parent } as SessionDetail
+    expect(context.contextOwnerForSession(session, workspaceFolderId(editor), true)).toMatchObject({
+      workspaceFolderId: workspaceFolderId(editor),
+      promptPathPrefix: 'apps/frontend',
+    })
+    expect(() => context.contextOwnerForSession(session, workspaceFolderId(outside), true)).toThrow(
+      'Select editor context from a single open folder inside the session directory.',
+    )
+    expect(() => context.featureWorkspaceFolderId(workspaceFolderId(editor), session)).toThrow()
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

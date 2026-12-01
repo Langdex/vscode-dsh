@@ -26,6 +26,19 @@ function parentOf(parent: string, child: string): boolean {
   )
 }
 
+export function workspaceFolderPathFromSession(
+  cwd: string,
+  folder: vscode.WorkspaceFolder,
+): string | undefined {
+  if (folder.uri.scheme !== 'file') return undefined
+  const parent = directoryPath(cwd)
+  const child = directoryPath(folder.uri.fsPath)
+  if (parent === undefined || child === undefined) return undefined
+  const relative = path.relative(parent, child)
+  if (relative === '' || parentOf(parent, child)) return relative.split(path.sep).join('/')
+  return undefined
+}
+
 export function isParentSessionDirectory(
   cwd: string | undefined,
   folders: readonly vscode.WorkspaceFolder[],

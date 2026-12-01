@@ -2,12 +2,16 @@ import type * as vscode from 'vscode'
 import {
   AppError,
   type EditorContextOwner,
+  type EditorContextResolveInput,
   type SessionDetail,
   type SessionSummary,
 } from '@dsh-vscode/domain'
 import type { BackendService } from '@dsh-vscode/application'
 import { workspaceFolderId } from '../editor/workspace-path-guard.js'
-import { isParentSessionDirectory } from './parent-workspaces.js'
+import { hasLocalWorkspaceAuthority } from '../view/session-workspace-scope.js'
+import { isParentSessionDirectory, workspaceFolderPathFromSession } from './parent-workspaces.js'
+
+type PromptContextOwner = EditorContextOwner & Pick<EditorContextResolveInput, 'promptPathPrefix'>
 
 export interface FeatureContextDependencies {
   readonly backendService: BackendService
@@ -28,7 +32,7 @@ export interface FeatureContext {
     session: SessionDetail,
     requestedWorkspaceFolderId: string | undefined,
     hasContext: boolean,
-  ) => EditorContextOwner
+  ) => PromptContextOwner
   readonly featureWorkspaceFolderId: (
     requestedWorkspaceFolderId: string | undefined,
     session: SessionDetail | undefined,
@@ -87,10 +91,35 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     session: SessionDetail,
     requestedWorkspaceFolderId: string | undefined,
     hasContext: boolean,
-  ): EditorContextOwner => {
+  ): PromptContextOwner => {
     if (!hasContext) return featureContextOwner()
     const folders = currentWorkspaceFolders()
-    if (isParentSessionDirectory(session.cwd, folders)) throw editorContextOutsideWorkspace()
+    const sessionCwd = session.cwd
+    if (sessionCwd !== undefined && isParentSessionDirectory(sessionCwd, folders)) {
+      if (!hasLocalWorkspaceAuthority(backendService.requireBackend().connection))
+        throw editorContextOutsideWorkspace()
+      const projected = session.projection?.values.workingDirectory
+      const cwd = typeof projected === 'string' && projected !== '' ? projected : sessionCwd
+      const matching = folders.flatMap((folder) => {
+        const id = workspaceFolderId(folder)
+        if (requestedWorkspaceFolderId !== undefined && requestedWorkspaceFolderId !== id) return []
+        const sessionPrefix = workspaceFolderPathFromSession(sessionCwd, folder)
+        if (sessionPrefix === undefined) return []
+        const prefix = cwd === sessionCwd ? sessionPrefix : workspaceFolderPathFromSession(cwd, folder)
+        return prefix === undefined ? [] : [{ id, prefix }]
+      })
+      const match = matching.length === 1 ? matching[0] : undefined
+      if (match === undefined)
+        throw new AppError({
+          code: 'RESOURCE_NOT_OWNED',
+          message: 'Select editor context from a single open folder inside the session directory.',
+          retryable: false,
+        })
+      return {
+        ...featureContextOwner(match.id),
+        ...(match.prefix === '' ? {} : { promptPathPrefix: match.prefix }),
+      }
+    }
     const sessionWorkspaceFolderId = workspaceFolderIdForSession(session)
     if (
       requestedWorkspaceFolderId !== undefined &&

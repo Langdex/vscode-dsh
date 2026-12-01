@@ -1,5 +1,11 @@
+import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { isValidEditorContextRange, type EditorContextRange } from '@dsh-vscode/domain'
+import {
+  isCanonicalWorkspaceRelativePath,
+  isValidEditorContextRange,
+  type EditorContextRange,
+} from '@dsh-vscode/domain'
 
 import { isPathWithin } from '../backend/path-safety.js'
 import { isAbsoluteFilePath, isWindowsFilePath } from '../backend/runtime-paths.js'
@@ -23,6 +29,77 @@ export type LinkTarget =
   | { readonly kind: 'file'; readonly path: string; readonly range?: EditorContextRange }
   | { readonly kind: 'rejected'; readonly message: string }
 
+const WORKSPACE_SELECTION_SCHEME = 'dsh-workspace-selection:'
+const SELECTION_FRAGMENT = /^#L(\d+)C(\d+)-L(\d+)C(\d+)$/u
+
+/** Rebase a saved selection for this window and bind it to its folder, independent of editor focus. */
+export function projectEditorSelectionLink(
+  href: string,
+  cwd: string | undefined,
+  roots: readonly string[],
+): string | undefined {
+  const selection = splitSelectionLink(href)
+  if (selection === undefined) return undefined
+  if (cwd === undefined) return href
+  if (!path.isAbsolute(cwd)) return undefined
+
+  const workspaceRoot = roots
+    .filter((root) => isPathWithin(root, cwd))
+    .sort((left, right) => right.length - left.length)[0]
+  if (workspaceRoot !== undefined) {
+    // Selections sent by a session in an open workspace already use paths relative to that workspace.
+    return ownedSelectionLink(workspaceRoot, selection.relativePath, selection.fragment)
+  }
+
+  // Parent sessions store the selected file relative to the session directory.
+  // Use the same canonical directory spelling as the send path, including junctions.
+  const sessionDirectory = realPath(cwd)
+  if (sessionDirectory === undefined) return undefined
+  const candidate = path.resolve(sessionDirectory, selection.relativePath)
+  for (const root of roots) {
+    const directory = realPath(root)
+    if (directory === undefined || !isPathWithin(sessionDirectory, directory)) continue
+    const relative = path.relative(directory, candidate).split(path.sep).join('/')
+    const link = ownedSelectionLink(root, relative, selection.fragment)
+    if (link !== undefined) return link
+  }
+  return undefined
+}
+
+function realPath(value: string): string | undefined {
+  try {
+    return realpathSync.native(value)
+  } catch {
+    return undefined
+  }
+}
+
+function ownedSelectionLink(root: string, relative: string, fragment: string): string | undefined {
+  if (!isCanonicalWorkspaceRelativePath(relative) || !isPathWithin(root, path.resolve(root, relative)))
+    return undefined
+  const encoded = relative.split('/').map(encodeURIComponent).join('/')
+  return `${WORKSPACE_SELECTION_SCHEME}${selectionRootId(root)}/${encoded}${fragment}`
+}
+
+function selectionRootId(root: string): string {
+  return createHash('sha256').update(root).digest('hex').slice(0, 24)
+}
+
+function splitSelectionLink(
+  href: string,
+): { readonly relativePath: string; readonly fragment: string } | undefined {
+  const separator = href.indexOf('#')
+  if (separator < 1) return undefined
+  const fragment = href.slice(separator)
+  if (!SELECTION_FRAGMENT.test(fragment)) return undefined
+  try {
+    const relativePath = decodeURIComponent(href.slice(0, separator))
+    return isCanonicalWorkspaceRelativePath(relativePath) ? { relativePath, fragment } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Resolve one link a surface asked to open into either an external URL or a
  * file inside a workspace this Host owns.
@@ -36,6 +113,17 @@ export type LinkTarget =
  */
 export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
   const target = request.href.trim()
+  if (target.startsWith(WORKSPACE_SELECTION_SCHEME)) {
+    const scoped = target.slice(WORKSPACE_SELECTION_SCHEME.length)
+    const separator = scoped.indexOf('/')
+    const root = request.roots.find((entry) => selectionRootId(entry) === scoped.slice(0, separator))
+    if (root === undefined) return rejected('The linked workspace folder is no longer open.')
+    const selection = splitSelectionLink(scoped.slice(separator + 1))
+    if (selection === undefined) return rejected('The selected code range is not valid.')
+    const file = path.resolve(root, selection.relativePath)
+    if (!isPathWithin(root, file)) return rejected('Only files inside the current workspace can be opened.')
+    return selectionTarget(file, selection.fragment)
+  }
   if (target === '' || target.startsWith('#'))
     return rejected('This Markdown link does not contain a file target.')
 
@@ -71,7 +159,11 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
     return rejected('Only files inside the current workspace can be opened.')
   const fragment = target.includes('#') ? target.slice(target.indexOf('#')) : ''
   if (!/^#L\d+C/u.test(fragment)) return { kind: 'file', path: filePath }
-  const match = /^#L(\d+)C(\d+)-L(\d+)C(\d+)$/u.exec(fragment)
+  return selectionTarget(filePath, fragment)
+}
+
+function selectionTarget(filePath: string, fragment: string): LinkTarget {
+  const match = SELECTION_FRAGMENT.exec(fragment)
   if (match === null) return rejected('The selected code range is not valid.')
   const range = {
     start: { line: Number(match[1]) - 1, column: Number(match[2]) - 1 },

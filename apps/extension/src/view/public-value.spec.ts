@@ -1,11 +1,53 @@
 import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { rc6Mapper } from '@dsh-vscode/dsh-adapter'
 import { transcriptNodeSchema } from '@dsh-vscode/webview-protocol'
 
+import { resolveLinkTarget } from '../navigation/link-target.js'
 import { publicWorkspaceRelativePath, publicWorkspaceSummary, sanitizePublicValue } from './public-value.js'
 
 describe('public Webview value projection', () => {
+  it('opens saved parent-session selections from their actual folder and retains the preview outside it', () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), 'dsh-selection-link-'))
+    try {
+      const child = path.join(cwd, 'app #1')
+      const sibling = path.join(cwd, 'other')
+      mkdirSync(child)
+      mkdirSync(sibling)
+      const roots = [sibling, child]
+      const attachment = { name: 'CHANGELOG.md:21-27', previewText: 'captured code' }
+      const projected = sanitizePublicValue(
+        { ...attachment, sourceLink: 'app%20%231/CHANGELOG.md#L21C1-L27C8' },
+        'attachments',
+        roots,
+        cwd,
+      ) as { sourceLink: string }
+      expect(projected.sourceLink).not.toContain('app%20%231')
+      expect(resolveLinkTarget({ href: projected.sourceLink, basePath: sibling, roots })).toEqual({
+        kind: 'file',
+        path: path.join(child, 'CHANGELOG.md'),
+        range: { start: { line: 20, column: 0 }, end: { line: 26, column: 7 } },
+      })
+      expect(
+        resolveLinkTarget({ href: projected.sourceLink, basePath: sibling, roots: [sibling] }).kind,
+      ).toBe('rejected')
+      const escaped = projected.sourceLink.replace('CHANGELOG.md', '%2e%2e/other/CHANGELOG.md')
+      expect(resolveLinkTarget({ href: escaped, basePath: sibling, roots }).kind).toBe('rejected')
+      expect(
+        sanitizePublicValue(
+          { ...attachment, sourceLink: 'CHANGELOG.md#L21C1-L27C8' },
+          'attachments',
+          roots,
+          cwd,
+        ),
+      ).toEqual(attachment)
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  })
+
   it('classifies a DSH sandbox grant failure for live events and history without exposing its diagnostic', () => {
     const privatePath = 'C:\\Users\\private-user\\project'
     const diagnostic = `Error: SetNamedSecurityInfoW failed (Win32 5): grantWrite(${privatePath})`

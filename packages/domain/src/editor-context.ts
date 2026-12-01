@@ -88,6 +88,8 @@ export interface EditorContextSessionBinding {
 
 export interface EditorContextResolveInput extends EditorContextOwner, EditorContextSessionBinding {
   readonly contextRefs: readonly string[]
+  /** Host-verified path from the DSH session directory to the open editor folder. */
+  readonly promptPathPrefix?: string
 }
 
 export interface EditorContextPreview {

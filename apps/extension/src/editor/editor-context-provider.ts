@@ -240,7 +240,9 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
     const relativePath = resolved.relativePath
     const readCurrent = async (): Promise<CurrentEditorContextContent> => {
       this.assertCaptureIsCurrent(lifecycleGeneration)
-      const current = await this.openCurrentDocument(uri)
+      const currentPath = this.guard.resolve(id, relativePath)
+      await this.guard.assertRegularFile(currentPath)
+      const current = await this.openCurrentDocument(currentPath.uri)
       this.assertCaptureIsCurrent(lifecycleGeneration)
       return this.readSource(current, 'file', undefined)
     }
@@ -315,7 +317,9 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
       // a later prompt resolution permanently fail; lifecycle generation is
       // the ownership boundary for the stored handle.
       this.assertCaptureIsCurrent(lifecycleGeneration)
-      const document = await this.openCurrentDocument(editor.document.uri)
+      const currentPath = this.guard.resolve(id, relativePath)
+      await this.guard.assertRegularFile(currentPath)
+      const document = await this.openCurrentDocument(currentPath.uri)
       this.assertCaptureIsCurrent(lifecycleGeneration)
       const currentRange = captureRangeForDocument(document, input.kind, range)
       return this.readSource(document, input.kind, currentRange, selectedLine)
