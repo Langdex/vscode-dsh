@@ -95,7 +95,7 @@ export function createSessionCreationActions(
         const state = getState()
         const workspace =
           workspaceId === undefined
-            ? state.workspaces.find((entry) => entry.pinnedParent !== true)
+            ? state.workspaces.find((entry) => entry.pinnedFolder === undefined)
             : state.workspaces.find((entry) => entry.id === workspaceId)
         if (workspace === undefined) throw new Error(translate('app.workspaceLoadingDescription'))
         const defaultConfiguration = createDefaultConfiguration(state, getComposerPreferences())
@@ -275,7 +275,7 @@ export function createSessionCreationActions(
       const state = getState()
       const workspace =
         workspaceId === undefined
-          ? state.workspaces.find((entry) => entry.pinnedParent !== true)
+          ? state.workspaces.find((entry) => entry.pinnedFolder === undefined)
           : state.workspaces.find((entry) => entry.id === workspaceId)
       if (workspaceId !== undefined && workspace === undefined)
         throw new Error(translate('app.workspaceLoadingDescription'))

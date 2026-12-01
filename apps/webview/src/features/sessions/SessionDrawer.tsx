@@ -649,7 +649,9 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                 title={t('sessions.new')}
                 onClick={() => {
                   if (!docked) setOpen(false)
-                  props.onCreate(selectedWorkspace?.pinnedParent === true ? undefined : selectedWorkspaceKey)
+                  props.onCreate(
+                    selectedWorkspace?.pinnedFolder !== undefined ? undefined : selectedWorkspaceKey,
+                  )
                 }}
               >
                 <Icon name="add" />
@@ -744,7 +746,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                         renderSessionRow(
                           session,
                           undefined,
-                          workspace.pinnedParent === true ? undefined : workspace.id,
+                          workspace.pinnedFolder !== undefined ? undefined : workspace.id,
                         ),
                       )}
                     </ul>

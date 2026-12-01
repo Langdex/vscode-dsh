@@ -19,6 +19,8 @@ describe('persisted editor selections', () => {
       'ordinary text',
       'DSH editor selection v1\nnot-json\n\ncode',
       encodeEditorSelectionAttachment('../outside.ts', range, 'code'),
+      encodeEditorSelectionAttachment('../src/../outside.ts', range, 'code', true),
+      encodeEditorSelectionAttachment('../C:/outside.ts', range, 'code', true),
       encodeEditorSelectionAttachment('C:/outside.ts', range, 'code'),
       encodeEditorSelectionAttachment('https://example.com', range, 'code'),
       encodeEditorSelectionAttachment('src/a.ts', { start: range.end, end: range.start }, 'code'),

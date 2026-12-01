@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import {
   isCanonicalWorkspaceRelativePath,
+  isSessionRelativeEditorPath,
   isValidEditorContextRange,
   type EditorContextRange,
 } from '@dsh-vscode/domain'
@@ -38,15 +39,16 @@ export function projectEditorSelectionLink(
   cwd: string | undefined,
   roots: readonly string[],
 ): string | undefined {
-  const selection = splitSelectionLink(href)
+  const sessionRelative = href.startsWith('./')
+  const selection = splitSelectionLink(sessionRelative ? href.slice(2) : href, sessionRelative)
   if (selection === undefined) return undefined
-  if (cwd === undefined) return href
+  if (cwd === undefined) return sessionRelative ? undefined : href
   if (!path.isAbsolute(cwd)) return undefined
 
   const workspaceRoot = roots
     .filter((root) => isPathWithin(root, cwd))
     .sort((left, right) => right.length - left.length)[0]
-  if (workspaceRoot !== undefined) {
+  if (workspaceRoot !== undefined && !sessionRelative) {
     // Selections sent by a session in an open workspace already use paths relative to that workspace.
     return ownedSelectionLink(workspaceRoot, selection.relativePath, selection.fragment)
   }
@@ -58,7 +60,13 @@ export function projectEditorSelectionLink(
   const candidate = path.resolve(sessionDirectory, selection.relativePath)
   for (const root of roots) {
     const directory = realPath(root)
-    if (directory === undefined || !isPathWithin(sessionDirectory, directory)) continue
+    if (directory === undefined) continue
+    if (
+      sessionRelative
+        ? !isPathWithin(directory, sessionDirectory)
+        : !isPathWithin(sessionDirectory, directory)
+    )
+      continue
     const relative = path.relative(directory, candidate).split(path.sep).join('/')
     const link = ownedSelectionLink(root, relative, selection.fragment)
     if (link !== undefined) return link
@@ -87,6 +95,7 @@ function selectionRootId(root: string): string {
 
 function splitSelectionLink(
   href: string,
+  sessionRelative = false,
 ): { readonly relativePath: string; readonly fragment: string } | undefined {
   const separator = href.indexOf('#')
   if (separator < 1) return undefined
@@ -94,7 +103,8 @@ function splitSelectionLink(
   if (!SELECTION_FRAGMENT.test(fragment)) return undefined
   try {
     const relativePath = decodeURIComponent(href.slice(0, separator))
-    return isCanonicalWorkspaceRelativePath(relativePath) ? { relativePath, fragment } : undefined
+    const validatePath = sessionRelative ? isSessionRelativeEditorPath : isCanonicalWorkspaceRelativePath
+    return validatePath(relativePath) ? { relativePath, fragment } : undefined
   } catch {
     return undefined
   }

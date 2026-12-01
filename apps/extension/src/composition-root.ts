@@ -35,7 +35,7 @@ import { readExtensionVersion, endpointFromServerUrl } from './composition/runti
 import { AppError, type BackendEndpoint, type ConnectedBackend } from '@dsh-vscode/domain'
 import { sameWorkspacePath } from './composition/workspace-state.js'
 import { createSessionScope } from './composition/session-scope.js'
-import { createParentWorkspaces, isParentSessionDirectory } from './composition/parent-workspaces.js'
+import { createParentWorkspaces, sessionDirectoryRelation } from './composition/parent-workspaces.js'
 import { createUseCasesAssembly } from './composition/use-cases-assembly.js'
 import { createConnectionLifecycle, createRuntimeAssembly } from './composition/connection-assembly.js'
 import { createHostEventPipeline, type PostHostMessageTo } from './composition/host-event-pipeline.js'
@@ -128,7 +128,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   const workspaceFolderIdForSession = (session: Pick<SessionSummary, 'cwd'>): string | undefined => {
     const state = coordinator.getState()
     return hasLocalWorkspaceAuthority(state.kind === 'connected' ? state.backend : undefined) &&
-      !isParentSessionDirectory(session.cwd, currentWorkspaceFolders())
+      sessionDirectoryRelation(session.cwd, currentWorkspaceFolders()) === undefined
       ? sessionWorkspaceFolderId({
           folders: currentWorkspaceFolders().map((folder) => ({
             id: workspaceFolderId(folder),

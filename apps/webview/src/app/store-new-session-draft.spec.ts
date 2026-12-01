@@ -79,7 +79,7 @@ function fixture(
                   {
                     id: 'parent',
                     name: 'Pinned parent',
-                    pinnedParent: true,
+                    pinnedFolder: 'parent',
                     sessionCount: 0,
                     createdAt: '2026-09-01T00:00:00.000Z',
                     updatedAt: '2026-09-01T00:00:00.000Z',

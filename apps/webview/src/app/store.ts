@@ -416,7 +416,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       state.pendingSession?.workspaceId ??
       state.sessions.find(({ id }) => id === selectedSessionId)?.workspaceId
     const selectedParent = state.workspaces.find(
-      (workspace) => workspace.pinnedParent === true && workspace.id === selectedWorkspaceId,
+      (workspace) => workspace.pinnedFolder !== undefined && workspace.id === selectedWorkspaceId,
     )
     if (
       state.backend.kind === 'connected' &&

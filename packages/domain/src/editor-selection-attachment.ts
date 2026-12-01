@@ -3,13 +3,19 @@ import { isValidEditorContextRange, type EditorContextRange } from './editor-con
 
 const PREFIX = 'DSH editor selection v1\n'
 
+/** A session-relative path can start with parent steps. The Host must check the resolved file against its open root. */
+export function isSessionRelativeEditorPath(value: string): boolean {
+  return value.length <= 1_024 && isCanonicalWorkspaceRelativePath(value.replace(/^(?:\.\.\/)+/u, ''))
+}
+
 /** Persist navigation metadata beside the captured text, without absolute paths or runtime IDs. */
 export function encodeEditorSelectionAttachment(
   path: string,
   range: EditorContextRange,
   text: string,
+  sessionRelative = false,
 ): string {
-  return `${PREFIX}${JSON.stringify({ path, range })}\n\n${text}`
+  return `${PREFIX}${JSON.stringify({ path, range, ...(sessionRelative ? { sessionRelative } : {}) })}\n\n${text}`
 }
 
 export function parseEditorSelectionAttachment(
@@ -21,14 +27,17 @@ export function parseEditorSelectionAttachment(
   try {
     const data = JSON.parse(value.slice(PREFIX.length, end)) as unknown
     if (typeof data !== 'object' || data === null || !('path' in data) || !('range' in data)) return undefined
-    if (typeof data.path !== 'string' || !isCanonicalWorkspaceRelativePath(data.path)) return undefined
+    const sessionRelative = 'sessionRelative' in data && data.sessionRelative === true
+    const validatePath = sessionRelative ? isSessionRelativeEditorPath : isCanonicalWorkspaceRelativePath
+    if (typeof data.path !== 'string' || !validatePath(data.path)) return undefined
     const range = readRange(data.range)
     if (range === undefined) return undefined
     const path = data.path.split('/').map(encodeURIComponent).join('/')
+    const base = sessionRelative ? './' : ''
     const { start, end: last } = range
     return {
       text: value.slice(end + 2),
-      sourceLink: `${path}#L${start.line + 1}C${start.column + 1}-L${last.line + 1}C${last.column + 1}`,
+      sourceLink: `${base}${path}#L${start.line + 1}C${start.column + 1}-L${last.line + 1}C${last.column + 1}`,
     }
   } catch {
     return undefined

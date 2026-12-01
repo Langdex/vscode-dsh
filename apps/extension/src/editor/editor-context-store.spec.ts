@@ -85,6 +85,21 @@ describe('EditorContextStore', () => {
     expect(resolved?.attachment.name).toBe('apps/frontend/src/index.ts:1-1')
     expect((await store.list(owner))[0]?.ref.relativePath).toBe('src/index.ts')
   })
+  it('sends an explicitly selected shared file from a child session using a session-relative link', async () => {
+    const store = new EditorContextStore()
+    const item = capture(store, 'shared', { path: 'src/shared.ts' })
+    const [resolved] = await store.resolveForPrompt({
+      ...binding(),
+      contextRefs: [item.ref.contextRef],
+      promptPathFor: (relativePath) => `../../${relativePath}`,
+    })
+    const data = resolved?.attachment.uri.split(',')[1] ?? ''
+    expect(parseEditorSelectionAttachment(Buffer.from(data, 'base64').toString('utf8'))).toEqual({
+      sourceLink: './../../src/shared.ts#L1C1-L1C7',
+      text: 'shared',
+    })
+  })
+
   it('replaces only the automatic draft selection and preserves manually attached snippets', async () => {
     const store = new EditorContextStore()
     const manual = capture(store, 'manual')

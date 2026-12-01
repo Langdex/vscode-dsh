@@ -53,6 +53,7 @@ interface PendingOpen {
 interface Resident {
   expanded?: boolean
   readonly sessionId: string
+  readonly sessionDirectory?: string
   readonly child: boolean
   readonly baselineSequence: number
   timeline: TimelineState
@@ -549,7 +550,7 @@ export class TranscriptWindowService {
   }
 
   public belongsToDirectory(matches: (cwd: string) => boolean): boolean {
-    const cwd = this.tail?.cwd
+    const cwd = this.tail?.sessionDirectory ?? this.tail?.cwd
     return cwd !== undefined && matches(cwd)
   }
 
@@ -586,6 +587,7 @@ export class TranscriptWindowService {
     const scopedCwd = typeof projectedCwd === 'string' ? projectedCwd : cwd
     const resident: Resident = {
       sessionId,
+      ...(cwd === undefined ? {} : { sessionDirectory: cwd }),
       child,
       baselineSequence: page.events.reduce(
         (latest, entry) => Math.max(latest, entry.sequence),

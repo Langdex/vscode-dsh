@@ -1,4 +1,6 @@
 import type * as vscode from 'vscode'
+import { realpathSync } from 'node:fs'
+import path from 'node:path'
 import {
   AppError,
   type EditorContextOwner,
@@ -8,10 +10,12 @@ import {
 } from '@dsh-vscode/domain'
 import type { BackendService } from '@dsh-vscode/application'
 import { workspaceFolderId } from '../editor/workspace-path-guard.js'
+import { isPathWithin } from '../backend/path-safety.js'
 import { hasLocalWorkspaceAuthority } from '../view/session-workspace-scope.js'
-import { isParentSessionDirectory, workspaceFolderPathFromSession } from './parent-workspaces.js'
+import { sessionDirectoryRelation, workspaceFolderPathFromSession } from './parent-workspaces.js'
 
-type PromptContextOwner = EditorContextOwner & Pick<EditorContextResolveInput, 'promptPathPrefix'>
+type PromptContextOwner = EditorContextOwner &
+  Pick<EditorContextResolveInput, 'promptPathPrefix' | 'promptPathFor'>
 
 export interface FeatureContextDependencies {
   readonly backendService: BackendService
@@ -95,11 +99,28 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     if (!hasContext) return featureContextOwner()
     const folders = currentWorkspaceFolders()
     const sessionCwd = session.cwd
-    if (sessionCwd !== undefined && isParentSessionDirectory(sessionCwd, folders)) {
+    const relation = sessionDirectoryRelation(sessionCwd, folders)
+    if (sessionCwd !== undefined && relation !== undefined) {
       if (!hasLocalWorkspaceAuthority(backendService.requireBackend().connection))
         throw editorContextOutsideWorkspace()
       const projected = session.projection?.values.workingDirectory
       const cwd = typeof projected === 'string' && projected !== '' ? projected : sessionCwd
+      if (relation === 'child') {
+        const matches = folders.filter(
+          (folder) =>
+            folder.uri.scheme === 'file' &&
+            (requestedWorkspaceFolderId === undefined ||
+              workspaceFolderId(folder) === requestedWorkspaceFolderId) &&
+            isPathWithin(folder.uri.fsPath, sessionCwd),
+        )
+        const folder = matches.length === 1 ? matches[0] : undefined
+        if (folder === undefined || !path.isAbsolute(cwd) || !isPathWithin(folder.uri.fsPath, cwd))
+          throw editorContextOutsideWorkspace()
+        return {
+          ...featureContextOwner(workspaceFolderId(folder)),
+          promptPathFor: (relativePath) => childPromptPath(folder.uri.fsPath, cwd, relativePath),
+        }
+      }
       const matching = folders.flatMap((folder) => {
         const id = workspaceFolderId(folder)
         if (requestedWorkspaceFolderId !== undefined && requestedWorkspaceFolderId !== id) return []
@@ -150,7 +171,7 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     requestedWorkspaceFolderId: string | undefined,
     session: SessionDetail | undefined,
   ): string => {
-    if (isParentSessionDirectory(session?.cwd, currentWorkspaceFolders()))
+    if (sessionDirectoryRelation(session?.cwd, currentWorkspaceFolders()) !== undefined)
       throw editorContextOutsideWorkspace()
     const sessionWorkspaceFolderId = session === undefined ? undefined : workspaceFolderIdForSession(session)
     if (
@@ -181,6 +202,22 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     contextOwnerForSession,
     featureWorkspaceFolderId,
   }
+}
+
+function childPromptPath(root: string, cwd: string, relativePath: string): string {
+  try {
+    const directory = realpathSync.native(cwd)
+    const file = realpathSync.native(path.resolve(root, relativePath))
+    if (isPathWithin(root, file) && isPathWithin(root, directory))
+      return path.relative(directory, file).split(path.sep).join('/')
+  } catch {
+    // The file or working directory is no longer available.
+  }
+  throw new AppError({
+    code: 'RESOURCE_NOT_OWNED',
+    message: 'Select a file inside the open VS Code folder that contains this session.',
+    retryable: false,
+  })
 }
 
 function editorContextOutsideWorkspace(): AppError {

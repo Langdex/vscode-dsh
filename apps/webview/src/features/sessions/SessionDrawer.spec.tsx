@@ -91,7 +91,7 @@ describe('DSH workspace navigation posture', () => {
     const browseWorkspaces = vi.fn().mockResolvedValue({ items: [] })
     renderDrawer({
       activeSessionId: 's3',
-      workspaces: [workspaces[0]!, { ...workspaces[1]!, pinnedParent: true }],
+      workspaces: [workspaces[0]!, { ...workspaces[1]!, pinnedFolder: 'parent' }],
       browseWorkspaces,
     })
     await waitFor(() => expect(browseWorkspaces).toHaveBeenCalledWith('list'))

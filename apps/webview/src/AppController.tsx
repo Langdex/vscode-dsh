@@ -830,7 +830,7 @@ const useAppControllerImpl = () => {
       return
     }
     const preferred = active?.workspaceId ?? state.pendingSession?.workspaceId
-    const currentWorkspaces = state.workspaces.filter((workspace) => workspace.pinnedParent !== true)
+    const currentWorkspaces = state.workspaces.filter((workspace) => workspace.pinnedFolder === undefined)
     void beginNewDraft(
       (currentWorkspaces.find(({ id }) => id === preferred) ?? currentWorkspaces[0])?.id,
     ).catch((reason: unknown) =>

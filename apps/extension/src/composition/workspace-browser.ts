@@ -91,18 +91,20 @@ export async function workspaceBrowser(
     return { sessionId: pending.sessionId }
   }
   if (request.action === 'list') {
-    const parents = deps.parentWorkspaces?.candidates(workspaces)
+    const relations = deps.parentWorkspaces?.relations(workspaces)
     return {
       items: workspaces.map((item) => {
-        const parent = parents?.get(item.id)
-        const folderName = parent === undefined ? '' : path.basename(parent)
+        const child = relations?.children.get(item.id)
+        const pinnable = relations?.parents.get(item.id) ?? child
+        const folderName = pinnable === undefined ? '' : path.basename(pinnable)
         return {
           id: item.id,
           name: item.name,
           count: item.sessionIds?.length ?? item.sessionCount,
           current: current.some((entry) => entry.id === item.id),
           canOpen: local && item.path !== undefined,
-          ...(parent === undefined ? {} : { canPin: true, ...(folderName === '' ? {} : { folderName }) }),
+          ...(child === undefined ? {} : { isChildFolder: true }),
+          ...(pinnable === undefined ? {} : { canPin: true, ...(folderName === '' ? {} : { folderName }) }),
         }
       }),
     }

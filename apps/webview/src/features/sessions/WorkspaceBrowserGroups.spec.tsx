@@ -84,7 +84,10 @@ it('previews history with the normal chat cards and keeps reading separate from 
   expect(request).toHaveBeenCalledWith('open', 'other', 'conversation')
 })
 
-it('places the pinned parent before other workspaces and uses its own new-chat action', async () => {
+it.each([
+  { relation: 'parent', badge: 'Parent folder', title: 'Pin parent workspace?' },
+  { relation: 'child', badge: 'Subfolder', title: 'Pin subfolder workspace?' },
+] as const)('pins and creates conversations in a $relation folder', async ({ relation, badge, title }) => {
   const child: WorkspaceSummary = {
     id: 'child',
     name: 'Child project',
@@ -92,13 +95,19 @@ it('places the pinned parent before other workspaces and uses its own new-chat a
     createdAt: '',
     updatedAt: '',
   }
-  const parent: WorkspaceSummary = { ...child, id: 'parent', name: 'Parent project', pinnedParent: true }
+  const parent: WorkspaceSummary = { ...child, id: 'parent', name: 'Parent project', pinnedFolder: relation }
   const request = vi.fn<AppStore['workspaceBrowser']>((action) =>
     Promise.resolve(
       action === 'list'
         ? {
             items: [
-              { id: parent.id, name: parent.name, canPin: true, folderName: 'parent-directory' },
+              {
+                id: parent.id,
+                name: parent.name,
+                canPin: true,
+                folderName: 'related-directory',
+                isChildFolder: relation === 'child',
+              },
               { id: 'unrelated', name: 'Unrelated project' },
             ],
           }
@@ -122,13 +131,15 @@ it('places the pinned parent before other workspaces and uses its own new-chat a
   )
   const view = render(controls([child]))
   const pinButton = await screen.findByRole('button', { name: 'Pin to This Window' })
-  const candidate = screen.getByRole('button', { name: /Parent project.*Parent folder/u })
-  expect(within(candidate).getByText('Parent folder')).toBeDefined()
+  const candidate = screen.getByRole('button', { name: new RegExp('Parent project.*' + badge, 'u') })
+  expect(within(candidate).getByText(badge)).toBeDefined()
+  expect(screen.getAllByRole('button', { name: 'Pin to This Window' })).toEqual([pinButton])
   const unrelated = screen.getByRole('button', { name: /Unrelated project/u })
   expect(within(unrelated).queryByText('Parent folder')).toBeNull()
+  expect(within(unrelated).queryByText('Subfolder')).toBeNull()
   fireEvent.click(pinButton)
-  const dialog = screen.getByRole('dialog', { name: 'Pin parent workspace?' })
-  expect(within(dialog).getByText(/parent-directory/)).toBeDefined()
+  const dialog = screen.getByRole('dialog', { name: title })
+  expect(within(dialog).getByText(/related-directory/)).toBeDefined()
   expect(request).not.toHaveBeenCalledWith('pin', parent.id)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -141,7 +152,7 @@ it('places the pinned parent before other workspaces and uses its own new-chat a
   expect(request).toHaveBeenCalledWith('pin', parent.id)
   view.rerender(controls([child, parent]))
   expect(screen.getByText('Pinned')).toBeDefined()
-  expect(screen.queryByText('Parent folder')).toBeNull()
+  expect(screen.queryByText(badge)).toBeNull()
   const parentAction = screen.getByRole('button', { name: 'New conversation in Parent project' })
   const others = screen.getByText('Other workspaces')
   expect(parentAction.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -156,7 +167,7 @@ it('places the pinned parent before other workspaces and uses its own new-chat a
   expect(request).toHaveBeenCalledWith('unpin', parent.id)
   view.rerender(controls([child]))
   await screen.findByRole('button', { name: 'Pin to This Window' })
-  expect(screen.getByText('Parent folder')).toBeDefined()
+  expect(screen.getByText(badge)).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Continue parent chat' })).toBeNull()
   expect(screen.queryByText('Pinned')).toBeNull()
 })

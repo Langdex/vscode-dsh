@@ -5,6 +5,7 @@ import {
   EDITOR_CONTEXT_LIMITS,
   encodeEditorSelectionAttachment,
   isCanonicalWorkspaceRelativePath,
+  isSessionRelativeEditorPath,
   isValidEditorContextRange,
   type EditorContextItem,
   type EditorContextOwner,
@@ -219,6 +220,10 @@ export class EditorContextStore {
     this.assertOwner(input)
     if (input.contextRefs.length === 0) return []
     const prefix = input.promptPathPrefix
+    const sessionRelative = input.promptPathFor !== undefined
+    const validatePromptPath = sessionRelative
+      ? isSessionRelativeEditorPath
+      : isCanonicalWorkspaceRelativePath
     if (prefix !== undefined && !isCanonicalWorkspaceRelativePath(prefix))
       throw invalidContext('The editor context path is invalid.')
     if (input.contextRefs.length > this.limits.maxItems)
@@ -230,6 +235,7 @@ export class EditorContextStore {
     const resolved: Array<{
       readonly entry: StoredEditorContext
       readonly content: CurrentEditorContextContent
+      readonly promptPath: string
     }> = []
     const reservations: string[] = []
     let totalBytes = 0
@@ -242,11 +248,15 @@ export class EditorContextStore {
         totalBytes += content.bytes.byteLength
         if (content.bytes.byteLength > this.limits.maxItemBytes || totalBytes > this.limits.maxTotalBytes)
           throw contextLimit('The resolved editor context is too large.')
-        resolved.push({ entry, content })
+        const relative = entry.ref.relativePath
+        const promptPath =
+          input.promptPathFor?.(relative) ?? (prefix === undefined ? relative : `${prefix}/${relative}`)
+        if (!validatePromptPath(promptPath)) throw invalidContext('The editor context path is invalid.')
+        resolved.push({ entry, content, promptPath })
       }
 
       const result: ResolvedEditorContext[] = []
-      for (const { entry, content } of resolved) {
+      for (const { entry, content, promptPath } of resolved) {
         if (this.entries.get(entry.ref.contextRef) !== entry)
           throw contextExpired('The editor context is no longer available.')
         entry.ref = {
@@ -255,8 +265,6 @@ export class EditorContextStore {
           backendInstanceId: input.backendInstanceId,
           connectionGeneration: input.connectionGeneration,
         }
-        const promptPath =
-          prefix === undefined ? entry.ref.relativePath : `${prefix}/${entry.ref.relativePath}`
         result.push({
           contextRef: entry.ref.contextRef,
           contentHash: hashBytes(content.bytes),
@@ -268,6 +276,7 @@ export class EditorContextStore {
                     promptPath,
                     entry.ref.range,
                     Buffer.from(content.bytes).toString('utf8'),
+                    sessionRelative,
                   )
                 : content.bytes,
             ).toString('base64')}`,

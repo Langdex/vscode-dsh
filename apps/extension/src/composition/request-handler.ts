@@ -468,10 +468,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
         return publicValue({
           items: [
             ...workspaces.map(publicWorkspaceSummary),
-            ...(pinnedWorkspaces ?? []).map((workspace) => ({
-              ...publicWorkspaceSummary(workspace),
-              pinnedParent: true,
-            })),
+            ...(pinnedWorkspaces ?? []).map(publicWorkspaceSummary),
           ],
           archivedSessionIds,
         })

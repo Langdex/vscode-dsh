@@ -90,6 +90,8 @@ export interface EditorContextResolveInput extends EditorContextOwner, EditorCon
   readonly contextRefs: readonly string[]
   /** Host-verified path from the DSH session directory to the open editor folder. */
   readonly promptPathPrefix?: string
+  /** Host-only resolver for a session rooted inside the editor workspace. */
+  readonly promptPathFor?: (relativePath: string) => string
 }
 
 export interface EditorContextPreview {
