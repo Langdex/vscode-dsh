@@ -985,6 +985,33 @@ describe('WebviewMessageRouter attachment diagnostics', () => {
     expect(message).toContain('too large')
     expect(message).not.toContain('super-secret')
   })
+
+  it.each([
+    ['MODEL_DOES_NOT_SUPPORT_IMAGES', 'MODEL_IMAGE_INPUT_UNSUPPORTED'],
+    ['IMAGES_TOO_LARGE', 'IMAGE_TOTAL_SIZE_LIMIT'],
+    ['SESSION_WRITER_HELD', 'ATTACHMENT_REJECTED'],
+  ])('projects the attachment reason %s as %s', async (attachmentReason, publicCode) => {
+    const posted: unknown[] = []
+    const router = routerRejecting(
+      new AppError({
+        code: 'INVALID_CONFIGURATION',
+        message: 'DSH rejected the attachment.',
+        retryable: false,
+        context: { rpcCode: 'attachment-error', attachmentReason },
+      }),
+      posted,
+    )
+    await router.handle({
+      protocolVersion: 1,
+      message: {
+        type: 'session.sendPrompt',
+        requestId: 'structured-attachment-error',
+        payload: { sessionId: 'session-1', text: 'Describe the image', attachments: [] },
+      },
+    })
+    expect(posted[0]).toMatchObject({ ok: false, error: { code: publicCode, retryable: false } })
+    expect(hostEnvelopeSchema.safeParse({ protocolVersion: 1, message: posted[0] }).success).toBe(true)
+  })
 })
 
 describe('WebviewMessageRouter timed question answer diagnostics', () => {

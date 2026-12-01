@@ -39,7 +39,7 @@ import {
   sessionDraftKey,
   setDraft,
 } from './app/draft-store.js'
-import { publicProtocolErrorCode, publicProtocolErrorMessage } from './app/protocol-client.js'
+import { composerErrorMessage } from './app/composer-error.js'
 import { useDshSettings } from './app/useDshSettings.js'
 import { useComposerAttachments } from './app/useComposerAttachments.js'
 import { welcomeWasDismissed, dismissedRuntimeUpdateVersionFromStorage } from './app/dismissed-notices.js'
@@ -595,9 +595,7 @@ const useAppControllerImpl = () => {
     if (mode !== 'steer') return
     void store
       .steerQueue(inputId)
-      .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : t('app.error.steerQueue')),
-      )
+      .catch((reason: unknown) => setError(composerErrorMessage(reason, t, t('app.error.steerQueue'))))
   })
   const sessionOnOpenChange = useStableCallback((open: boolean): void => {
     store.setDrawer(open ? 'sessions' : undefined)
@@ -725,13 +723,7 @@ const useAppControllerImpl = () => {
     setComposerSubmitError(undefined)
     return store.steerAllQueued().catch((reason: unknown) => {
       if (!mountedRef.current) return
-      if (publicProtocolErrorCode(reason) === 'SESSION_WRITER_HELD') {
-        setComposerSubmitError(t('app.error.sessionWriterHeld'))
-        return
-      }
-      setComposerSubmitError(
-        `${publicProtocolErrorMessage(reason) ?? t('app.error.steerAll')} ${t('app.error.promptOccupiedHint')}`,
-      )
+      setComposerSubmitError(composerErrorMessage(reason, t, t('app.error.steerAll')))
     })
   })
   const composerOnDismissSubmitError = useStableCallback((): void => setComposerSubmitError(undefined))

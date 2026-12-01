@@ -6,6 +6,7 @@ import {
   type WebviewRequest,
 } from '@dsh-vscode/webview-protocol'
 import { ProtocolClient, publicProtocolErrorMessage } from './protocol-client.js'
+import { composerErrorMessage } from './composer-error.js'
 
 const listeners = new Set<(event: MessageEvent<unknown>) => void>()
 
@@ -316,6 +317,41 @@ describe('ProtocolClient', () => {
     expect(publicProtocolErrorMessage(reason)).toBe('The DSH instance is busy.')
     expect(publicProtocolErrorMessage(new Error('raw diagnostic'))).toBeUndefined()
     client.dispose()
+  })
+
+  it.each([
+    ['MODEL_IMAGE_INPUT_UNSUPPORTED', 'app.error.modelDoesNotSupportImages'],
+    ['IMAGE_TOTAL_SIZE_LIMIT', 'app.error.sendImagesTotalSize'],
+    ['SESSION_WRITER_HELD', 'app.error.sessionWriterHeld'],
+    ['BACKEND_BUSY', 'app.error.promptBusy'],
+    ['PERMISSION_DENIED', 'Validated Host summary.'],
+    ['INTERNAL_ERROR', 'Validated Host summary.'],
+  ])('shows the corresponding composer message for a Host %s', async (code, message) => {
+    const client = new ProtocolClient({
+      postMessage: () => undefined,
+      getState: () => undefined,
+      setState: () => undefined,
+    })
+    try {
+      const request = client.request({
+        type: 'session.sendPrompt',
+        requestId: 'composer-error',
+        payload: { sessionId: 'session-1', text: 'Hello', attachments: [], mode: 'queue' },
+      })
+      client.handle({
+        protocolVersion: PROTOCOL_VERSION,
+        message: {
+          type: 'response',
+          requestId: 'composer-error',
+          ok: false,
+          error: { code, message: 'Validated Host summary.', retryable: false },
+        },
+      })
+      const reason = await request.catch((error: unknown) => error)
+      expect(composerErrorMessage(reason, (key) => key, 'Generic failure.')).toBe(message)
+    } finally {
+      client.dispose()
+    }
   })
 
   it('waits past the ordinary request timeout for a managed connection', async () => {

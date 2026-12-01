@@ -432,7 +432,21 @@ const SESSION_WRITE_REQUESTS = new Set([
   'session.configure',
   'session.setAgentTeamMode',
   'session.sendPrompt',
+  'session.queue.steer',
   'subagent.send',
+])
+
+const PUBLIC_ATTACHMENT_CODES: ReadonlyMap<string, string> = new Map([
+  ['MODEL_DOES_NOT_SUPPORT_IMAGES', 'MODEL_IMAGE_INPUT_UNSUPPORTED'],
+  ['IMAGE_DIMENSION_TOO_LARGE', 'IMAGE_DIMENSION_LIMIT'],
+  ['IMAGE_TOO_MANY_PIXELS', 'IMAGE_PIXEL_LIMIT'],
+  ['IMAGE_TOO_LARGE', 'IMAGE_FILE_SIZE_LIMIT'],
+  ['IMAGES_TOO_LARGE', 'IMAGE_TOTAL_SIZE_LIMIT'],
+  ['TOO_MANY_IMAGES', 'IMAGE_COUNT_LIMIT'],
+  ['UNSUPPORTED_IMAGE_TYPE', 'IMAGE_FORMAT_UNSUPPORTED'],
+  ['INVALID_IMAGE_BASE64', 'IMAGE_DATA_INVALID'],
+  ['INVALID_IMAGE', 'IMAGE_DATA_INVALID'],
+  ['IMAGE_TYPE_MISMATCH', 'IMAGE_DATA_INVALID'],
 ])
 
 function publicError(
@@ -458,12 +472,17 @@ function publicError(
         'This session is open in another DSH instance, so it cannot be written here yet. Release it there (close that session or exit that instance), then retry. You can also create a new session or connect to the instance that owns this session.',
       retryable: true,
     }
-  if (error instanceof AppError)
+  if (error instanceof AppError) {
+    const reason = error.context?.attachmentReason
+    const attachmentRejected =
+      MESSAGE_ATTACHMENT_REQUESTS.has(requestType) && error.context?.rpcCode === 'attachment-error'
+    const attachmentCode = typeof reason === 'string' ? PUBLIC_ATTACHMENT_CODES.get(reason) : undefined
     return {
-      code: error.code,
+      code: attachmentRejected ? (attachmentCode ?? 'ATTACHMENT_REJECTED') : error.code,
       message: publicErrorMessage(error.code, error.message, error.context, requestType),
       retryable: error.retryable,
     }
+  }
   return {
     code: 'INTERNAL_ERROR',
     message:

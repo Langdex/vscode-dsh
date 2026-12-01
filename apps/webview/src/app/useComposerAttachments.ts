@@ -16,7 +16,7 @@ import {
   setDraft,
 } from './draft-store.js'
 import { composeQuotedPrompt } from '../features/chat/message-quotes.js'
-import { publicProtocolErrorCode, publicProtocolErrorMessage } from './protocol-client.js'
+import { composerErrorMessage } from './composer-error.js'
 import { useStableCallback } from './useStableCallback.js'
 import { readFileAsBase64, formatByteSize } from './attachment-reader.js'
 import {
@@ -553,16 +553,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
         if (Boolean(signal?.aborted) || (reason instanceof DOMException && reason.name === 'AbortError'))
           return
         if (!mountedRef.current || selectDraftKey(store.getState()) !== submittedDraftKey()) return
-        // One Session has one writer across DSH instances. Name that condition
-        // instead of forwarding the Host's generic busy text, and keep the
-        // slower hint on every other failure: the user otherwise only sees a
-        // draft that will not leave the composer.
-        if (publicProtocolErrorCode(reason) === 'SESSION_WRITER_HELD')
-          setSubmitError(t('app.error.sessionWriterHeld'))
-        else
-          setSubmitError(
-            `${publicProtocolErrorMessage(reason) ?? t('app.error.prompt')} ${t('app.error.promptOccupiedHint')}`,
-          )
+        setSubmitError(composerErrorMessage(reason, t, t('app.error.prompt')))
       })
       .finally(() => {
         stopHandoffWatch?.()
