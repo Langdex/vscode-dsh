@@ -210,8 +210,8 @@ export function WorkspaceBrowserGroups(props: {
                 >
                   <Icon name="folder" />
                   <strong>{workspace.name}</strong>
-                  <span className="dsh-workspace-browser__pinned-status">
-                    <span className="dsh-workspace-browser__pinned-dot" aria-hidden="true" />
+                  <span className="dsh-workspace-browser__status">
+                    <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
                     {t('sessions.browser.pinned')}
                   </span>
                 </div>
@@ -277,7 +277,15 @@ export function WorkspaceBrowserGroups(props: {
               >
                 <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
                 <Icon name="folder" />
-                <strong>{project.name}</strong>
+                <span className="dsh-workspace-browser__heading-title">
+                  <strong>{project.name}</strong>
+                  {project.canPin ? (
+                    <span className="dsh-workspace-browser__status">
+                      <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
+                      {t('sessions.browser.parentFolder')}
+                    </span>
+                  ) : null}
+                </span>
                 <small>{project.count}</small>
               </button>
               {project.canPin ? (

@@ -21,6 +21,7 @@
   "sessions.browser.unpin": "Unpin",
   "sessions.browser.pinnedParent": "Pinned parent",
   "sessions.browser.pinned": "Pinned",
+  "sessions.browser.parentFolder": "Parent folder",
   "sessions.browser.newInParent": "New conversation in {name}",
   "sessions.browser.pinFailed": "Could not update the pinned workspace. Please retry.",
   "sessions.browser.toggle": "Expand or collapse {name}",

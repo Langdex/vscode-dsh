@@ -970,7 +970,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dsh-workspace-browser__pinned-status {
+.dsh-workspace-browser__status {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -979,7 +979,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-size: var(--dsh-font-size-xs);
   white-space: nowrap;
 }
-.dsh-workspace-browser__pinned-dot {
+.dsh-workspace-browser__status-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -1046,9 +1046,18 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-workspace-browser__row:hover {
   background: var(--dsh-control-hover);
 }
-.dsh-workspace-browser__heading strong,
+.dsh-workspace-browser__heading-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.dsh-workspace-browser__heading-title,
 .dsh-workspace-browser__row span {
   flex: 1;
+}
+.dsh-workspace-browser__heading-title strong,
+.dsh-workspace-browser__row span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

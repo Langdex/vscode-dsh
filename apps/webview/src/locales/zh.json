@@ -21,6 +21,7 @@
   "sessions.browser.unpin": "取消固定",
   "sessions.browser.pinnedParent": "已固定 · 父目录",
   "sessions.browser.pinned": "已固定",
+  "sessions.browser.parentFolder": "父目录",
   "sessions.browser.newInParent": "在 {name} 新建对话",
   "sessions.browser.pinFailed": "无法更新工作区固定状态，请重试。",
   "sessions.browser.toggle": "展开或折叠 {name}",
