@@ -1,15 +1,12 @@
-# DSH Coding Agent
+# DSH Coding For Vscode
 
 [简体中文](https://github.com/mcdottok/vscode-dsh/blob/main/README.md) | English
 
-DSH Coding Agent is a community-maintained VS Code extension for the DSH runtime. Chat about your project, attach selections and files, follow tool execution, and review changes. Use a local DSH CLI or connect to Desktop to continue the same workspace and session.
+DSH Coding For Vscode is a community-maintained extension for the DSH runtime. Continue a DSH Desktop session in your editor, attach selections and files, follow tool execution, and review file changes. You can also start a separate session with a local DSH CLI.
 
 ## Install and connect
 
-1. Search for and install **DSH Coding Agent** in the VS Code Marketplace, ⚠️ **this method is temporarily unavailable and the extension has been delisted**, please wait for it to be relisted.
-2. Download the `.vsix` from GitHub Releases, then install it with **Extensions: Install from VSIX...** in VS Code.
-
-Open and trust a project folder, then expand **DSH** in the right sidebar. Choose either of the following ways to connect to DSH.
+In VS Code, use **Extensions: Install from VSIX...** to select the downloaded `.vsix`. Open and trust a project folder, then open **DSH Coding** in the right sidebar. Choose how to connect to DSH below.
 
 ### Option 1: Connect to Desktop and continue shared sessions
 
@@ -35,7 +32,7 @@ Chat in the side bar or an editor tab. Available models, tools and advanced feat
 
 ## Upgrading from the local build
 
-This extension uses the ID `mcdottok.dsh-coding-agent`. If you previously installed `mcdottok.vscode-dsh` or `dsh-local.vscode-dsh` from a VSIX, uninstall the old extension before installing this one to avoid loading both copies. VS Code treats them as separate extensions, so you may need to configure the connection again. Your DSH sessions remain in DSH.
+This extension uses the ID `mcdottok.dsh-coding-for-vscode`. If you previously installed `mcdottok.dsh-coding-agent`, `mcdottok.vscode-dsh`, or `dsh-local.vscode-dsh`, uninstall the old extension before installing this one to avoid loading both copies. VS Code treats them as separate extensions, so you may need to configure the connection again. Your DSH sessions remain in DSH.
 
 ## Feature preview
 
@@ -43,25 +40,13 @@ This extension uses the ID `mcdottok.dsh-coding-agent`. If you previously instal
 
 Select code in the editor and attach it as context to discuss the implementation directly in the side bar.
 
-![Selected code attached to a DSH conversation](https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/code-context.png)
-
 ### Find and resume sessions
 
 Browse and search existing sessions by workspace, then return to a conversation to continue working on your project.
 
-<img src="https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/session-list.png" alt="Session search and workspace groups" width="720">
-
-### Choose how to connect
-
-Connect to **DSH Desktop** to continue Desktop sessions, or select **DSH CLI** to let the extension start a local service.
-
-<img src="https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/connection-settings.png" alt="DSH Desktop and DSH CLI connection settings" width="720">
-
 ### Start a conversation in the editor
 
-Click the **DSH** icon in the editor title bar to open chat, choose a model and permissions, and describe your task.
-
-<img src="https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/chat-entry.png" alt="Opening DSH chat from the editor title bar" width="560">
+Click the whale-tail icon in the editor title bar to open chat, choose a model and permissions, and describe your task.
 
 ## License and credits
 

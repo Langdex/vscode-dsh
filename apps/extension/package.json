@@ -1,8 +1,8 @@
 {
-  "name": "dsh-coding-agent",
-  "displayName": "DSH Coding Agent",
+  "name": "dsh-coding-for-vscode",
+  "displayName": "DSH Coding For Vscode",
   "description": "%extension.description%",
-  "version": "0.1.91",
+  "version": "0.1.92",
   "publisher": "mcdottok",
   "icon": "resources/dsh.png",
   "license": "MIT",
@@ -92,7 +92,7 @@
     "customEditors": [
       {
         "viewType": "dsh.sessionDrop",
-        "displayName": "DSH Coding Agent Chat",
+        "displayName": "DSH Coding For Vscode Chat",
         "selector": [
           {
             "filenamePattern": "*.dsh-chat"
@@ -105,7 +105,7 @@
       "secondarySidebar": [
         {
           "id": "vscode-dsh",
-          "title": "DSH",
+          "title": "DSH Coding",
           "icon": "resources/dsh.svg"
         }
       ]
@@ -125,7 +125,7 @@
     "commands": [
       {
         "command": "dsh.openSidebar",
-        "title": "DSH Coding Agent: Open Chat / 打开聊天",
+        "title": "DSH Coding For Vscode: Open Chat / 打开聊天",
         "icon": "resources/dsh-open-chat.svg"
       },
       {
@@ -410,7 +410,7 @@
       ]
     },
     "configuration": {
-      "title": "DSH Coding Agent",
+      "title": "DSH Coding For Vscode",
       "properties": {
         "dsh.extension.autoCheckUpdates": {
           "type": "boolean",

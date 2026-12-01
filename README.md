@@ -2,7 +2,7 @@
   <img src="apps/extension/resources/dsh.png" alt="" width="96" height="96">
 </p>
 
-<h1 align="center">DSH Coding Agent</h1>
+<h1 align="center">DSH Coding For Vscode</h1>
 
 <p align="center"><strong>在 VS Code 中使用 DeepSeek Harness</strong></p>
 
@@ -14,7 +14,7 @@
   <a href="README.en.md">English</a>
 </p>
 
-DSH Coding Agent 是一款社区维护的 VS Code 扩展。你可以在编辑器里围绕当前项目提问、跟踪工具执行并审阅变更，支持在 VS Code 和 [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness) 之间接续同一个会话， 双端实时同步。
+DSH Coding For Vscode 是一款社区维护的 VS Code 扩展。你可以在编辑器里围绕当前项目提问、跟踪工具执行并审阅变更，支持在 VS Code 和 [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness) 之间接续同一个会话， 双端实时同步。
 
 ## 核心功能
 
@@ -65,7 +65,9 @@ DSH Coding Agent 是一款社区维护的 VS Code 扩展。你可以在编辑器
 
 1. 从 [GitHub Releases](https://github.com/mcdottok/vscode-dsh/releases) 下载 `.vsix`。
 2. 在 VS Code 中打开扩展视图，在 **…** 菜单中选择 **从 VSIX 安装…**，打开下载的文件。
-3. 打开并信任项目文件夹，在右侧展开 **DSH**。
+3. 打开并信任项目文件夹，在右侧打开 **DSH Coding**。
+
+从 `mcdottok.dsh-coding-agent` 切换时，先卸载旧扩展，再安装新版 VSIX。VS Code 将新版识别为独立扩展，可能需要重新配置连接。DSH 会话仍保存在 DSH 中。
 
 ## 连接 DSH
 
@@ -101,13 +103,13 @@ npm install --global @deepseek-ai/dsh
 
 **在 Remote WSL 中使用 CLI**
 
-1. 在 VS Code 的 WSL 窗口安装 DSH Coding Agent，在同一个 Linux 发行版中安装 Node.js 和 DSH CLI。用集成终端运行 `node -p process.platform` 和 `dsh --version`，确认平台为 `linux` 且能看到 CLI 版本。
+1. 在 VS Code 的 WSL 窗口安装 DSH Coding For Vscode，在同一个 Linux 发行版中安装 Node.js 和 DSH CLI。用集成终端运行 `node -p process.platform` 和 `dsh --version`，确认平台为 `linux` 且能看到 CLI 版本。
 2. 在 DSH 面板选择 **DSH CLI → 重新检测 DSH → 启动并连接**。扩展先查找 WSL 中 `nvm` 的默认 Node.js 环境，再查找 Linux `PATH` 中的其他位置。若仍未检测到 CLI，在 WSL 终端运行 `command -v dsh`，将输出填入 VS Code 的 **远程 [WSL]** 设置 `dsh.runtime.executablePath`。从版本列表安装时，扩展会沿用查询使用的 Linux npm。
 
 **在 Remote SSH 中使用 CLI**
 
 1. 在本机 VS Code 安装微软的 **Remote - SSH** 扩展。运行 **Remote-SSH: Connect to Host...** 连接 Linux 主机，再打开并信任远端项目文件夹。首次连接可能需要等 VS Code Server 安装完成。详见 [VS Code 官方连接说明](https://code.visualstudio.com/docs/remote/ssh#connect-to-a-remote-host)。
-2. 在这个 SSH 窗口从 VSIX 安装 **DSH Coding Agent**，并在扩展视图确认它列在 **SSH: 主机名** 下。
+2. 在这个 SSH 窗口从 VSIX 安装 **DSH Coding For Vscode**，并在扩展视图确认它列在 **SSH: 主机名** 下。
 3. 在 SSH 窗口的集成终端运行 `node --version`。如果找不到 Node.js，先在远端安装它，再用上面的 npm 命令安装 DSH CLI。运行 `dsh --version` 确认 CLI 可用。
 4. 在 DSH 面板选择 **DSH CLI**，点击 **启动并连接**。如果扩展没检测到 CLI，在 SSH 窗口的终端运行 `command -v dsh`。如果返回了可执行文件路径，把它填入 VS Code 的 **远程 [SSH: 主机名]** 设置 `dsh.runtime.executablePath`，然后点击 **重新检测 DSH** 并重试连接。
 

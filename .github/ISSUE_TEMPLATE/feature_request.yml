@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for DSH Coding Agent
+description: Suggest an idea for DSH Coding For Vscode
 labels: [enhancement]
 body:
   - type: textarea

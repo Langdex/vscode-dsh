@@ -651,7 +651,7 @@ describe('App connected rendering', () => {
   it.each([false, true])('renders the page when connected (active=%s)', (activeSession) => {
     currentStore = storeFor(connectedState(activeSession))
     render(<App />)
-    expect(screen.queryByText('DSH Coding Agent view failed')).toBeNull()
+    expect(screen.queryByText('DSH Coding For Vscode view failed')).toBeNull()
     expect(screen.getByRole('main')).toBeDefined()
   })
 
@@ -1506,7 +1506,7 @@ describe('App connected rendering', () => {
   it('shows the VSIX release date and download action inside the notification bell', () => {
     const publishedAt = '2026-11-13T08:00:00Z'
     const downloadUrl =
-      'https://github.com/mcdottok/vscode-dsh/releases/download/v0.1.100/dsh-coding-agent-0.1.100.vsix'
+      'https://github.com/mcdottok/vscode-dsh/releases/download/v0.1.100/dsh-coding-for-vscode-0.1.100.vsix'
     const dismissExtensionUpdate = vi
       .fn<NonNullable<AppStore['dismissExtensionUpdate']>>()
       .mockResolvedValue()
@@ -1524,7 +1524,7 @@ describe('App connected rendering', () => {
     expect(screen.queryByRole('button', { name: 'Download VSIX' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show notifications (1)' }))
     const notices = within(screen.getByRole('dialog', { name: 'Notifications' }))
-    expect(notices.getByText('DSH Coding Agent 0.1.100 is available')).toBeDefined()
+    expect(notices.getByText('DSH Coding For Vscode 0.1.100 is available')).toBeDefined()
     expect(notices.getByText(/^Published /)).toBeDefined()
     fireEvent.click(notices.getByRole('button', { name: 'Download VSIX' }))
     expect(openLink).toHaveBeenCalledWith(downloadUrl)

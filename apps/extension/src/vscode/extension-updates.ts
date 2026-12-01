@@ -53,7 +53,7 @@ export class ExtensionUpdates {
       if (controller.signal.aborted || !this.deps.isEnabled()) return
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
       const response = await fetch(LATEST_RELEASE_URL, {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'DSH-Coding-Agent' },
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'DSH-Coding-For-Vscode' },
         redirect: 'error',
         signal,
       })
@@ -103,7 +103,7 @@ export class ExtensionUpdates {
     const version = release.tag_name.replace(/^v/u, '')
     if (this.deps.state.get<string>(DISMISSED_KEY) === version) return null
     const asset = release.assets.find(
-      ({ name, state }) => name === `dsh-coding-agent-${version}.vsix` && state === 'uploaded',
+      ({ name, state }) => name === `dsh-coding-for-vscode-${version}.vsix` && state === 'uploaded',
     )
     const update = extensionUpdateSchema.safeParse({
       version,

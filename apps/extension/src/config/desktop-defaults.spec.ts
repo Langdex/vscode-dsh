@@ -23,10 +23,10 @@ const launch = JSON.parse(
 describe('desktop sharing defaults', () => {
   it('registers the local DSH entry beside other secondary-sidebar containers', () => {
     expect(`${manifest.publisher}.${manifest.name}`).toBe(EXTENSION_ID)
-    expect(manifest.displayName).toBe('DSH Coding Agent')
+    expect(manifest.displayName).toBe('DSH Coding For Vscode')
     expect(manifest.contributes.viewsContainers.secondarySidebar).toContainEqual({
       id: VIEW_CONTAINER_ID,
-      title: 'DSH',
+      title: 'DSH Coding',
       icon: 'resources/dsh.svg',
     })
     expect(manifest.contributes.views[VIEW_CONTAINER_ID]).toContainEqual(

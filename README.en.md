@@ -2,7 +2,7 @@
   <img src="apps/extension/resources/dsh.png" alt="" width="96" height="96">
 </p>
 
-<h1 align="center">DSH Coding Agent</h1>
+<h1 align="center">DSH Coding For Vscode</h1>
 
 <p align="center"><strong>Use DeepSeek Harness in VS Code</strong></p>
 
@@ -14,7 +14,7 @@
   <a href="README.md">简体中文</a>
 </p>
 
-DSH Coding Agent is a community-maintained VS Code extension. Ask questions about your project, follow tool execution, and review changes in the editor. Continue the same session in VS Code and [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness), with updates synced in real time.
+DSH Coding For Vscode is a community-maintained VS Code extension. Ask questions about your project, follow tool execution, and review changes in the editor. Continue the same session in VS Code and [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness), with updates synced in real time.
 
 ## Features
 
@@ -65,7 +65,9 @@ The extension is temporarily delisted from the VS Code Marketplace. Install it f
 
 1. Download the `.vsix` from [GitHub Releases](https://github.com/mcdottok/vscode-dsh/releases).
 2. In the VS Code Extensions view, open the **…** menu, choose **Install from VSIX…**, and select the downloaded file.
-3. Open and trust your project folder, then expand **DSH** in the right sidebar.
+3. Open and trust your project folder, then open **DSH Coding** in the right sidebar.
+
+If you are switching from `mcdottok.dsh-coding-agent`, uninstall the old extension before installing the new VSIX. VS Code treats the new ID as a separate extension, so you may need to configure the connection again. Your sessions remain in DSH.
 
 ## Connect to DSH
 
@@ -101,13 +103,13 @@ npm install --global @deepseek-ai/dsh
 
 **Using the CLI in Remote WSL**
 
-1. Install DSH Coding Agent in your VS Code WSL window and install Node.js and the DSH CLI in the same Linux distribution. In the integrated terminal, run `node -p process.platform` and `dsh --version` to confirm the platform is `linux` and the CLI reports a version.
+1. Install DSH Coding For Vscode in your VS Code WSL window and install Node.js and the DSH CLI in the same Linux distribution. In the integrated terminal, run `node -p process.platform` and `dsh --version` to confirm the platform is `linux` and the CLI reports a version.
 2. In the DSH panel, choose **DSH CLI → Recheck DSH → Start and connect**. The extension checks the default `nvm` environment in WSL first and then other locations on the Linux `PATH`. If it still cannot find the CLI, run `command -v dsh` in the WSL terminal and put its output in `dsh.runtime.executablePath` under the **Remote [WSL]** settings. Installing a version from the list uses the same Linux npm that retrieved the list.
 
 **Using the CLI in Remote SSH**
 
 1. Install Microsoft's **Remote - SSH** extension in your local VS Code. Run **Remote-SSH: Connect to Host...** to connect to a Linux host, then open and trust the remote project folder. The first connection may take a moment while VS Code Server installs. See the [VS Code connection guide](https://code.visualstudio.com/docs/remote/ssh#connect-to-a-remote-host).
-2. In the SSH window, install **DSH Coding Agent** from the VSIX and confirm it appears under **SSH: hostname** in the Extensions view.
+2. In the SSH window, install **DSH Coding For Vscode** from the VSIX and confirm it appears under **SSH: hostname** in the Extensions view.
 3. Run `node --version` in the SSH window's integrated terminal. Install Node.js on the host if needed, then install the DSH CLI using the npm command above. Run `dsh --version` to verify the CLI is available.
 4. In the DSH panel, select **DSH CLI** and choose **Start and connect**. If the extension cannot find the CLI, run `command -v dsh` in the SSH window's terminal. If it returns an executable path, enter it as `dsh.runtime.executablePath` under **Remote [SSH: hostname]** in VS Code Settings. Choose **Recheck DSH** and retry the connection.
 

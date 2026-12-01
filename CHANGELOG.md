@@ -1,6 +1,6 @@
 # 更新日志
 
-欢迎使用 **DSH Coding Agent**！
+欢迎使用 **DSH Coding For Vscode**！
 
 如果遇到问题，或有功能建议，欢迎前往 [GitHub Issues](https://github.com/mcdottok/vscode-dsh/issues) 反馈。
 
@@ -16,7 +16,10 @@
 
 以下按版本倒序记录功能改进与问题修复。
 
-## 未发布
+## 0.1.92 — 扩展品牌与发布标识
+
+- 扩展显示名、设置分组和日志通道统一为 DSH Coding For Vscode，侧栏标签显示为 DSH Coding。
+- 扩展 ID 改为 `mcdottok.dsh-coding-for-vscode`。从旧版切换时，先卸载旧扩展，再安装新版 VSIX 并重新配置连接。
 
 - 「思考」、回复下方的用量与操作栏，以及输入框下方的会话统计行都能平滑收起。
 - 会话统计详情和模型旁圆环的上下文详情复用模型选择面板的开合效果。
