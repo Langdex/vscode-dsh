@@ -274,7 +274,7 @@
 .dsh-timeline
   :is(
     .dsh-focused-tools__summary[aria-expanded='true']:not(:disabled),
-    .dsh-timeline__tool-group[open] > .dsh-timeline__tool-group-summary
+    .dsh-timeline__tool-group-summary[aria-expanded='true']
   ) {
   position: sticky;
   inset-block-start: 0;
@@ -283,19 +283,18 @@
   box-shadow: 0 1px 0 var(--dsh-work-header-background, var(--dsh-surface-raised));
 }
 
-.dsh-focused-tools:has(> .dsh-focused-tools__summary[aria-expanded='true']:not(:disabled))
-  .dsh-focused-tools__body,
-.dsh-timeline__tool-group[open] .dsh-timeline__tool-group-list {
-  --dsh-work-child-inset: var(--dsh-tool-summary-height);
-}
-
 .dsh-focused-tools__body {
   margin-inline-start: var(--dsh-space-2);
   padding-inline-start: var(--dsh-space-2);
   border-inline-start: var(--dsh-border);
 }
 
-/* Clip the height animation without giving sticky tool headers a new scrollport. */
+.dsh-focused-tools:has(> .dsh-focused-tools__summary:not(:disabled)) .dsh-focused-tools__body,
+.dsh-timeline__tool-group-list {
+  max-block-size: var(--dsh-work-log-content-max-height, var(--dsh-content-panel-max-height));
+  overflow: auto;
+}
+
 :is(.dsh-focused-tools__disclosure, .dsh-timeline__tool-group > .dsh-disclosure) > .dsh-disclosure__inner {
   overflow: clip;
 }
@@ -313,7 +312,7 @@
     .dsh-tool-row__summary--focused:has(> .dsh-tool-row__toggle[aria-expanded='true'])
   ) {
   position: sticky;
-  inset-block-start: var(--dsh-work-child-inset, 0px);
+  inset-block-start: 0;
   z-index: 2;
   background: var(--dsh-work-header-background, var(--dsh-surface-raised));
 }
@@ -327,6 +326,10 @@
 .dsh-focused-turn__process :is(.dsh-tool-card__details, .dsh-tool-row__details) {
   max-block-size: none;
   overflow: visible;
+}
+
+.dsh-focused-turn__process .dsh-tool-details-disclosure[data-moving='true'] > .dsh-disclosure__inner {
+  max-block-size: var(--dsh-work-log-content-max-height);
 }
 
 .dsh-focused-turn__process :is(.dsh-tool-card__section, .dsh-tool-row__section) > :is(p, pre) {

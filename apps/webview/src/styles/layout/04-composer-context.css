@@ -245,9 +245,11 @@
 
 .dsh-composer__command-list {
   display: grid;
+  max-block-size: min(12rem, 30dvh);
   gap: var(--dsh-space-1);
   margin: var(--dsh-space-1) 0 0;
   padding: 0 var(--dsh-space-1);
+  overflow: auto;
   list-style: none;
 }
 

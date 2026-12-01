@@ -391,6 +391,7 @@ it.skipIf(browser === undefined)(
             await nextFrame();
           }
           const results = [];
+          const foldHeights = {};
           async function check(scope, selector, label) {
             const button = scope.querySelector(selector);
             if (button === null) throw new Error('Missing ' + label);
@@ -401,7 +402,25 @@ it.skipIf(browser === undefined)(
             let trigger = button;
             for (const open of [!initiallyOpen, initiallyOpen]) {
               const before = trigger.getBoundingClientRect();
+              const fold = document.getElementById(trigger.getAttribute('aria-controls'));
+              const viewport = fold?.closest('[class$="preview__body"]');
+              const fullBeforeClosing = !open && viewport ? fold.scrollHeight / viewport.clientHeight : 0;
               trigger.click();
+              if (label.endsWith(' lines') || label.endsWith(' file')) {
+                await nextFrame();
+                const transition = fold.getAnimations().find(animation => animation.transitionProperty === 'grid-template-rows');
+                if (!transition) throw new Error('Missing height transition for ' + label);
+                if (label.endsWith(' lines')) {
+                  transition.pause();
+                  transition.currentTime = transition.effect.getTiming().duration * (open ? 0.25 : 0.5);
+                  const progress = fold.getBoundingClientRect().height / viewport.clientHeight;
+                  transition.finish();
+                  await waitForMotion();
+                  foldHeights[label + (open ? ' opens' : ' closes')] = {
+                    progress, open, full: open ? fold.scrollHeight / viewport.clientHeight : fullBeforeClosing,
+                  };
+                }
+              }
               await waitForMotion();
               trigger = scope.querySelector(selector);
               const after = trigger.getBoundingClientRect();
@@ -434,12 +453,20 @@ it.skipIf(browser === undefined)(
             group.click();
             await waitForMotion();
           }
-          return results;
-        })()`)) as { label: string; changed: boolean; focused: boolean; shift: number }[]
-        for (const { label, changed, focused, shift } of results) {
+          return { results, foldHeights };
+        })()`)) as {
+          results: { label: string; changed: boolean; focused: boolean; shift: number }[]
+          foldHeights: Record<string, { progress: number; open: boolean; full: number }>
+        }
+        for (const { label, changed, focused, shift } of results.results) {
           expect.soft(changed, label).toBe(true)
           expect.soft(focused, `${label} focus`).toBe(true)
           expect.soft(shift, `${label} position`).toBeLessThanOrEqual(1)
+        }
+        for (const [label, { progress, open, full }] of Object.entries(results.foldHeights)) {
+          expect.soft(progress, label).toBeGreaterThan(open ? 0.1 : 0.02)
+          expect.soft(progress, label).toBeLessThan(open ? 0.75 : 0.5)
+          expect.soft(full, label).toBeGreaterThan(2)
         }
       }
       for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {

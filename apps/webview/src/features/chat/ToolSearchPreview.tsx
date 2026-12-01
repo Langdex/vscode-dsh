@@ -1,4 +1,4 @@
-import { useState, useId, type ReactElement } from 'react'
+import { useState, useId, type ReactElement, type ReactNode } from 'react'
 import type { ToolSearchRenderProps } from '@dsh-vscode/ui'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
@@ -116,8 +116,11 @@ export function ToolSearchPreview(props: ToolSearchRenderProps): ReactElement {
                 : null}
             </AnimatedDisclosure>
           ) : null}
-          {tailHeader === undefined || expanded ? null : renderRow(tailHeader, toggleFile)}
-          {renderRows(tail, collapsed, toggleFile)}
+          {renderRows(
+            tailHeader === undefined || expanded ? tail : [tailHeader, ...tail],
+            collapsed,
+            toggleFile,
+          )}
         </div>
       )}
       {props.recovery === undefined ? null : (
@@ -138,52 +141,65 @@ function renderRows(
     if (row === undefined) continue
     if (row.type !== 'file') {
       if (row.type !== 'match' || !collapsed.has(row.fileIndex))
-        blocks.push(<div key={rowKey(row)}>{renderRow(row, toggleFile)}</div>)
+        blocks.push(<div key={rowKey(row)}>{renderRow(row)}</div>)
       continue
     }
     const matches: ReactElement[] = []
     for (let next = rows[index + 1]; next?.type === 'match'; next = rows[index + 1]) {
-      matches.push(<div key={rowKey(next)}>{renderRow(next, toggleFile)}</div>)
+      matches.push(<div key={rowKey(next)}>{renderRow(next)}</div>)
       index += 1
     }
     blocks.push(
-      <div key={rowKey(row)}>
-        {renderRow(row, toggleFile)}
-        <AnimatedDisclosure open={!row.collapsed} className="dsh-tool-preview-fold">
-          {matches}
-        </AnimatedDisclosure>
-      </div>,
+      <SearchFileDisclosure key={rowKey(row)} row={row} onToggle={toggleFile}>
+        {matches}
+      </SearchFileDisclosure>,
     )
   }
   return blocks
 }
 
-function renderRow(row: SearchRow, toggleFile: (index: number) => void): ReactElement {
+function renderRow(row: Exclude<SearchRow, FileRow>): ReactElement {
   if (row.type === 'path') return <div className="dsh-tool-search-preview__line">{row.path}</div>
-  if (row.type === 'match') {
-    return (
-      <div className="dsh-tool-search-preview__line">
-        <span className="dsh-tool-search-preview__line-number">{row.lineNumber}: </span>
-        {row.line}
-      </div>
-    )
-  }
   return (
-    <button
-      type="button"
-      className="dsh-tool-search-preview__file-header"
-      aria-expanded={!row.collapsed}
-      onClick={(event) => {
-        preserveDisclosurePosition(event.currentTarget)
-        toggleFile(row.index)
-      }}
-    >
-      <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />
-      <span className="dsh-tool-search-preview__file-path" title={row.path}>
-        {row.path}
-      </span>
-      <span className="dsh-tool-search-preview__file-count">{row.count}</span>
-    </button>
+    <div className="dsh-tool-search-preview__line">
+      <span className="dsh-tool-search-preview__line-number">{row.lineNumber}: </span>
+      {row.line}
+    </div>
+  )
+}
+
+function SearchFileDisclosure({
+  row,
+  onToggle,
+  children,
+}: {
+  readonly row: FileRow
+  readonly onToggle: (index: number) => void
+  readonly children: ReactNode
+}): ReactElement {
+  const contentId = useId()
+  return (
+    <div>
+      <button
+        type="button"
+        className="dsh-tool-search-preview__file-header"
+        aria-expanded={!row.collapsed}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          onToggle(row.index)
+        }}
+      >
+        <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />
+        <span className="dsh-tool-search-preview__file-path" title={row.path}>
+          {row.path}
+        </span>
+        <span className="dsh-tool-search-preview__file-count">{row.count}</span>
+      </button>
+      <AnimatedDisclosure id={contentId} open={!row.collapsed} className="dsh-tool-preview-fold">
+        {children}
+      </AnimatedDisclosure>
+    </div>
   )
 }
 

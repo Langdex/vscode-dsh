@@ -8,6 +8,11 @@
   overflow: clip;
 }
 
+/* Keep the full output in the existing preview scrollport once opened. */
+.dsh-tool-preview-fold[data-moving='true'] > .dsh-disclosure__inner {
+  max-block-size: min(var(--dsh-tool-detail-max-height), var(--dsh-content-panel-max-height));
+}
+
 .dsh-tool-code-preview__token {
   white-space: pre;
 }

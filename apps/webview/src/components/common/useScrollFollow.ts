@@ -818,12 +818,12 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       cancelDisclosureFrame()
       armUserScrollLock(false)
       const generation = interactionGenerationRef.current
+      const panel = trigger.ownerDocument.getElementById(trigger.getAttribute('aria-controls') ?? '')
       if (atTail) {
         // Keep the bottom edge fixed as the panel grows. Following it with
         // the streaming spring would let the panel drop below the viewport.
         scrollToLatest()
         if (typeof window.requestAnimationFrame !== 'function') return
-        const panel = trigger.ownerDocument.getElementById(trigger.getAttribute('aria-controls') ?? '')
         disclosureTailGenerationRef.current = generation
         let settleFrame = false
         const followDisclosure = (): void => {
@@ -857,18 +857,26 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       disclosurePositionRef.current = { generation, top: element.scrollTop }
       // The event bubbles from the innermost port out. Restore that port
       // first, then measure the same header from each containing port.
-      disclosureFrame = window.requestAnimationFrame(() => {
+      const restoreDisclosure = (): void => {
         disclosureFrame = undefined
-        disclosurePositionRef.current = undefined
-        if (generation !== interactionGenerationRef.current) return
-        clearUserScrollLock()
-        if (!element.contains(trigger)) return
+        if (generation !== interactionGenerationRef.current || !element.contains(trigger)) {
+          disclosurePositionRef.current = undefined
+          return
+        }
         const delta = trigger.getBoundingClientRect().top - element.getBoundingClientRect().top - offset
         const maxTop = Math.max(0, element.scrollHeight - element.clientHeight)
         if (Math.abs(delta) > 0.5)
           writeScrollTop(element, Math.min(maxTop, Math.max(0, element.scrollTop + delta)))
-        updateJumpVisibility()
-      })
+        if (panel?.dataset.moving === 'true') {
+          disclosurePositionRef.current = { generation, top: element.scrollTop }
+          disclosureFrame = window.requestAnimationFrame(restoreDisclosure)
+        } else {
+          disclosurePositionRef.current = undefined
+          clearUserScrollLock()
+          updateJumpVisibility()
+        }
+      }
+      disclosureFrame = window.requestAnimationFrame(restoreDisclosure)
     }
     element.addEventListener('wheel', onWheel, { capture: true, passive: true })
     element.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true })

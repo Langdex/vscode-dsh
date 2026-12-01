@@ -1647,7 +1647,7 @@ describe('Timeline', () => {
   })
 
   it('preserves the order of replies, reasoning, and tools inside one assistant answer', () => {
-    const { container } = render(
+    render(
       <Timeline
         sessionId="session-1"
         nodes={[
@@ -1713,12 +1713,11 @@ describe('Timeline', () => {
     expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(1)
     const reasoning = screen.getByRole('button', { name: 'Show reasoning' })
     const before = screen.getByText('Before the tools.')
-    const tools = container.querySelector<HTMLElement>('summary[aria-label="Show 2 tool calls"]')
+    const tools = screen.getByRole('button', { name: 'Show 2 tool calls' })
     const after = screen.getByText('After the tools.')
-    expect(tools).not.toBeNull()
     expect(before.compareDocumentPosition(reasoning)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(reasoning.compareDocumentPosition(tools!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(tools!.compareDocumentPosition(after)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(reasoning.compareDocumentPosition(tools)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(tools.compareDocumentPosition(after)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('does not merge a later turn into the completed answer before it', () => {

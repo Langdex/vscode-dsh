@@ -130,7 +130,7 @@ describe('ToolCallCollection', () => {
     expect(view.container.textContent).not.toContain('PRIVATE_INPUT')
     expect(
       view.container
-        .querySelector('details')
+        .querySelector('.dsh-timeline__tool-group')
         ?.contains(view.container.querySelector('[data-state="preparing"]')),
     ).toBe(false)
   })
@@ -145,8 +145,7 @@ describe('ToolCallCollection', () => {
       />,
     )
     const summary = screen.getByLabelText('Show 2 tool calls')
-    const details = summary.closest('details')!
-    const panel = view.container.querySelector<HTMLElement>('.dsh-disclosure')!
+    const panel = document.getElementById(summary.getAttribute('aria-controls') ?? '')!
     // Hold every transition open so the closing frame can be inspected.
     Object.defineProperty(panel, 'getAnimations', {
       configurable: true,
@@ -154,12 +153,12 @@ describe('ToolCallCollection', () => {
     })
 
     fireEvent.click(summary)
-    expect(details.open).toBe(true)
+    expect(summary.getAttribute('aria-expanded')).toBe('true')
     const list = view.container.querySelector<HTMLElement>('.dsh-timeline__tool-group-list')!
     expect(list.textContent).toContain('first')
 
     fireEvent.click(summary)
-    expect(details.open).toBe(false)
+    expect(summary.getAttribute('aria-expanded')).toBe('false')
     expect(panel.hasAttribute('inert')).toBe(true)
     // The old list stays mounted (and inert) until the height transition ends.
     expect(panel.querySelector('.dsh-timeline__tool-group-list')?.textContent).toContain('first')

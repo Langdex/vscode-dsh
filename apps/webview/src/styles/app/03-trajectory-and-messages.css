@@ -446,8 +446,10 @@
 }
 
 .dsh-timeline__compaction-detail {
+  max-block-size: var(--dsh-content-panel-max-height);
   margin-inline-start: var(--dsh-space-2);
   padding: var(--dsh-space-2) var(--dsh-space-3);
+  overflow: auto;
   border-inline-start: var(--dsh-border);
   color: var(--dsh-text);
 }
@@ -585,8 +587,10 @@
 }
 
 .dsh-timeline__quote-content blockquote {
+  max-block-size: var(--dsh-content-panel-max-height);
   margin: var(--dsh-space-2) 0;
   padding-inline-start: var(--dsh-space-2);
+  overflow: auto;
   border-inline-start: 2px solid var(--dsh-info);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

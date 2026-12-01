@@ -115,18 +115,16 @@ function ToolCallGroup(input: {
   if (latest === undefined) return <></>
 
   return (
-    <details className="dsh-timeline__tool-group dsh-timeline__tool-collection" open={open}>
-      <summary
+    <div className="dsh-timeline__tool-group dsh-timeline__tool-collection">
+      <button
+        type="button"
         className="dsh-timeline__tool-group-summary"
         aria-label={props.translate('timeline.showToolCalls', { count: tools.length })}
         aria-controls={contentId}
+        aria-expanded={open}
         onClick={(event) => {
-          // Own the toggle synchronously: the native `toggle` event is a
-          // queued task, so letting the browser flip `open` first would leave
-          // the summary and the animated panel one frame out of step.
-          event.preventDefault()
           preserveDisclosurePosition(event.currentTarget)
-          setOpen(!open)
+          setOpen((current) => !current)
         }}
       >
         <span className="dsh-timeline__tool-group-icon" aria-hidden="true">
@@ -147,7 +145,7 @@ function ToolCallGroup(input: {
         <span className="dsh-timeline__tool-group-disclosure" aria-hidden="true">
           <Icon name="chevron-down" />
         </span>
-      </summary>
+      </button>
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__tool-group-list">
           {roots.map((root) => (
@@ -155,7 +153,7 @@ function ToolCallGroup(input: {
           ))}
         </div>
       </AnimatedDisclosure>
-    </details>
+    </div>
   )
 }
 
