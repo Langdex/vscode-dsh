@@ -44,6 +44,7 @@ export function WorkspaceBrowserGroups(props: {
   open: boolean
   request: Request
   workspaces: readonly WorkspaceSummary[]
+  activeWorkspaceId?: string | undefined
   query: string
   archiveFilter: string
   renderHeader: (workspace: WorkspaceSummary) => ReactNode
@@ -56,7 +57,7 @@ export function WorkspaceBrowserGroups(props: {
   const [projects, setProjects] = useState<Project[]>([])
   const [rows, setRows] = useState<Record<string, Row[]>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [collapsedCurrent, setCollapsedCurrent] = useState<Set<string>>(new Set())
+  const [currentGroupOverrides, setCurrentGroupOverrides] = useState<Map<string, boolean>>(new Map())
   const [error, setError] = useState<string>()
   const [changingPin, setChangingPin] = useState(false)
   const [pinTarget, setPinTarget] = useState<Project>()
@@ -75,7 +76,7 @@ export function WorkspaceBrowserGroups(props: {
         setRows({})
         setProjects([])
         setExpanded(new Set())
-        setCollapsedCurrent(new Set())
+        setCurrentGroupOverrides(new Map())
         setError(undefined)
         loading.current.clear()
         return browserOpen ? request('list') : undefined
@@ -159,7 +160,10 @@ export function WorkspaceBrowserGroups(props: {
     setPinError(undefined)
     try {
       await request(action, id)
-      if (action === 'pin') setPinTarget(undefined)
+      if (action === 'pin') {
+        setCurrentGroupOverrides((previous) => new Map(previous).set(id, true))
+        setPinTarget(undefined)
+      }
     } catch {
       const message = t('sessions.browser.pinFailed')
       if (action === 'pin') setPinError(message)
@@ -173,6 +177,12 @@ export function WorkspaceBrowserGroups(props: {
     setPinTarget(undefined)
     setPinError(undefined)
   }
+  const defaultWorkspace =
+    props.workspaces.find(({ id }) => id === props.activeWorkspaceId) ??
+    props.workspaces.find(({ pinnedParent }) => pinnedParent !== true) ??
+    props.workspaces[0]
+  const isCurrentGroupOpen = (id: string): boolean =>
+    currentGroupOverrides.get(id) ?? (props.query !== '' || id === defaultWorkspace?.id)
   return (
     <div className="dsh-workspace-browser">
       {props.workspaces.map((workspace, index) => (
@@ -182,9 +192,13 @@ export function WorkspaceBrowserGroups(props: {
               className="dsh-icon-button"
               type="button"
               aria-label={t('sessions.browser.toggle', { name: workspace.name })}
-              aria-expanded={!collapsedCurrent.has(workspace.id)}
+              aria-expanded={isCurrentGroupOpen(workspace.id)}
               aria-controls={`${disclosureId}-current-${index}`}
-              onClick={() => setCollapsedCurrent((previous) => toggle(previous, workspace.id))}
+              onClick={() =>
+                setCurrentGroupOverrides((previous) =>
+                  new Map(previous).set(workspace.id, !isCurrentGroupOpen(workspace.id)),
+                )
+              }
             >
               <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
             </button>
@@ -228,10 +242,7 @@ export function WorkspaceBrowserGroups(props: {
               </>
             )}
           </div>
-          <AnimatedDisclosure
-            id={`${disclosureId}-current-${index}`}
-            open={!collapsedCurrent.has(workspace.id)}
-          >
+          <AnimatedDisclosure id={`${disclosureId}-current-${index}`} open={isCurrentGroupOpen(workspace.id)}>
             {props.renderCurrent(workspace)}
           </AnimatedDisclosure>
         </section>

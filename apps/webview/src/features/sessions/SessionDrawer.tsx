@@ -714,6 +714,13 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   open={open}
                   request={props.browseWorkspaces}
                   workspaces={props.workspaces}
+                  activeWorkspaceId={
+                    props.preferredWorkspaceId ??
+                    activeSession?.workspaceId ??
+                    props.workspaces.find((workspace) =>
+                      workspace.sessionIds?.some((id) => id === props.activeSessionId),
+                    )?.id
+                  }
                   query={query}
                   archiveFilter={archiveFilter}
                   onCreate={props.onCreate}

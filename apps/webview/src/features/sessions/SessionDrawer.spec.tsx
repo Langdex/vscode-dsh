@@ -86,6 +86,29 @@ describe('DSH workspace navigation posture', () => {
     cleanup()
     vi.unstubAllGlobals()
   })
+
+  it('opens the active pinned workspace and keeps the current window workspace collapsed', async () => {
+    const browseWorkspaces = vi.fn().mockResolvedValue({ items: [] })
+    renderDrawer({
+      activeSessionId: 's3',
+      workspaces: [workspaces[0]!, { ...workspaces[1]!, pinnedParent: true }],
+      browseWorkspaces,
+    })
+    await waitFor(() => expect(browseWorkspaces).toHaveBeenCalledWith('list'))
+
+    const child = screen.getByRole('button', { name: 'Expand or collapse Alpha' })
+    const parent = screen.getByRole('button', { name: 'Expand or collapse Beta' })
+    expect(child.getAttribute('aria-expanded')).toBe('false')
+    expect(parent.getAttribute('aria-expanded')).toBe('true')
+    expect(
+      within(screen.getByRole('list', { name: 'Beta' })).getByTitle('Other workspace note'),
+    ).toBeDefined()
+
+    fireEvent.click(child)
+    expect(child.getAttribute('aria-expanded')).toBe('true')
+    expect(parent.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('keeps the wide navigation visible through outside clicks and session selection, with an explicit close', () => {
     vi.stubGlobal('matchMedia', () => ({
       matches: true,
