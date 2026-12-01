@@ -903,7 +903,24 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* Catalogue, configuration and installation share one visual hierarchy. */
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins {
+  --dsh-plugin-section-max-height: min(24rem, 55dvh);
   gap: 12px;
+}
+
+/* The shared height transition measures these viewports, even for long lists. */
+#dsh-settings-panel-plugins
+  :is(
+    .dsh-plugin-inventory__group-body,
+    .dsh-plugin-configuration__section-body,
+    .dsh-optional-bundles__section-body
+  ) {
+  max-block-size: var(--dsh-plugin-section-max-height);
+  overflow: auto;
+}
+
+/* Nested cards share the section's scroll container after the transition. */
+#dsh-settings-panel-plugins .dsh-settings__disclosure[data-moving='true'] > .dsh-disclosure__inner {
+  max-block-size: var(--dsh-plugin-section-max-height);
 }
 
 /* All three plugin sections share the same card boundary and spacing. */
