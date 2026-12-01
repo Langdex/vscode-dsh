@@ -196,6 +196,62 @@ it.skipIf(browser === undefined)(
           delete window.workLogProbe;
         })()`)
       }
+      const checkReasoningMotion = async (): Promise<void> => {
+        const motion = (await evaluate(`(async () => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          await Promise.allSettled(process.closest('.dsh-focused-turn__disclosure').getAnimations({ subtree: true }).map(animation => animation.finished));
+          process.scrollIntoView({ block: 'center' });
+          process.scrollTop = 0;
+          await nextFrame();
+          const trigger = process.querySelector('.dsh-timeline__reasoning-toggle');
+          const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+          const outer = process.closest('.dsh-focused-turn__disclosure');
+          const visibleHeight = () => {
+            const box = panel.getBoundingClientRect();
+            const viewport = process.getBoundingClientRect();
+            return Math.max(0, Math.min(box.bottom, viewport.bottom) - Math.max(box.top, viewport.top));
+          };
+          async function sample(fraction) {
+            trigger.click();
+            await nextFrame();
+            const animation = panel.getAnimations().find(animation => animation.transitionProperty === 'grid-template-rows');
+            const duration = animation.effect.getTiming().duration;
+            animation.pause();
+            animation.currentTime = duration * fraction;
+            const height = visibleHeight();
+            animation.finish();
+            await Promise.allSettled(panel.getAnimations().map(animation => animation.finished));
+            await nextFrame();
+            return height;
+          }
+          const opening = await sample(0.25);
+          const opened = visibleHeight();
+          const body = panel.querySelector('.dsh-timeline__reasoning-preview-content');
+          body.scrollTop = body.scrollHeight;
+          const reachedEnd = body.scrollTop > 0 && body.scrollHeight - body.clientHeight - body.scrollTop <= 1;
+          body.scrollTop = 0;
+          const closing = await sample(0.5);
+          return {
+            opened, opening: opening / opened, closing: closing / opened, reachedEnd,
+            sameTiming: getComputedStyle(panel).transitionDuration === getComputedStyle(outer).transitionDuration &&
+              getComputedStyle(panel).transitionTimingFunction === getComputedStyle(outer).transitionTimingFunction,
+          };
+        })()`)) as {
+          opened: number
+          opening: number
+          closing: number
+          reachedEnd: boolean
+          sameTiming: boolean
+        }
+        expect(motion.opened).toBeGreaterThan(200)
+        expect(motion.sameTiming).toBe(true)
+        expect(motion.reachedEnd).toBe(true)
+        expect(motion.opening).toBeGreaterThan(0.15)
+        expect(motion.opening).toBeLessThan(0.7)
+        expect(motion.closing).toBeGreaterThan(0.05)
+        expect(motion.closing).toBeLessThan(0.5)
+      }
       const checkStickyReasoning = async (): Promise<void> => {
         await evaluate(`(() => {
           const process = document.querySelector('.dsh-focused-turn__process:not([hidden])');
@@ -403,6 +459,7 @@ it.skipIf(browser === undefined)(
         await check()
         if (mode === 'compact') {
           await checkWorkLogWheel()
+          await checkReasoningMotion()
           await checkStickyReasoning()
           await checkToolHeader()
           await checkToolPreviews()

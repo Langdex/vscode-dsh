@@ -128,6 +128,14 @@
   color: var(--dsh-muted);
 }
 
+/* Let the disclosure animate the viewport rather than the full Markdown height. */
+.dsh-app[data-conversation-layout='focused']
+  .dsh-focused-turn__process
+  .dsh-timeline__reasoning-preview-content {
+  max-height: var(--dsh-work-log-content-max-height);
+  overflow: auto;
+}
+
 .dsh-app[data-conversation-layout='focused'] :is(.dsh-tool-card__details, .dsh-tool-row__details) {
   gap: 8px;
   padding: 4px 0 4px 22px;

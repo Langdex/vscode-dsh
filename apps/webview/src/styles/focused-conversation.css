@@ -228,16 +228,21 @@
 
 /* Each process group stays independently scrollable between replies. */
 .dsh-focused-turn__process {
+  --dsh-work-log-max-height: min(55.2vh, 408px);
+  --dsh-work-log-padding-end: 8px;
+  --dsh-work-log-content-max-height: calc(
+    var(--dsh-work-log-max-height) - var(--dsh-work-header-size) - var(--dsh-work-log-padding-end)
+  );
   position: relative;
   isolation: isolate;
-  max-height: min(55.2vh, 408px);
+  max-height: var(--dsh-work-log-max-height);
   overflow: auto;
   overscroll-behavior-x: contain;
   /* Continue scrolling the conversation once the work log reaches either edge. */
   overscroll-behavior-y: auto;
   scrollbar-gutter: stable;
   overflow-anchor: none;
-  padding: 0 4px 8px 0;
+  padding: 0 4px var(--dsh-work-log-padding-end) 0;
 }
 
 .dsh-timeline {

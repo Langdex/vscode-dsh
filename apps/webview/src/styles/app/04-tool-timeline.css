@@ -333,7 +333,7 @@ button.dsh-timeline__presented-file-reveal:hover {
 }
 
 .dsh-timeline__reasoning-preview .dsh-timeline__disclosure {
-  transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
 .dsh-timeline__reasoning-preview--expanded .dsh-timeline__disclosure {
