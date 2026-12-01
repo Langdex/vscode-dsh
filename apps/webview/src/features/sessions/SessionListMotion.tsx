@@ -1,4 +1,4 @@
-import { Component, createRef, type ReactElement, type ReactNode } from 'react'
+import { Component, createRef, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { motionScale, subscribeToMotion } from '../../app/motion.js'
 
 const items =
@@ -121,10 +121,33 @@ export class SessionListMotion extends Component<
 
   override render(): ReactElement {
     return (
-      <div className="dsh-session-switcher__results" ref={this.scroller}>
+      <div
+        className="dsh-session-switcher__results"
+        ref={this.scroller}
+        onClickCapture={this.measureDisclosureViewport}
+      >
         {this.props.children}
       </div>
     )
+  }
+
+  private readonly measureDisclosureViewport = (event: MouseEvent<HTMLDivElement>): void => {
+    if (!(event.target instanceof Element) || motionScale() === 0) return
+    const trigger = event.target.closest('button[aria-expanded][aria-controls]')
+    const disclosure = document.getElementById(trigger?.getAttribute('aria-controls') ?? '')
+    const scroller = event.currentTarget
+    const panel = scroller.parentElement
+    if (panel === null || !disclosure?.classList.contains('dsh-disclosure') || !scroller.contains(disclosure))
+      return
+
+    // A short popup can still grow to its limit. A docked list already has its final viewport.
+    const maxPanelHeight = Number.parseFloat(getComputedStyle(panel).maxHeight)
+    const panelGrowth = Number.isFinite(maxPanelHeight) ? Math.max(0, maxPanelHeight - panel.offsetHeight) : 0
+    const frame = scroller.getBoundingClientRect()
+    const scale = (scroller.offsetWidth > 0 && frame.width / scroller.offsetWidth) || 1
+    const disclosureTop = (disclosure.getBoundingClientRect().top - frame.top) / scale
+    const available = Math.max(0, scroller.clientHeight + panelGrowth - Math.max(0, disclosureTop))
+    disclosure.style.setProperty('--dsh-session-disclosure-motion-height', `${available}px`)
   }
 
   private animate(

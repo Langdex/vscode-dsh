@@ -318,6 +318,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     archived: filteredArchivedSessions,
   } = projectSessionLists(listProjectionInput)
   const matchedWorkspaceGroups = groupedWorkspaceSessions.filter((group) => group.sessions.length > 0)
+  const waitingForArchivedRows = archivedLoading && filteredArchivedSessions.length === 0
 
   const openSession = (session: SessionSummary): void => {
     setSelectedWorkspaceId(session.workspaceId)
@@ -812,14 +813,17 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                     <Icon name="chevron-down" />
                   </span>
                 </button>
+                {archivedOpen && waitingForArchivedRows ? (
+                  <p className="dsh-session-switcher__empty" role="status">
+                    {t('sessions.archivedLoading')}
+                  </p>
+                ) : null}
                 <AnimatedDisclosure
                   className="dsh-session-switcher__archived-body"
                   id={archivedBodyId}
-                  open={archivedOpen}
+                  open={archivedOpen && !waitingForArchivedRows}
                 >
-                  {archivedLoading ? (
-                    <p className="dsh-session-switcher__empty">{t('sessions.archivedLoading')}</p>
-                  ) : filteredArchivedSessions.length === 0 ? (
+                  {filteredArchivedSessions.length === 0 ? (
                     <p className="dsh-session-switcher__empty">{t('sessions.archivedEmpty')}</p>
                   ) : (
                     <ul className="dsh-session-switcher__list" aria-label={t('sessions.archived')}>

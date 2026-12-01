@@ -177,6 +177,7 @@ export function WorkspaceBrowserGroups(props: {
         if (props.query && matches?.length === 0 && !project.name.toLowerCase().includes(props.query))
           return null
         const open = expanded.has(project.id) || props.query !== ''
+        const waitingForRows = matches === undefined && error === undefined
         return (
           <section key={project.id} className="dsh-workspace-browser__group">
             <button
@@ -194,22 +195,23 @@ export function WorkspaceBrowserGroups(props: {
               <strong>{project.name}</strong>
               <small>{project.count}</small>
             </button>
-            <AnimatedDisclosure id={`${disclosureId}-other-${index}`} open={open}>
+            {open && waitingForRows ? (
+              <div className="dsh-workspace-browser__sessions">
+                <p role="status">{t('sessions.browser.loading')}</p>
+              </div>
+            ) : null}
+            <AnimatedDisclosure id={`${disclosureId}-other-${index}`} open={open && !waitingForRows}>
               <div className="dsh-workspace-browser__sessions">
                 {matches === undefined ? (
-                  error ? (
-                    <button
-                      className="dsh-button dsh-button--ghost"
-                      onClick={() => {
-                        loading.current.delete(project.id)
-                        void load(project.id)
-                      }}
-                    >
-                      {t('runtime.retry')}
-                    </button>
-                  ) : (
-                    <p role="status">{t('sessions.browser.loading')}</p>
-                  )
+                  <button
+                    className="dsh-button dsh-button--ghost"
+                    onClick={() => {
+                      loading.current.delete(project.id)
+                      void load(project.id)
+                    }}
+                  >
+                    {t('runtime.retry')}
+                  </button>
                 ) : matches.length === 0 ? (
                   <p>{t('sessions.empty')}</p>
                 ) : (

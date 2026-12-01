@@ -502,6 +502,10 @@
   overflow: visible;
 }
 
+.dsh-session-switcher__results .dsh-disclosure[data-moving='true'] > .dsh-disclosure__inner {
+  max-block-size: var(--dsh-session-disclosure-motion-height, var(--dsh-session-panel-max-height));
+}
+
 .dsh-workspace-browser__chevron,
 .dsh-session-switcher__archived-toggle .dsh-session-switcher__chevron {
   transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);

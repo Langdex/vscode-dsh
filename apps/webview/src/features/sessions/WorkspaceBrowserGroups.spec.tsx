@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AppStore } from '../../app/store.js'
 import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
@@ -8,11 +8,14 @@ import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
 afterEach(cleanup)
 
 it('previews history with the normal chat cards and keeps reading separate from opening the project', async () => {
+  let finishSessions!: (value: unknown) => void
+  const sessions = new Promise<unknown>((resolve) => {
+    finishSessions = resolve
+  })
   const request = vi.fn<AppStore['workspaceBrowser']>((action, _workspaceId, _sessionId, before) => {
     if (action === 'list')
       return Promise.resolve({ items: [{ id: 'other', name: 'Other project', count: 1, canOpen: true }] })
-    if (action === 'sessions')
-      return Promise.resolve({ items: [{ id: 'conversation', title: 'Review changes', archived: false }] })
+    if (action === 'sessions') return sessions
     if (action === 'preview')
       return Promise.resolve(
         before === undefined
@@ -42,8 +45,11 @@ it('previews history with the normal chat cards and keeps reading separate from 
   )
   const project = await screen.findByRole('button', { name: /Other project/ })
   fireEvent.click(project)
-  await screen.findByRole('button', { name: /Review changes/ })
   const panel = document.getElementById(project.getAttribute('aria-controls') ?? '')
+  expect(screen.getByRole('status')).toBeDefined()
+  expect(panel?.dataset.open).toBe('false')
+  act(() => finishSessions({ items: [{ id: 'conversation', title: 'Review changes', archived: false }] }))
+  await screen.findByRole('button', { name: /Review changes/ })
   fireEvent.click(project)
   expect(panel?.hasAttribute('inert')).toBe(true)
   expect(screen.queryByRole('button', { name: /Review changes/ })).toBeNull()
