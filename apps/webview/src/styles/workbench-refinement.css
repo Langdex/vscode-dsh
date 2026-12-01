@@ -985,6 +985,21 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   border-radius: 50%;
   background: var(--vscode-focusBorder, var(--dsh-link));
 }
+.dsh-workspace-browser__path-hint {
+  position: fixed;
+  z-index: 4100;
+  width: fit-content;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border, transparent));
+  border-radius: 5px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-editor-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  font-size: var(--dsh-font-size-xs);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
 .dsh-workspace-browser__current-header {
   display: flex;
   align-items: center;

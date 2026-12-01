@@ -56,7 +56,7 @@ Remote SSH、WSL 和 Dev Container 中，Extension Host 与 DSH 位于工作区�
 
 `packages/webview-protocol/src/schemas.ts` 是请求名和字段的代码事实来源。消息经过严格 discriminated union 校验，由对应类型、Host router 和 ProtocolClient 处理。禁止通用 `{ action: string, payload: any }`。Webview 请求有唯一 `requestId`，Host 最多返回一次终态；长期事件有递增 `sequence`，Store 忽略重复和旧序号。协议只传可序列化 Domain DTO，不传 Error、Map、Set、AbortSignal、VS Code 对象或上游类型。
 
-Webview 不接收 endpoint、PID、命令行、Cookie、launch token、Secret、绝对工作区路径、系统提示词或原始诊断 body。文件与变更卡片可显示相对文件标识，但不能据此推断文件夹归属。路径作用域操作只接受 Host 从会话 `cwd` 解析的 VS Code `workspaceFolderId`；它与 DSH workspace id 属于不同命名空间。编辑器配套通过独立协议访问当前窗口的受信根，不接收 Webview 指定的根。没有打开 VS Code 文件夹时，本地能力不读取文件；编辑器请求可触发文件夹选择，不把未读取显示成空列表。Host 对 enum、id、端口、路径、长度和权限再次验证。
+Webview 不接收 endpoint、PID、命令行、Cookie、launch token、Secret、绝对工作区路径、系统提示词或原始诊断 body。会话列表的悬浮提示可在受信窗口按需展示单个已验证的本机目录绝对路径，目录列表仍不携带路径。文件与变更卡片可显示相对文件标识，但不能据此推断文件夹归属。路径作用域操作只接受 Host 从会话 `cwd` 解析的 VS Code `workspaceFolderId`；它与 DSH workspace id 属于不同命名空间。编辑器配套通过独立协议访问当前窗口的受信根，不接收 Webview 指定的根。没有打开 VS Code 文件夹时，本地能力不读取文件；编辑器请求可触发文件夹选择，不把未读取显示成空列表。Host 对 enum、id、端口、路径、长度和权限再次验证。
 
 错误响应只含稳定 code、脱敏 message 和 retryable。增量消息与终态在 Host/Store 立即投递和通知，不引入定时合批或绘制帧等待；一个 backend 共享一个上游流，历史分页传输。Webview 隐藏时可暂停昂贵渲染，不得丢失审批、问题或连接状态。断线恢复按服务器序号重新订阅、补齐缺口、去重并提交 reducer，不能只按时间戳排序。
 

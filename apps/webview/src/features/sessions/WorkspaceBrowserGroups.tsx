@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type HTMLAttributes,
   type ReactElement,
   type ReactNode,
 } from 'react'
@@ -32,6 +33,7 @@ type Project = {
 }
 type Row = { id: string; title: string; archived: boolean }
 type Message = { id: string; role: string; text: string }
+type PathHintTarget = { id: string; anchor: HTMLElement }
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -64,6 +66,8 @@ export function WorkspaceBrowserGroups(props: {
   const [pinTarget, setPinTarget] = useState<Project>()
   const [pinError, setPinError] = useState<string>()
   const [preview, setPreview] = useState<{ project: Project; session: Row }>()
+  const [pathHintTarget, setPathHintTarget] = useState<PathHintTarget>()
+  const [pathHint, setPathHint] = useState<{ target: PathHintTarget; text: string }>()
   const epoch = useRef(0)
   const loading = useRef(new Set<string>())
   useEffect(() => {
@@ -72,6 +76,8 @@ export function WorkspaceBrowserGroups(props: {
       .then(() => {
         if (version !== epoch.current) return undefined
         setPreview(undefined)
+        setPathHintTarget(undefined)
+        setPathHint(undefined)
         setPinTarget(undefined)
         setPinError(undefined)
         setRows({})
@@ -105,6 +111,48 @@ export function WorkspaceBrowserGroups(props: {
       epoch.current = version + 1
     }
   }, [browserOpen, request, t])
+  useEffect(() => {
+    if (!browserOpen || pathHintTarget === undefined) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void request('pathHint', pathHintTarget.id)
+        .then((value) => {
+          const text = record(value).absolutePath
+          if (!cancelled && typeof text === 'string') setPathHint({ target: pathHintTarget, text })
+        })
+        .catch(() => undefined)
+    }, 250)
+    const dismiss = (): void => {
+      setPathHintTarget(undefined)
+      setPathHint(undefined)
+    }
+    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [browserOpen, pathHintTarget, request])
+  const visiblePathHint = browserOpen && pathHint?.target === pathHintTarget ? pathHint : undefined
+  const pathHintId = `${disclosureId}-path`
+  const pathHintEvents = (id: string): HTMLAttributes<HTMLElement> => ({
+    'aria-describedby': visiblePathHint?.target.id === id ? pathHintId : undefined,
+    onMouseEnter: ({ currentTarget }) => setPathHintTarget({ id, anchor: currentTarget }),
+    onMouseLeave: () => {
+      setPathHintTarget(undefined)
+      setPathHint(undefined)
+    },
+    onFocus: ({ currentTarget, relatedTarget }) => {
+      if (!currentTarget.contains(relatedTarget)) setPathHintTarget({ id, anchor: currentTarget })
+    },
+    onBlur: ({ currentTarget, relatedTarget }) => {
+      if (currentTarget.contains(relatedTarget)) return
+      setPathHintTarget(undefined)
+      setPathHint(undefined)
+    },
+  })
   const others = useMemo(() => {
     const currentIds = new Set(props.workspaces.map((item) => item.id))
     return projects.filter((item) => !currentIds.has(item.id))
@@ -185,15 +233,38 @@ export function WorkspaceBrowserGroups(props: {
     props.workspaces[0]
   const isCurrentGroupOpen = (id: string): boolean =>
     currentGroupOverrides.get(id) ?? (props.query !== '' || id === defaultWorkspace?.id)
+  const pathHintAnchor = visiblePathHint?.target.anchor.getBoundingClientRect()
+  const showPathHintAbove = pathHintAnchor !== undefined && pathHintAnchor.bottom > window.innerHeight / 2
+  const pathHintLeft = Math.max(10, pathHintAnchor?.left ?? 0)
   return (
     <div className="dsh-workspace-browser">
+      {visiblePathHint && pathHintAnchor
+        ? createPortal(
+            <div
+              id={pathHintId}
+              className="dsh-workspace-browser__path-hint"
+              role="tooltip"
+              style={{
+                left: pathHintLeft,
+                maxWidth: window.innerWidth - pathHintLeft - 10,
+                ...(showPathHintAbove
+                  ? { bottom: window.innerHeight - pathHintAnchor.top + 4 }
+                  : { top: pathHintAnchor.bottom + 4 }),
+              }}
+            >
+              {visiblePathHint.text}
+            </div>,
+            document.body,
+          )
+        : null}
       {props.workspaces.map((workspace, index) => (
         <section key={workspace.id} className="dsh-workspace-browser__group">
-          <div className="dsh-workspace-browser__current-header">
+          <div className="dsh-workspace-browser__current-header" {...pathHintEvents(workspace.id)}>
             <button
               className="dsh-icon-button"
               type="button"
               aria-label={t('sessions.browser.toggle', { name: workspace.name })}
+              aria-describedby={visiblePathHint?.target.id === workspace.id ? pathHintId : undefined}
               aria-expanded={isCurrentGroupOpen(workspace.id)}
               aria-controls={`${disclosureId}-current-${index}`}
               onClick={() =>
@@ -270,6 +341,7 @@ export function WorkspaceBrowserGroups(props: {
             <div className="dsh-workspace-browser__other-header">
               <button
                 className="dsh-workspace-browser__heading"
+                {...pathHintEvents(project.id)}
                 type="button"
                 aria-expanded={open}
                 aria-controls={`${disclosureId}-other-${index}`}

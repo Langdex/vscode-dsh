@@ -12,7 +12,7 @@
 
 ## 绝对禁止
 
-- Webview 直接 fetch DSH，或从 Host 接收 endpoint、PID、Cookie、API key、Secret、绝对路径及原始诊断正文。
+- Webview 直接 fetch DSH，或从 Host 接收 endpoint、PID、Cookie、API key、Secret、绝对路径及原始诊断正文。会话列表的工作区悬浮提示可按需接收单个已验证的本机目录路径，仅用于显示。
 - Domain 引入 VS Code、React、HTTP、子进程或平台 API；DSH Adapter 调用 `vscode.*`；上游 wire 类型向 Application/Webview 泄漏。
 - 解析 TUI/ANSI，或从模型文本猜测工具、审批、Goal、Job、Workflow 等状态。
 - `auto` 发现完成前启动 DSH；停止、重启、kill 或接管外部 DSH；仅凭 PID 推断进程所有权。

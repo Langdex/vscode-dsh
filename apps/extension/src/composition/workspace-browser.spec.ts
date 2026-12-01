@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import path from 'node:path'
 import type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 import { workspaceBrowser, WORKSPACE_HANDOFF, WORKSPACE_BROWSER_STARTED_AT } from './workspace-browser.js'
 
@@ -91,6 +92,24 @@ beforeEach(() => {
 })
 
 describe('workspace browser Host boundary', () => {
+  it('returns only the requested local workspace path in a trusted window', async () => {
+    const f = fixture(true)
+    f.workspace.path = path.resolve('/fixture/project')
+    expect(await f.request({ action: 'pathHint', workspaceId: 'w1' })).toEqual({
+      absolutePath: f.workspace.path,
+    })
+    expect(await f.request({ action: 'pathHint', workspaceId: 'missing' })).toEqual({})
+    f.workspace.path = 'relative/project'
+    expect(await f.request({ action: 'pathHint', workspaceId: 'w1' })).toEqual({})
+    f.workspace.path = path.resolve('/fixture/project')
+    native.trusted = false
+    expect(await f.request({ action: 'pathHint', workspaceId: 'w1' })).toEqual({})
+    native.trusted = true
+    f.backend.connection.endpoint.host = 'example.test'
+    expect(await f.request({ action: 'pathHint', workspaceId: 'w1' })).toEqual({})
+    expect(f.backend.sessions.list).not.toHaveBeenCalled()
+  })
+
   it('loads another workspace session list only on demand and reuses its archive snapshot', async () => {
     const f = fixture(true)
     expect(await f.request({ action: 'list' })).toMatchObject({

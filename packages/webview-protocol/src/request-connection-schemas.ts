@@ -10,6 +10,7 @@ export const connectionRequestSchemas = [
         .object({
           action: z.enum([
             'list',
+            'pathHint',
             'sessions',
             'preview',
             'open',

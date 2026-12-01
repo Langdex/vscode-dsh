@@ -4,6 +4,7 @@ import path from 'node:path'
 import { AppError } from '@dsh-vscode/domain'
 import { isInjectedUserMessage } from '@dsh-vscode/timeline'
 import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
+import { isWindowsFilePath } from '../backend/runtime-paths.js'
 import type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 import { hasLocalWorkspaceAuthority } from '../view/session-workspace-scope.js'
 import { sameWorkspacePath } from './workspace-state.js'
@@ -37,14 +38,27 @@ export async function workspaceBrowser(
       return {}
   }
   const backend = deps.backendService.requireBackend()
+  const local = hasLocalWorkspaceAuthority(backend.connection)
+  if (request.action === 'pathHint' && (!local || !vscode.workspace.isTrusted || !request.workspaceId))
+    return {}
   const directory = await deps.readCurrentWorkspaceDirectory?.(signal)
   const workspaces = directory?.registry.items ?? (await deps.workspaceUseCases.list(signal))
+  if (request.action === 'pathHint') {
+    signal.throwIfAborted()
+    if (!vscode.workspace.isTrusted || deps.backendService.requireBackend() !== backend) return {}
+    const workspacePath = workspaces.find(({ id }) => id === request.workspaceId)?.path
+    return workspacePath !== undefined &&
+      (process.platform === 'win32' ? isWindowsFilePath(workspacePath) : path.isAbsolute(workspacePath)) &&
+      workspacePath.length <= 32_767 &&
+      !workspacePath.includes('\0')
+      ? { absolutePath: workspacePath }
+      : {}
+  }
   const current = directory?.workspaces ?? (await deps.listCurrentWorkspaces(signal))
   const listWorkspaceSessions = (workspaceId: string): ReturnType<typeof backend.sessions.list> =>
     directory === undefined
       ? backend.sessions.list({ workspaceId }, signal)
       : backend.sessions.list({ workspaceId }, signal, { workspaceSnapshot: directory.registry })
-  const local = hasLocalWorkspaceAuthority(backend.connection)
   if (request.action === 'pin' || request.action === 'unpin') {
     const workspace = workspaces.find((item) => item.id === request.workspaceId)
     if (workspace === undefined || deps.parentWorkspaces === undefined || !vscode.workspace.isTrusted)

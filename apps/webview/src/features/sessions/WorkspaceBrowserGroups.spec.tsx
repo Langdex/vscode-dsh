@@ -9,6 +9,39 @@ import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
 
 afterEach(cleanup)
 
+it('requests the hovered workspace path on demand and dismisses it when leaving the row', async () => {
+  const request = vi.fn<AppStore['workspaceBrowser']>((action, workspaceId) =>
+    Promise.resolve(
+      action === 'list'
+        ? { items: [{ id: 'remote', name: 'Remote project' }] }
+        : workspaceId === 'current'
+          ? { absolutePath: 'C:\\fixture\\current' }
+          : {},
+    ),
+  )
+  render(
+    <WorkspaceBrowserGroups
+      open
+      request={request}
+      workspaces={[{ id: 'current', name: 'Current project', sessionCount: 0, createdAt: '', updatedAt: '' }]}
+      query=""
+      archiveFilter="all"
+      renderHeader={(workspace) => workspace.name}
+      renderCurrent={() => null}
+      onCreate={() => undefined}
+    />,
+  )
+  const remote = await screen.findByRole('button', { name: /Remote project/u })
+  expect(request.mock.calls).toEqual([['list']])
+  fireEvent.mouseEnter(screen.getByText('Current project'))
+  expect((await screen.findByRole('tooltip')).textContent).toBe('C:\\fixture\\current')
+  fireEvent.mouseLeave(screen.getByText('Current project'))
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.mouseEnter(remote)
+  await waitFor(() => expect(request).toHaveBeenCalledWith('pathHint', 'remote'))
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
 it('previews history with the normal chat cards and keeps reading separate from opening the project', async () => {
   let finishSessions!: (value: unknown) => void
   const sessions = new Promise<unknown>((resolve) => {

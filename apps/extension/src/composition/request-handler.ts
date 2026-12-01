@@ -455,8 +455,11 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     }
     if (isAttachmentRequest(request)) return handleAttachmentRequest(request, signal)
 
-    if (request.type === 'workspace.browser')
-      return publicValue(await workspaceBrowser(deps, request.payload, signal))
+    if (request.type === 'workspace.browser') {
+      const result = await workspaceBrowser(deps, request.payload, signal)
+      // The single-workspace hover response is display-only and already checked by the Host.
+      return request.payload.action === 'pathHint' ? result : publicValue(result)
+    }
 
     if (request.type === 'workspace.list') {
       if (deps.readCurrentWorkspaceDirectory !== undefined) {
