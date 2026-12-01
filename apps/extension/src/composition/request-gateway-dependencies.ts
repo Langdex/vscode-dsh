@@ -23,6 +23,7 @@ import type { EditorContextProvider } from '../editor/editor-context-provider.js
 import type { AttachmentStore } from '../attachments/attachment-store.js'
 import type { WebviewSurfaceRegistry } from '../view/webview-surface-registry.js'
 import type { SessionScope } from './session-scope.js'
+import type { ParentWorkspaces } from './parent-workspaces.js'
 import type { PostHostMessage, PostHostMessageTo, PostSurfaceEvent } from './host-event-pipeline.js'
 import type { TranscriptWindowRegistry } from '../view/transcript-window-registry.js'
 import type { ExtensionUpdates } from '../vscode/extension-updates.js'
@@ -58,6 +59,9 @@ export interface RequestGatewayDependencies {
   readonly configuration: VsCodeConfigurationSource
   readonly backendService: BackendService
   readonly readCurrentWorkspaceDirectory?: SessionScope['readCurrentWorkspaceDirectory']
+  readonly parentWorkspaces?: ParentWorkspaces
+  readonly invalidateCurrentWorkspaceSessionDetails?: SessionScope['invalidateCurrentWorkspaceSessionDetails']
+  readonly retireParentWorkspaceTranscripts?: (path: string) => void
   readonly listCurrentWorkspaces: SessionScope['listCurrentWorkspaces']
   readonly listCurrentArchivedSessionIds: SessionScope['listCurrentArchivedSessionIds']
   readonly ensureCurrentWorkspace: SessionScope['ensureCurrentWorkspace']

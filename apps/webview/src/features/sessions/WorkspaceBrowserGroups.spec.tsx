@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import type { WorkspaceSummary } from '@dsh-vscode/domain'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AppStore } from '../../app/store.js'
 import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
@@ -41,6 +43,7 @@ it('previews history with the normal chat cards and keeps reading separate from 
       archiveFilter="all"
       renderHeader={() => null}
       renderCurrent={() => null}
+      onCreate={() => undefined}
     />,
   )
   const project = await screen.findByRole('button', { name: /Other project/ })
@@ -79,4 +82,75 @@ it('previews history with the normal chat cards and keeps reading separate from 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Open project in a new window and continue' }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Review changes' })).toBeNull())
   expect(request).toHaveBeenCalledWith('open', 'other', 'conversation')
+})
+
+it('places the pinned parent before other workspaces and uses its own new-chat action', async () => {
+  const child: WorkspaceSummary = {
+    id: 'child',
+    name: 'Child project',
+    sessionCount: 0,
+    createdAt: '',
+    updatedAt: '',
+  }
+  const parent: WorkspaceSummary = { ...child, id: 'parent', name: 'Parent project', pinnedParent: true }
+  const request = vi.fn<AppStore['workspaceBrowser']>((action) =>
+    Promise.resolve(
+      action === 'list'
+        ? {
+            items: [
+              { id: parent.id, name: parent.name, canPin: true, folderName: 'parent-directory' },
+              { id: 'unrelated', name: 'Unrelated project' },
+            ],
+          }
+        : {},
+    ),
+  )
+  const onCreate = vi.fn()
+  const controls = (workspaces: readonly WorkspaceSummary[]): ReactElement => (
+    <WorkspaceBrowserGroups
+      open
+      request={request}
+      workspaces={workspaces}
+      query=""
+      archiveFilter="all"
+      renderHeader={(workspace) => workspace.name}
+      renderCurrent={(workspace) =>
+        workspace.id === parent.id ? <button>Continue parent chat</button> : null
+      }
+      onCreate={onCreate}
+    />
+  )
+  const view = render(controls([child]))
+  const pinButton = await screen.findByRole('button', { name: 'Pin to This Window' })
+  fireEvent.click(pinButton)
+  const dialog = screen.getByRole('dialog', { name: 'Pin parent workspace?' })
+  expect(within(dialog).getByText(/parent-directory/)).toBeDefined()
+  expect(request).not.toHaveBeenCalledWith('pin', parent.id)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).not.toHaveBeenCalledWith('pin', parent.id)
+  fireEvent.click(pinButton)
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pin to This Window' }))
+    await Promise.resolve()
+  })
+  expect(request).toHaveBeenCalledWith('pin', parent.id)
+  view.rerender(controls([child, parent]))
+  expect(screen.getByText('Pinned')).toBeDefined()
+  const parentAction = screen.getByRole('button', { name: 'New conversation in Parent project' })
+  const others = screen.getByText('Other workspaces')
+  expect(parentAction.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Continue parent chat' })).toBeDefined()
+  fireEvent.click(parentAction)
+  expect(onCreate).toHaveBeenCalledWith(parent.id)
+  const unpinButton = screen.getByRole('button', { name: 'Unpin' })
+  await act(async () => {
+    fireEvent.click(unpinButton)
+    await Promise.resolve()
+  })
+  expect(request).toHaveBeenCalledWith('unpin', parent.id)
+  view.rerender(controls([child]))
+  await screen.findByRole('button', { name: 'Pin to This Window' })
+  expect(screen.queryByRole('button', { name: 'Continue parent chat' })).toBeNull()
+  expect(screen.queryByText('Pinned')).toBeNull()
 })

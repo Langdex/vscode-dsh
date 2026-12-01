@@ -8,6 +8,7 @@ import type {
   AccountProfileDetailsSnapshotDto,
   ExtensionUpdate,
   TranscriptWindow,
+  WebviewRequest,
 } from '@dsh-vscode/webview-protocol'
 import type {
   AgentConfiguration,
@@ -89,7 +90,10 @@ export type SessionStartupState =
   | { readonly kind: 'restoring'; readonly title?: string }
   | { readonly kind: 'ready' }
   | { readonly kind: 'error' }
-  | { readonly kind: 'unavailable'; readonly reason: 'removed' | 'archived' | 'workspace-removed' }
+  | {
+      readonly kind: 'unavailable'
+      readonly reason: 'removed' | 'archived' | 'workspace-removed' | 'workspace-unpinned'
+    }
 
 /** Safe, host-resolved candidates for the official DSH `@` reference menu. */
 export type ReferenceCandidate =
@@ -315,7 +319,7 @@ export interface AppActions {
   startTemporaryChat(): Promise<void>
   workspaceBrowser(
     this: void,
-    action: 'list' | 'sessions' | 'preview' | 'open' | 'choose' | 'temporary' | 'resume',
+    action: Extract<WebviewRequest, { type: 'workspace.browser' }>['payload']['action'],
     workspaceId?: string,
     sessionId?: string,
     beforeSequence?: number,

@@ -12,7 +12,7 @@ import { createJobActions } from './store/job-actions.js'
 import { withAvailableList } from './store/list-availability.js'
 import { getVsCodeApi } from '../vscode-api.js'
 import { ProtocolClient } from './protocol-client.js'
-import type { AppStore, StateSetter } from './store/types.js'
+import type { AppState, AppStore, StateSetter } from './store/types.js'
 import { requestId } from './store/ids.js'
 import { createPendingOpenBuffer } from './store/opening-state.js'
 import { createGoalQueueActions } from './store/goal-queue-actions.js'
@@ -297,7 +297,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     // The Host republishes its existing window; do not reopen the session.
   })
   const markSessionUnavailable = (
-    reason: 'removed' | 'archived' | 'workspace-removed',
+    reason: Extract<NonNullable<AppState['sessionStartup']>, { kind: 'unavailable' }>['reason'],
     retiredSessionId?: string,
   ): void => {
     const sessionId = retiredSessionId ?? state.activeSessionId ?? pendingOpenBuffer.sessionId ?? ''
@@ -412,6 +412,12 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     const navigationIntent = openIntent
     const selectedSessionId =
       pendingOpenBuffer.sessionId ?? state.pendingSession?.createdSessionId ?? state.activeSessionId
+    const selectedWorkspaceId =
+      state.pendingSession?.workspaceId ??
+      state.sessions.find(({ id }) => id === selectedSessionId)?.workspaceId
+    const selectedParent = state.workspaces.find(
+      (workspace) => workspace.pinnedParent === true && workspace.id === selectedWorkspaceId,
+    )
     if (
       state.backend.kind === 'connected' &&
       state.activeSessionId === undefined &&
@@ -441,6 +447,10 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       }
       if (state.sessionDirectoryStatus === 'error') {
         failed = true
+        return
+      }
+      if (selectedParent !== undefined && !state.workspaces.some(({ id }) => id === selectedParent.id)) {
+        markSessionUnavailable('workspace-unpinned', selectedSessionId)
         return
       }
       // The first session.list can legitimately be an empty projection while a
@@ -1018,8 +1028,8 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       if (typeof result?.workspaceId === 'string' && state.pendingSession === undefined)
         await sessionCreationActions.stageSession(result.workspaceId)
     },
-    workspaceBrowser: (action, workspaceId, sessionId, beforeSequence) =>
-      client.request<unknown>({
+    workspaceBrowser: async (action, workspaceId, sessionId, beforeSequence) => {
+      const result = await client.request<unknown>({
         type: 'workspace.browser',
         requestId: requestId(),
         payload: {
@@ -1028,7 +1038,10 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
           ...(sessionId === undefined ? {} : { sessionId }),
           ...(beforeSequence === undefined ? {} : { beforeSequence }),
         },
-      }),
+      })
+      if ((action === 'pin' || action === 'unpin') && object(result)?.changed === true) await refresh()
+      return result
+    },
     configureConnection: async (mode, endpoint) => {
       await client.request<unknown>({
         type: 'connection.configure',

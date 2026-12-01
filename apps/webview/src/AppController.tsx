@@ -829,8 +829,10 @@ const useAppControllerImpl = () => {
       store.setDrawer('sessions')
       return
     }
+    const preferred = active?.workspaceId ?? state.pendingSession?.workspaceId
+    const currentWorkspaces = state.workspaces.filter((workspace) => workspace.pinnedParent !== true)
     void beginNewDraft(
-      active?.workspaceId ?? state.pendingSession?.workspaceId ?? state.workspaces[0]?.id,
+      (currentWorkspaces.find(({ id }) => id === preferred) ?? currentWorkspaces[0])?.id,
     ).catch((reason: unknown) =>
       setError(reason instanceof Error ? reason.message : t('app.error.createSession')),
     )

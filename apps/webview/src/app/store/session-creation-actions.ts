@@ -94,9 +94,9 @@ export function createSessionCreationActions(
       new Promise<void>((resolve) => {
         const state = getState()
         const workspace =
-          (workspaceId === undefined
-            ? undefined
-            : state.workspaces.find((entry) => entry.id === workspaceId)) ?? state.workspaces[0]
+          workspaceId === undefined
+            ? state.workspaces.find((entry) => entry.pinnedParent !== true)
+            : state.workspaces.find((entry) => entry.id === workspaceId)
         if (workspace === undefined) throw new Error(translate('app.workspaceLoadingDescription'))
         const defaultConfiguration = createDefaultConfiguration(state, getComposerPreferences())
         const configuration =
@@ -274,9 +274,11 @@ export function createSessionCreationActions(
       const navigationIntent = nextOpenIntent()
       const state = getState()
       const workspace =
-        (workspaceId === undefined
-          ? undefined
-          : state.workspaces.find((entry) => entry.id === workspaceId)) ?? state.workspaces[0]
+        workspaceId === undefined
+          ? state.workspaces.find((entry) => entry.pinnedParent !== true)
+          : state.workspaces.find((entry) => entry.id === workspaceId)
+      if (workspaceId !== undefined && workspace === undefined)
+        throw new Error(translate('app.workspaceLoadingDescription'))
       const defaultConfiguration = createDefaultConfiguration(state, getComposerPreferences())
       const configuration =
         presetId === undefined ? defaultConfiguration : { ...defaultConfiguration, preset: presetId }

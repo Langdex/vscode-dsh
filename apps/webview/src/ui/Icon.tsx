@@ -31,6 +31,8 @@ export type IconName =
   | 'more'
   | 'open-in-editor'
   | 'paperclip'
+  | 'pin'
+  | 'pin-off'
   | 'plan'
   | 'person'
   | 'play'
@@ -116,6 +118,10 @@ function renderIcon(name: IconName): ReactElement {
           <path d="M5 12h14" />
         </>
       )
+    case 'pin':
+      return <path d="M8 3.5h8l-1 6 3 3v2H6v-2l3-3-1-6Zm4 11v6" />
+    case 'pin-off':
+      return <path d="M11 3.5h5l-1 6 3 3v1M8.7 8l.3 1.5-3 3v2h8.5m-2.5 0v6M3.5 3.5l17 17" />
     case 'alert':
       return (
         <>

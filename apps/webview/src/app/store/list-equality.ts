@@ -137,7 +137,8 @@ export function sameWorkspaceSummary(left: WorkspaceSummary, right: WorkspaceSum
     left.name !== right.name ||
     left.createdAt !== right.createdAt ||
     left.updatedAt !== right.updatedAt ||
-    left.sessionCount !== right.sessionCount
+    left.sessionCount !== right.sessionCount ||
+    left.pinnedParent !== right.pinnedParent
   )
     return false
   const leftSessionIds = left.sessionIds

@@ -8,7 +8,17 @@ export const connectionRequestSchemas = [
       ...requestBase,
       payload: z
         .object({
-          action: z.enum(['list', 'sessions', 'preview', 'open', 'choose', 'temporary', 'resume']),
+          action: z.enum([
+            'list',
+            'sessions',
+            'preview',
+            'open',
+            'choose',
+            'temporary',
+            'resume',
+            'pin',
+            'unpin',
+          ]),
           workspaceId: id.optional(),
           sessionId: id.optional(),
           beforeSequence: z.number().int().nonnegative().optional(),

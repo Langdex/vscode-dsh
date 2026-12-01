@@ -35,6 +35,7 @@ import { readExtensionVersion, endpointFromServerUrl } from './composition/runti
 import { AppError, type BackendEndpoint, type ConnectedBackend } from '@dsh-vscode/domain'
 import { sameWorkspacePath } from './composition/workspace-state.js'
 import { createSessionScope } from './composition/session-scope.js'
+import { createParentWorkspaces, isParentSessionDirectory } from './composition/parent-workspaces.js'
 import { createUseCasesAssembly } from './composition/use-cases-assembly.js'
 import { createConnectionLifecycle, createRuntimeAssembly } from './composition/connection-assembly.js'
 import { createHostEventPipeline, type PostHostMessageTo } from './composition/host-event-pipeline.js'
@@ -126,7 +127,8 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   }
   const workspaceFolderIdForSession = (session: Pick<SessionSummary, 'cwd'>): string | undefined => {
     const state = coordinator.getState()
-    return hasLocalWorkspaceAuthority(state.kind === 'connected' ? state.backend : undefined)
+    return hasLocalWorkspaceAuthority(state.kind === 'connected' ? state.backend : undefined) &&
+      !isParentSessionDirectory(session.cwd, currentWorkspaceFolders())
       ? sessionWorkspaceFolderId({
           folders: currentWorkspaceFolders().map((folder) => ({
             id: workspaceFolderId(folder),
@@ -174,6 +176,15 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     editorContextUseCases,
     navigationUseCases,
   } = createUseCasesAssembly({ backendService, context })
+  const currentConnectedBackend = (): ConnectedBackend | undefined => {
+    const state = coordinator.getState()
+    return state.kind === 'connected' ? state.backend : undefined
+  }
+  const parentWorkspaces = createParentWorkspaces(
+    context.workspaceState,
+    currentWorkspaceFolders,
+    currentConnectedBackend,
+  )
   const {
     readCurrentWorkspaceDirectory,
     listCurrentWorkspaces,
@@ -192,16 +203,13 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     temporaryWorkspaceManager,
     currentWorkspaceFolders,
     currentWorkspaceFolder,
+    parentWorkspaces,
   })
   const featureOwner = (): EditorContextOwner => ({
     ownerId: DSH_CHAT_VIEW_OWNER_ID,
     ownerViewId: DSH_CHAT_VIEW_OWNER_ID,
     contextStoreGeneration: 1,
   })
-  const currentConnectedBackend = (): ConnectedBackend | undefined => {
-    const state = coordinator.getState()
-    return state.kind === 'connected' ? state.backend : undefined
-  }
   const transcript = new TranscriptWindowRegistry(
     (surfaceId, isCurrent) =>
       new TranscriptWindowService({
@@ -564,6 +572,10 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     configuration,
     backendService,
     readCurrentWorkspaceDirectory,
+    parentWorkspaces,
+    invalidateCurrentWorkspaceSessionDetails,
+    retireParentWorkspaceTranscripts: (directory) =>
+      transcript.retireDirectory((cwd) => sameWorkspacePath(cwd, directory)),
     listCurrentWorkspaces,
     listCurrentArchivedSessionIds,
     ensureCurrentWorkspace,

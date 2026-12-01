@@ -14,6 +14,7 @@ import { ownsCurrentWorkspaceSession } from '../view/session-ownership.js'
 import { sameWorkspacePath } from './workspace-state.js'
 import { sessionBelongsToWorkspaces } from './workspace-guards.js'
 import { sessionOpenFailure } from './session-payload.js'
+import { parentUnavailable, type ParentWorkspaces } from './parent-workspaces.js'
 
 /**
  * Workspace scope and session ownership for every Webview route. The guards are
@@ -27,6 +28,7 @@ export interface SessionScopeDependencies {
   readonly temporaryWorkspaceManager: TemporaryWorkspaceManager
   readonly currentWorkspaceFolders: () => readonly vscode.WorkspaceFolder[]
   readonly currentWorkspaceFolder: () => vscode.WorkspaceFolder | undefined
+  readonly parentWorkspaces?: ParentWorkspaces
 }
 
 interface SharedLoad<T> {
@@ -38,7 +40,19 @@ interface SharedLoad<T> {
 
 export interface CurrentWorkspaceDirectory {
   readonly workspaces: readonly WorkspaceSummary[]
+  readonly pinnedWorkspaces?: readonly WorkspaceSummary[]
   readonly registry: WorkspaceDirectorySnapshot
+}
+
+export function belongsToPinnedWorkspace(
+  session: Pick<SessionDetail, 'cwd'>,
+  workspace: WorkspaceSummary,
+): boolean {
+  return (
+    session.cwd !== undefined &&
+    workspace.path !== undefined &&
+    sameWorkspacePath(session.cwd, workspace.path)
+  )
 }
 
 /** Fork ownership must never open history: opening an old Session may migrate it. */
@@ -186,6 +200,9 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
       const added = workspaces.filter(({ id }) => !registeredIds.has(id))
       return {
         workspaces,
+        ...(deps.parentWorkspaces === undefined
+          ? {}
+          : { pinnedWorkspaces: deps.parentWorkspaces.pinned(registry.items) }),
         registry: added.length === 0 ? registry : { ...registry, items: [...registry.items, ...added] },
       }
     }
@@ -236,6 +253,14 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
     requestedWorkspaceId: string | undefined,
     signal?: AbortSignal,
   ): Promise<WorkspaceSummary> => {
+    if (requestedWorkspaceId !== undefined && deps.parentWorkspaces !== undefined) {
+      const directory = await readCurrentWorkspaceDirectory(signal ?? new AbortController().signal)
+      const requested = [...directory.workspaces, ...(directory.pinnedWorkspaces ?? [])].find(
+        ({ id }) => id === requestedWorkspaceId,
+      )
+      if (requested === undefined) throw parentUnavailable()
+      return requested
+    }
     const current = await listCurrentWorkspaces(signal)
     const requested = current.find((workspace) => workspace.id === requestedWorkspaceId)
     if (requested !== undefined) return requested
@@ -264,21 +289,30 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
    * (subagent history/send/interrupt, goal/job/queue/feedback) would be
    * refused as a foreign session.
    */
-  const ownsSession = async (
+  const sessionOwnership = async (
+    backend: DshBackend,
     sessionId: string,
     detail: SessionDetail,
     workspaces: readonly WorkspaceSummary[],
+    pinnedWorkspaces: readonly WorkspaceSummary[],
     signal: AbortSignal,
-  ): Promise<boolean> => {
-    const subagents = backendService.requireBackend().subagents
+  ): Promise<{ parent?: WorkspaceSummary } | undefined> => {
+    const scope: { parent?: WorkspaceSummary } = {}
     try {
-      return await ownsCurrentWorkspaceSession({
+      const owned = await ownsCurrentWorkspaceSession({
         sessionId,
         detail,
-        belongs: (session) => sessionBelongsToWorkspaces(session, workspaces, currentWorkspaceFolders()),
-        parentOf: (childSessionId) => subagents.parentOf?.(childSessionId),
-        readSession: (parentId) => backendService.requireBackend().sessions.get(parentId, signal),
+        belongs: (session) => {
+          if (sessionBelongsToWorkspaces(session, workspaces, currentWorkspaceFolders())) return true
+          const parent = pinnedWorkspaces.find((workspace) => belongsToPinnedWorkspace(session, workspace))
+          if (parent === undefined) return false
+          scope.parent = parent
+          return true
+        },
+        parentOf: (childSessionId) => backend.subagents.parentOf?.(childSessionId),
+        readSession: (parentId) => backend.sessions.get(parentId, signal),
       })
+      return owned ? scope : undefined
     } catch (error) {
       throw sessionOpenFailure('parent session ownership check', error)
     }
@@ -319,13 +353,14 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
       return joinLoad(pending, signal, 'session ownership')
 
     const generation = currentWorkspaceSessionGeneration
+    const backend = backendService.requireBackend()
     const controller = new AbortController()
     const loadSignal = controller.signal
     const load = (async (): Promise<SessionDetail> => {
       let workspaces: readonly WorkspaceSummary[]
       let directory: CurrentWorkspaceDirectory | undefined
       try {
-        if (backendService.requireBackend().workspaces.listWithArchiveState !== undefined)
+        if (deps.parentWorkspaces !== undefined || backend.workspaces.listWithArchiveState !== undefined)
           directory = await readCurrentWorkspaceDirectory(loadSignal)
         workspaces = directory?.workspaces ?? (await listCurrentWorkspaces(loadSignal))
       } catch (error) {
@@ -336,7 +371,7 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
       try {
         archivedSessionIds =
           directory?.registry.archivedSessionIds ??
-          new Set(await backendService.requireBackend().workspaces.listArchivedSessionIds(loadSignal))
+          new Set(await backend.workspaces.listArchivedSessionIds(loadSignal))
       } catch (error) {
         throw sessionOpenFailure('archive state lookup', error)
       }
@@ -352,7 +387,7 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
 
       let detail: SessionDetail
       try {
-        const sessions = backendService.requireBackend().sessions
+        const sessions = backend.sessions
         detail =
           options.fresh === true && options.rebaseline !== false && sessions.open !== undefined
             ? await sessions.open(sessionId, loadSignal)
@@ -360,7 +395,41 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
       } catch (error) {
         throw sessionOpenFailure('session summary and history read', error)
       }
-      if (!(await ownsSession(sessionId, detail, workspaces, loadSignal)))
+      const pinnedWorkspaces = directory?.pinnedWorkspaces ?? []
+      let ownership = await sessionOwnership(
+        backend,
+        sessionId,
+        detail,
+        workspaces,
+        pinnedWorkspaces,
+        loadSignal,
+      )
+      if (
+        ownership === undefined &&
+        detail.cwd === undefined &&
+        directory !== undefined &&
+        pinnedWorkspaces.length > 0
+      ) {
+        // A new Session can have no directory event in its history yet. The
+        // DSH catalog supplies the directory from the durable Session header.
+        try {
+          const page = await backend.sessions.list(undefined, loadSignal, {
+            workspaceSnapshot: directory.registry,
+            includeSession: (session) => session.id === sessionId,
+          })
+          const summary = page.items.find((session) => session.id === sessionId)
+          if (summary?.cwd !== undefined && path.isAbsolute(summary.cwd)) {
+            const parent = pinnedWorkspaces.find((workspace) => belongsToPinnedWorkspace(summary, workspace))
+            if (parent !== undefined) {
+              detail = { ...detail, cwd: summary.cwd, workspaceId: summary.workspaceId || parent.id }
+              ownership = { parent }
+            }
+          }
+        } catch (error) {
+          throw sessionOpenFailure('session directory lookup', error)
+        }
+      }
+      if (ownership === undefined)
         throw sessionOpenFailure(
           'current workspace ownership check',
           new AppError({
@@ -370,7 +439,17 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
           }),
         )
       loadSignal.throwIfAborted()
-      if (generation === currentWorkspaceSessionGeneration && options.allowArchived !== true) {
+      if (
+        ownership.parent !== undefined &&
+        (backendService.requireBackend() !== backend ||
+          deps.parentWorkspaces?.pinned([ownership.parent]).length !== 1)
+      )
+        throw parentUnavailable()
+      if (
+        ownership.parent === undefined &&
+        generation === currentWorkspaceSessionGeneration &&
+        options.allowArchived !== true
+      ) {
         // Ownership/advisory reads need metadata, never a retained transcript body.
         const { history: _history, ...metadata } = detail
         void _history

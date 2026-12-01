@@ -39,6 +39,11 @@ export class TranscriptWindowRegistry {
     this.windows.delete(surfaceId)
   }
 
+  public retireDirectory(matches: (cwd: string) => boolean): void {
+    for (const [surfaceId, window] of this.windows)
+      if (window.belongsToDirectory(matches)) this.remove(surfaceId)
+  }
+
   public dispose(): void {
     for (const window of this.windows.values()) window.dispose()
     this.windows.clear()

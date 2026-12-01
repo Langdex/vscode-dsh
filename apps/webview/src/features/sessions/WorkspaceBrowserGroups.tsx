@@ -18,9 +18,17 @@ import { MarkdownContent } from '../chat/MarkdownContent.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { ModalDialog } from '../../components/common/ModalDialog.js'
 
 type Request = AppStore['workspaceBrowser']
-type Project = { id: string; name: string; count: number; canOpen: boolean }
+type Project = {
+  id: string
+  name: string
+  count: number
+  canOpen: boolean
+  canPin: boolean
+  folderName?: string
+}
 type Row = { id: string; title: string; archived: boolean }
 type Message = { id: string; role: string; text: string }
 function record(value: unknown): Record<string, unknown> {
@@ -40,6 +48,7 @@ export function WorkspaceBrowserGroups(props: {
   archiveFilter: string
   renderHeader: (workspace: WorkspaceSummary) => ReactNode
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
+  onCreate: (workspaceId: string) => void
 }): ReactElement {
   const { t } = useI18n()
   const disclosureId = useId()
@@ -49,6 +58,9 @@ export function WorkspaceBrowserGroups(props: {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [collapsedCurrent, setCollapsedCurrent] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string>()
+  const [changingPin, setChangingPin] = useState(false)
+  const [pinTarget, setPinTarget] = useState<Project>()
+  const [pinError, setPinError] = useState<string>()
   const [preview, setPreview] = useState<{ project: Project; session: Row }>()
   const epoch = useRef(0)
   const loading = useRef(new Set<string>())
@@ -58,6 +70,8 @@ export function WorkspaceBrowserGroups(props: {
       .then(() => {
         if (version !== epoch.current) return undefined
         setPreview(undefined)
+        setPinTarget(undefined)
+        setPinError(undefined)
         setRows({})
         setProjects([])
         setExpanded(new Set())
@@ -76,6 +90,8 @@ export function WorkspaceBrowserGroups(props: {
               name: String(row.name),
               count: typeof row.count === 'number' ? row.count : 0,
               canOpen: row.canOpen === true,
+              canPin: row.canPin === true,
+              ...(typeof row.folderName === 'string' ? { folderName: row.folderName } : {}),
             })),
         )
       })
@@ -137,6 +153,26 @@ export function WorkspaceBrowserGroups(props: {
     else next.add(id)
     return next
   }
+  const changePin = async (action: 'pin' | 'unpin', id: string): Promise<void> => {
+    setChangingPin(true)
+    setError(undefined)
+    setPinError(undefined)
+    try {
+      await request(action, id)
+      if (action === 'pin') setPinTarget(undefined)
+    } catch {
+      const message = t('sessions.browser.pinFailed')
+      if (action === 'pin') setPinError(message)
+      else setError(message)
+    } finally {
+      setChangingPin(false)
+    }
+  }
+  const closePin = (): void => {
+    if (changingPin) return
+    setPinTarget(undefined)
+    setPinError(undefined)
+  }
   return (
     <div className="dsh-workspace-browser">
       {props.workspaces.map((workspace, index) => (
@@ -152,8 +188,45 @@ export function WorkspaceBrowserGroups(props: {
             >
               <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
             </button>
-            <div>{props.renderHeader(workspace)}</div>
-            <small>{t('sessions.browser.current')}</small>
+            {workspace.pinnedParent === true ? (
+              <>
+                <div
+                  className="dsh-workspace-browser__pinned-name"
+                  title={`${workspace.name} · ${t('sessions.browser.pinnedParent')}`}
+                >
+                  <Icon name="folder" />
+                  <strong>{workspace.name}</strong>
+                  <span className="dsh-workspace-browser__pinned-status">
+                    <span className="dsh-workspace-browser__pinned-dot" aria-hidden="true" />
+                    {t('sessions.browser.pinned')}
+                  </span>
+                </div>
+                <button
+                  className="dsh-icon-button dsh-workspace-browser__action"
+                  type="button"
+                  aria-label={t('sessions.browser.newInParent', { name: workspace.name })}
+                  title={t('sessions.browser.newInParent', { name: workspace.name })}
+                  onClick={() => props.onCreate(workspace.id)}
+                >
+                  <Icon name="new-chat" />
+                </button>
+                <button
+                  className="dsh-icon-button dsh-workspace-browser__action"
+                  type="button"
+                  aria-label={t('sessions.browser.unpin')}
+                  title={t('sessions.browser.unpin')}
+                  disabled={changingPin}
+                  onClick={() => void changePin('unpin', workspace.id)}
+                >
+                  <Icon name="pin-off" />
+                </button>
+              </>
+            ) : (
+              <>
+                <div>{props.renderHeader(workspace)}</div>
+                <small>{t('sessions.browser.current')}</small>
+              </>
+            )}
           </div>
           <AnimatedDisclosure
             id={`${disclosureId}-current-${index}`}
@@ -180,21 +253,35 @@ export function WorkspaceBrowserGroups(props: {
         const waitingForRows = matches === undefined && error === undefined
         return (
           <section key={project.id} className="dsh-workspace-browser__group">
-            <button
-              className="dsh-workspace-browser__heading"
-              type="button"
-              aria-expanded={open}
-              aria-controls={`${disclosureId}-other-${index}`}
-              onClick={() => {
-                setExpanded((previous) => toggle(previous, project.id))
-                if (!open) void load(project.id)
-              }}
-            >
-              <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
-              <Icon name="folder" />
-              <strong>{project.name}</strong>
-              <small>{project.count}</small>
-            </button>
+            <div className="dsh-workspace-browser__other-header">
+              <button
+                className="dsh-workspace-browser__heading"
+                type="button"
+                aria-expanded={open}
+                aria-controls={`${disclosureId}-other-${index}`}
+                onClick={() => {
+                  setExpanded((previous) => toggle(previous, project.id))
+                  if (!open) void load(project.id)
+                }}
+              >
+                <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
+                <Icon name="folder" />
+                <strong>{project.name}</strong>
+                <small>{project.count}</small>
+              </button>
+              {project.canPin ? (
+                <button
+                  className="dsh-icon-button dsh-workspace-browser__action"
+                  type="button"
+                  aria-label={t('sessions.browser.pin')}
+                  title={t('sessions.browser.pin')}
+                  disabled={changingPin}
+                  onClick={() => setPinTarget(project)}
+                >
+                  <Icon name="pin" />
+                </button>
+              ) : null}
+            </div>
             {open && waitingForRows ? (
               <div className="dsh-workspace-browser__sessions">
                 <p role="status">{t('sessions.browser.loading')}</p>
@@ -235,6 +322,36 @@ export function WorkspaceBrowserGroups(props: {
         )
       })}
       {error ? <p role="alert">{error}</p> : null}
+      {pinTarget !== undefined ? (
+        <ModalDialog title={t('sessions.browser.pinTitle')} onClose={closePin}>
+          <p className="dsh-session-dialog__description">
+            {t('sessions.browser.pinDescription', { folder: pinTarget.folderName ?? pinTarget.name })}
+          </p>
+          {pinError !== undefined ? (
+            <p className="dsh-session-dialog__error" role="alert">
+              {pinError}
+            </p>
+          ) : null}
+          <div className="dsh-session-dialog__actions">
+            <button
+              className="dsh-button dsh-button--secondary"
+              type="button"
+              disabled={changingPin}
+              onClick={closePin}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              className="dsh-button dsh-button--primary"
+              type="button"
+              disabled={changingPin}
+              onClick={() => void changePin('pin', pinTarget.id)}
+            >
+              {t('sessions.browser.pin')}
+            </button>
+          </div>
+        </ModalDialog>
+      ) : null}
       {preview ? (
         <ProjectPreview
           key={`${preview.project.id}/${preview.session.id}`}

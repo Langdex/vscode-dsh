@@ -104,7 +104,10 @@ export function createSessionNavigation(
       const workspaces = directory?.workspaces ?? (await deps.listCurrentWorkspaces(signal))
       const page = await listScopedSessions(deps, {}, signal, directory ?? { workspaces })
       return {
-        workspaces: workspaces.map(({ id, name }) => ({ id, name })),
+        workspaces: [...workspaces, ...(directory?.pinnedWorkspaces ?? [])].map(({ id, name }) => ({
+          id,
+          name,
+        })),
         sessions: page.items
           .filter(({ origin }) => origin !== 'subagent')
           .map(({ id, workspaceId, title, blank }) => ({ id, workspaceId, title, blank })),

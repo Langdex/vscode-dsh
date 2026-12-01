@@ -7,6 +7,7 @@ import {
 } from '@dsh-vscode/domain'
 import type { BackendService } from '@dsh-vscode/application'
 import { workspaceFolderId } from '../editor/workspace-path-guard.js'
+import { isParentSessionDirectory } from './parent-workspaces.js'
 
 export interface FeatureContextDependencies {
   readonly backendService: BackendService
@@ -88,6 +89,8 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     hasContext: boolean,
   ): EditorContextOwner => {
     if (!hasContext) return featureContextOwner()
+    const folders = currentWorkspaceFolders()
+    if (isParentSessionDirectory(session.cwd, folders)) throw editorContextOutsideWorkspace()
     const sessionWorkspaceFolderId = workspaceFolderIdForSession(session)
     if (
       requestedWorkspaceFolderId !== undefined &&
@@ -106,7 +109,7 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
         message: 'The session workspace folder could not be resolved safely.',
         retryable: false,
       })
-    if (!currentWorkspaceFolders().some((folder) => workspaceFolderId(folder) === resolvedWorkspaceFolderId))
+    if (!folders.some((folder) => workspaceFolderId(folder) === resolvedWorkspaceFolderId))
       throw new AppError({
         code: 'RESOURCE_NOT_OWNED',
         message: 'The requested editor context workspace is not open in VS Code.',
@@ -118,6 +121,8 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     requestedWorkspaceFolderId: string | undefined,
     session: SessionDetail | undefined,
   ): string => {
+    if (isParentSessionDirectory(session?.cwd, currentWorkspaceFolders()))
+      throw editorContextOutsideWorkspace()
     const sessionWorkspaceFolderId = session === undefined ? undefined : workspaceFolderIdForSession(session)
     if (
       requestedWorkspaceFolderId !== undefined &&
@@ -147,4 +152,12 @@ export function createFeatureContext(deps: FeatureContextDependencies): FeatureC
     contextOwnerForSession,
     featureWorkspaceFolderId,
   }
+}
+
+function editorContextOutsideWorkspace(): AppError {
+  return new AppError({
+    code: 'RESOURCE_NOT_OWNED',
+    message: 'Open the session directory in VS Code to use its editor context.',
+    retryable: false,
+  })
 }

@@ -44,6 +44,7 @@ function fixture(
   failFirstOpen = false,
   beforeList?: () => Promise<void>,
   setTeamMode?: () => void,
+  includeParent = false,
 ): {
   store: ReturnType<typeof createAppStore>
   requests: WebviewRequest[]
@@ -73,6 +74,18 @@ function fixture(
               createdAt: '2026-09-01T00:00:00.000Z',
               updatedAt: '2026-09-01T00:00:00.000Z',
             },
+            ...(includeParent
+              ? [
+                  {
+                    id: 'parent',
+                    name: 'Pinned parent',
+                    pinnedParent: true,
+                    sessionCount: 0,
+                    createdAt: '2026-09-01T00:00:00.000Z',
+                    updatedAt: '2026-09-01T00:00:00.000Z',
+                  },
+                ]
+              : []),
           ],
           archivedSessionIds: [],
         }
@@ -112,6 +125,22 @@ function fixture(
 }
 
 describe('New Session draft', () => {
+  it('defaults to the current folder and creates in a pinned parent only when requested', async () => {
+    const { store, requests } = fixture(false, undefined, undefined, true)
+    try {
+      await store.refreshSessions()
+      await store.stageSession()
+      expect(store.getState().pendingSession?.workspaceId).toBe('w1')
+      await store.stageSession('parent')
+      expect(store.getState().pendingSession?.workspaceId).toBe('parent')
+      await store.sendPendingPrompt('Continue in the parent', [], 'queue')
+      expect(requests.find(({ type }) => type === 'session.create')).toMatchObject({
+        payload: { workspaceId: 'parent' },
+      })
+    } finally {
+      store.dispose()
+    }
+  })
   it('keeps New local until the first ordinary message is submitted', async () => {
     const { store, requests } = fixture()
     try {

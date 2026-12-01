@@ -548,6 +548,11 @@ export class TranscriptWindowService {
     this.schedule()
   }
 
+  public belongsToDirectory(matches: (cwd: string) => boolean): boolean {
+    const cwd = this.tail?.cwd
+    return cwd !== undefined && matches(cwd)
+  }
+
   public dispose(): void {
     clearTimeout(this.textPublishTimer)
     this.textPublishTimer = undefined

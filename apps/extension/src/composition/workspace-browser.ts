@@ -1,5 +1,6 @@
 import * as vscode from 'vscode'
 import { stat } from 'node:fs/promises'
+import path from 'node:path'
 import { AppError } from '@dsh-vscode/domain'
 import { isInjectedUserMessage } from '@dsh-vscode/timeline'
 import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
@@ -44,6 +45,28 @@ export async function workspaceBrowser(
       ? backend.sessions.list({ workspaceId }, signal)
       : backend.sessions.list({ workspaceId }, signal, { workspaceSnapshot: directory.registry })
   const local = hasLocalWorkspaceAuthority(backend.connection)
+  if (request.action === 'pin' || request.action === 'unpin') {
+    const workspace = workspaces.find((item) => item.id === request.workspaceId)
+    if (workspace === undefined || deps.parentWorkspaces === undefined || !vscode.workspace.isTrusted)
+      throw denied()
+    const changed = await deps.parentWorkspaces.setPinned(
+      workspace,
+      request.action === 'pin',
+      signal,
+      () => deps.backendService.requireBackend() === backend,
+    )
+    if (changed) {
+      deps.invalidateCurrentWorkspaceSessionDetails?.()
+      if (
+        request.action === 'unpin' &&
+        workspace.path !== undefined &&
+        directory?.pinnedWorkspaces?.some(({ id }) => id === workspace.id)
+      )
+        deps.retireParentWorkspaceTranscripts?.(workspace.path)
+      await deps.postEvent('workspace.changed', {})
+    }
+    return { changed }
+  }
   if (request.action === 'resume') {
     const pending = deps.context.globalState.get<{ path: string; sessionId: string; time: number }>(
       WORKSPACE_HANDOFF,
@@ -67,16 +90,23 @@ export async function workspaceBrowser(
     await deps.context.globalState.update(WORKSPACE_HANDOFF, undefined)
     return { sessionId: pending.sessionId }
   }
-  if (request.action === 'list')
+  if (request.action === 'list') {
+    const parents = deps.parentWorkspaces?.candidates(workspaces)
     return {
-      items: workspaces.map((item) => ({
-        id: item.id,
-        name: item.name,
-        count: item.sessionIds?.length ?? item.sessionCount,
-        current: current.some((entry) => entry.id === item.id),
-        canOpen: local && item.path !== undefined,
-      })),
+      items: workspaces.map((item) => {
+        const parent = parents?.get(item.id)
+        const folderName = parent === undefined ? '' : path.basename(parent)
+        return {
+          id: item.id,
+          name: item.name,
+          count: item.sessionIds?.length ?? item.sessionCount,
+          current: current.some((entry) => entry.id === item.id),
+          canOpen: local && item.path !== undefined,
+          ...(parent === undefined ? {} : { canPin: true, ...(folderName === '' ? {} : { folderName }) }),
+        }
+      }),
     }
+  }
   const workspace = workspaces.find((item) => item.id === request.workspaceId)
   if (!workspace) throw denied()
   const page = await listWorkspaceSessions(workspace.id)

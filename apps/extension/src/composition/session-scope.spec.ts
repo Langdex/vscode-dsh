@@ -1,16 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DshBackend, SessionDetail, WorkspaceSummary } from '@dsh-vscode/domain'
 
-import type * as SessionOwnership from '../view/session-ownership.js'
 import type * as RegisterWorkspaceFolders from '../backend/register-workspace-folders.js'
 
 vi.mock('vscode', () => ({
   workspace: { isTrusted: true },
-}))
-
-vi.mock('../view/session-ownership.js', async (load) => ({
-  ...(await load<typeof SessionOwnership>()),
-  ownsCurrentWorkspaceSession: (): Promise<boolean> => Promise.resolve(true),
 }))
 
 vi.mock(
@@ -18,9 +12,10 @@ vi.mock(
   async (load): Promise<typeof RegisterWorkspaceFolders> => ({
     ...(await load<typeof RegisterWorkspaceFolders>()),
     registerWorkspaceFolders: (
-      _paths: readonly string[],
+      paths: readonly string[],
       workspaces: readonly WorkspaceSummary[],
-    ): Promise<readonly WorkspaceSummary[]> => Promise.resolve(workspaces),
+    ): Promise<readonly WorkspaceSummary[]> =>
+      Promise.resolve(workspaces.filter(({ path }) => path !== undefined && paths.includes(path))),
   }),
 )
 
@@ -73,7 +68,9 @@ function scopeWith(overrides: {
 } {
   const get =
     overrides.get ??
-    vi.fn((_sessionId: string, _signal: AbortSignal) => Promise.resolve({ id: 's1' } as SessionDetail))
+    vi.fn((_sessionId: string, _signal: AbortSignal) =>
+      Promise.resolve({ id: 's1', workspaceId: workspace.id } as SessionDetail),
+    )
   let resolveGate: (() => void) | undefined
   const gate = new Promise<void>((resolve) => {
     resolveGate = resolve
@@ -130,5 +127,86 @@ describe('session scope pending-load reuse', () => {
       cause: { message: 'The requested session is archived.' },
     })
     await expect(recovery).resolves.toMatchObject({ id: 's1' })
+  })
+})
+
+it('authorizes chat and explicit creation in a pinned parent until it is unpinned', async () => {
+  const parent = { ...workspace, id: 'parent', path: '/project-parent' }
+  const child = { ...workspace, path: '/project-parent/child' }
+  let pinned = true
+  const backend = {
+    workspaces: {
+      listWithArchiveState: () =>
+        Promise.resolve({
+          items: [child, parent],
+          archivedSessionIds: new Set<string>(),
+        }),
+    },
+    sessions: {
+      list: vi.fn(() =>
+        Promise.resolve({
+          items: [
+            { id: 'new-parent-session', workspaceId: parent.id, cwd: parent.path },
+            { id: 'foreign', workspaceId: parent.id, cwd: parent.path },
+            { id: 'elsewhere', workspaceId: parent.id, cwd: '/another-project' },
+          ],
+        }),
+      ),
+      get: (id: string) =>
+        Promise.resolve({
+          id,
+          workspaceId: parent.id,
+          ...(id === 'parent-session' ? { cwd: parent.path } : {}),
+          ...(id === 'foreign' ? { cwd: '/another-project' } : {}),
+        }),
+    },
+    subagents: {},
+  }
+  const scope = createSessionScope({
+    backendService: { requireBackend: () => backend } as never,
+    workspaceUseCases: { list: () => Promise.resolve([child]) } as never,
+    temporaryWorkspaceManager: {} as never,
+    currentWorkspaceFolders: () => [{ uri: { fsPath: child.path } }] as never,
+    currentWorkspaceFolder: () => undefined,
+    parentWorkspaces: {
+      candidates: () => new Map(),
+      pinned: (items) => (pinned ? items.filter(({ id }) => id === parent.id) : []),
+      setPinned: () => Promise.resolve(false),
+    },
+  })
+  const signal = new AbortController().signal
+  await expect(scope.requireCurrentWorkspaceSession('parent-session', signal)).resolves.toMatchObject({
+    id: 'parent-session',
+  })
+  expect(backend.sessions.list).not.toHaveBeenCalled()
+  await expect(scope.requireCurrentWorkspaceSession('foreign', signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  })
+  expect(backend.sessions.list).not.toHaveBeenCalled()
+  await expect(
+    scope.requireCurrentWorkspaceSession('new-parent-session', signal, { fresh: true }),
+  ).resolves.toMatchObject({
+    id: 'new-parent-session',
+    cwd: parent.path,
+    workspaceId: parent.id,
+  })
+  await expect(scope.requireCurrentWorkspaceSession('elsewhere', signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  })
+  await expect(scope.requireCurrentWorkspaceSession('missing', signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  })
+  await expect(scope.ensureCurrentWorkspace(undefined, signal)).resolves.toMatchObject({ id: child.id })
+  await expect(scope.ensureCurrentWorkspace(parent.id, signal)).resolves.toMatchObject({ id: parent.id })
+  pinned = false
+  scope.invalidateCurrentWorkspaceSessionDetails()
+  await expect(scope.requireCurrentWorkspaceSession('parent-session', signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  })
+  await expect(scope.requireCurrentWorkspaceSession('new-parent-session', signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  })
+  await expect(scope.ensureCurrentWorkspace(parent.id, signal)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
   })
 })

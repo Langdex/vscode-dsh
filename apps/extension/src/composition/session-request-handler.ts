@@ -8,6 +8,7 @@ import { requireCatalogOwnedSession } from './session-scope.js'
 import type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 import type { TranscriptWindowService } from '../view/transcript-window.js'
 import { unsupportedRequest } from './request-routing.js'
+import { isParentSessionDirectory } from './parent-workspaces.js'
 
 type SessionRequest = Extract<WebviewRequest, { type: `session.${string}` }>
 type SessionDependencies = Pick<
@@ -235,7 +236,8 @@ export function createSessionRequestHandler(
       const session = await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
       // A restored/editor-tab session may send before an open/selection event.
       // Prepare optional editor access before the model can issue its first tool.
-      await deps.prepareEditorSession?.(session.id, signal)
+      if (!isParentSessionDirectory(session.cwd, currentWorkspaceFolders()))
+        await deps.prepareEditorSession?.(session.id, signal)
       const attachments = attachmentTokens.resolve(request.payload.attachments)
       const contextRefs = request.payload.contextRefs ?? []
       const contextOwner = contextOwnerForSession(

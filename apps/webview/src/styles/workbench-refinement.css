@@ -949,6 +949,42 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-workspace-browser__group {
   min-width: 0;
 }
+.dsh-workspace-browser__other-header {
+  display: flex;
+  align-items: center;
+}
+.dsh-workspace-browser__pinned-name {
+  display: flex;
+  align-items: center;
+  gap: var(--dsh-space-2);
+  padding-inline-start: 3px;
+}
+.dsh-workspace-browser__pinned-name > .dsh-icon {
+  flex: 0 0 var(--dsh-icon-size-sm);
+  width: var(--dsh-icon-size-sm);
+  height: var(--dsh-icon-size-sm);
+  color: var(--dsh-muted);
+}
+.dsh-workspace-browser__pinned-name > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsh-workspace-browser__pinned-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--dsh-link);
+  font-size: var(--dsh-font-size-xs);
+  white-space: nowrap;
+}
+.dsh-workspace-browser__pinned-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vscode-focusBorder, var(--dsh-link));
+}
 .dsh-workspace-browser__current-header {
   display: flex;
   align-items: center;
@@ -964,11 +1000,18 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-size: var(--dsh-font-size-2xs);
   padding-inline: 5px;
 }
-.dsh-workspace-browser__current-header > .dsh-icon-button {
+.dsh-workspace-browser__current-header > .dsh-icon-button:first-child {
   width: 22px;
   min-width: 22px;
   height: 28px;
   padding: 3px;
+}
+.dsh-workspace-browser .dsh-workspace-browser__action {
+  flex: 0 0 28px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
 }
 .dsh-workspace-browser__current-header .dsh-session-switcher__workspace {
   border: 0;
@@ -1072,14 +1115,14 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   overflow-wrap: anywhere;
 }
 .dsh-project-preview small {
-  color: var(--dsh-muted);
+  color: var(--dsh-text);
   font-size: var(--dsh-font-size-xs);
 }
 .dsh-project-preview__notice {
   padding: 8px 16px;
   margin: 0;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-xs);
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
   line-height: 1.5;
 }
 .dsh-project-preview__messages {
@@ -1098,9 +1141,6 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 }
 .dsh-project-preview > footer > .dsh-button {
   white-space: normal;
-}
-.dsh-project-preview > footer > small {
-  color: var(--dsh-muted);
 }
 .dsh-empty-workspace__actions {
   display: flex;

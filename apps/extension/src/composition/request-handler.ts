@@ -460,12 +460,21 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
 
     if (request.type === 'workspace.list') {
       if (deps.readCurrentWorkspaceDirectory !== undefined) {
-        const { workspaces, registry } = await deps.readCurrentWorkspaceDirectory(signal)
+        const { workspaces, pinnedWorkspaces, registry } = await deps.readCurrentWorkspaceDirectory(signal)
         const archivedSessionIds =
           workspaces.length === 0 && currentWorkspaceFolders().length === 0
             ? []
             : [...registry.archivedSessionIds]
-        return publicValue({ items: workspaces.map(publicWorkspaceSummary), archivedSessionIds })
+        return publicValue({
+          items: [
+            ...workspaces.map(publicWorkspaceSummary),
+            ...(pinnedWorkspaces ?? []).map((workspace) => ({
+              ...publicWorkspaceSummary(workspace),
+              pinnedParent: true,
+            })),
+          ],
+          archivedSessionIds,
+        })
       }
       const workspaces = await listCurrentWorkspaces(signal)
       const archivedSessionIds = await listCurrentArchivedSessionIds(workspaces, signal)

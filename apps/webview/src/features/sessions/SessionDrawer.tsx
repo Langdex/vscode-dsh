@@ -649,7 +649,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                 title={t('sessions.new')}
                 onClick={() => {
                   if (!docked) setOpen(false)
-                  props.onCreate(selectedWorkspaceKey)
+                  props.onCreate(selectedWorkspace?.pinnedParent === true ? undefined : selectedWorkspaceKey)
                 }}
               >
                 <Icon name="add" />
@@ -716,6 +716,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   workspaces={props.workspaces}
                   query={query}
                   archiveFilter={archiveFilter}
+                  onCreate={props.onCreate}
                   renderHeader={renderWorkspaceCard}
                   renderCurrent={(workspace) => (
                     <ul className="dsh-session-switcher__list" aria-label={workspace.name}>
@@ -732,7 +733,13 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                                 (!query || session.title.toLowerCase().includes(query)),
                             ),
                           ]
-                      ).map((session) => renderSessionRow(session, undefined, workspace.id))}
+                      ).map((session) =>
+                        renderSessionRow(
+                          session,
+                          undefined,
+                          workspace.pinnedParent === true ? undefined : workspace.id,
+                        ),
+                      )}
                     </ul>
                   )}
                 />

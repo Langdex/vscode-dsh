@@ -113,6 +113,7 @@ export function isWorkspaceSummary(value: unknown): value is WorkspaceSummary {
     typeof item.updatedAt === 'string' &&
     Number.isSafeInteger(item.sessionCount) &&
     (item.sessionCount as number) >= 0 &&
+    (item.pinnedParent === undefined || item.pinnedParent === true) &&
     (item.path === undefined || typeof item.path === 'string') &&
     (item.sessionIds === undefined ||
       (Array.isArray(item.sessionIds) &&
