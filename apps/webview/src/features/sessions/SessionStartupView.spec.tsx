@@ -202,8 +202,7 @@ it('does not let a delayed startup handoff replace a conversation explicitly sel
   await waitFor(() =>
     expect(client.requests.some((request) => request.type === 'workspace.browser')).toBe(true),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Browse other conversations' }))
-  expect(store.getState().drawer).toBe('sessions')
+  expect(screen.queryByRole('button', { name: 'Browse other conversations' })).toBeNull()
   await act(async () => {
     await store.openSession('chosen')
   })
