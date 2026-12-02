@@ -481,6 +481,9 @@ it.skipIf(browser === undefined)(
         const geometry = (await evaluate(`(async () => {
           const process = document.querySelector('.dsh-focused-turn__process');
           const group = process.querySelectorAll('.dsh-focused-tools__summary')[5];
+          process.style.setProperty('--dsh-work-header-background', 'rgb(24, 34, 44)');
+          process.style.setProperty('--dsh-surface-hover', 'rgb(49, 59, 69)');
+          process.style.setProperty('--dsh-code-surface', 'rgb(95, 105, 115)');
           const nextFrame = () => new Promise(requestAnimationFrame);
           const waitForMotion = async () => {
             await nextFrame();
@@ -499,6 +502,7 @@ it.skipIf(browser === undefined)(
           const outerGap = groupRow.getBoundingClientRect().top - groupRow.previousElementSibling.getBoundingClientRect().bottom;
           const gap = () => header.getBoundingClientRect().top - group.getBoundingClientRect().bottom;
           const initialGap = gap();
+          const collapsedRadius = getComputedStyle(header).borderRadius;
           toggle.click();
           await waitForMotion();
           const panel = document.getElementById(toggle.getAttribute('aria-controls'));
@@ -509,29 +513,63 @@ it.skipIf(browser === undefined)(
           const preview = tool.querySelector('.dsh-tool-web-preview');
           const { top, right } = header.getBoundingClientRect();
           const gapHit = document.elementFromPoint(right - 40, top - initialGap / 2);
-          const geometry = {
-            outerGap, initialGap, scrolledGap: gap(),
+          return {
+            outerGap, initialGap, scrolledGap: gap(), collapsedRadius, expandedRadius: getComputedStyle(header).borderRadius,
             previewBehindHeader: preview.getBoundingClientRect().top < top - initialGap,
-            previewInGap: preview.contains(gapHit),
+            previewInGap: preview.contains(gapHit), top: Math.floor(top), right: Math.floor(right),
             heights: [innerHeight, process.clientHeight, body.clientHeight, body.scrollHeight, body.scrollTop, preview.clientHeight],
             positions: [group.getBoundingClientRect().bottom, body.getBoundingClientRect().top, top, preview.getBoundingClientRect().top],
           };
-          toggle.click();
-          group.click();
-          await waitForMotion();
-          return geometry;
         })()`)) as {
           outerGap: number
           initialGap: number
           scrolledGap: number
+          collapsedRadius: string
+          expandedRadius: string
           previewBehindHeader: boolean
           previewInGap: boolean
+          top: number
+          right: number
         }
+        const { top, right } = geometry
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: right - 40, y: top + 10 })
+        await evaluate(`(async () => {
+          const header = document.querySelector('.dsh-tool-row[data-tool="web_search"] .dsh-tool-row__summary');
+          await new Promise(requestAnimationFrame);
+          await Promise.allSettled(header.getAnimations().map(animation => animation.finished));
+        })()`)
+        const screenshot = await send('Page.captureScreenshot', { format: 'png' })
+        const colors = await evaluate(`(async () => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + ${JSON.stringify(screenshot.data)};
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const pixels = canvas.getContext('2d');
+          pixels.drawImage(image, 0, 0);
+          return {
+            corner: [...pixels.getImageData(${right - 1}, ${top + 1}, 1, 1).data],
+            header: [...pixels.getImageData(${right - 40}, ${top + 2}, 1, 1).data],
+          };
+        })()`)
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 })
+        await evaluate(`(() => {
+          document.querySelector('.dsh-tool-row[data-tool="web_search"] .dsh-tool-row__toggle').click();
+          const group = document.querySelectorAll('.dsh-focused-turn__process .dsh-focused-tools__summary')[5];
+          group.click();
+          const process = group.closest('.dsh-focused-turn__process');
+          for (const property of ['--dsh-work-header-background', '--dsh-surface-hover', '--dsh-code-surface'])
+            process.style.removeProperty(property);
+        })()`)
         await send('Emulation.clearDeviceMetricsOverride')
         expect(geometry.previewBehindHeader, JSON.stringify(geometry)).toBe(true)
         expect.soft(geometry.initialGap).toBeCloseTo(geometry.outerGap)
         expect.soft(geometry.scrolledGap).toBeCloseTo(geometry.outerGap)
         expect.soft(geometry.previewInGap).toBe(false)
+        expect.soft(Number.parseFloat(geometry.collapsedRadius)).toBeGreaterThan(0)
+        expect.soft(geometry.expandedRadius).toBe(geometry.collapsedRadius)
+        expect.soft(colors).toEqual({ corner: [24, 34, 44, 255], header: [49, 59, 69, 255] })
       }
       for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
         await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?mode=${mode}` })

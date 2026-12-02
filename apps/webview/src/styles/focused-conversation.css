@@ -314,6 +314,25 @@
   inset-block-start: 0;
   z-index: 2;
   background: var(--dsh-work-header-background, var(--dsh-surface-raised));
+
+  /* Mask the scrolled content with a square backing under the rounded surface. */
+  &::before,
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+  }
+
+  &::before {
+    background: var(--dsh-work-header-background, var(--dsh-surface-raised));
+  }
+
+  &::after {
+    border-radius: inherit;
+    background: inherit;
+  }
 }
 
 .dsh-timeline :is(.dsh-tool-card__details, .dsh-tool-row__details) {
