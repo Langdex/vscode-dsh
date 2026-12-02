@@ -454,7 +454,8 @@ export class Rc6SessionRepository implements SessionRepository {
               values: this.mapProjectionValues(rawMapped.projection.values),
             },
           }
-    this.rememberProjectionValues(sessionId, mapped.projection?.values, mapped.projection !== undefined)
+    if (options.pagePurpose !== 'navigation-index')
+      this.rememberProjectionValues(sessionId, mapped.projection?.values, mapped.projection !== undefined)
     const rawEvents = Array.isArray(historyValue.events) ? historyValue.events : []
     const sequences = mapped.events.map((entry) => entry.sequence).filter((value) => value >= 0)
     const oldest = sequences.length === 0 ? undefined : Math.min(...sequences)

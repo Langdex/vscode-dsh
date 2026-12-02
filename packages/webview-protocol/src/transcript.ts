@@ -9,6 +9,27 @@ export const TRANSCRIPT_MAX_NODES = 2048
 export const TRANSCRIPT_MAX_CHARS = 4 * 1024 * 1024
 export const TRANSCRIPT_NODE_CHARS = 16 * 1024
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
+export const TRANSCRIPT_INDEX_EXCERPT_CHARS = 220
+export const TRANSCRIPT_INDEX_MAX_ITEMS = 512
+export const transcriptIndexPageSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id,
+            sequence: count,
+            prompt: z.string().max(TRANSCRIPT_INDEX_EXCERPT_CHARS),
+            reply: z.string().max(TRANSCRIPT_INDEX_EXCERPT_CHARS),
+          })
+          .strict(),
+      )
+      .max(TRANSCRIPT_INDEX_MAX_ITEMS),
+    nextBeforeSequence: count.optional(),
+  })
+  .strict()
+export type TranscriptIndexPage = z.infer<typeof transcriptIndexPageSchema>
+export type TranscriptIndexEntry = TranscriptIndexPage['items'][number]
 const text = z.string()
 const opt = text.optional()
 const strings = z.array(text)

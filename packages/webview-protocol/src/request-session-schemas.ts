@@ -27,6 +27,19 @@ export const sessionRequestSchemas = [
           revision: z.number().int().nonnegative(),
           direction: z.enum(['older', 'newer', 'latest']),
           beforeSequence: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+          targetSequence: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('session.transcript.index'),
+      ...requestBase,
+      payload: z
+        .object({
+          sessionId: id,
+          beforeSequence: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
         })
         .strict(),
     })

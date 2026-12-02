@@ -140,6 +140,15 @@ export function createSessionRequestHandler(
         request.payload.revision,
         signal,
         request.payload.beforeSequence,
+        request.payload.targetSequence,
+      )
+    }
+    if (request.type === 'session.transcript.index') {
+      await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
+      return deps.transcript.navigationIndex(
+        request.payload.sessionId,
+        request.payload.beforeSequence,
+        signal,
       )
     }
     if (request.type === 'session.transcript.ack') {

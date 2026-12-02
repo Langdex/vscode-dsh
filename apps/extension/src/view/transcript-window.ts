@@ -9,6 +9,7 @@ import {
 } from '@dsh-vscode/domain'
 import {
   reduceTimeline,
+  isInjectedUserMessage,
   isRedundantTurnFailureNotice,
   timelineSequenceOptions,
   hasConversationContent,
@@ -28,13 +29,68 @@ import {
   type TranscriptTextUpdate,
   type TranscriptWindow,
   type TranscriptEventFact,
+  TRANSCRIPT_INDEX_EXCERPT_CHARS,
+  TRANSCRIPT_INDEX_MAX_ITEMS,
+  transcriptIndexPageSchema,
+  type TranscriptIndexEntry,
+  type TranscriptIndexPage,
 } from '@dsh-vscode/webview-protocol'
+
+/** Project only the visible prompts and short reply previews of an older durable page. */
+function projectTranscriptIndex(
+  page: SessionHistoryPage,
+  before: number,
+  next: number | undefined,
+  publicValue: (value: unknown) => unknown,
+): TranscriptIndexPage {
+  const items = new Map<string, TranscriptIndexEntry>()
+  let prompt: TranscriptIndexEntry | undefined
+  const excerpt = (markdown: string): string => {
+    const safe = publicValue({ markdown })
+    if (
+      typeof safe !== 'object' ||
+      safe === null ||
+      !('markdown' in safe) ||
+      typeof safe.markdown !== 'string'
+    )
+      return ''
+    const text = safe.markdown
+      .trimStart()
+      .slice(0, TRANSCRIPT_INDEX_EXCERPT_CHARS * 3)
+      .replace(/\s+/gu, ' ')
+      .trimEnd()
+    return text.length <= TRANSCRIPT_INDEX_EXCERPT_CHARS
+      ? text
+      : `${text.slice(0, TRANSCRIPT_INDEX_EXCERPT_CHARS - 1).trimEnd()}…`
+  }
+  for (const { event, sequence } of page.events) {
+    if (sequence >= before || sequence < 0) continue
+    if (event.type === 'message.user' && !isInjectedUserMessage(event)) {
+      prompt = { id: event.messageId, sequence, prompt: excerpt(event.markdown), reply: '' }
+      items.set(prompt.id, prompt)
+    } else if (prompt !== undefined && prompt.reply === '' && event.type === 'message.completed') {
+      const reply = excerpt(event.markdown ?? '')
+      if (reply !== '') {
+        prompt = { ...prompt, reply }
+        items.set(prompt.id, prompt)
+      }
+    }
+  }
+  const entries = [...items.values()].sort((left, right) => left.sequence - right.sequence)
+  const bounded = entries.slice(-TRANSCRIPT_INDEX_MAX_ITEMS)
+  const nextBeforeSequence = bounded.length < entries.length ? bounded[0]?.sequence : next
+  return transcriptIndexPageSchema.parse({
+    items: bounded,
+    ...(nextBeforeSequence === undefined ? {} : { nextBeforeSequence }),
+  })
+}
 
 type ReadPage = (
   sessionId: string,
   before: number | undefined,
   signal: AbortSignal,
   child: boolean,
+  purpose?: 'index' | 'jump',
 ) => Promise<SessionHistoryPage>
 // Chat text has the same budget while streaming, settled and read from history.
 // Tool previews stay small; the resident/window limits still apply to all rows.
@@ -377,6 +433,7 @@ export class TranscriptWindowService {
     revision: number,
     signal: AbortSignal,
     requestedBefore?: number,
+    targetSequence?: number,
   ): Promise<TranscriptWindow> {
     signal.throwIfAborted()
     if (
@@ -408,7 +465,9 @@ export class TranscriptWindowService {
       return this.snapshot()
     const generation = this.generation
     const tail = this.tail
-    const page = await this.deps.read(sessionId, before, signal, tail.child)
+    const page = await (targetSequence !== undefined && targetSequence < before
+      ? this.deps.read(sessionId, before, signal, tail.child, 'jump')
+      : this.deps.read(sessionId, before, signal, tail.child))
     signal.throwIfAborted()
     if (generation !== this.generation || this.tail !== tail || navigation !== this.navigationGeneration)
       throw stale('navigate-superseded')
@@ -435,6 +494,23 @@ export class TranscriptWindowService {
     this.pendingChars = 0
     this.budgetBlocked = false
     return { ...this.snapshot(undefined, older), delivery: 'prepend' }
+  }
+
+  public async navigationIndex(
+    sessionId: string,
+    before: number,
+    signal: AbortSignal,
+  ): Promise<TranscriptIndexPage> {
+    signal.throwIfAborted()
+    const tail = this.tail
+    if (tail?.sessionId !== sessionId || this.pending !== undefined || this.invalidated) throw stale()
+    if (before === 0) return { items: [] }
+    const page = await this.deps.read(sessionId, before, signal, tail.child, 'index')
+    signal.throwIfAborted()
+    if (this.tail !== tail || this.pending !== undefined || this.invalidated) throw stale()
+    const next = page.hasMore ? page.beforeSequence : undefined
+    if (page.hasMore && (next === undefined || next >= before)) throw stale('history-cursor-not-advancing')
+    return projectTranscriptIndex(page, before, next, (value) => this.deps.publicValue(value, tail.cwd))
   }
 
   /** Full content is reread from DSH, never retained as a second renderer/Host body cache. */

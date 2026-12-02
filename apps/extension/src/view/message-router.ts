@@ -97,7 +97,9 @@ export class WebviewMessageRouter {
         if (
           previous.surfaceId === surfaceId &&
           previous.phase === 'running' &&
-          (previous.requestType === 'session.open' || previous.requestType === 'session.transcript.navigate')
+          (previous.requestType === 'session.open' ||
+            previous.requestType === 'session.transcript.navigate' ||
+            previous.requestType === 'session.transcript.index')
         )
           previous.controller.abort()
       }

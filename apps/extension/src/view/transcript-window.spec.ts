@@ -74,6 +74,7 @@ function fixture(
         before: number | undefined,
         signal: AbortSignal,
         child: boolean,
+        purpose?: 'index' | 'jump',
       ) => Promise<SessionHistoryPage>
     >()
     .mockResolvedValue({ events: [], hasMore: false }),
@@ -99,6 +100,51 @@ function fixture(
 afterEach(() => vi.useRealTimers())
 
 describe('Host transcript windows', () => {
+  it('returns a bounded user-turn index without publishing or replacing the transcript', async () => {
+    const client = fixture()
+    const signal = new AbortController().signal
+    const visible = client.open([message(20)])
+    client.read.mockResolvedValueOnce({
+      events: [
+        row(2, { type: 'message.user', sessionId, messageId: 'first', markdown: '  Earlier\n  prompt  ' }),
+        row(3, {
+          type: 'message.user',
+          sessionId,
+          messageId: 'hidden',
+          markdown: 'Injected context',
+          source: 'session-reference',
+        }),
+        toolMessage(4, 3000),
+        message(5, 'Reply '.repeat(100)),
+        row(6, { type: 'message.user', sessionId, messageId: 'second', markdown: '' }),
+      ],
+      hasMore: true,
+      beforeSequence: 2,
+    })
+    const index = await client.service.navigationIndex(sessionId, 10, signal)
+    expect(index).toEqual({
+      items: [
+        { id: 'first', sequence: 2, prompt: 'Earlier prompt', reply: index.items[0]?.reply },
+        { id: 'second', sequence: 6, prompt: '', reply: '' },
+      ],
+      nextBeforeSequence: 2,
+    })
+    expect(index.items[0]?.reply).toMatch(/^Reply .+…$/u)
+    expect(index.items[0]?.reply.length).toBeLessThanOrEqual(220)
+    expect(client.read).toHaveBeenCalledExactlyOnceWith(sessionId, 10, signal, false, 'index')
+    expect(client.posted).toEqual([])
+    expect((await client.service.navigate(sessionId, 'latest', visible.revision, signal)).nodes).toEqual(
+      visible.nodes,
+    )
+    client.read.mockResolvedValueOnce({ events: [], hasMore: true, beforeSequence: 2 })
+    await expect(client.service.navigationIndex(sessionId, 2, signal)).rejects.toMatchObject({
+      context: { reason: 'history-cursor-not-advancing' },
+    })
+    await expect(client.service.navigationIndex('another-session', 10, signal)).rejects.toThrow()
+    expect(client.read).toHaveBeenCalledTimes(2)
+    client.service.dispose()
+  })
+
   it('retains sandbox guidance and hides its diagnostic when tool history is clipped', () => {
     const privatePath = 'C:\\Users\\private-user\\project'
     const diagnostic = `SetNamedSecurityInfoW failed (Win32 5): grantWrite(${privatePath})\n${'stack '.repeat(3000)}`

@@ -213,16 +213,20 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   const transcript = new TranscriptWindowRegistry(
     (surfaceId, isCurrent) =>
       new TranscriptWindowService({
-        read: (sessionId, before, signal, child) =>
+        read: (sessionId, before, signal, child, purpose) =>
           child
             ? advancedUseCases.listSubagentHistory(
                 sessionId,
-                { ...(before === undefined ? {} : { beforeSequence: before }), pageSize: 50 },
+                {
+                  ...(before === undefined ? {} : { beforeSequence: before }),
+                  pageSize: purpose === undefined ? 50 : 200,
+                },
                 signal,
               )
-            : backendService
-                .requireBackend()
-                .sessions.history(sessionId, before, signal, { pageSize: 50, pagePurpose: 'transcript' }),
+            : backendService.requireBackend().sessions.history(sessionId, before, signal, {
+                pageSize: purpose === undefined ? 50 : 200,
+                pagePurpose: purpose === 'index' ? 'navigation-index' : 'transcript',
+              }),
         publicValue: (value, cwd) =>
           publicValue(
             value,
