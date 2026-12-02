@@ -120,6 +120,9 @@
           streaming: live,
           turn: 2,
           turnCompleted: !live,
+          ...(new URLSearchParams(location.search).has('chevrons')
+            ? { turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } }
+            : {}),
         },
       )
       const root = createRoot(document.getElementById('root'))

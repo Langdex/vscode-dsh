@@ -471,6 +471,102 @@ it.skipIf(browser === undefined)(
           expect.soft(full, label).toBeGreaterThan(2)
         }
       }
+      const checkDisclosureChevrons = async (): Promise<void> => {
+        const indicators = (await evaluate(`(async () => {
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          const chevron = '.dsh-disclosure-chevron';
+          const usage = document.querySelector('.dsh-timeline__turn-usage-toggle');
+          const turn = document.querySelector('.dsh-focused-turn__summary');
+          const reading = [];
+          async function waitForMotion() {
+            await nextFrame();
+            await Promise.allSettled(document.getAnimations().map(animation => animation.finished));
+            await nextFrame();
+          }
+          async function check(label, trigger, host = trigger) {
+            const arrow = host.querySelector(chevron);
+            const style = getComputedStyle(arrow);
+            const { transitionDuration: duration, transitionTimingFunction: easing, width, height } = style;
+            const direction = () => style.transform === 'none' ? 0 : new DOMMatrixReadOnly(style.transform).b;
+            const initiallyOpen = trigger.getAttribute('aria-expanded') === 'true';
+            const start = direction();
+            const samples = [];
+            for (const open of [!initiallyOpen, initiallyOpen]) {
+              trigger.click();
+              await nextFrame();
+              const animation = arrow.getAnimations().find(animation => animation.transitionProperty === 'transform');
+              if (!animation) throw new Error('Missing rotation for ' + label);
+              animation.pause();
+              animation.currentTime = animation.effect.getTiming().duration / 2;
+              const middle = direction();
+              animation.finish();
+              await waitForMotion();
+              samples.push({ open, middle, end: direction(), sameArrow: host.querySelector(chevron) === arrow });
+            }
+            reading.push({ label, duration, easing, width, height, initiallyOpen, start, samples });
+          }
+          await waitForMotion();
+          await check('Token usage', usage);
+          await check('work log', turn);
+          const process = document.querySelector('.dsh-focused-turn__process');
+          await check('reasoning', process.querySelector('.dsh-timeline__reasoning-toggle'));
+          await check('tool group', process.querySelectorAll('.dsh-focused-tools__summary')[2]);
+          const searchGroup = process.querySelectorAll('.dsh-focused-tools__summary')[2];
+          searchGroup.click();
+          await waitForMotion();
+          const search = process.querySelector('[data-tool-call-id="t2"] .dsh-tool-row__summary');
+          const toggle = search.querySelector('.dsh-tool-row__toggle');
+          await check('tool details', toggle, search);
+          toggle.click();
+          await waitForMotion();
+          await check('search file', process.querySelector('.dsh-tool-search-preview__file-header'));
+          toggle.click();
+          searchGroup.click();
+          await waitForMotion();
+          return reading;
+        })()`)) as {
+          label: string
+          duration: string
+          easing: string
+          width: string
+          height: string
+          initiallyOpen: boolean
+          start: number
+          samples: { open: boolean; middle: number; end: number; sameArrow: boolean }[]
+        }[]
+        const reference = indicators[0]!
+        expect(Number.parseFloat(reference.duration)).toBeGreaterThan(0)
+        for (const { label, duration, easing, width, height, initiallyOpen, start, samples } of indicators) {
+          expect.soft({ duration, easing, width, height }, label).toEqual({
+            duration: reference.duration,
+            easing: reference.easing,
+            width: '12px',
+            height: '12px',
+          })
+          expect.soft(start, label).toBe(initiallyOpen ? 1 : 0)
+          for (const { open, middle, end, sameArrow } of samples) {
+            expect.soft(sameArrow, label).toBe(true)
+            expect.soft(middle, label).toBeGreaterThan(0)
+            expect.soft(middle, label).toBeLessThan(1)
+            expect.soft(end, label).toBe(open ? 1 : 0)
+          }
+        }
+        await send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+        })
+        const reduced = await evaluate(`(() => {
+          const turn = document.querySelector('.dsh-focused-turn__summary');
+          const arrow = turn.querySelector('.dsh-disclosure-chevron');
+          const style = getComputedStyle(arrow);
+          document.documentElement.dir = 'rtl';
+          const opened = new DOMMatrixReadOnly(style.transform).b;
+          const otherDirection = style.scale;
+          document.documentElement.removeAttribute('dir');
+          return { duration: style.transitionDuration, otherDirection, opened };
+        })()`)
+        await send('Emulation.setEmulatedMedia', { features: [] })
+        expect(reduced).toEqual({ duration: '0s', otherDirection: '-1 1', opened: -1 })
+      }
       const checkWebSearchGap = async (): Promise<void> => {
         await send('Emulation.setDeviceMetricsOverride', {
           width: 780,
@@ -571,8 +667,8 @@ it.skipIf(browser === undefined)(
         expect.soft(geometry.expandedRadius).toBe(geometry.collapsedRadius)
         expect.soft(colors).toEqual({ corner: [24, 34, 44, 255], header: [49, 59, 69, 255] })
       }
-      for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
-        await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?mode=${mode}` })
+      const showWorkLog = async (query: string): Promise<void> => {
+        await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?${query}` })
         let ready = false
         for (let attempt = 0; attempt < 100 && !ready; attempt++) {
           await delay(50)
@@ -586,6 +682,9 @@ it.skipIf(browser === undefined)(
         await check()
         await evaluate("document.querySelector('.dsh-focused-turn__summary').click()")
         await check()
+      }
+      for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
+        await showWorkLog(`mode=${mode}`)
         if (mode === 'compact') {
           await checkWorkLogWheel()
           await checkReasoningMotion()
@@ -623,6 +722,8 @@ it.skipIf(browser === undefined)(
         expect(reply.rows).toBe(40)
         await check()
       }
+      await showWorkLog('mode=compact&chevrons=1')
+      await checkDisclosureChevrons()
       let completionLayout: string | undefined
       for (const scenario of [
         { order: 'async content resize', work: false, shortHistory: true },

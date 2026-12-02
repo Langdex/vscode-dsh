@@ -159,7 +159,7 @@
   background: transparent;
 }
 
-.dsh-todo-list__toggle:hover .dsh-todo-list__chevron {
+.dsh-todo-list__toggle:hover > .dsh-disclosure-chevron {
   color: var(--dsh-link);
 }
 
@@ -181,7 +181,7 @@
 }
 
 .dsh-todo-list__heading .dsh-icon,
-.dsh-todo-list__chevron,
+.dsh-todo-list__toggle > .dsh-disclosure-chevron,
 .dsh-todo-list__progress,
 .dsh-todo-list__status {
   color: var(--dsh-muted);
@@ -190,16 +190,6 @@
 .dsh-todo-list__progress,
 .dsh-todo-list__status {
   font-size: var(--dsh-font-size-2xs);
-}
-
-.dsh-todo-list__chevron {
-  display: inline-flex;
-  flex: none;
-  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
-}
-
-.dsh-todo-list__toggle[aria-expanded='true'] .dsh-todo-list__chevron {
-  transform: rotate(180deg);
 }
 
 .dsh-todo-list__items {

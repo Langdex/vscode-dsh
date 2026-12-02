@@ -21,6 +21,7 @@ import { toolRowModel } from '../tool-row-model.js'
 import { removeDuplicateErrorPresentation } from '../tool-row-sections.js'
 import { label } from '../tool-row-text.js'
 import { AnimatedDisclosure } from './AnimatedDisclosure.js'
+import { DisclosureChevron } from './DisclosureChevron.js'
 import { FocusedToolSummary } from './FocusedToolSummary.js'
 
 export type { ToolRowVariant, ToolRowState, ToolRowModel } from '../tool-row-model.js'
@@ -166,13 +167,8 @@ export function ToolRow(props: ToolRowProps): ReactElement {
           </span>
           <span className="dsh-tool-row__status">{status}</span>
           {hasDetails ? (
-            <span
-              className={`dsh-tool-row__chevron${expanded ? ' dsh-tool-row__chevron--expanded' : ''}`}
-              aria-hidden="true"
-            >
-              <svg viewBox="0 0 16 16" fill="none" focusable="false">
-                <path d="m6 3 5 5-5 5" />
-              </svg>
+            <span className="dsh-tool-row__chevron" aria-hidden="true">
+              <DisclosureChevron expanded={expanded} />
             </span>
           ) : null}
         </button>

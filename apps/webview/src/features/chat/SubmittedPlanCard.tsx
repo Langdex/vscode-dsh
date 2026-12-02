@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import type { ToolCallView } from '@dsh-vscode/domain'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import { MarkdownContent } from './MarkdownContent.js'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
@@ -21,7 +22,10 @@ export function SubmittedPlanCard(props: {
       }}
     >
       <summary title={plan.title} onClick={() => setHasOpened(true)}>
-        {t('plans.submitted')}: {plan.title}
+        <DisclosureChevron />
+        <span>
+          {t('plans.submitted')}: {plan.title}
+        </span>
       </summary>
       {hasOpened ? (
         <div className="dsh-submitted-plan__body" tabIndex={0}>

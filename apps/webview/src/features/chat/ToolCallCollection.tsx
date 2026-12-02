@@ -3,6 +3,7 @@ import { memo, useCallback, useId, useState, type ReactElement } from 'react'
 import { terminalPresentationFailed, type MessageImageReference } from '@dsh-vscode/domain'
 import { projectToolCallTree, type TimelineNode, type ToolCallTreeNode } from '@dsh-vscode/timeline'
 import {
+  DisclosureChevron,
   ToolRendererRegistry,
   toolNameLabel,
   toolStatusLabel,
@@ -142,9 +143,7 @@ function ToolCallGroup(input: {
           {toolSummary(latest.tool, props.translate)}
         </ContentFlow>
         {hasFailure ? <span className="dsh-timeline__tool-group-failure" aria-hidden="true" /> : null}
-        <span className="dsh-timeline__tool-group-disclosure" aria-hidden="true">
-          <Icon name="chevron-down" />
-        </span>
+        <DisclosureChevron expanded={open} />
       </button>
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__tool-group-list">

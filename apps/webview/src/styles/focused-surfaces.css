@@ -107,7 +107,7 @@
 
 .dsh-app[data-conversation-layout='focused']
   .dsh-timeline__reasoning-toggle:focus-visible
-  .dsh-timeline__disclosure {
+  .dsh-disclosure-chevron {
   color: var(--dsh-link);
 }
 

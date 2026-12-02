@@ -1,10 +1,9 @@
 import { useState, useId, type ReactElement, type ReactNode } from 'react'
-import type { ToolSearchRenderProps } from '@dsh-vscode/ui'
+import { DisclosureChevron, type ToolSearchRenderProps } from '@dsh-vscode/ui'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { CopyButton } from './CopyButton.js'
 import { useI18n } from '../../i18n.js'
-import { Icon } from '../../ui/Icon.js'
 
 const DEFAULT_MAX_LINES = 16
 
@@ -190,7 +189,7 @@ function SearchFileDisclosure({
           onToggle(row.index)
         }}
       >
-        <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />
+        <DisclosureChevron expanded={!row.collapsed} />
         <span className="dsh-tool-search-preview__file-path" title={row.path}>
           {row.path}
         </span>

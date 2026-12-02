@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { ToolIcon } from '../tool-row-icons.js'
+import { DisclosureChevron } from './DisclosureChevron.js'
 import type { ToolRowState, ToolRowVariant } from '../tool-row-model.js'
 
 /** Native sibling buttons keep file navigation independent from row disclosure. */
@@ -55,15 +56,8 @@ export function FocusedToolSummary(props: {
         </button>
       )}
       <span className="dsh-tool-row__status">{props.status}</span>
-      <span
-        className={`dsh-tool-row__chevron${props.expanded ? ' dsh-tool-row__chevron--expanded' : ''}`}
-        aria-hidden="true"
-      >
-        {props.hasDetails ? (
-          <svg viewBox="0 0 16 16" fill="none" focusable="false">
-            <path d="m6 3 5 5-5 5" />
-          </svg>
-        ) : null}
+      <span className="dsh-tool-row__chevron" aria-hidden="true">
+        {props.hasDetails ? <DisclosureChevron expanded={props.expanded} /> : null}
       </span>
     </div>
   )

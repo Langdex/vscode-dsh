@@ -28,10 +28,6 @@
   word-break: break-word;
 }
 
-.dsh-timeline__event-group[open] .dsh-timeline__disclosure {
-  transform: rotate(180deg);
-}
-
 .dsh-timeline__empty {
   display: grid;
   min-height: 100%;

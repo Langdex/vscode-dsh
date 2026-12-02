@@ -1539,7 +1539,7 @@ describe('Timeline', () => {
 
     const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
     // The chevron is decorative; it must not widen the accessible name.
-    expect(title.querySelector('svg.dsh-icon')).not.toBeNull()
+    expect(title.querySelector('svg.dsh-disclosure-chevron')?.getAttribute('aria-hidden')).toBe('true')
     expect(title.textContent).toBe('Turn failed')
     const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
     if (panel === null) throw new Error('Missing turn failure details')

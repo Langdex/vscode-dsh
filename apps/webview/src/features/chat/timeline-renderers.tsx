@@ -1,4 +1,5 @@
 import { Fragment, useId, useState, type ReactElement } from 'react'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import type { TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
 import type {
   FeedbackCategory,
@@ -223,9 +224,7 @@ export function renderTimelineNode(
             </span>
             <span className="dsh-timeline__event-group-meta">
               <span>{node.events.length}</span>
-              <span className="dsh-timeline__disclosure" aria-hidden="true">
-                <Icon name="chevron-down" />
-              </span>
+              <DisclosureChevron />
             </span>
           </summary>
           <ol className="dsh-timeline__event-group-list">
@@ -233,7 +232,10 @@ export function renderTimelineNode(
               <li key={event.id} className="dsh-timeline__event-group-item">
                 <code title={event.name}>{event.name}</code>
                 <details className="dsh-timeline__event-payload dsh-native-disclosure">
-                  <summary>{t('timeline.payload')}</summary>
+                  <summary>
+                    <DisclosureChevron />
+                    {t('timeline.payload')}
+                  </summary>
                   <pre tabIndex={focused ? 0 : undefined}>{formatEventPayload(event.payload, t)}</pre>
                 </details>
               </li>
@@ -283,7 +285,7 @@ export function renderTimelineNode(
                       <summary title={attachment.name}>
                         <Icon name="file" />
                         <span>{attachment.name}</span>
-                        <Icon name="chevron-down" />
+                        <DisclosureChevron />
                       </summary>
                       <pre tabIndex={0}>{attachment.previewText}</pre>
                       {attachment.previewTruncated === true ? (
@@ -490,7 +492,7 @@ function UserQuoteDisclosure({
           “
         </span>
         <span className="dsh-message-quote__preview">{text}</span>
-        <Icon name="chevron-down" />
+        <DisclosureChevron expanded={open} />
       </button>
       <AnimatedDisclosure id={contentId} open={open} className="dsh-timeline__quote-content">
         <blockquote>{text}</blockquote>
@@ -867,7 +869,7 @@ function TurnFailureDisclosure(props: {
             onOpenChange(!open)
           }}
         >
-          <Icon name="chevron-right" />
+          <DisclosureChevron expanded={open} />
           {title}
         </button>
       </div>
@@ -922,7 +924,7 @@ function CompactionDisclosure({
           onOpenChange(!open)
         }}
       >
-        <Icon name="chevron-right" />
+        <DisclosureChevron expanded={open} />
         {label}
       </button>
       <AnimatedDisclosure id={contentId} open={open}>
@@ -954,7 +956,7 @@ function TurnUsageDisclosure(props: {
           props.onOpenChange(!open)
         }}
       >
-        <Icon name="chevron-right" />
+        <DisclosureChevron expanded={open} />
         {translate('timeline.tokenUsage')}
       </button>
       <AnimatedDisclosure id={contentId} open={open}>

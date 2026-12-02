@@ -8,6 +8,7 @@ import {
 } from '../tool-presentation.js'
 import { toolStatusLabel } from '../tool-status.js'
 import { AnimatedDisclosure } from './AnimatedDisclosure.js'
+import { DisclosureChevron } from './DisclosureChevron.js'
 import { ToolRow } from './ToolRow.js'
 
 export interface ToolCardProps {
@@ -84,13 +85,8 @@ export function ToolCard(props: ToolCardProps): ReactElement {
           {toolStatusLabel(props.tool.status, props.translate)}
         </span>
         {hasDetails ? (
-          <span
-            className={`dsh-tool-card__disclosure${props.expanded ? ' dsh-tool-card__disclosure--expanded' : ''}`}
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 16 16" fill="none" focusable="false">
-              <path d="m6 3 5 5-5 5" />
-            </svg>
+          <span className="dsh-tool-card__disclosure" aria-hidden="true">
+            <DisclosureChevron expanded={props.expanded} />
           </span>
         ) : null}
       </button>

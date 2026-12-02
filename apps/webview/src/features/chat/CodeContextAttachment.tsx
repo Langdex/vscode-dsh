@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { MessageAttachment } from '@dsh-vscode/domain'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import type { Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 
@@ -46,7 +47,7 @@ export function CodeContextAttachment({
       >
         <summary title={attachment.name} aria-label={label}>
           {reference}
-          <Icon name="chevron-down" />
+          <DisclosureChevron />
         </summary>
         <pre tabIndex={0}>{attachment.previewText}</pre>
         {attachment.previewTruncated === true ? <p>{t('timeline.attachmentPreviewTruncated')}</p> : null}

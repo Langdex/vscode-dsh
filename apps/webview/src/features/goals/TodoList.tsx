@@ -1,5 +1,6 @@
 import { memo, useId, useMemo, useState, type ReactElement } from 'react'
 import type { TodoView } from '@dsh-vscode/domain'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { useI18n, type Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
@@ -39,9 +40,7 @@ export const TodoList = memo(function TodoList({ todos }: TodoListProps): ReactE
         <span className="dsh-todo-list__progress" role="status">
           {t('todo.progress', { completed, total: todos.length })}
         </span>
-        <span className="dsh-todo-list__chevron" aria-hidden="true">
-          <Icon name="chevron-down" />
-        </span>
+        <DisclosureChevron expanded={open} />
         {open || current === undefined ? null : (
           <span className={`dsh-todo-list__item dsh-todo-list__item--${current.status}`}>
             <TodoStateIcon status={current.status} />

@@ -1,4 +1,5 @@
 import { memo, type ReactElement } from 'react'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import { ContentFlow } from '../../components/common/index.js'
 import { Icon } from '../../ui/Icon.js'
 import type { Translate } from '../../i18n.js'
@@ -38,11 +39,7 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
   const contentId = `${props.id}:content`
   const showPreview = props.expanded || (props.streaming && preview !== '')
   const showCollapsedPreview = preview !== '' && (!props.hideSettledPreview || props.streaming)
-  const chevron = (
-    <span className="dsh-timeline__disclosure" aria-hidden="true">
-      <Icon name="chevron-down" />
-    </span>
-  )
+  const chevron = <DisclosureChevron expanded={props.expanded} />
 
   return (
     <section

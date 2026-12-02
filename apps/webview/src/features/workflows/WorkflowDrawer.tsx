@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import type { WorkflowMember, WorkflowSummary } from '@dsh-vscode/domain'
-import { Icon } from '../../ui/Icon.js'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import { useI18n } from '../../i18n.js'
 
 export interface WorkflowRunCardProps {
@@ -95,7 +95,7 @@ export function WorkflowRunCard(props: WorkflowRunCardProps): ReactElement {
           if (!forceRunOpen) setRunOpen((current) => !current)
         }}
       >
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+        <DisclosureChevron expanded={open} />
         <strong className="dsh-workflow-runs__run-name" title={workflow.name}>
           {workflow.name}
         </strong>
@@ -129,7 +129,7 @@ export function WorkflowRunCard(props: WorkflowRunCardProps): ReactElement {
                       })
                     }}
                   >
-                    <Icon name={expanded ? 'chevron-down' : 'chevron-right'} />
+                    <DisclosureChevron expanded={expanded} />
                     <span className="dsh-workflow-runs__phase-label">{readablePhase(stage.phase, t)}</span>
                     <span className="dsh-workflow-runs__phase-count">
                       {t(stage.members.length === 1 ? 'workflow.member' : 'workflow.members', {

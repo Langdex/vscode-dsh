@@ -368,10 +368,7 @@
   background: var(--dsh-surface-hover);
 }
 
-.dsh-tool-search-preview__file-header > .dsh-icon {
-  flex: none;
-  width: var(--dsh-icon-size-sm);
-  height: var(--dsh-icon-size-sm);
+.dsh-tool-search-preview__file-header > .dsh-disclosure-chevron {
   color: var(--dsh-muted);
 }
 

@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { DisclosureChevron } from '@dsh-vscode/ui'
 import {
   preserveDisclosurePosition,
   useScrollFollow,
@@ -223,7 +224,7 @@ function FocusedProcess(props: {
           }
         />
         <span>{summaryLabel}</span>
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+        <DisclosureChevron expanded={open} />
       </button>
       <AnimatedDisclosure id={bodyId} open={open} className="dsh-focused-turn__disclosure">
         <div

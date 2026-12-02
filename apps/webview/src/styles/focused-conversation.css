@@ -149,11 +149,6 @@
   overflow-wrap: anywhere;
 }
 
-.dsh-focused-turn__summary > .dsh-icon:last-child {
-  width: 12px;
-  height: 12px;
-}
-
 .dsh-focused-tools__summary > span {
   min-width: 0;
   overflow: hidden;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
-import { toolNameLabel, toolStatusLabel } from '@dsh-vscode/ui'
+import { DisclosureChevron, toolNameLabel, toolStatusLabel } from '@dsh-vscode/ui'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
 import { Icon } from '../../ui/Icon.js'
 import { ToolCallCollection, type ToolCallCollectionProps } from './ToolCallCollection.js'
@@ -99,7 +99,7 @@ export function FocusedToolActivity(
         {failed ? (
           <span className="dsh-focused-tools__status">{toolStatusLabel('failed', props.translate)}</span>
         ) : null}
-        {policy.groupTools ? <Icon name={open ? 'chevron-down' : 'chevron-right'} /> : null}
+        {policy.groupTools ? <DisclosureChevron expanded={open} /> : null}
       </button>
       <AnimatedDisclosure id={bodyId} open={visible} className="dsh-focused-tools__disclosure">
         <div className="dsh-focused-tools__body">

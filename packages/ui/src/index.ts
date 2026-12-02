@@ -1,4 +1,5 @@
 export * from './components/AnimatedDisclosure.js'
+export * from './components/DisclosureChevron.js'
 export * from './components/Drawer.js'
 export * from './components/EmptyState.js'
 export * from './components/ToolCard.js'

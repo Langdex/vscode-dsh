@@ -644,9 +644,7 @@
 }
 
 .dsh-tool-card__icon svg,
-.dsh-tool-row__icon svg,
-.dsh-tool-card__disclosure svg,
-.dsh-tool-row__chevron svg {
+.dsh-tool-row__icon svg {
   width: 100%;
   height: 100%;
   stroke: currentColor;
@@ -787,16 +785,6 @@
 .dsh-tool-card__section--error,
 .dsh-tool-row__section--error {
   border: 1px solid var(--dsh-danger);
-}
-
-.dsh-tool-row__chevron svg,
-.dsh-tool-card__disclosure svg {
-  transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
-}
-
-.dsh-tool-row__chevron--expanded svg,
-.dsh-tool-card__disclosure--expanded svg {
-  transform: rotate(90deg);
 }
 
 .dsh-tool-card__targets,
@@ -1035,6 +1023,24 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.dsh-disclosure-chevron {
+  display: block;
+  flex: 0 0 12px;
+  inline-size: 12px;
+  block-size: 12px;
+  transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
+}
+
+:dir(rtl) > .dsh-disclosure-chevron {
+  scale: -1 1;
+  --dsh-disclosure-chevron-angle: -90deg;
+}
+
+.dsh-disclosure-chevron[data-expanded='true'],
+details[open] > summary .dsh-disclosure-chevron:not([data-expanded]) {
+  transform: rotate(var(--dsh-disclosure-chevron-angle, 90deg));
 }
 
 .dsh-disclosure {
