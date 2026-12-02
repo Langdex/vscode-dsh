@@ -1,18 +1,19 @@
-import { useLayoutEffect, memo, useId, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, memo, useId, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { MessageImageReference, QueuedInput, RunningInputMode } from '@dsh-vscode/domain'
 import type { TranscriptWindow } from '@dsh-vscode/webview-protocol'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { MessageImages } from '../chat/MessageImages.js'
-import { useQueueHandoff } from './useQueueHandoff.js'
+
+const QUEUE_REVEAL_DELAY_MS = 1_000
 
 export interface QueuePanelProps {
   readonly items: readonly QueuedInput[]
   readonly running: boolean
   readonly transcript?: TranscriptWindow | undefined
-  readonly connected?: boolean
   readonly directRequestIds?: readonly string[] | undefined
+  readonly delayNewItems?: boolean
   /** Returning a promise reports the Host's acceptance; a rejection must not
    * leave the row showing text DSH never accepted. */
   readonly onEdit: (id: string, text: string) => void | Promise<void>
@@ -25,14 +26,18 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
   const { t } = useI18n()
   const listId = useId()
   const [collapsed, setCollapsed] = useState(false)
-  const queueItems = useMemo(
-    () =>
-      props.items.filter((item) => item.rpcId === undefined || !props.directRequestIds?.includes(item.rpcId)),
-    [props.items, props.directRequestIds],
-  )
-  const handoff = useQueueHandoff(queueItems, props.transcript, props.connected ?? true)
-  const items = [...handoff.pending, ...queueItems.filter((item) => !handoff.confirmed.has(item.id))]
-  const pendingIds = new Set(handoff.pending.map((item) => item.id))
+  const queuedItems = useMemo(() => {
+    if (props.items.length === 0) return props.items
+    const confirmed = new Set(
+      props.transcript?.nodes.filter((node) => node.kind === 'user-message').map((node) => node.id),
+    )
+    return props.items.filter(
+      (item) =>
+        !confirmed.has(item.id) &&
+        (item.rpcId === undefined || !props.directRequestIds?.includes(item.rpcId)),
+    )
+  }, [props.items, props.directRequestIds, props.transcript])
+  const items = useVisibleQueueItems(queuedItems, props.delayNewItems === true)
   const multiple = items.length > 1
   const expanded = multiple && !collapsed
   const listVisible = !multiple || expanded
@@ -61,12 +66,12 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
     )
   }
   const remove = (id: string): void => {
-    handoff.markRemoval(id)
+    // The caller reports removal failures. Queue snapshots own row visibility.
     try {
       const result = props.onRemove(id)
-      if (isThenable(result)) void result.catch(() => handoff.rejectRemoval(id))
+      if (isThenable(result)) void result.catch(() => undefined)
     } catch {
-      handoff.rejectRemoval(id)
+      // A failed request leaves the authoritative queue row in place.
     }
   }
   // Queue snapshots own pending input. A transient idle/awaiting-input status
@@ -114,22 +119,13 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
   )
 
   function renderRow(item: QueuedInput, index: number): ReactElement {
-    const pending = pendingIds.has(item.id)
     return (
       <div className="dsh-queue__row">
-        {pending ? (
-          <span className="dsh-queue__status">{t('queue.syncing')}</span>
-        ) : (
-          <span className="dsh-queue__status" data-mode={item.mode} aria-live="polite">
-            {t(item.mode === 'steer' ? 'queue.status.steering' : 'queue.status.queued')}
-          </span>
-        )}
+        <span className="dsh-queue__status" data-mode={item.mode} aria-live="polite">
+          {t(item.mode === 'steer' ? 'queue.status.steering' : 'queue.status.queued')}
+        </span>
         <div className="dsh-queue__item-main">
-          {pending ? (
-            <div className="dsh-queue__handoff">{item.text}</div>
-          ) : (
-            <QueueItemEditor item={item} position={index + 1} onEdit={props.onEdit} />
-          )}
+          <QueueItemEditor item={item} position={index + 1} onEdit={props.onEdit} />
           {item.images !== undefined && item.images.length > 0 ? (
             <MessageImages
               images={item.images}
@@ -149,33 +145,29 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
           )}
         </div>
         <div className="dsh-queue__item-actions">
-          {pending ? null : (
-            <button
-              className="dsh-icon-button"
-              type="button"
-              aria-label={t('queue.edit', { position: index + 1 })}
-              title={item.textOnly ? t('queue.editHint') : t('queue.editWithAttachments')}
-              disabled={!item.textOnly}
-              onClick={(event) => {
-                const editor = event.currentTarget.closest('li')?.querySelector('textarea')
-                editor?.focus()
-                editor?.select()
-              }}
-            >
-              <Icon name="edit" />
-            </button>
-          )}
           <button
             className="dsh-icon-button"
             type="button"
-            aria-label={t(pending ? 'queue.dismiss' : 'queue.remove', {
-              position: index + 1,
-            })}
-            onClick={() => (pending ? handoff.dismiss(item.id) : remove(item.id))}
+            aria-label={t('queue.edit', { position: index + 1 })}
+            title={item.textOnly ? t('queue.editHint') : t('queue.editWithAttachments')}
+            disabled={!item.textOnly}
+            onClick={(event) => {
+              const editor = event.currentTarget.closest('li')?.querySelector('textarea')
+              editor?.focus()
+              editor?.select()
+            }}
           >
-            <Icon name={pending ? 'close' : 'trash'} />
+            <Icon name="edit" />
           </button>
-          {pending || item.mode !== 'queue' ? null : (
+          <button
+            className="dsh-icon-button"
+            type="button"
+            aria-label={t('queue.remove', { position: index + 1 })}
+            onClick={() => remove(item.id)}
+          >
+            <Icon name="trash" />
+          </button>
+          {item.mode !== 'queue' ? null : (
             <button
               className="dsh-icon-button dsh-queue__steer"
               type="button"
@@ -193,6 +185,44 @@ export const QueuePanel = memo(function QueuePanel(props: QueuePanelProps): Reac
     )
   }
 })
+
+function useVisibleQueueItems(items: readonly QueuedInput[], delayed: boolean): readonly QueuedInput[] {
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout> | undefined>())
+  const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(() => new Set())
+
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      for (const timer of pending.values()) clearTimeout(timer)
+      pending.clear()
+    }
+  }, [delayed])
+
+  useEffect(() => {
+    if (!delayed) return
+    const pending = timers.current
+    const currentIds = new Set(items.map((item) => item.id))
+    for (const [id, timer] of pending) {
+      if (currentIds.has(id)) continue
+      clearTimeout(timer)
+      pending.delete(id)
+    }
+    // Count each entry from its first snapshot. Streaming updates and other
+    // queued inputs can arrive during that wait and must not restart it.
+    for (const id of currentIds) {
+      if (pending.has(id)) continue
+      pending.set(
+        id,
+        setTimeout(() => {
+          pending.set(id, undefined)
+          setVisibleIds(new Set([...pending].filter(([, timer]) => timer === undefined).map(([id]) => id)))
+        }, QUEUE_REVEAL_DELAY_MS),
+      )
+    }
+  }, [delayed, items])
+
+  return delayed ? items.filter((item) => visibleIds.has(item.id)) : items
+}
 
 function isThenable(value: void | Promise<void>): value is Promise<void> {
   return typeof value === 'object' && value !== null && typeof value.then === 'function'

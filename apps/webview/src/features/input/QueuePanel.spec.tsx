@@ -9,15 +9,14 @@ import { I18nProvider } from '../../i18n.js'
 import { QueuePanel } from './QueuePanel.js'
 import { Timeline } from '../chat/Timeline.js'
 
-function handoffView(
+function queueAndTranscript(
   items: readonly QueuedInput[],
   nodes: TranscriptWindow['nodes'] = [],
   onRemove: (id: string) => void | Promise<void> = vi.fn(),
-  connected = true,
-  sessionId = 'session-1',
+  delayNewItems = false,
 ): React.ReactElement {
   const transcript: TranscriptWindow = {
-    sessionId,
+    sessionId: 'session-1',
     revision: 1,
     nodes,
     eventFacts: [],
@@ -28,12 +27,11 @@ function handoffView(
   }
   return (
     <I18nProvider>
-      <Timeline sessionId={sessionId} nodes={nodes} streaming={false} />
+      <Timeline sessionId="session-1" nodes={nodes} streaming={false} />
       <QueuePanel
-        key={sessionId}
         items={items}
         transcript={transcript}
-        connected={connected}
+        delayNewItems={delayNewItems}
         running={true}
         onEdit={vi.fn()}
         onRemove={onRemove}
@@ -77,7 +75,7 @@ function renderQueue(
 describe('QueuePanel', () => {
   afterEach(() => cleanup())
 
-  it('hides only the correlated direct send, preserving an identical queued message and its handoff', () => {
+  it('hides only the correlated direct send, preserving an identical queued message', () => {
     const direct = { ...queuedInput('direct-message', 'same text'), rpcId: 'direct-request' }
     const queued = { ...queuedInput('queued-message', 'same text'), rpcId: 'other-request' }
     const props = {
@@ -114,14 +112,14 @@ describe('QueuePanel', () => {
         <QueuePanel {...props} items={[]} />
       </I18nProvider>,
     )
-    expect(screen.getAllByText('same text')).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: 'Queued prompts' })).toBeNull()
   })
 
   it('keeps a deleted row inert until its closing animation finishes', async () => {
     const first = queuedInput('first')
     const second = queuedInput('second')
     const onRemove = vi.fn()
-    const view = render(handoffView([first, second], [], onRemove))
+    const view = render(queueAndTranscript([first, second], [], onRemove))
     const disclosure = screen.getByDisplayValue('first').closest('.dsh-disclosure')
     expect(disclosure).not.toBeNull()
     let finishAnimation: () => void = () => undefined
@@ -134,7 +132,7 @@ describe('QueuePanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 1' }))
     expect(onRemove).toHaveBeenCalledWith(first.id)
-    view.rerender(handoffView([second], [], onRemove))
+    view.rerender(queueAndTranscript([second], [], onRemove))
 
     expect(disclosure?.hasAttribute('inert')).toBe(true)
     expect(screen.getByDisplayValue('first')).toBeTruthy()
@@ -148,22 +146,20 @@ describe('QueuePanel', () => {
     expect(screen.queryByDisplayValue('first')).toBeNull()
   })
 
-  it('keeps removed queue text visible until the matching durable message renders, without duplication or resending', () => {
-    const item = queuedInput('queued-message', 'First line\nSecond line')
+  it('does not show a temporary card while the transcript is still waiting', () => {
+    const item = queuedInput('queued-message', 'Queued user message')
     const remove = vi.fn()
-    const view = render(handoffView([item], [], remove))
-    expect(screen.getByRole('textbox').tagName).toBe('TEXTAREA')
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe(item.text)
-    view.rerender(handoffView([], [], remove))
-    expect(screen.getByText('Syncing with conversation…')).toBeTruthy()
-    expect(screen.getByText('First line Second line')).toBeTruthy()
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Mode for queued/u })).toBeNull()
-    view.rerender(handoffView([], [{ kind: 'user-message', id: item.id, markdown: item.text }], remove))
-    expect(screen.queryByRole('region', { name: 'Queued prompts' })).toBeNull()
-    expect(screen.getAllByText('First line', { exact: false })).toHaveLength(1)
-    view.rerender(handoffView([], [], remove))
-    expect(screen.queryByText('Syncing with conversation…')).toBeNull()
+    const view = render(queueAndTranscript([item], [], remove))
+    expect(screen.getByDisplayValue(item.text)).toBeTruthy()
+
+    view.rerender(queueAndTranscript([], [], remove))
+    expect(view.container.querySelector('.dsh-queue')).toBeNull()
+
+    view.rerender(
+      queueAndTranscript([], [{ kind: 'user-message', id: item.id, markdown: item.text }], remove),
+    )
+    expect(view.container.querySelector('.dsh-queue')).toBeNull()
+    expect(screen.getAllByText(item.text)).toHaveLength(1)
     expect(remove).not.toHaveBeenCalled()
   })
 
@@ -172,52 +168,63 @@ describe('QueuePanel', () => {
     const older: TranscriptWindow['nodes'] = [
       { kind: 'user-message', id: 'previous-message', markdown: item.text },
     ]
-    const view = render(handoffView([item], older))
-    view.rerender(handoffView([], older))
-    expect(screen.getByText('Syncing with conversation…')).toBeTruthy()
-    view.rerender(handoffView([item], [...older, { kind: 'user-message', id: item.id, markdown: item.text }]))
+    const view = render(queueAndTranscript([item], older))
+    expect(screen.getByDisplayValue(item.text)).toBeTruthy()
+    view.rerender(
+      queueAndTranscript([item], [...older, { kind: 'user-message', id: item.id, markdown: item.text }]),
+    )
     expect(screen.queryByRole('region', { name: 'Queued prompts' })).toBeNull()
-    view.rerender(handoffView([], [...older, { kind: 'user-message', id: item.id, markdown: item.text }]))
+    view.rerender(
+      queueAndTranscript([], [...older, { kind: 'user-message', id: item.id, markdown: item.text }]),
+    )
     expect(screen.queryByRole('region', { name: 'Queued prompts' })).toBeNull()
   })
 
-  it('does not retain explicitly removed messages, permits dismissing a receipt, and clears it on disconnect/session change', async () => {
-    const item = queuedInput('pending', 'Awaiting its transcript')
-    const remove = vi.fn().mockResolvedValue(undefined)
-    const view = render(handoffView([item], [], remove))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 1' }))
-    await act(async () => {
-      await Promise.resolve()
-    })
-    view.rerender(handoffView([], [], remove))
-    expect(screen.queryByText('Syncing with conversation…')).toBeNull()
-    view.rerender(handoffView([item], [], remove))
-    view.rerender(handoffView([], [], remove))
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss syncing prompt 1' }))
-    expect(remove).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText('Syncing with conversation…')).toBeNull()
-    view.rerender(handoffView([item]))
-    view.rerender(handoffView([]))
-    expect(screen.getByText('Syncing with conversation…')).toBeTruthy()
-    view.rerender(handoffView([], [], remove, false))
-    expect(screen.queryByText('Syncing with conversation…')).toBeNull()
-    view.rerender(handoffView([item]))
-    view.rerender(handoffView([], [], remove, true, 'another-session'))
-    expect(screen.queryByText('Syncing with conversation…')).toBeNull()
+  it('skips short-lived child queue entries and reveals each lasting entry on its own timer', async () => {
+    vi.useFakeTimers()
+    try {
+      const quick = queuedInput('quick', 'Quick child message')
+      const waiting = queuedInput('waiting', 'Waiting child message')
+      const later = queuedInput('later', 'Later child message')
+      const remove = vi.fn()
+      const message = { kind: 'user-message', id: quick.id, markdown: quick.text } as const
+      const view = render(queueAndTranscript([quick, waiting], [], remove, true))
+      expect(view.container.querySelector('.dsh-queue')).toBeNull()
+
+      await act(() => vi.advanceTimersByTimeAsync(750))
+      view.rerender(queueAndTranscript([waiting, later], [message], remove, true))
+      expect(view.container.querySelector('.dsh-queue')).toBeNull()
+
+      await act(() => vi.advanceTimersByTimeAsync(249))
+      expect(view.container.querySelector('.dsh-queue')).toBeNull()
+
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByDisplayValue(waiting.text)).toBeTruthy()
+      expect(screen.queryByDisplayValue(quick.text)).toBeNull()
+      expect(screen.queryByDisplayValue(later.text)).toBeNull()
+      expect(screen.getAllByText(quick.text)).toHaveLength(1)
+
+      await act(() => vi.advanceTimersByTimeAsync(750))
+      expect(screen.getByDisplayValue(later.text)).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 2' }))
+      expect(remove).toHaveBeenCalledWith(later.id)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('keeps a rejected removal eligible for normal transcript handoff', async () => {
+  it('keeps the queue row after a rejected removal until its queue snapshot changes', async () => {
     const item = queuedInput('pending', 'Keep after failed removal')
     const remove = vi.fn().mockRejectedValue(new Error('Removal failed'))
-    const view = render(handoffView([item], [], remove))
-    fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 1' }))
+    const view = render(queueAndTranscript([item], [], remove))
     await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove queued prompt 1' }))
       await Promise.resolve()
     })
+    expect(remove).toHaveBeenCalledWith(item.id)
     expect(screen.getByDisplayValue(item.text)).toBeTruthy()
-    view.rerender(handoffView([], [], remove))
-    expect(screen.getByText(item.text)).toBeTruthy()
-    expect(screen.getByText('Syncing with conversation…')).toBeTruthy()
+    view.rerender(queueAndTranscript([], [], remove))
+    expect(view.container.querySelector('.dsh-queue')).toBeNull()
   })
 
   it('preserves multiline edits, treats Enter as a new line, and commits the exact text on Ctrl+Enter', () => {

@@ -197,6 +197,62 @@ describe('AppStore subagent transport routing', () => {
     store.dispose()
   })
 
+  it.each(['queue', 'steer'] as const)(
+    'renders a child %s message once even if a transcript update arrives before admission',
+    async (mode) => {
+      const receipt = deferred<undefined>()
+      const client = new FakeClient((request) => {
+        if (request.type === 'subagent.send') return receipt.promise
+        if (request.type === 'subagent.history')
+          return {
+            hasMore: false,
+            events: [
+              {
+                sequence: 1,
+                event: {
+                  type: 'message.user',
+                  sessionId: 'child',
+                  messageId: 'previous',
+                  markdown: 'Same prompt',
+                },
+              },
+            ],
+          }
+        return answer(request)
+      })
+      const store = createAppStore(client as unknown as ProtocolClient)
+      const messageIds = (): string[] =>
+        store.timeline.nodes.filter((node) => node.kind === 'user-message').map((node) => node.id)
+      try {
+        await store.openSubagent(child(), true)
+        const sending = store.sendPrompt('child', 'Same prompt', [], mode)
+        expect(client.requests.some((request) => request.type === 'subagent.send')).toBe(true)
+        expect(messageIds()).toEqual(['previous'])
+
+        client.emit({
+          type: 'event',
+          name: 'turn.started',
+          sequence: 2,
+          payload: { sessionId: 'child', turn: 1 },
+        })
+        expect(messageIds()).toEqual(['previous'])
+        client.emit({
+          type: 'event',
+          name: 'message.user',
+          sequence: 3,
+          payload: { sessionId: 'child', messageId: 'current', markdown: 'Same prompt' },
+        })
+        expect(messageIds()).toEqual(['previous', 'current'])
+        receipt.resolve(undefined)
+        await sending
+        expect(messageIds()).toEqual(['previous', 'current'])
+      } finally {
+        receipt.resolve(undefined)
+        store.dispose()
+      }
+    },
+  )
+
   it('restores missing routes and keeps nested ancestors outside the session roster navigable', async () => {
     const worker = child({ hasChildren: true })
     const grandchild = child({ id: 'grandchild', parentSessionId: worker.id })

@@ -306,8 +306,7 @@
   display: contents;
 }
 
-.dsh-queue__item-main textarea,
-.dsh-queue__handoff {
+.dsh-queue__item-main textarea {
   grid-column: 1 / -1;
   box-sizing: border-box;
   max-height: min(4.8em, 12dvh);
@@ -321,9 +320,6 @@
   overflow-wrap: anywhere;
   overflow-y: auto;
   line-height: var(--dsh-line-height-body);
-}
-
-.dsh-queue__item-main textarea {
   border: 1px solid transparent;
   border-radius: var(--dsh-radius-sm);
   background: transparent;

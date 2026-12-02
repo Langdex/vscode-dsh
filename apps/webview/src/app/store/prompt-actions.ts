@@ -89,13 +89,10 @@ export function createPromptActions(deps: PromptActionDependencies): {
         .map((item) => item.ref.workspaceFolderId),
     )
     const contextWorkspaceFolderId = contextWorkspaceIds.size === 1 ? [...contextWorkspaceIds][0] : undefined
-    // A queued prompt is not a conversation turn yet. DSH publishes the
-    // durable `message.user` event only when the queue admits it; rendering
-    // a local preview here makes the same text appear both in the timeline
-    // and in the queue dock. Subagent sends bypass the session queue, and
-    // steer is already admitted to the running turn, so those retain the
-    // optimistic preview.
-    const showOptimisticPreview = subagent !== undefined || (mode === 'steer' && !direct)
+    // Child prompts render when the Host includes them in the transcript.
+    // An earlier Host update can replace the local timeline before admission,
+    // causing the preview to disappear and shift all preceding rows twice.
+    const showOptimisticPreview = subagent === undefined && mode === 'steer' && !direct
     if (subagent !== undefined) {
       if (subagent.entry.mode !== 'continuable') throw new Error(translate('app.error.subagentReadOnly'))
       if (!subagent.parentAvailable && state.subagentFollowUpWithoutLiveParent !== true)

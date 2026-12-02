@@ -793,8 +793,8 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       key={state.activeSessionId}
                       items={state.queue}
                       directRequestIds={state.directPromptRequestIds}
+                      delayNewItems={activeSubagent !== undefined}
                       transcript={state.transcript}
-                      connected={backend.kind === 'connected'}
                       running={activeRunning}
                       onEdit={queueOnEdit}
                       onRemove={queueOnRemove}
