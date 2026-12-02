@@ -28,6 +28,7 @@ import type { useAppController } from './AppController.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
 import { useConversationLayout } from './app/ConversationLayoutProvider.js'
 import { addDraftQuote, sessionDraftKey } from './app/draft-store.js'
+import { readTimelineNavigationOpen, rememberTimelineNavigationOpen } from './app/ui-preferences.js'
 
 const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
@@ -175,7 +176,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   )
   const readConnectionSettings = useCallback(() => store.readSettings(), [store])
   const startCli = useCallback(() => store.configureConnection('local'), [store])
-  const [timelineNavigationOpen, setTimelineNavigationOpen] = useState(false)
+  const [timelineNavigationOpen, setTimelineNavigationOpen] = useState(readTimelineNavigationOpen)
   const showTimelineNavigation = conversationView === 'chat' && timelineNavigationOpen
   const timelineNavigationId = 'dsh-conversation-timeline-navigation'
   const [inspectorReveal, setInspectorReveal] = useState<{
@@ -598,7 +599,11 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       aria-controls={showTimelineNavigation ? timelineNavigationId : undefined}
                       title={t('timeline.navigation')}
                       disabled={conversationView !== 'chat'}
-                      onClick={() => setTimelineNavigationOpen((open) => !open)}
+                      onClick={() => {
+                        const open = !timelineNavigationOpen
+                        rememberTimelineNavigationOpen(open)
+                        setTimelineNavigationOpen(open)
+                      }}
                     >
                       <Icon name="timeline" />
                     </button>

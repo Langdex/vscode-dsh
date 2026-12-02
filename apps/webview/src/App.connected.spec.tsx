@@ -1455,9 +1455,9 @@ describe('App connected rendering', () => {
     expect(document.activeElement).toBe(trajectory)
   })
 
-  it('toggles the timeline from the conversation toolbar and restores it when returning to Chat', async () => {
+  it('restores the timeline toggle when returning to Chat and across app reloads', async () => {
     currentStore = storeFor(connectedState(true))
-    render(<App />)
+    const view = render(<App />)
 
     const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Timeline navigation' })
     const chat = screen.getByRole('tab', { name: 'Chat' })
@@ -1476,7 +1476,21 @@ describe('App connected rendering', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(chat)
     expect(button.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(button)
+    view.unmount()
+
+    const reloaded = render(<App />)
+    const restoredButton = screen.getByRole('button', { name: 'Timeline navigation' })
+    expect(restoredButton.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('timeline').getAttribute('data-navigation-id')).toBe(
+      restoredButton.getAttribute('aria-controls'),
+    )
+    fireEvent.click(restoredButton)
+    reloaded.unmount()
+
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Timeline navigation' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    )
     expect(screen.getByTestId('timeline').hasAttribute('data-navigation-id')).toBe(false)
   })
 

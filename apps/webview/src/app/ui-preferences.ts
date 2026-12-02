@@ -12,6 +12,7 @@ export const CONVERSATION_FONT_SIZE_OPTIONS = ['small', 'medium', 'large'] as co
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'system'
 export const THEME_PREFERENCE_STORAGE_KEY = 'dsh-webview-theme'
 export const THEME_PREFERENCE_OPTIONS: readonly ThemePreference[] = ['light', 'dark', 'system']
+const TIMELINE_NAVIGATION_STORAGE_KEY = 'dsh-webview-timeline-navigation'
 export const DEFAULT_TRANSCRIPT_VIEW: TranscriptViewMode = 'standard'
 export const TRANSCRIPT_VIEW_OPTIONS: readonly TranscriptViewMode[] = [
   'compact',
@@ -243,6 +244,22 @@ export function rememberThemePreference(
 ): void {
   try {
     storage?.setItem(THEME_PREFERENCE_STORAGE_KEY, value)
+  } catch {
+    // A restricted Webview storage area should not prevent changing the UI.
+  }
+}
+
+export function readTimelineNavigationOpen(storage = browserStorage()): boolean {
+  try {
+    return storage?.getItem(TIMELINE_NAVIGATION_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function rememberTimelineNavigationOpen(open: boolean, storage = browserStorage()): void {
+  try {
+    storage?.setItem(TIMELINE_NAVIGATION_STORAGE_KEY, String(open))
   } catch {
     // A restricted Webview storage area should not prevent changing the UI.
   }
