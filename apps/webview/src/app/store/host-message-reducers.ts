@@ -414,8 +414,11 @@ export function applyHostMessage(
     projectionSequences?.baselines.delete(event.sessionId)
     projectionSequences?.queueBySession.delete(event.sessionId)
     const wasActive = next.activeSessionId === event.sessionId
+    const unreadCompletedSessionIds = new Set(next.unreadCompletedSessionIds)
+    unreadCompletedSessionIds.delete(event.sessionId)
     next = {
       ...next,
+      unreadCompletedSessionIds,
       permissions: next.permissions.filter((request) => request.sessionId !== event.sessionId),
       questions: next.questions.filter((question) => question.sessionId !== event.sessionId),
       sessions: next.sessions.filter((session) => session.id !== event.sessionId),
@@ -545,6 +548,7 @@ export function withoutConnectionScopedSurfaces(state: AppState): AppState {
   const pending = state.pendingSession
   return {
     ...withoutPresetSelection,
+    unreadCompletedSessionIds: new Set(),
     // Only reuse a session created by an earlier send on the same connection.
     pendingSession:
       pending?.createdSessionId === undefined

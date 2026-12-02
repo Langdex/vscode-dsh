@@ -415,12 +415,6 @@
 }
 
 .dsh-app[data-conversation-layout='focused']
-  .dsh-session-item__button--active
-  :is(.dsh-session-item__icon, .dsh-session-item__status) {
-  color: inherit;
-}
-
-.dsh-app[data-conversation-layout='focused']
   .dsh-session-switcher__panel
   :is(.dsh-session-switcher__workspace-actions, .dsh-session-item__actions)
   .dsh-icon-button {

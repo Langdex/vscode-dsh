@@ -158,6 +158,22 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
       lifecycle.incrementGoalReadGeneration()
     if (parsedEvent?.type === 'turn.started' || parsedEvent?.type === 'turn.ended')
       turnWatchers.notify(parsedEvent)
+    if (parsedEvent?.type === 'turn.ended' && parsedEvent.reason === 'completed') {
+      const { sessionId, turn } = parsedEvent
+      setState((current) => {
+        if (
+          current.unreadCompletedSessionIds.has(sessionId) ||
+          (current.activeSessionId === sessionId &&
+            current.timeline.activeTurn !== undefined &&
+            turn < current.timeline.activeTurn)
+        )
+          return current
+        return {
+          ...current,
+          unreadCompletedSessionIds: new Set([...current.unreadCompletedSessionIds, sessionId]),
+        }
+      })
+    }
     const messageSessionId =
       message.type === 'event' &&
       (message.name === 'session.transcript' || message.name === 'session.transcript.patch') &&

@@ -635,7 +635,7 @@
   color: var(--dsh-success);
 }
 
-.dsh-session-item__status--blue {
+.dsh-session-switcher__list .dsh-session-item__status--blue {
   color: var(--dsh-info);
 }
 
@@ -706,8 +706,17 @@
   height: var(--dsh-icon-size-sm);
 }
 
-.dsh-session-item__icon--running {
+.dsh-session-item__icon--running,
+.dsh-session-item__icon--completed-unread {
   color: var(--dsh-info);
+}
+
+.dsh-session-switcher__list .dsh-session-item__button[data-session-status='completed-unread'] {
+  background: color-mix(in srgb, var(--dsh-info) 10%, transparent);
+}
+
+.dsh-session-switcher__list .dsh-session-item__button[data-session-status='completed-unread'] strong {
+  font-weight: 600;
 }
 
 .dsh-session-item__icon--completed {

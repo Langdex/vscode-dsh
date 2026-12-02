@@ -105,9 +105,25 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     if (!disposed) for (const listener of listeners) listener()
   }
   const turnWatchers = createTurnWatchers({ isDisposed: () => disposed })
+  const acknowledgeVisibleSession = (current: AppState): AppState => {
+    const sessionId = current.activeSessionId
+    if (
+      sessionId === undefined ||
+      current.transcript?.sessionId !== sessionId ||
+      current.activeSubagent !== undefined ||
+      current.pendingSession !== undefined ||
+      current.drawer === 'settings' ||
+      document.visibilityState === 'hidden' ||
+      !current.unreadCompletedSessionIds.has(sessionId)
+    )
+      return current
+    const unreadCompletedSessionIds = new Set(current.unreadCompletedSessionIds)
+    unreadCompletedSessionIds.delete(sessionId)
+    return { ...current, unreadCompletedSessionIds }
+  }
   const setState: StateSetter = (next): void => {
     if (disposed) return
-    const nextState = typeof next === 'function' ? next(state) : next
+    const nextState = acknowledgeVisibleSession(typeof next === 'function' ? next(state) : next)
     if (nextState === state) return
     const previousTranscript = state.transcript
     state =
@@ -151,6 +167,8 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       }
     } else notify()
   }
+  const onVisibilityChange = (): void => setState(state)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   const feedbackCache = createFeedbackCache({ client, setState, getState: () => state })
   const invalidateFeedback = feedbackCache.invalidate
   const pluginInstallRecovery = new PluginInstallRecoveryController({
@@ -1103,6 +1121,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     dispose: () => {
       if (disposed) return
       disposed = true
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       cancelNotification()
       retryDelays.dispose()
       // Retire in-flight opens and release their bounded snapshots immediately.

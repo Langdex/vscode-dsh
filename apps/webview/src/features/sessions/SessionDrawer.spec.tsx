@@ -489,6 +489,16 @@ describe('SessionDrawer', () => {
     expect(screen.queryByRole('img', { name: 'Running' })).toBeNull()
   })
 
+  it('shows unread completion separately from the last run status', () => {
+    renderDrawer({
+      sessions: sessions.map((entry) => ({ ...entry, workspaceId: 'w1', status: 'idle' })),
+      unreadCompletedSessionIds: new Set(['s1']),
+    })
+    const mark = screen.getByRole('img', { name: 'Completed' })
+    expect(mark.closest('button')?.dataset.sessionStatus).toBe('completed-unread')
+    expect(screen.getAllByRole('img', { name: 'Idle' })).toHaveLength(2)
+  })
+
   it('filters the current workspace instantly by title substring', () => {
     renderDrawer()
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {

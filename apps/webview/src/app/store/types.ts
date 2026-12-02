@@ -184,6 +184,7 @@ export interface AppState extends SessionModelDirectoryState {
   /** Latest phase emitted by the Host while an update request is running. */
   readonly dshUpdateProgress: DshRuntimeUpdateProgress | undefined
   readonly sessions: readonly SessionSummary[]
+  readonly unreadCompletedSessionIds: ReadonlySet<string>
   /** Whether the Session and Workspace rosters have a usable shared snapshot. */
   readonly sessionDirectoryStatus?: 'loading' | 'ready' | 'error'
   readonly sessionStartup?: SessionStartupState

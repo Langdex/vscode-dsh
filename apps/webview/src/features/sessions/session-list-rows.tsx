@@ -21,6 +21,7 @@ import { displaySessionTitle } from './session-title.js'
 
 export interface SessionRowProps {
   readonly session: SessionSummary
+  readonly unreadCompleted: boolean
   readonly active: boolean
   readonly archived: boolean
   readonly canRestore: boolean
@@ -44,6 +45,7 @@ export interface SessionRowProps {
 
 export function SessionRow({
   session,
+  unreadCompleted,
   active,
   archived,
   canRestore,
@@ -72,9 +74,24 @@ export function SessionRow({
       : questions?.some((question) => question.sessionId === session.id)
         ? 'answer'
         : undefined
+  const showUnreadCompletion =
+    unreadCompleted && (session.status === 'idle' || session.status === 'completed')
+  const status = archived
+    ? 'archived'
+    : (waiting ?? (showUnreadCompletion ? 'completed-unread' : session.status))
   const statusLabel = archived
     ? t('sessions.archived')
-    : t(waiting === undefined ? `sessions.status.${session.status}` : `sessions.waiting.${waiting}`)
+    : t(
+        waiting === undefined
+          ? `sessions.status.${status === 'completed-unread' ? 'completed' : session.status}`
+          : `sessions.waiting.${waiting}`,
+      )
+  const tone =
+    waiting !== undefined
+      ? 'amber'
+      : status === 'completed-unread'
+        ? 'blue'
+        : sessionStatusTone(session.status)
   const canReorder = !archived && sorting === 'manual' && reorderWorkspaceId !== undefined
   const canOpenInEditor = !archived && onOpenInEditor !== undefined
   const dragHint = canOpenInEditor
@@ -131,7 +148,7 @@ export function SessionRow({
     >
       <button
         className={`dsh-session-item__button${active ? ' dsh-session-item__button--active' : ''}`}
-        data-session-status={archived ? 'archived' : (waiting ?? session.status)}
+        data-session-status={status}
         type="button"
         aria-current={active ? 'page' : undefined}
         disabled={disabled || archived}
@@ -139,14 +156,18 @@ export function SessionRow({
         onClick={() => onOpen(session)}
       >
         <span
-          className={`dsh-session-item__icon dsh-session-item__icon--${archived ? 'archived' : session.status}`}
+          className={`dsh-session-item__icon dsh-session-item__icon--${waiting !== undefined && !archived ? 'awaiting-input' : status}`}
           role="img"
           aria-label={statusLabel}
           title={statusLabel}
         >
-          <Icon
-            name={archived ? 'box' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'}
-          />
+          {status === 'completed-unread' ? (
+            <span className="dsh-session-item__status-dot" aria-hidden="true" />
+          ) : (
+            <Icon
+              name={archived ? 'box' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'}
+            />
+          )}
         </span>
         <span className="dsh-session-item__copy">
           <span className="dsh-session-item__heading">
@@ -166,10 +187,12 @@ export function SessionRow({
         </span>
         {archived ? null : (
           <span
-            className={`dsh-status-pill dsh-session-item__status dsh-session-item__status--${waiting === undefined ? sessionStatusTone(session.status) : 'amber'}`}
+            className={`dsh-status-pill dsh-session-item__status dsh-session-item__status--${tone}`}
             title={statusLabel}
           >
-            <span className="dsh-session-item__status-dot" aria-hidden="true" />
+            {status === 'completed-unread' ? null : (
+              <span className="dsh-session-item__status-dot" aria-hidden="true" />
+            )}
             <span className="dsh-session-item__status-label">{statusLabel}</span>
           </span>
         )}

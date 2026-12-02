@@ -62,6 +62,7 @@ function connectedState(activeSession: boolean): AppState {
           },
         ]
       : [],
+    unreadCompletedSessionIds: new Set(),
     archivedSessionIds: [],
     archivedSessions: [],
     workspaces: [

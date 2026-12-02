@@ -9,6 +9,7 @@ export const STATE_VIEW_KEYS_B = [
   'extensionUpdate',
   'dshUpdateProgress',
   'sessions',
+  'unreadCompletedSessionIds',
   'archivedSessionIds',
   'archivedSessions',
   'workspaces',

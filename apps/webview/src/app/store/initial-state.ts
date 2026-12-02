@@ -27,6 +27,7 @@ export function createInitialState(composerPreferences: ComposerPreferences): Ap
     dshUpdate: undefined,
     dshUpdateProgress: undefined,
     sessions: [],
+    unreadCompletedSessionIds: new Set(),
     sessionDirectoryStatus: 'loading',
     sessionStartup: { kind: 'loading' },
     archivedSessionIds: [],

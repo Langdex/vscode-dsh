@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest'
-import type { SessionDetail, SessionSummary } from '@dsh-vscode/domain'
+import { describe, expect, it, vi } from 'vitest'
+import type { SessionDetail, SessionSummary, TurnEndReasonKind } from '@dsh-vscode/domain'
 import type { HostMessage } from '@dsh-vscode/webview-protocol'
 import type { ProtocolClient } from './protocol-client.js'
 import {
@@ -45,6 +45,7 @@ const opened: SessionDetail = {
 // repository boundary; neither suite substitutes for an Extension Host replay.
 class SummaryClient {
   private readonly listeners = new Set<(message: HostMessage) => void>()
+  private sequence = 0
 
   public request<T>(request: WebviewRequest): Promise<T> {
     switch (request.type) {
@@ -69,13 +70,55 @@ class SummaryClient {
   }
 
   public idle(): void {
-    const payload = { type: 'session.status', sessionId: SESSION, status: 'idle' } as const
-    for (const listener of this.listeners)
-      listener({ type: 'event', sequence: 1, name: payload.type, payload })
+    this.emit('session.status', { sessionId: SESSION, status: 'idle' })
+  }
+
+  public end(turn: number, reason: TurnEndReasonKind): void {
+    this.emit('turn.ended', { sessionId: SESSION, turn, reason })
+  }
+
+  private emit(name: string, payload: unknown): void {
+    this.sequence += 1
+    for (const listener of this.listeners) listener({ type: 'event', sequence: this.sequence, name, payload })
   }
 }
 
 describe('Reopened session summaries in the Webview store', () => {
+  it('marks successful background completions until the conversation is viewed', async () => {
+    const client = new SummaryClient()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.refreshSessions()
+      client.end(1, 'aborted')
+      client.idle()
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+
+      client.end(2, 'completed')
+      client.idle()
+      await store.refreshSessions()
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+
+      await store.openSession(SESSION)
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+      client.end(3, 'completed')
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      try {
+        client.end(4, 'completed')
+        expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+
+        visibility.mockReturnValue('visible')
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+      } finally {
+        visibility.mockRestore()
+      }
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('keeps a received idle status and refreshed durable fields across repeated opens', async () => {
     const client = new SummaryClient()
     const store = createAppStore(client as unknown as ProtocolClient)

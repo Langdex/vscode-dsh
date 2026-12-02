@@ -771,6 +771,7 @@ const useAppControllerImpl = () => {
         permissions={state.permissions}
         questions={state.questions}
         sessions={state.sessions}
+        unreadCompletedSessionIds={state.unreadCompletedSessionIds}
         workspaces={state.workspaces}
         activeSessionId={state.activeSessionId}
         open={state.drawer === 'sessions'}
@@ -821,6 +822,7 @@ const useAppControllerImpl = () => {
       state.questions,
       state.drawer,
       state.sessions,
+      state.unreadCompletedSessionIds,
       state.workspaces,
     ],
   )

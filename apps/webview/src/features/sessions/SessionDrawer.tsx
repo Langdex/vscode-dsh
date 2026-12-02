@@ -52,6 +52,7 @@ export interface SessionDrawerProps {
   readonly permissions?: readonly PermissionRequest[]
   readonly questions?: readonly UserQuestion[]
   readonly sessions: readonly SessionSummary[]
+  readonly unreadCompletedSessionIds?: ReadonlySet<string>
   readonly workspaces: readonly WorkspaceSummary[]
   readonly activeSessionId: string | undefined
   readonly preferredWorkspaceId?: string | undefined
@@ -464,6 +465,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     <SessionRow
       key={session.id}
       session={session}
+      unreadCompleted={props.unreadCompletedSessionIds?.has(session.id) === true}
       active={!archivedSessionIds.has(session.id) && session.id === props.activeSessionId}
       archived={archivedSessionIds.has(session.id)}
       canRestore={props.canRestoreSessions === true}
