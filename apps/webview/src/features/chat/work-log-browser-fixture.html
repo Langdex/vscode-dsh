@@ -9,6 +9,7 @@
       import { createRoot } from 'react-dom/client'
       import { Timeline } from '/src/features/chat/Timeline.tsx'
       import { ConversationLayoutProvider } from '/src/app/ConversationLayoutProvider.tsx'
+      import { Icon } from '/src/ui/Icon.tsx'
       import '@dsh-vscode/ui/styles.css'
       import '/src/styles/app.css'
       import '/src/styles/components.css'
@@ -129,6 +130,8 @@
       const params = new URLSearchParams(location.search)
       const layout = params.get('layout') || 'focused'
       let narrow = false
+      let navigation = false
+      let navigationIndexOptions = {}
       let sessionId = 'probe'
       let performanceUsage = 'detailed'
       const onOpenLink = () => {}
@@ -149,6 +152,21 @@
                   width: narrow ? '300px' : undefined,
                 },
               },
+              params.has('navigation')
+                ? React.createElement(
+                    'div',
+                    { className: 'dsh-conversation__topbar' },
+                    React.createElement(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dsh-icon-button dsh-conversation__timeline-toggle',
+                        'aria-pressed': navigation,
+                      },
+                      React.createElement(Icon, { name: 'timeline' }),
+                    ),
+                  )
+                : null,
               React.createElement(Timeline, {
                 sessionId,
                 nodes,
@@ -156,12 +174,76 @@
                 running,
                 performanceUsage,
                 onOpenLink,
+                ...(navigation
+                  ? { navigationId: 'conversation-navigation', hasMoreHistory: true, onLoadOlderHistory() {} }
+                  : {}),
+                ...navigationIndexOptions,
                 transcriptView: new URLSearchParams(location.search).get('mode') || 'compact',
               }),
             ),
           ),
         )
       render(nodes, live)
+
+      if (params.has('navigation')) {
+        const history = Array.from({ length: 96 }, (_, index) => [
+          { kind: 'user-message', id: 'prompt-' + index, markdown: 'Prompt ' + index },
+          {
+            kind: 'assistant-message',
+            id: 'reply-' + index,
+            turn: index + 1,
+            markdown: ('Reply ' + index + ' with details. ').repeat((index % 6) + 1),
+            streaming: false,
+          },
+        ]).flat()
+        narrow = true
+        sessionId = 'navigation'
+        let loaded = history
+        window.setNavigationOpen = (open) => {
+          navigation = open
+          flushSync(() => render(loaded, false))
+        }
+        window.setNavigationHistory = (count) => {
+          loaded = history.slice(0, count * 2)
+          flushSync(() => render(loaded, false))
+        }
+        window.openIndexedNavigation = () => {
+          sessionId = 'indexed-navigation'
+          loaded = history.slice(160)
+          const entries = history
+            .slice(0, 160)
+            .filter((node) => node.kind === 'user-message')
+            .map((node, index) => ({
+              id: node.id,
+              prompt: node.markdown,
+              reply: 'Indexed response ' + index,
+              sequence: index * 2,
+            }))
+          navigationIndexOptions = {
+            historyBeforeSequence: 160,
+            readTranscriptIndex: (_sessionId, before) =>
+              before === 160
+                ? Promise.resolve({ items: entries.slice(40), nextBeforeSequence: 80 })
+                : new Promise((resolve) => {
+                    window.finishIndexedPage = () => resolve({ items: entries.slice(0, 40) })
+                  }),
+            loadTranscriptThrough: (_sessionId, nodeId) => {
+              if (!entries.some((entry) => entry.id === nodeId)) return Promise.resolve(false)
+              window.indexedJumpTarget = nodeId
+              return new Promise((resolve) => {
+                window.finishIndexedBody = () => {
+                  navigationIndexOptions = { ...navigationIndexOptions, hasMoreHistory: false }
+                  loaded = history
+                  flushSync(() => render(loaded, false))
+                  resolve(true)
+                }
+              })
+            },
+          }
+          window.setNavigationOpen(true)
+        }
+        window.setNavigationOpen(false)
+      }
 
       if (params.has('completion')) {
         window.openHistory = async ({ remount, count }) => {

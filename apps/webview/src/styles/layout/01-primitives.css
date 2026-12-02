@@ -84,6 +84,11 @@
  * viewport-bounded surface, so the timeline never loses height to a wrapped
  * toolbar. */
 .dsh-conversation__topbar {
+  --dsh-conversation-topbar-inset: clamp(
+    var(--dsh-space-1),
+    calc(5vw - var(--dsh-space-3)),
+    var(--dsh-space-4)
+  );
   position: relative;
   z-index: 20;
   display: flex;
@@ -94,7 +99,7 @@
   gap: var(--dsh-space-2);
   flex-wrap: nowrap;
   padding: 0;
-  padding-inline: clamp(var(--dsh-space-1), calc(5vw - var(--dsh-space-3)), var(--dsh-space-4));
+  padding-inline: var(--dsh-conversation-topbar-inset);
   border: 0;
   background: transparent;
   overflow: visible;

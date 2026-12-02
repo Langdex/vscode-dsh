@@ -53,6 +53,8 @@ DSH Coding Agent 是一款社区维护的 VS Code 扩展。你可以在编辑器
 
 按工作区浏览和搜索已有会话，快速回到之前的对话，继续当前项目的开发。
 
+点击对话栏右上角的时间线图标，即可在右侧浏览整个会话的提问轮次。点击较早的刻度时，会自动加载相应正文并跳转。
+
 <p align="center">
   <a href="docs/assets/session-list.png">
     <img src="docs/assets/session-list.png" alt="按工作区分组的会话列表与搜索入口" width="540">

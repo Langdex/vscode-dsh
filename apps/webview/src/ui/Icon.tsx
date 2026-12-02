@@ -48,6 +48,7 @@ export type IconName =
   | 'terminal'
   | 'thumb-down'
   | 'thumb-up'
+  | 'timeline'
   | 'tool'
   | 'trash'
   | 'users'
@@ -228,6 +229,13 @@ function renderIcon(name: IconName): ReactElement {
           <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
           <circle cx="8.5" cy="9" r="1.5" />
           <path d="m4.5 17 4.5-4.5 3 3 2.5-2.5 5 5" />
+        </>
+      )
+    case 'timeline':
+      return (
+        <>
+          <path d="M5 5v14M11 6h8m-8 6h5m-5 6h8" />
+          <path d="M3 6h4m-4 6h4m-4 6h4" />
         </>
       )
     case 'list':

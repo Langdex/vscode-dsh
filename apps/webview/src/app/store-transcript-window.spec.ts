@@ -48,6 +48,8 @@ class Client {
       return (this.open?.(request.payload.sessionId) ??
         Promise.resolve(detail(request.payload.sessionId))) as Promise<T>
     if (request.type === 'subagent.list') result = { entries: [], parentAvailable: true }
+    if (request.type === 'session.transcript.index')
+      result = { items: [{ id: 'old', sequence: 1, prompt: 'Earlier prompt', reply: 'Earlier reply' }] }
     if (request.type === 'session.transcript.navigate' && this.navigate !== undefined)
       return this.navigate(
         request.payload.direction,
@@ -77,6 +79,139 @@ class Client {
 }
 
 describe('Webview installs Host windows', () => {
+  it('publishes a timeline jump only after the destination and its history are ready', async () => {
+    const client = new Client()
+    let finishDestination: (() => void) | undefined
+    client.navigate = (_direction, id, revision) => {
+      const first = revision === 1
+      const page = {
+        ...window(id, revision + 1),
+        delivery: 'prepend',
+        hasMore: first,
+        beforeSequence: first ? 3 : 0,
+        nodes: [
+          {
+            kind: 'user-message',
+            id: first ? 'middle' : 'old',
+            markdown: first ? 'Middle prompt' : 'Earlier prompt',
+          },
+        ],
+      } satisfies TranscriptWindow
+      if (first) return Promise.resolve(page)
+      return new Promise((resolve) => {
+        finishDestination = () => resolve(page)
+      })
+    }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession('s')
+      const signal = new AbortController().signal
+      expect((await store.readTranscriptIndex('s', 5, signal)).items.map(({ id }) => id)).toEqual(['old'])
+      expect(store.timeline.nodes.map(({ id }) => id)).toEqual(['reply-s'])
+      expect(client.requests.some((request) => request.type === 'session.transcript.navigate')).toBe(false)
+      const observed: string[][] = []
+      const unsubscribe = store.subscribe(() => {
+        observed.push(store.timeline.nodes.map(({ id }) => id))
+      })
+      const jump = store.loadTranscriptThrough('s', 'old', 1, signal)
+      await vi.waitFor(() => expect(finishDestination).toBeDefined())
+      expect(store.timeline.nodes.map(({ id }) => id)).toEqual(['reply-s'])
+      expect(store.getState().historyBeforeSequence).toBe(5)
+      expect(store.getState().historyLoading).toBe(true)
+      client.emit({ ...window('s', 9, 'Live while loading history'), delivery: 'live' })
+      finishDestination?.()
+      await expect(jump).resolves.toBe(true)
+      expect(store.timeline.nodes.map(({ id }) => id)).toEqual(['old', 'middle', 'reply-s'])
+      expect(observed.filter((ids) => ids.includes('middle'))).toEqual([['old', 'middle', 'reply-s']])
+      expect(store.timeline.nodes.at(-1)).toMatchObject({ markdown: 'Live while loading history' })
+      expect(store.getState().transcript?.revision).toBe(9)
+      expect(store.getState().historyLoading).toBe(false)
+      unsubscribe()
+      const requests = client.requests.filter((request) => request.type === 'session.transcript.navigate')
+      expect(requests.map(({ payload }) => [payload.beforeSequence, payload.targetSequence])).toEqual([
+        [5, 1],
+        [3, 1],
+      ])
+      await expect(store.loadTranscriptThrough('s', 'old', 1, signal)).resolves.toBe(true)
+      expect(
+        client.requests.filter((request) => request.type === 'session.transcript.navigate'),
+      ).toHaveLength(2)
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('keeps the same visible window if a pending timeline jump is cancelled', async () => {
+    const client = new Client()
+    let finishDestination: (() => void) | undefined
+    client.navigate = (_direction, id, revision) => {
+      const first = revision === 1
+      const page = {
+        ...window(id, revision + 1),
+        delivery: 'prepend',
+        hasMore: first,
+        beforeSequence: first ? 3 : 0,
+        nodes: [{ kind: 'user-message', id: first ? 'middle' : 'old', markdown: 'Earlier prompt' }],
+      } satisfies TranscriptWindow
+      if (first) return Promise.resolve(page)
+      return new Promise((resolve) => {
+        finishDestination = () => resolve(page)
+      })
+    }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession('s')
+      const request = new AbortController()
+      const jump = store.loadTranscriptThrough('s', 'old', 1, request.signal)
+      await vi.waitFor(() => expect(finishDestination).toBeDefined())
+      request.abort()
+      finishDestination?.()
+      await expect(jump).resolves.toBe(false)
+      expect(store.timeline.nodes.map(({ id }) => id)).toEqual(['reply-s'])
+      expect(store.getState().historyBeforeSequence).toBe(5)
+      expect(store.getState().historyLoading).toBe(false)
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('lets a timeline jump supersede an already requested history page', async () => {
+    const client = new Client()
+    let finishManualPage: (() => void) | undefined
+    client.navigate = (_direction, id, revision) => {
+      const page = {
+        ...window(id, revision + 1),
+        delivery: 'prepend',
+        hasMore: false,
+        beforeSequence: 0,
+        nodes: [{ kind: 'user-message', id: 'old', markdown: 'Earlier prompt' }],
+      } satisfies TranscriptWindow
+      if (finishManualPage !== undefined) return Promise.resolve(page)
+      return new Promise((resolve) => {
+        finishManualPage = () =>
+          resolve({
+            ...page,
+            revision: 8,
+            nodes: [{ kind: 'user-message', id: 'discarded', markdown: 'Retired manual page' }],
+          })
+      })
+    }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession('s')
+      const manualPage = store.loadOlderHistory()
+      const signal = new AbortController().signal
+      await expect(store.loadTranscriptThrough('s', 'old', 1, signal)).resolves.toBe(true)
+      finishManualPage?.()
+      await manualPage
+      expect(store.timeline.nodes.map(({ id }) => id)).toEqual(['old', 'reply-s'])
+      expect(store.getState().transcript?.revision).toBe(2)
+      expect(store.getState().historyLoading).toBe(false)
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('retries a lost history response from the last actually loaded cursor, despite newer live metadata', async () => {
     const client = new Client()
     client.open = (id) => Promise.resolve({ ...detail(id), transcript: { ...window(id), delivery: 'live' } })

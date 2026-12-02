@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
+import type { TranscriptIndexPage } from '@dsh-vscode/webview-protocol'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
 import { Timeline } from './Timeline.js'
@@ -13,6 +14,62 @@ describe('Timeline', () => {
     cleanup()
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('shows earlier markers and their previews before fetching the associated transcript rows', async () => {
+    const recent: TimelineNode = { kind: 'user-message', id: 'recent', markdown: 'Recent question' }
+    const read = vi.fn((_sessionId: string, before: number): Promise<TranscriptIndexPage> =>
+      before === 9
+        ? Promise.resolve({
+            items: [{ id: 'middle', sequence: 6, prompt: 'Middle question', reply: '' }],
+            nextBeforeSequence: 5,
+          })
+        : Promise.resolve({
+            items: [{ id: 'old', sequence: 2, prompt: 'Earlier question', reply: 'Earlier response' }],
+          }),
+    )
+    const load = vi.fn(
+      (_sessionId: string, _nodeId: string, _sequence: number, _signal: AbortSignal): Promise<boolean> =>
+        Promise.resolve(false),
+    )
+    const older = vi.fn()
+    const props = {
+      sessionId: 'indexed',
+      nodes: [recent],
+      streaming: false,
+      hasMoreHistory: true,
+      historyBeforeSequence: 9,
+      pagedHistory: true,
+      onLoadOlderHistory: older,
+      readTranscriptIndex: read,
+      loadTranscriptThrough: load,
+    }
+    const { container, rerender } = render(<Timeline {...props} navigationId="navigation" />)
+    const nav = within(screen.getByRole('navigation', { name: 'Timeline navigation' }))
+    const marker = await nav.findByRole('button', { name: 'Earlier question' })
+    expect(nav.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Earlier question',
+      'Middle question',
+      'Recent question',
+    ])
+    expect(read.mock.calls.map(([, cursor]) => cursor)).toEqual([9, 5])
+    expect(container.querySelector('[data-node-id="old"]')).toBeNull()
+    expect(older).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+    const railScroller = container.querySelector('.dsh-conversation-navigation__scroll')
+    if (railScroller === null) throw new Error('Missing marker scroll container')
+    vi.spyOn(railScroller, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 34, 100))
+    vi.spyOn(marker, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 34, 12))
+    fireEvent.pointerOver(marker)
+    expect(nav.getByText('Earlier response')).toBeDefined()
+    fireEvent.click(marker)
+    expect(load).toHaveBeenCalledExactlyOnceWith('indexed', 'old', 2, expect.any(AbortSignal))
+    await nav.findByText('Could not load the selected message. Select its marker to retry.')
+    rerender(<Timeline {...props} />)
+    expect(screen.queryByRole('navigation', { name: 'Timeline navigation' })).toBeNull()
+    rerender(<Timeline {...props} navigationId="navigation" />)
+    expect(await screen.findByRole('button', { name: 'Earlier question' })).toBeDefined()
+    expect(read).toHaveBeenCalledTimes(2)
   })
 
   it('quotes only text selected inside one eligible message', async () => {

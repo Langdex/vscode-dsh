@@ -171,6 +171,8 @@ Host 首屏转录窗口按实际正文保留上下文：普通软预算不足以
 
 转录批次以 `delivery` 区分实时尾部 `live`、旧消息追加 `prepend` 与明确重置 `replace`。传输及实时补丁基线保持有界，Webview 的虚拟列表连续保留同一会话已加载的展示节点；加载旧消息只在顶部追加，不替换已加载正文，不切换到独立历史页。Host 仅为已交付旧节点保留来源范围和工作目录元数据，完整内容仍按权限检查后重新读取。历史请求携带 Webview 已安装的 `beforeSequence`，应答丢失可按同一游标重试；迟到历史批次不得回滚较新的实时正文及修订号，切换会话或连接后丢弃旧请求结果。不得将单批节点数、字节数或字段计数上限当作整个会话的显示数量上限。
 
+打开右侧时间线时，Host 从最早已加载正文的游标向前独立读取索引。响应仅包含可见提问的身份、序号和有长度限制的文本摘要。索引读取不发布正文窗口，也不更新当前会话的附件策略。点击尚未加载的提问时以消息身份锁定目标并暂存有界的历史页。目标正文到齐后，Webview 一次追加连续历史并定位目标，期间到达的实时正文仍保留。
+
 ## 工具、命令与交互
 
 `rc201` 及继承它的精确入口直接消费 [rc.1 的 tool-todo projection](https://github.com/deepseek-ai/deepseek-harness/blob/4878cdabd87d4041bdaff61d04c966883b9fd07a/packages/todo/tool-todo/src/index.ts)：原生 `todos` 是整值数组或 null；`todo/write` 替换，`turn/start` 清为 null，`turn/end` 保留清单。rc.2（`639ed015397290b3745d163aafe02ffee4aa3f84`）和 alpha.2（`d743267388641bc76f17c45ce8b4c231aed1d32c`）已核对同一行为。Adapter 只将 key、条目身份及 `in_progress` 映射为 Domain `todoList` / `in-progress`；完整基线缺少服务表示空当前列表，不从历史 Todo 卡恢复。历史卡仍属于对应回合；旧版未声明该 projection 时，由 Host 桥接结构化 Todo 整值，Webview 不再扫描历史。桥只采用最新尾部，裁切带明确标记；新版原生投影一旦可用就停止该桥的推导，不能用新版投影契约猜测旧版。

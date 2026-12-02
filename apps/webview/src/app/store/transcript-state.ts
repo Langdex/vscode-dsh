@@ -68,6 +68,38 @@ export function transcriptTimeline(window: TranscriptWindow, previous?: Timeline
   }
 }
 
+/** Install ordered, newest-to-oldest history pages in one publication. */
+export function installTranscriptPrepends(state: AppState, pages: readonly TranscriptWindow[]): AppState {
+  const previous = state.transcript
+  const oldest = pages.at(-1)
+  if (previous === undefined || oldest === undefined || previous.sessionId !== state.activeSessionId)
+    return state
+  const existing = new Set(state.timeline.nodes.map((node) => node.id))
+  const chunks: TimelineNode[][] = []
+  let baseline = previous
+  for (const page of pages) {
+    if (page.delivery !== 'prepend' || page.sessionId !== previous.sessionId) return state
+    const chunk: TimelineNode[] = []
+    for (const node of page.nodes) {
+      if (existing.has(node.id)) continue
+      existing.add(node.id)
+      chunk.push(node)
+    }
+    chunks.push(chunk)
+    // A live publication can arrive at any point while history is being read.
+    if (page.revision > baseline.revision) baseline = { ...page, nodes: previous.nodes }
+  }
+  const nodes = [...chunks.reverse().flat(), ...state.timeline.nodes]
+  return withCurrentTodos({
+    ...state,
+    transcript: { ...baseline, delivery: 'live', historical: false },
+    timeline: transcriptTimeline({ ...baseline, nodes }, state.timeline),
+    historyHasMore: oldest.hasMore,
+    historyBeforeSequence: oldest.beforeSequence,
+    historyLoading: false,
+  })
+}
+
 export function installTranscript(state: AppState, window: TranscriptWindow, live = false): AppState {
   const prepend = window.delivery === 'prepend'
   if (
@@ -75,26 +107,7 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
     (!prepend && state.transcript !== undefined && window.revision <= state.transcript.revision)
   )
     return state
-  if (prepend) {
-    const previous = state.transcript
-    if (previous === undefined) return state
-    const existing = new Set(state.timeline.nodes.map((node) => node.id))
-    const nodes = [...window.nodes.filter((node) => !existing.has(node.id)), ...state.timeline.nodes]
-    const { nodes: _nodes, delivery: _delivery, ...metadata } = window
-    void _nodes
-    void _delivery
-    // Older reads can finish after a newer live publication. Append their
-    // rows without rolling back the live baseline or its metadata/revision.
-    const baseline = window.revision > previous.revision ? { ...metadata, nodes: previous.nodes } : previous
-    return withCurrentTodos({
-      ...state,
-      transcript: { ...baseline, delivery: 'live', historical: false },
-      timeline: transcriptTimeline({ ...baseline, nodes }, state.timeline),
-      historyHasMore: window.hasMore,
-      historyBeforeSequence: window.beforeSequence,
-      historyLoading: false,
-    })
-  }
+  if (prepend) return installTranscriptPrepends(state, [window])
   requireCompleteTranscript(window, state.transcript)
   const previous = state.transcript
   const sameSession = previous?.sessionId === window.sessionId

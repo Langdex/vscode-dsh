@@ -205,65 +205,71 @@ function historyEntry(sessionId: string, sequence: number, markdown: string): un
 }
 
 describe('pagination ownership across a failed navigation', () => {
-  it('releases the shared history flag when an older page answers after a definitive open failure', async () => {
-    const firstPage = deferred<unknown>()
-    let historyRequests = 0
-    const client = {
-      subscribe: () => () => {},
-      dispose: () => {},
-      request: async (request: WebviewRequest) => {
-        if (request.type === 'session.open') {
-          if (request.payload.sessionId === 'session-b')
-            throw Object.assign(new Error('session-b left the current workspace'), { retryable: false })
-          return {
-            ...session('session-a'),
-            history: [historyEntry('session-a', 20, 'newest visible')],
-            historyHasMore: true,
-            historyBeforeSequence: 20,
+  it.each(['older page', 'timeline jump'] as const)(
+    'releases the loading flag for a %s after an open failure',
+    async (kind) => {
+      const firstPage = deferred<unknown>()
+      let historyRequests = 0
+      const client = {
+        subscribe: () => () => {},
+        dispose: () => {},
+        request: async (request: WebviewRequest) => {
+          if (request.type === 'session.open') {
+            if (request.payload.sessionId === 'session-b')
+              throw Object.assign(new Error('session-b left the current workspace'), { retryable: false })
+            return {
+              ...session('session-a'),
+              history: [historyEntry('session-a', 20, 'newest visible')],
+              historyHasMore: true,
+              historyBeforeSequence: 20,
+            }
           }
-        }
-        if (request.type === 'session.history') {
-          historyRequests += 1
-          if (historyRequests === 1) return firstPage.promise
-          return {
-            events: [historyEntry('session-a', 10, 'older after recovery')],
-            hasMore: false,
-            beforeSeq: 10,
+          if (request.type === 'session.history') {
+            historyRequests += 1
+            if (historyRequests === 1) return firstPage.promise
+            return {
+              events: [historyEntry('session-a', 10, 'older after recovery')],
+              hasMore: false,
+              beforeSeq: 10,
+            }
           }
-        }
-        if (request.type === 'session.list') return { items: [session('session-a')] }
-        if (request.type === 'subagent.list') return { entries: [], parentAvailable: true }
-        return []
-      },
-    }
-    const store = createAppStore(client as unknown as ProtocolClient)
-    try {
-      await store.openSession('session-a')
-      const paging = store.loadOlderHistory()
-      // The navigation claims the open barrier before it can fail, so the page
-      // below answers to a session that no longer owns the open version.
-      await expect(store.openSession('session-b')).rejects.toThrow('session-b left the current workspace')
-      firstPage.resolve({
-        events: [historyEntry('session-a', 15, 'in-flight page')],
-        hasMore: true,
-        beforeSeq: 15,
-      })
-      await expect(paging).resolves.toBeUndefined()
+          if (request.type === 'session.list') return { items: [session('session-a')] }
+          if (request.type === 'subagent.list') return { entries: [], parentAvailable: true }
+          return []
+        },
+      }
+      const store = createAppStore(client as unknown as ProtocolClient)
+      try {
+        await store.openSession('session-a')
+        const paging =
+          kind === 'older page'
+            ? store.loadOlderHistory()
+            : store.loadTranscriptThrough('session-a', 'message-15', 15, new AbortController().signal)
+        // The navigation claims the open barrier before it can fail, so the page
+        // below answers to a session that no longer owns the open version.
+        await expect(store.openSession('session-b')).rejects.toThrow('session-b left the current workspace')
+        firstPage.resolve({
+          events: [historyEntry('session-a', 15, 'in-flight page')],
+          hasMore: true,
+          beforeSeq: 15,
+        })
+        await expect(paging).resolves.toBe(kind === 'older page' ? undefined : false)
 
-      // The late page is discarded for the superseded open, but the user is
-      // still reading session-a: the shared pagination flag must be released
-      // so older pages stay reachable.
-      expect(store.getState().historyLoading).toBe(false)
-      expect(store.timeline.nodes.map((node) => node.id)).toEqual(['message-20'])
+        // The late page is discarded for the superseded open, but the user is
+        // still reading session-a: the shared pagination flag must be released
+        // so older pages stay reachable.
+        expect(store.getState().historyLoading).toBe(false)
+        expect(store.timeline.nodes.map((node) => node.id)).toEqual(['message-20'])
 
-      await store.loadOlderHistory()
-      expect(historyRequests).toBe(2)
-      expect(store.timeline.nodes.map((node) => node.id)).toEqual(['message-10', 'message-20'])
-      expect(store.historyBeforeSequence).toBe(10)
-      expect(store.historyHasMore).toBe(false)
-      expect(store.getState().historyLoading).toBe(false)
-    } finally {
-      store.dispose()
-    }
-  })
+        await store.loadOlderHistory()
+        expect(historyRequests).toBe(2)
+        expect(store.timeline.nodes.map((node) => node.id)).toEqual(['message-10', 'message-20'])
+        expect(store.historyBeforeSequence).toBe(10)
+        expect(store.historyHasMore).toBe(false)
+        expect(store.getState().historyLoading).toBe(false)
+      } finally {
+        store.dispose()
+      }
+    },
+  )
 })

@@ -175,6 +175,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   )
   const readConnectionSettings = useCallback(() => store.readSettings(), [store])
   const startCli = useCallback(() => store.configureConnection('local'), [store])
+  const [timelineNavigationOpen, setTimelineNavigationOpen] = useState(false)
+  const showTimelineNavigation = conversationView === 'chat' && timelineNavigationOpen
+  const timelineNavigationId = 'dsh-conversation-timeline-navigation'
   const [inspectorReveal, setInspectorReveal] = useState<{
     readonly sessionKey: string
     readonly nodeId: string
@@ -587,6 +590,18 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         onOpenSession={lineageOnOpenSession}
                       />
                     ) : null}
+                    <button
+                      type="button"
+                      className="dsh-icon-button dsh-conversation__timeline-toggle"
+                      aria-label={t('timeline.navigation')}
+                      aria-pressed={showTimelineNavigation}
+                      aria-controls={showTimelineNavigation ? timelineNavigationId : undefined}
+                      title={t('timeline.navigation')}
+                      disabled={conversationView !== 'chat'}
+                      onClick={() => setTimelineNavigationOpen((open) => !open)}
+                    >
+                      <Icon name="timeline" />
+                    </button>
                   </div>
                   <SessionInspector
                     key={`${state.connectionEpoch}:${active.id}`}
@@ -625,11 +640,15 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   {conversationView === 'chat' ? (
                     <Timeline
                       sessionId={active.id}
+                      navigationSessionKey={`${state.connectionEpoch}:${active.id}`}
+                      readTranscriptIndex={store.readTranscriptIndex}
+                      loadTranscriptThrough={store.loadTranscriptThrough}
                       {...(inspectorReveal?.sessionKey === `${state.connectionEpoch}:${active.id}`
                         ? { revealTarget: inspectorReveal }
                         : {})}
                       panelId={CONVERSATION_VIEW_IDS.chat.panel}
                       panelLabelledBy={CONVERSATION_VIEW_IDS.chat.tab}
+                      {...(showTimelineNavigation ? { navigationId: timelineNavigationId } : {})}
                       nodes={state.timeline.nodes}
                       {...(state.timeline.nodeChangeStart === undefined
                         ? {}

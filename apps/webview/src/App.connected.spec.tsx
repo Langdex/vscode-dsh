@@ -19,6 +19,7 @@ vi.mock('./features/chat/Timeline.js', () => ({
     readonly performanceUsage?: string
     readonly codingToolsEnabled?: boolean
     readonly awaitingFirstPrompt?: boolean
+    readonly navigationId?: string
   }) => (
     <div
       data-testid="timeline"
@@ -26,6 +27,7 @@ vi.mock('./features/chat/Timeline.js', () => ({
       data-performance-usage={props.performanceUsage}
       data-coding-tools-enabled={props.codingToolsEnabled}
       data-awaiting-first-prompt={props.awaitingFirstPrompt}
+      data-navigation-id={props.navigationId}
     >
       Timeline
     </div>
@@ -287,6 +289,8 @@ function storeFor(state: AppState): AppStore {
     openSessionInEditor: vi.fn().mockResolvedValue(undefined),
     runMovetoCommand: vi.fn().mockResolvedValue('editor'),
     loadOlderHistory: vi.fn().mockResolvedValue(undefined),
+    readTranscriptIndex: vi.fn().mockResolvedValue({ items: [] }),
+    loadTranscriptThrough: vi.fn().mockResolvedValue(false),
     navigateTranscript: vi.fn().mockResolvedValue(undefined),
     openTranscriptContent: vi.fn().mockResolvedValue(undefined),
     openSubagent: vi.fn().mockResolvedValue(undefined),
@@ -1449,6 +1453,31 @@ describe('App connected rendering', () => {
     expect(chat.getAttribute('tabindex')).toBe('-1')
     expect(trajectory.getAttribute('tabindex')).toBe('0')
     expect(document.activeElement).toBe(trajectory)
+  })
+
+  it('toggles the timeline from the conversation toolbar and restores it when returning to Chat', async () => {
+    currentStore = storeFor(connectedState(true))
+    render(<App />)
+
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Timeline navigation' })
+    const chat = screen.getByRole('tab', { name: 'Chat' })
+    const trajectory = screen.getByRole('tab', { name: 'Trajectory' })
+    expect(chat.closest('[role="tablist"]')?.parentElement?.lastElementChild).toBe(button)
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('timeline').hasAttribute('data-navigation-id')).toBe(false)
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('timeline').getAttribute('data-navigation-id')).toBe(
+      button.getAttribute('aria-controls'),
+    )
+    fireEvent.click(trajectory)
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(chat)
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button)
+    expect(screen.getByTestId('timeline').hasAttribute('data-navigation-id')).toBe(false)
   })
 
   it('does not render a duplicate in-webview settings trigger', () => {

@@ -51,6 +51,8 @@ import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import type { ConversationLayout } from '../../app/conversation-layout.js'
 import { useInitialHistoryFill } from './useInitialHistoryFill.js'
 import { SelectionQuoteAction } from './SelectionQuoteAction.js'
+import { ConversationTimelineNavigation } from './ConversationTimelineNavigation.js'
+import { useTranscriptNavigationIndex, type ReadTranscriptIndex } from './useTranscriptNavigationIndex.js'
 
 export interface TimelineProps {
   readonly sessionId: string
@@ -58,6 +60,15 @@ export interface TimelineProps {
   /** Optional tabpanel semantics supplied when the timeline is tabbed. */
   readonly panelId?: string
   readonly panelLabelledBy?: string
+  readonly navigationId?: string
+  readonly navigationSessionKey?: string
+  readonly readTranscriptIndex?: ReadTranscriptIndex
+  readonly loadTranscriptThrough?: (
+    sessionId: string,
+    nodeId: string,
+    sequence: number,
+    signal: AbortSignal,
+  ) => Promise<boolean>
   /** Reducer-provided first changed raw node; absent callers use identity scan. */
   readonly nodeChangeStart?: number
   /** Guards the reducer hint when React skips an intermediate snapshot. */
@@ -188,6 +199,23 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const hasMoreHistory = props.hasMoreHistory
   const loadingOlderHistory = props.loadingOlderHistory
   const onLoadOlderHistory = props.onLoadOlderHistory
+  const navigationSessionKey = props.navigationSessionKey ?? props.sessionId
+  const navigationIndexState = useTranscriptNavigationIndex({
+    sessionId: props.sessionId,
+    sessionKey: navigationSessionKey,
+    open: props.navigationId !== undefined,
+    historyBefore: props.historyBeforeSequence,
+    hasMore: hasMoreHistory === true,
+    read: props.readTranscriptIndex,
+  })
+  const navigationLoad = useRef<AbortController | undefined>(undefined)
+  const [jumpStatus, setJumpStatus] = useState<{ key: string; status: 'loading' | 'failed' }>()
+  if (
+    jumpStatus !== undefined &&
+    (props.navigationId === undefined || jumpStatus.key !== navigationSessionKey)
+  )
+    setJumpStatus(undefined)
+  useLayoutEffect(() => () => navigationLoad.current?.abort(), [navigationSessionKey, props.navigationId])
   const displayNodeTextSizeProjector = useMemo(() => createDisplayNodeTextSizeProjector(), [])
   const timelineFactsProjector = useMemo(() => createTimelineFactsProjector(), [])
   const timelineFacts = useMemo(
@@ -415,6 +443,29 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     revealNodeId === undefined
       ? -1
       : displayNodes.findIndex((node) => presentedSourceNodeIds(node).includes(revealNodeId))
+  const [navigationTarget, setNavigationTarget] = useState<{ key: string; nodeId: string }>()
+  const navigationPlacement = useRef<{
+    target: NonNullable<typeof navigationTarget>
+    frame: number
+  }>(undefined)
+  const navigationIndex =
+    props.navigationId !== undefined && navigationTarget?.key === navigationSessionKey
+      ? displayNodes.findIndex((node) => node.id === navigationTarget.nodeId)
+      : -1
+  if (
+    navigationTarget !== undefined &&
+    (props.navigationId === undefined || navigationTarget.key !== navigationSessionKey)
+  )
+    setNavigationTarget(undefined)
+  const revealConversationMessage = useCallback(
+    (nodeId: string): void => {
+      setLayoutAnchor(undefined)
+      prependAnchorRef.current = undefined
+      setHistoryAnchorSourceId(undefined)
+      setNavigationTarget({ key: navigationSessionKey, nodeId })
+    },
+    [navigationSessionKey, setHistoryAnchorSourceId],
+  )
   const anchorIndex =
     layoutAnchor?.layout === conversationLayout && layoutAnchor.sessionId === props.sessionId
       ? displayNodes.findIndex((node) => presentedSourceNodeIds(node).includes(layoutAnchor.nodeId))
@@ -426,25 +477,25 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
           (node) =>
             node.id === historyAnchorSourceId || presentedSourceNodeIds(node).includes(historyAnchorSourceId),
         )
-  const getPinnedTimelineIndex = useCallback(
-    (): number | undefined =>
-      historyAnchorIndex >= 0
-        ? historyAnchorIndex
-        : anchorIndex >= 0
-          ? anchorIndex
-          : // Measure the actual tail while following it. An estimated final row
-            // can grow after an explicit jump and leave the latest answer offscreen.
-            (getFocusedTimelineIndex() ??
-            (revealIndex >= 0 ? revealIndex : isPinnedToBottom ? displayNodes.length - 1 : undefined)),
-    [
-      anchorIndex,
-      historyAnchorIndex,
-      displayNodes.length,
-      getFocusedTimelineIndex,
-      isPinnedToBottom,
-      revealIndex,
-    ],
-  )
+  const getPinnedTimelineIndex = useCallback((): number | undefined => {
+    if (navigationIndex >= 0) return navigationIndex
+    return historyAnchorIndex >= 0
+      ? historyAnchorIndex
+      : anchorIndex >= 0
+        ? anchorIndex
+        : // Measure the actual tail while following it. An estimated final row
+          // can grow after an explicit jump and leave the latest answer offscreen.
+          (getFocusedTimelineIndex() ??
+          (revealIndex >= 0 ? revealIndex : isPinnedToBottom ? displayNodes.length - 1 : undefined))
+  }, [
+    anchorIndex,
+    historyAnchorIndex,
+    displayNodes.length,
+    getFocusedTimelineIndex,
+    isPinnedToBottom,
+    navigationIndex,
+    revealIndex,
+  ])
   const virtualized = useVirtualizedCollection({
     items: displayNodes,
     scrollRef,
@@ -457,6 +508,42 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     onCanvasResize: reconcileDisclosureTail,
   })
   const virtualizedReady = virtualized.enabled && virtualized.ready
+  useLayoutEffect(
+    () => () => {
+      const placement = navigationPlacement.current
+      if (placement === undefined || placement.target !== navigationTarget) return
+      window.cancelAnimationFrame(placement.frame)
+      navigationPlacement.current = undefined
+    },
+    [navigationTarget],
+  )
+  useLayoutEffect(() => {
+    if (
+      navigationTarget === undefined ||
+      navigationIndex < 0 ||
+      navigationPlacement.current?.target === navigationTarget
+    )
+      return
+    const viewport = scrollRef.current
+    if (viewport === null || (virtualized.enabled && !virtualized.ready)) return
+    const row = viewport.querySelector<HTMLElement>(`.dsh-timeline__row[data-index="${navigationIndex}"]`)
+    if (row === null) return
+    // The virtualizer sets the pinned row's offset before the next paint.
+    const frame = window.requestAnimationFrame(() => {
+      const offset = row.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+      const placement = { target: navigationTarget, frame: 0 }
+      navigationPlacement.current = placement
+      userScrollToOffset(viewport.scrollTop + offset - 8)
+      // Keep the destination mounted until the virtualizer has observed the
+      // explicit scroll and replaced its old range.
+      placement.frame = window.requestAnimationFrame(() => {
+        placement.frame = window.requestAnimationFrame(() => {
+          setNavigationTarget((current) => (current === navigationTarget ? undefined : current))
+        })
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [navigationIndex, navigationTarget, scrollRef, userScrollToOffset, virtualized])
   const { remeasureItem } = virtualized
   const focusedTailId = latestNode?.kind === 'focused-turn' ? latestNode.id : undefined
   const focusedTailLive = latestNode?.kind === 'focused-turn' && latestNode.live === true
@@ -593,7 +680,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       if (displayNodes.length > 0) measuredSessionRef.current = props.sessionId
       return
     }
-    if (!virtualizedReady || virtualized.totalSize <= 0) return
+    if (navigationIndex >= 0 || !virtualizedReady || virtualized.totalSize <= 0) return
     const firstMeasurement = measuredSessionRef.current !== props.sessionId
     measuredSessionRef.current = props.sessionId
     // Virtual rows refine the canvas height as they enter the measurement
@@ -602,6 +689,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: firstMeasurement })
   }, [
     displayNodes.length,
+    navigationIndex,
     props.sessionId,
     scheduleScrollToLatest,
     virtualized.enabled,
@@ -618,6 +706,38 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     )
     return true
   }, [captureScrollAnchor, displayNodes, setHistoryAnchorSourceId])
+  const loadTranscriptThrough = props.loadTranscriptThrough
+  const jumpToConversationMessage = useCallback(
+    (nodeId: string, sequence?: number): void => {
+      navigationLoad.current?.abort()
+      setJumpStatus(undefined)
+      if (sequence === undefined) {
+        revealConversationMessage(nodeId)
+        return
+      }
+      if (loadTranscriptThrough === undefined) return
+      const request = new AbortController()
+      navigationLoad.current = request
+      // Arm the exact destination before the history commit so its row is
+      // pinned for measurement as soon as the whole range becomes available.
+      revealConversationMessage(nodeId)
+      setJumpStatus({ key: navigationSessionKey, status: 'loading' })
+      const load = async (): Promise<void> => {
+        let found = false
+        try {
+          found = await loadTranscriptThrough(props.sessionId, nodeId, sequence, request.signal)
+        } catch {
+          // Leave the selected marker available for retry.
+        }
+        if (request.signal.aborted) return
+        navigationLoad.current = undefined
+        setJumpStatus(found ? undefined : { key: navigationSessionKey, status: 'failed' })
+        if (!found) setNavigationTarget(undefined)
+      }
+      void load()
+    },
+    [loadTranscriptThrough, navigationSessionKey, props.sessionId, revealConversationMessage],
+  )
   const loadOlderHistory = useCallback((): void => {
     if (
       hasMoreHistory !== true ||
@@ -780,9 +900,25 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       role={props.panelId === undefined ? undefined : 'tabpanel'}
       aria-labelledby={props.panelLabelledBy}
       tabIndex={props.panelId === undefined ? undefined : 0}
-      className="dsh-timeline-shell"
+      className={`dsh-timeline-shell${props.navigationId === undefined ? '' : ' dsh-timeline-shell--navigating'}`}
       onClickCapture={handleTimelineClickCapture}
     >
+      {props.navigationId === undefined ? null : (
+        <ConversationTimelineNavigation
+          key={props.sessionId}
+          id={props.navigationId}
+          nodes={displayNodes}
+          transcriptRef={scrollRef}
+          contentRef={contentRef}
+          indexEntries={navigationIndexState.entries}
+          indexLoading={navigationIndexState.loading}
+          indexFailed={navigationIndexState.failed}
+          onRetryIndex={navigationIndexState.retry}
+          jumpState={jumpStatus?.status}
+          jumpTargetId={navigationTarget?.nodeId}
+          onJump={jumpToConversationMessage}
+        />
+      )}
       <div
         ref={scrollRef}
         className="dsh-timeline"

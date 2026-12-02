@@ -879,12 +879,13 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     currentOpenIntent: () => openIntent,
     isOpenIntentCurrent: (intent) => intent === openIntent,
   })
-  const { loadOlderHistory, navigateTranscript } = createHistoryActions({
-    client,
-    getOpenVersion: () => openVersion,
-    getState: () => state,
-    setState,
-  })
+  const { loadOlderHistory, readTranscriptIndex, loadTranscriptThrough, navigateTranscript } =
+    createHistoryActions({
+      client,
+      getOpenVersion: () => openVersion,
+      getState: () => state,
+      setState,
+    })
   const sessionCreationActions = createSessionCreationActions({
     client,
     clearStartupRestorePending: () => {
@@ -999,6 +1000,8 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       await refreshSessionModelDirectoryForSession(target)
     },
     loadOlderHistory,
+    readTranscriptIndex,
+    loadTranscriptThrough,
     navigateTranscript,
     openTranscriptContent: async (nodeId) => {
       const window = state.transcript

@@ -7,6 +7,7 @@ import type {
   AccountSignOutImpactDto,
   AccountProfileDetailsSnapshotDto,
   ExtensionUpdate,
+  TranscriptIndexPage,
   TranscriptWindow,
   WebviewRequest,
 } from '@dsh-vscode/webview-protocol'
@@ -305,6 +306,17 @@ export interface AppActions {
   openSession(sessionId: string): Promise<void>
   openSkillDocument(sessionId: string, skillId: string): Promise<void>
   loadOlderHistory(): Promise<void>
+  readonly readTranscriptIndex: (
+    sessionId: string,
+    beforeSequence: number,
+    signal: AbortSignal,
+  ) => Promise<TranscriptIndexPage>
+  readonly loadTranscriptThrough: (
+    sessionId: string,
+    nodeId: string,
+    sequence: number,
+    signal: AbortSignal,
+  ) => Promise<boolean>
   navigateTranscript(direction: 'newer' | 'latest'): Promise<void>
   openTranscriptContent(nodeId: string): Promise<void>
   openSubagent(entry: SubagentView, parentAvailable: boolean): Promise<void>

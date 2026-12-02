@@ -178,6 +178,7 @@ export class ProtocolClient {
         // reports that delivery is unconfirmed instead of claiming failure.
         if (
           parsed.type === 'session.sendPrompt' ||
+          parsed.type === 'session.transcript.index' ||
           parsed.type === 'subagent.send' ||
           parsed.type === 'models.discover.custom' ||
           parsed.type === 'mods.band.read' ||

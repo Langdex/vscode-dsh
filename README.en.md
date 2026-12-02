@@ -53,6 +53,8 @@ Select code in the editor, attach it to your message, and ask about it in the DS
 
 Browse and search existing sessions by workspace, then return to a conversation to continue working on your project.
 
+Select the timeline icon at the right end of the chat toolbar to browse the whole conversation. Select a marker to load the corresponding messages if needed and jump to that turn.
+
 <p align="center">
   <a href="docs/assets/session-list.png">
     <img src="docs/assets/session-list.png" alt="Session search and workspace groups" width="540">
