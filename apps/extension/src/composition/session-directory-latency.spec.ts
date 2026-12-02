@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { listScopedSessions, type DirectoryDependencies } from './session-directory.js'
 
+vi.mock('vscode', () => ({}))
+
 describe('scoped session directory latency', () => {
   it('starts session and archive reads together while retaining the archive and workspace boundary', async () => {
     let finish!: (ids: readonly string[]) => void

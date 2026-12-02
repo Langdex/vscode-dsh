@@ -192,16 +192,22 @@ it.each(['directory', 'restore'] as const)(
 )
 
 it('does not let a delayed startup handoff replace a conversation explicitly selected while waiting', async () => {
+  vi.useFakeTimers()
   const handoff = deferred<unknown>()
-  const client = new Client((request) =>
-    request.type === 'workspace.browser' ? handoff.promise : response(request),
-  )
+  const requested = deferred<void>()
+  const client = new Client((request) => {
+    if (request.type !== 'workspace.browser' || request.payload.action !== 'resume') return response(request)
+    requested.resolve(undefined)
+    return handoff.promise
+  })
   const store = storeFor(client)
   render(<Screen store={store} />)
   const initialization = store.initialize()
-  await waitFor(() =>
-    expect(client.requests.some((request) => request.type === 'workspace.browser')).toBe(true),
-  )
+  await act(async () => {
+    await requested.promise
+  })
+  expect(screen.queryByRole('button', { name: 'Browse other conversations' })).toBeNull()
+  await act(() => vi.advanceTimersByTime(30_000))
   fireEvent.click(screen.getByRole('button', { name: 'Browse other conversations' }))
   expect(store.getState().drawer).toBe('sessions')
   await act(async () => {
