@@ -9,6 +9,7 @@ import { Alpha1VersionAdapter } from '../src/versions/alpha/adapter.js'
 import { Alpha171VersionAdapter } from '../src/versions/alpha171/adapter.js'
 import { Rc171VersionAdapter } from '../src/versions/rc171/adapter.js'
 import { Rc172VersionAdapter } from '../src/versions/rc172/adapter.js'
+import { Rc222VersionAdapter } from '../src/versions/rc222/adapter.js'
 import { callRpc } from '../src/versions/rc6/rpc.js'
 import { Rc6CredentialRepository } from '../src/repositories/credential-repository.js'
 import { Rc6SessionRepository } from '../src/repositories/session-repository.js'
@@ -1655,6 +1656,41 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
 
     await expect(next).rejects.toMatchObject({ code: 'PROTOCOL_ERROR' })
     await transport.close()
+  })
+
+  it('keeps routing events after rc.2 reports a nested child or its parent leaving the live registry', async () => {
+    FakeWebSocket.instances.length = 0
+    const transport = new Rc222VersionAdapter({
+      requestTimeoutMs: 1_000,
+      retryPolicy: { maximumAttempts: 1, baseDelayMs: 1, maximumDelayMs: 1 },
+      fetch: globalThis.fetch,
+      webSocket: FakeWebSocket,
+    }).createTransport(endpoint)
+    const iterator = transport.openEventStream(new AbortController().signal)[Symbol.asyncIterator]()
+    try {
+      const next = iterator.next()
+      const socket = await waitForSocket()
+      socket.open()
+      await waitForSent(socket, 1)
+      socket.message(
+        streamItem(socket, { type: 'ready', clientId: 'client-1', host: { home: '/home/test' } }),
+      )
+      for (const sessionId of ['parent', 'nested-child'])
+        socket.message(streamItem(socket, { type: 'emit', event: 'api-session/removed', args: [sessionId] }))
+      socket.message(
+        streamItem(socket, { type: 'emit', event: 'api-session/status', args: ['nested-child', true] }),
+      )
+      await expect(next).resolves.toMatchObject({
+        done: false,
+        value: { type: 'host/session-status', sessionId: 'nested-child', running: true },
+      })
+
+      const invalid = iterator.next()
+      socket.message(streamItem(socket, { type: 'emit', event: 'api-session/removed', args: [] }))
+      await expect(invalid).rejects.toMatchObject({ code: 'PROTOCOL_ERROR' })
+    } finally {
+      await transport.close()
+    }
   })
 
   it('keeps supported global events flowing after an unsupported waterfall event', async () => {

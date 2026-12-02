@@ -22,7 +22,11 @@ export type AlphaResult = AlphaSuccess | AlphaFailure
 export type AlphaResponse = { readonly rpcId: string; readonly result: AlphaResult }
 export type LegacyResponse = { readonly rpcId: string; readonly result: AlphaResult }
 
-export function mapEmit(event: unknown, args: readonly unknown[]): readonly unknown[] {
+export function mapEmit(
+  event: unknown,
+  args: readonly unknown[],
+  sessionRemovalIsDisposal = false,
+): readonly unknown[] {
   switch (event) {
     case 'api-session/added': {
       const summary = recordOrUndefined(args[0])
@@ -54,6 +58,10 @@ export function mapEmit(event: unknown, args: readonly unknown[]): readonly unkn
     case 'api-session/removed':
       if (args.length !== 1 || !isNonEmptyString(args[0]))
         throw malformedResponse('$events api-session/removed')
+      // A live instance can be disposed while its persisted Session and child
+      // catalog are still readable. Agent availability has its own updates;
+      // do not discard history or tear down independent follow subscriptions.
+      if (sessionRemovalIsDisposal) return []
       return [{ type: 'host/session-removed', sessionId: args[0] }]
     case 'api-session/status':
       if (args.length !== 2 || !isNonEmptyString(args[0]) || typeof args[1] !== 'boolean')

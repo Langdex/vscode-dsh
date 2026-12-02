@@ -641,7 +641,7 @@ export class AlphaLoopbackApiClient implements DshTransport {
             this.options.cordisClientBoundary === true
               ? this.cordisBoundary.map(frame.event, frame.args)
               : undefined
-          yield* cordisFrames ?? mapEmit(frame.event, frame.args)
+          yield* cordisFrames ?? mapEmit(frame.event, frame.args, this.options.sessionRemovalIsDisposal)
           continue
         }
         if (frame?.type === 'waterfall' && validAlphaEventWaterfall(frame)) {
