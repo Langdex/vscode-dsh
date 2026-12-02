@@ -29,6 +29,8 @@ interface Marker {
 
 interface Props {
   readonly id: string
+  readonly open: boolean
+  readonly railRef: RefObject<HTMLElement | null>
   readonly nodes: readonly PresentedTimelineNode[]
   readonly transcriptRef: RefObject<HTMLDivElement | null>
   readonly contentRef: RefObject<HTMLDivElement | null>
@@ -95,6 +97,8 @@ function estimateMarkerHeight(): number {
 
 export function ConversationTimelineNavigation({
   id,
+  open,
+  railRef,
   nodes,
   transcriptRef,
   contentRef,
@@ -120,7 +124,6 @@ export function ConversationTimelineNavigation({
     return [...older, ...loadedMarkers]
   }, [indexEntries, loadedMarkers])
   const markerIndexes = useMemo(() => new Map(markers.map((marker, index) => [marker.id, index])), [markers])
-  const railRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<string>(undefined)
@@ -225,7 +228,7 @@ export function ConversationTimelineNavigation({
     const bounds = rail.getBoundingClientRect()
     const ideal = marker.top + marker.height / 2 - bounds.top - card.offsetHeight / 2
     card.style.top = `${Math.max(0, Math.min(ideal, bounds.height - card.offsetHeight))}px`
-  }, [previewIndex])
+  }, [previewIndex, railRef])
   useLayoutEffect(positionPreview)
 
   const onMarkerKey = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -276,7 +279,10 @@ export function ConversationTimelineNavigation({
       ref={railRef}
       id={id}
       className="dsh-conversation-navigation"
+      data-open={open}
       aria-label={t('timeline.navigation')}
+      aria-hidden={!open || undefined}
+      inert={!open || undefined}
       onPointerLeave={() => setPreview((current) => (current?.trigger === 'pointer' ? undefined : current))}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return

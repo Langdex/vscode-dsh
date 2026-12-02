@@ -174,9 +174,8 @@
                 running,
                 performanceUsage,
                 onOpenLink,
-                ...(navigation
-                  ? { navigationId: 'conversation-navigation', hasMoreHistory: true, onLoadOlderHistory() {} }
-                  : {}),
+                ...(params.has('navigation') ? { hasMoreHistory: true, onLoadOlderHistory() {} } : {}),
+                ...(navigation ? { navigationId: 'conversation-navigation' } : {}),
                 ...navigationIndexOptions,
                 transcriptView: new URLSearchParams(location.search).get('mode') || 'compact',
               }),

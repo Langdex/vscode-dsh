@@ -7,6 +7,7 @@
 /* The timeline owns every remaining pixel. No right-side utility panel is
  * allowed to become a sibling column and squeeze message content. */
 .dsh-timeline-shell {
+  --dsh-navigation-width: 34px;
   position: relative;
   display: flex;
   flex: 1 1 0%;
@@ -15,6 +16,16 @@
   min-height: 0;
   width: 100%;
   overflow: hidden;
+}
+
+.dsh-timeline-shell__scrollbar-probe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: 32px;
+  block-size: 1px;
+  overflow: hidden scroll;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .dsh-conversation__topbar > .dsh-conversation__timeline-toggle {
@@ -38,12 +49,29 @@
   color: var(--dsh-accent-line);
 }
 
-.dsh-timeline-shell--navigating {
-  --dsh-navigation-width: 34px;
+@property --dsh-timeline-navigation-progress {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.dsh-timeline-shell > .dsh-timeline {
+  --dsh-timeline-scrollbar-width: 0px;
+  transition: --dsh-timeline-navigation-progress var(--dsh-motion-duration-standard)
+    var(--dsh-motion-ease-standard);
+}
+
+.dsh-timeline-shell[data-navigation-open='true'] > .dsh-timeline {
+  --dsh-timeline-navigation-progress: 1;
 }
 
 .dsh-timeline-shell--navigating > .dsh-timeline {
-  margin-inline-end: var(--dsh-navigation-width);
+  /* Replace the native gutter immediately, then animate only the extra space needed by the rail. */
+  margin-inline-end: calc(
+    var(--dsh-timeline-scrollbar-width) +
+      (var(--dsh-navigation-width) - var(--dsh-timeline-scrollbar-width)) *
+      var(--dsh-timeline-navigation-progress, 0)
+  );
   scrollbar-width: none;
   scrollbar-gutter: auto;
 }
@@ -60,7 +88,24 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  opacity: 0;
+  transform: translateX(var(--dsh-space-2));
+  transition:
+    opacity var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
+    transform var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
   pointer-events: none;
+}
+
+.dsh-conversation-navigation[data-open='true'] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@starting-style {
+  .dsh-conversation-navigation[data-open='true'] {
+    opacity: 0;
+    transform: translateX(var(--dsh-space-2));
+  }
 }
 
 .dsh-conversation-navigation__scroll {

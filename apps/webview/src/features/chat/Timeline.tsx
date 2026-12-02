@@ -200,6 +200,17 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const loadingOlderHistory = props.loadingOlderHistory
   const onLoadOlderHistory = props.onLoadOlderHistory
   const navigationSessionKey = props.navigationSessionKey ?? props.sessionId
+  const openNavigationId = props.navigationId
+  const [retainedNavigation, setRetainedNavigation] = useState<{ id: string; sessionKey: string }>()
+  const retainedId =
+    retainedNavigation?.sessionKey === navigationSessionKey ? retainedNavigation.id : undefined
+  if (openNavigationId !== undefined && retainedId !== openNavigationId)
+    setRetainedNavigation({ id: openNavigationId, sessionKey: navigationSessionKey })
+  else if (openNavigationId === undefined && retainedId === undefined && retainedNavigation !== undefined)
+    setRetainedNavigation(undefined)
+  const navigationId = openNavigationId ?? retainedId
+  const navigationRailRef = useRef<HTMLElement>(null)
+  const scrollbarProbeRef = useRef<HTMLDivElement>(null)
   const navigationIndexState = useTranscriptNavigationIndex({
     sessionId: props.sessionId,
     sessionKey: navigationSessionKey,
@@ -423,6 +434,38 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     smoothTailGrowth: true,
     keyboardNavigation: true,
   })
+  useLayoutEffect(() => {
+    const probe = scrollbarProbeRef.current
+    const transcript = scrollRef.current
+    if (probe === null || transcript === null) return
+    const measure = (): void => {
+      const width = probe.offsetWidth - probe.clientWidth
+      transcript.style.setProperty('--dsh-timeline-scrollbar-width', `${width}px`)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    observer?.observe(probe)
+    return () => observer?.disconnect()
+  }, [scrollRef])
+  useLayoutEffect(() => {
+    if (openNavigationId !== undefined || navigationId === undefined) return
+    // Swap back to the native gutter after both the rail and the width have settled.
+    const transitions = [
+      ...(navigationRailRef.current?.getAnimations?.() ?? []),
+      ...(scrollRef.current?.getAnimations?.() ?? []),
+    ]
+    if (transitions.length === 0) {
+      setRetainedNavigation(undefined)
+      return
+    }
+    let closing = true
+    void Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+      if (closing) setRetainedNavigation(undefined)
+    })
+    return () => {
+      closing = false
+    }
+  }, [navigationId, openNavigationId, scrollRef])
   const getFocusedTimelineIndex = useCallback((): number | undefined => {
     const timeline = scrollRef.current
     if (timeline === null) return undefined
@@ -900,13 +943,17 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       role={props.panelId === undefined ? undefined : 'tabpanel'}
       aria-labelledby={props.panelLabelledBy}
       tabIndex={props.panelId === undefined ? undefined : 0}
-      className={`dsh-timeline-shell${props.navigationId === undefined ? '' : ' dsh-timeline-shell--navigating'}`}
+      className={`dsh-timeline-shell${navigationId === undefined ? '' : ' dsh-timeline-shell--navigating'}`}
+      data-navigation-open={openNavigationId !== undefined}
       onClickCapture={handleTimelineClickCapture}
     >
-      {props.navigationId === undefined ? null : (
+      <div ref={scrollbarProbeRef} className="dsh-timeline-shell__scrollbar-probe" aria-hidden="true" />
+      {navigationId === undefined ? null : (
         <ConversationTimelineNavigation
-          key={props.sessionId}
-          id={props.navigationId}
+          key={navigationSessionKey}
+          id={navigationId}
+          open={openNavigationId !== undefined}
+          railRef={navigationRailRef}
           nodes={displayNodes}
           transcriptRef={scrollRef}
           contentRef={contentRef}

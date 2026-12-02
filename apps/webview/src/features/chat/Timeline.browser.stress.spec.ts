@@ -127,6 +127,48 @@ it.skipIf(browser === undefined)(
           return { gutter: style.scrollbarGutter, width: style.scrollbarWidth,
             reserved: viewport.offsetWidth - viewport.clientWidth };
         })()`)
+      type NavigationMotion = {
+        opacity: readonly number[]
+        inert: boolean
+        hidden: string | null
+        scrollbar: string
+        widths: readonly number[]
+      }
+      const animateNavigation = async (open: boolean): Promise<NavigationMotion> =>
+        (await evaluate(`(async () => {
+          const viewport = document.querySelector('.dsh-timeline');
+          const widths = [viewport.clientWidth];
+          window.setNavigationOpen(${open});
+          const rail = document.querySelector('.dsh-conversation-navigation');
+          const animations = [...(rail?.getAnimations() ?? []), ...viewport.getAnimations()];
+          const fade = animations.find(animation => animation.transitionProperty === 'opacity');
+          const result = { opacity: fade?.effect.getKeyframes().map(frame => Number(frame.opacity)),
+            inert: rail?.inert, hidden: rail?.getAttribute('aria-hidden'),
+            scrollbar: getComputedStyle(viewport).scrollbarWidth };
+          let frame;
+          const sample = () => {
+            widths.push(viewport.clientWidth);
+            frame = requestAnimationFrame(sample);
+          };
+          sample();
+          await Promise.allSettled(animations.map(animation => animation.finished));
+          cancelAnimationFrame(frame);
+          widths.push(viewport.clientWidth);
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          widths.push(viewport.clientWidth);
+          return { ...result, widths };
+        })()`)) as NavigationMotion
+      const expectSmoothWidth = (widths: readonly number[], open: boolean): void => {
+        const from = widths[0]!
+        const to = widths.at(-1)!
+        const change = open ? from - to : to - from
+        expect(change).toBeGreaterThan(5)
+        expect(Math.abs(widths[1]! - from)).toBeLessThanOrEqual(1)
+        expect(Math.abs(widths.at(-2)! - to)).toBeLessThanOrEqual(1)
+        expect(widths.some((width) => width > Math.min(from, to) + 1 && width < Math.max(from, to) - 1)).toBe(
+          true,
+        )
+      }
       for (const layout of ['focused', 'classic']) {
         await send('Page.navigate', {
           url: `${origin}/__work_log_${process.pid}.html?navigation=1&layout=${layout}`,
@@ -147,7 +189,14 @@ it.skipIf(browser === undefined)(
           .toBe(true)
         const initialScrollbar = await transcriptScrollbar()
         expect(initialScrollbar).toMatchObject({ gutter: 'stable', width: 'thin' })
-        await evaluate('window.setNavigationOpen(true)')
+        const entrance = await animateNavigation(true)
+        expect(entrance).toMatchObject({
+          opacity: [0, 1],
+          inert: false,
+          hidden: null,
+          scrollbar: 'none',
+        })
+        expectSmoothWidth(entrance.widths, true)
         expect(await transcriptScrollbar()).toEqual({ gutter: 'auto', width: 'none', reserved: 0 })
         await expect
           .poll(() => evaluate("document.querySelector('[aria-current=location]')?.ariaLabel"))
@@ -228,6 +277,32 @@ it.skipIf(browser === undefined)(
         await expect
           .poll(() => evaluate("document.querySelector('[aria-current=location]')?.ariaLabel"))
           .not.toBe('Prompt 1')
+        type ReadingPosition = { id?: string; offset: number; follow: string }
+        const readPosition = async (id?: string): Promise<ReadingPosition> =>
+          (await evaluate(`(() => {
+            const viewport = document.querySelector('.dsh-timeline');
+            const { top, bottom } = viewport.getBoundingClientRect();
+            const id = ${JSON.stringify(id)};
+            const row = [...viewport.querySelectorAll('.dsh-timeline__row')].find(row => {
+              if (id !== undefined) return row.dataset.nodeId === id;
+              const offset = row.getBoundingClientRect().top;
+              return offset >= top && offset < bottom;
+            });
+            return { id: row?.dataset.nodeId, offset: row ? row.getBoundingClientRect().top - top : 0,
+              follow: viewport.dataset.scrollFollow };
+          })()`)) as ReadingPosition
+        await settle()
+        const beforeToggle = await readPosition()
+        expect(beforeToggle.id).toBeDefined()
+        for (const open of [false, true]) {
+          await animateNavigation(open)
+          const afterToggle = await readPosition(beforeToggle.id)
+          expect(afterToggle).toMatchObject({ id: beforeToggle.id, follow: 'free' })
+          expect(
+            Math.abs(afterToggle.offset - beforeToggle.offset),
+            `${layout} open=${open}`,
+          ).toBeLessThanOrEqual(2)
+        }
         await evaluate("document.documentElement.style.zoom = '1.5'")
         let scrollHeight: number | undefined
         for (const turns of [5, 14, 5]) {
@@ -269,8 +344,17 @@ it.skipIf(browser === undefined)(
             expect(mark.top - geometry.marks[0]!.top).toBeCloseTo(index * 18)
           }
         }
-        await evaluate('window.setNavigationOpen(false)')
-        expect(await evaluate("document.querySelector('.dsh-conversation-navigation') === null")).toBe(true)
+        const exit = await animateNavigation(false)
+        expect(exit).toMatchObject({
+          opacity: [1, 0],
+          inert: true,
+          hidden: 'true',
+          scrollbar: 'none',
+        })
+        expectSmoothWidth(exit.widths, false)
+        await expect
+          .poll(() => evaluate("document.querySelector('.dsh-conversation-navigation') === null"))
+          .toBe(true)
         expect(await transcriptScrollbar()).toMatchObject({ gutter: 'stable', width: 'thin' })
         if (layout === 'focused') {
           await evaluate("document.documentElement.style.zoom = '1'; window.openIndexedNavigation()")
