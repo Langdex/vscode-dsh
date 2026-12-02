@@ -50,6 +50,13 @@
   line-height: 24px;
 }
 
+/* Tool calls share the search row's control height, including generic cards. */
+.dsh-app[data-conversation-layout='focused']
+  .dsh-timeline
+  :is(.dsh-tool-row__summary, .dsh-tool-card__summary) {
+  min-height: var(--dsh-control-height);
+}
+
 .dsh-app[data-conversation-layout='focused']
   .dsh-timeline__row
   :is(

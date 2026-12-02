@@ -176,6 +176,67 @@ it.skipIf(browser === undefined)(
       }
       for (const layout of ['focused', 'classic']) {
         await send('Page.navigate', {
+          url: `${origin}/__work_log_${process.pid}.html?tool-heights=1&layout=${layout}`,
+        })
+        const groupSelector =
+          layout === 'focused' ? '.dsh-focused-tools__summary' : '.dsh-timeline__tool-group-summary'
+        await expect
+          .poll(
+            async () => {
+              try {
+                return await evaluate(`location.search.includes('tool-heights=1&layout=${layout}') &&
+              !!document.querySelector('.dsh-timeline')`)
+              } catch {
+                return false
+              }
+            },
+            { timeout: 8_000 },
+          )
+          .toBe(true)
+        const heights = (await evaluate(`(async () => {
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          const process = document.querySelector('.dsh-focused-turn__summary');
+          if (process?.getAttribute('aria-expanded') === 'false') process.click();
+          await nextFrame();
+          const group = document.querySelector('${groupSelector}');
+          if (group?.getAttribute('aria-expanded') === 'false') group.click();
+          await nextFrame();
+          const selector = '.dsh-tool-row__summary, .dsh-tool-card__summary';
+          const tools = [...document.querySelectorAll('.dsh-timeline__tool-call[data-tool-call-id]')];
+          const read = (header) => header.getBoundingClientRect().height;
+          const waitForMotion = async (element) => {
+            await nextFrame();
+            await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+          };
+          const headers = tools.map(tool => ({ id: tool.dataset.toolCallId, header: tool.querySelector(selector) }));
+          const collapsed = Object.fromEntries(headers.map(({ id, header }) => [id, read(header)]));
+          const search = read(document.querySelector('[data-tool="web_search"] .dsh-tool-row__summary'));
+          const expanded = [];
+          for (const id of ['t5', 't6']) {
+            const header = headers.find(tool => tool.id === id).header;
+            const button = header.querySelector('.dsh-tool-row__toggle') ?? header;
+            button.click();
+            const details = document.getElementById(button.getAttribute('aria-controls'));
+            await waitForMotion(details);
+            expanded.push({ id, height: read(header) });
+            button.click();
+            await waitForMotion(details);
+          }
+          return { search, collapsed, expanded };
+        })()`)) as {
+          search: number
+          collapsed: Record<string, number>
+          expanded: { id: string; height: number }[]
+        }
+        expect(Object.keys(heights.collapsed)).toHaveLength(9)
+        expect(heights.search).toBeGreaterThan(0)
+        for (const [id, height] of Object.entries(heights.collapsed))
+          expect(height, `${layout} ${id} collapsed`).toBeCloseTo(heights.search, 1)
+        for (const { id, height } of heights.expanded)
+          expect(height, `${layout} ${id} expanded`).toBeCloseTo(heights.search, 1)
+      }
+      for (const layout of ['focused', 'classic']) {
+        await send('Page.navigate', {
           url: `${origin}/__work_log_${process.pid}.html?navigation=1&layout=${layout}`,
         })
         await expect

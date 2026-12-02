@@ -66,6 +66,12 @@
             })),
           },
         ],
+        ['read_page'],
+        ['read_page'],
+        [
+          'web_fetch',
+          { card: 'web', kind: 'fetch', url: 'https://example.com/page', statusCode: 200, truncated: false },
+        ],
       ]
       const nodes = [{ kind: 'user-message', id: 'old-user', markdown: 'Investigate the project' }]
       for (let i = 0; i < 85; i++) {
@@ -100,7 +106,9 @@
             inputSummary:
               i === 1
                 ? JSON.stringify({ todos: [{ subject: 'Inspect the work log', status: 'pending' }] })
-                : 'command ' + i,
+                : name === 'read_page'
+                  ? 'https://example.com/' + i
+                  : 'command ' + i,
             outputSummary: 'result\n'.repeat(30),
             ...(presentation === undefined ? {} : { presentation: { phase: 'result', ...presentation } }),
             metadata: {},
@@ -182,7 +190,10 @@
             ),
           ),
         )
-      render(nodes, live)
+      if (params.has('tool-heights')) {
+        const tools = nodes.filter((node) => node.kind === 'tool').slice(0, toolResults.length)
+        render([nodes[0], ...tools, { ...nodes.at(-1), turn: 1 }], false)
+      } else render(nodes, live)
 
       if (params.has('navigation')) {
         const history = Array.from({ length: 96 }, (_, index) => [
