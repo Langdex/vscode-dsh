@@ -170,10 +170,6 @@
   margin-block-start: var(--dsh-space-3);
 }
 
-.dsh-focused-tools__disclosure > .dsh-disclosure__inner > .dsh-focused-tools__body {
-  padding-block: var(--dsh-space-2);
-}
-
 .dsh-focused-tools__status {
   display: inline-flex;
   align-items: center;
@@ -228,6 +224,7 @@
 
 /* Each process group stays independently scrollable between replies. */
 .dsh-focused-turn__process {
+  --dsh-work-row-gap: 2px;
   --dsh-work-log-max-height: min(55.2vh, 408px);
   --dsh-work-log-padding-end: 8px;
   --dsh-work-log-content-max-height: calc(
@@ -284,6 +281,8 @@
 }
 
 .dsh-focused-tools__body {
+  /* Keep the gap outside the scrollport so results cannot paint into it. */
+  margin-block: var(--dsh-work-row-gap);
   margin-inline-start: var(--dsh-space-2);
   padding-inline-start: var(--dsh-space-2);
   border-inline-start: var(--dsh-border);
@@ -341,7 +340,7 @@
 }
 
 .dsh-focused-turn__process-content > div + div {
-  margin-top: 2px;
+  margin-block-start: var(--dsh-work-row-gap);
 }
 
 .dsh-focused-turn__process .dsh-timeline__card--assistant {

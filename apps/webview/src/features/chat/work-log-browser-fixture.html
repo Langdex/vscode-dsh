@@ -58,7 +58,11 @@
             card: 'web',
             kind: 'search',
             truncated: false,
-            sources: [{ url: 'https://example.com/', title: 'Example result' }],
+            sources: Array.from({ length: 12 }, (_, index) => ({
+              url: 'https://example.com/' + index,
+              title: 'Example result ' + index,
+              snippet: 'Search result snippet with release notes. '.repeat(25),
+            })),
           },
         ],
       ]

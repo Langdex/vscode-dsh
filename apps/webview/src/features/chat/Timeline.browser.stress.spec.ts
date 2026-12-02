@@ -135,9 +135,11 @@ it.skipIf(browser === undefined)(
         expect(geometry.overflow).toBeLessThanOrEqual(2)
       }
       const checkWorkLogWheel = async (): Promise<void> => {
-        await evaluate(`(() => {
+        await evaluate(`(async () => {
           const viewport = document.querySelector('.dsh-timeline');
           const process = viewport.querySelector('.dsh-focused-turn__process:not([hidden])');
+          const panel = process.closest('.dsh-focused-turn__disclosure');
+          await Promise.allSettled(panel.getAnimations({ subtree: true }).map(animation => animation.finished));
           const content = process.querySelector('.dsh-focused-turn__process-content');
           const spacers = Array.from({ length: 2 }, () => {
             const spacer = document.createElement('div');
@@ -469,6 +471,68 @@ it.skipIf(browser === undefined)(
           expect.soft(full, label).toBeGreaterThan(2)
         }
       }
+      const checkWebSearchGap = async (): Promise<void> => {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width: 780,
+          height: 600,
+          deviceScaleFactor: 1,
+          mobile: false,
+        })
+        const geometry = (await evaluate(`(async () => {
+          const process = document.querySelector('.dsh-focused-turn__process');
+          const group = process.querySelectorAll('.dsh-focused-tools__summary')[5];
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          const waitForMotion = async () => {
+            await nextFrame();
+            await Promise.allSettled(process.getAnimations({ subtree: true }).map(animation => animation.finished));
+            await nextFrame();
+          };
+          await nextFrame();
+          group.scrollIntoView({ block: 'center' });
+          group.click();
+          await waitForMotion();
+          const tool = process.querySelector('.dsh-tool-row[data-tool="web_search"]');
+          const header = tool.querySelector('.dsh-tool-row__summary');
+          const toggle = header.querySelector('.dsh-tool-row__toggle');
+          const body = tool.closest('.dsh-focused-tools__body');
+          const groupRow = group.closest('.dsh-focused-turn__process-content > div');
+          const outerGap = groupRow.getBoundingClientRect().top - groupRow.previousElementSibling.getBoundingClientRect().bottom;
+          const gap = () => header.getBoundingClientRect().top - group.getBoundingClientRect().bottom;
+          const initialGap = gap();
+          toggle.click();
+          await waitForMotion();
+          const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+          for (let frame = 0; frame < 30 && panel.dataset.moving === 'true'; frame++) await nextFrame();
+          if (panel.dataset.moving === 'true') throw new Error('Web search details are still moving');
+          body.scrollTop = body.scrollHeight;
+          await nextFrame();
+          const preview = tool.querySelector('.dsh-tool-web-preview');
+          const { top, right } = header.getBoundingClientRect();
+          const gapHit = document.elementFromPoint(right - 40, top - initialGap / 2);
+          const geometry = {
+            outerGap, initialGap, scrolledGap: gap(),
+            previewBehindHeader: preview.getBoundingClientRect().top < top - initialGap,
+            previewInGap: preview.contains(gapHit),
+            heights: [innerHeight, process.clientHeight, body.clientHeight, body.scrollHeight, body.scrollTop, preview.clientHeight],
+            positions: [group.getBoundingClientRect().bottom, body.getBoundingClientRect().top, top, preview.getBoundingClientRect().top],
+          };
+          toggle.click();
+          group.click();
+          await waitForMotion();
+          return geometry;
+        })()`)) as {
+          outerGap: number
+          initialGap: number
+          scrolledGap: number
+          previewBehindHeader: boolean
+          previewInGap: boolean
+        }
+        await send('Emulation.clearDeviceMetricsOverride')
+        expect(geometry.previewBehindHeader, JSON.stringify(geometry)).toBe(true)
+        expect.soft(geometry.initialGap).toBeCloseTo(geometry.outerGap)
+        expect.soft(geometry.scrolledGap).toBeCloseTo(geometry.outerGap)
+        expect.soft(geometry.previewInGap).toBe(false)
+      }
       for (const mode of ['compact', 'standard', 'detailed', 'verbose']) {
         await send('Page.navigate', { url: `${origin}/__work_log_${process.pid}.html?mode=${mode}` })
         let ready = false
@@ -490,6 +554,7 @@ it.skipIf(browser === undefined)(
           await checkStickyReasoning()
           await checkToolHeader()
           await checkToolPreviews()
+          await checkWebSearchGap()
         }
         for (let index = 0; index < 12; index++) {
           await evaluate(
