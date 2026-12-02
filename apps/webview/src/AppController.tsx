@@ -18,6 +18,7 @@ import type {
   MessageImageReference,
   PromptAttachment,
   SessionSummary,
+  SubagentView,
   RunningInputMode,
 } from '@dsh-vscode/domain'
 import { cacheHitRate } from '@dsh-vscode/timeline'
@@ -31,6 +32,7 @@ import { createAppStore, type AppState, type AppStore } from './app/store.js'
 import { sameShallowSelection, useAppStoreSelector } from './app/useAppStoreSelector.js'
 import { selectAppViewState } from './app/store/view-state.js'
 import { selectSessionModels } from './app/store/model-directory-state.js'
+import type { SubagentLocation } from './app/store/types.js'
 import {
   moveDraftQuotes,
   pendingDraftKey,
@@ -304,20 +306,6 @@ const useAppControllerImpl = () => {
           }),
     [activeSession, activeSubagent, activeSubagentState?.workspaceId, t],
   )
-  const activeSubagentId = activeSubagent?.id
-  const activeSubagentLabel = activeSubagent?.label
-  const activeSubagentParentId = activeSubagent?.parentSessionId
-  const lineageActiveSubagent = useMemo(
-    () =>
-      activeSubagentId === undefined || activeSubagentParentId === undefined
-        ? undefined
-        : {
-            id: activeSubagentId,
-            parentSessionId: activeSubagentParentId,
-            ...(activeSubagentLabel === undefined ? {} : { label: activeSubagentLabel }),
-          },
-    [activeSubagentId, activeSubagentLabel, activeSubagentParentId],
-  )
   const eventCountNodes = state.timeline.eventCount === undefined ? state.timeline.nodes : undefined
   const dshEventCount = useMemo(
     () =>
@@ -480,7 +468,7 @@ const useAppControllerImpl = () => {
   const subagentReadOnlyReason =
     activeSubagent?.mode === 'one-shot'
       ? 'oneShot'
-      : activeSubagent !== undefined && activeSubagentState?.parentAvailable === false && !activeRunning
+      : activeSubagentState?.parentAvailable === false && state.subagentFollowUpWithoutLiveParent !== true
         ? 'parent'
         : undefined
   const branchSession = (atSeq: number): void => {
@@ -569,8 +557,23 @@ const useAppControllerImpl = () => {
     },
   )
   const timelineOnBranch = useStableCallback((atSeq: number): void => branchSession(atSeq))
+  const subagentOnOpen = useStableCallback(
+    (entry: SubagentView, parentAvailable: boolean, ancestors?: readonly SubagentLocation[]): void => {
+      setError(undefined)
+      void store
+        .openSubagent(entry, parentAvailable, ancestors)
+        .then(() => {
+          if (store.getState().activeSessionId === entry.id) setConversationView('chat')
+        })
+        .catch((reason: unknown) =>
+          setError(reason instanceof Error ? reason.message : t('app.error.openSubagent')),
+        )
+    },
+  )
   const lineageOnOpenSession = useStableCallback((sessionId: string): void => {
-    sessionOnOpen(sessionId)
+    const ancestor = activeSubagentState?.ancestors?.find(({ entry }) => entry.id === sessionId)
+    if (ancestor === undefined) sessionOnOpen(sessionId)
+    else subagentOnOpen(ancestor.entry, ancestor.parentAvailable)
   })
   const goalOnUpdate = useStableCallback(
     (goalId: string, update: Partial<Pick<GoalView, 'title' | 'status' | 'maxGoalRounds'>>) =>
@@ -890,7 +893,6 @@ const useAppControllerImpl = () => {
           locale={locale}
           applyLocale={applyLocale}
           timelineOnOpenLink={timelineOnOpenLink}
-          discardAttachmentDrafts={discardAttachmentDrafts}
           setError={setError}
           t={t}
         />
@@ -898,7 +900,6 @@ const useAppControllerImpl = () => {
     [
       activeId,
       activeSubagent,
-      discardAttachmentDrafts,
       dshEventCount,
       locale,
       applyLocale,
@@ -974,7 +975,6 @@ const useAppControllerImpl = () => {
     headerOnOpenSettings,
     conversationFontSizePx: localConversationFontSizePx,
     imageLimits,
-    lineageActiveSubagent,
     lineageOnOpenSession,
     loadAccountDetailsFromSettings,
     locale,
@@ -1016,6 +1016,7 @@ const useAppControllerImpl = () => {
     state,
     store,
     streaming,
+    subagentOnOpen,
     subagentReadOnlyReason,
     t,
     themePreference,

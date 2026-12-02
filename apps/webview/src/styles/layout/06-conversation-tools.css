@@ -11,8 +11,7 @@
 .dsh-tasks-popover,
 .dsh-checkpoints-popover,
 .dsh-prompt-templates-popover,
-.dsh-diagnostics-popover,
-.dsh-subagent-tree {
+.dsh-diagnostics-popover {
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
@@ -24,8 +23,7 @@
 .dsh-checkpoints-popover__trigger,
 .dsh-prompt-templates-popover__trigger,
 .dsh-jobs-popover__trigger,
-.dsh-diagnostics-popover__trigger,
-.dsh-subagent-tree__trigger {
+.dsh-diagnostics-popover__trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -60,10 +58,7 @@
 .dsh-diagnostics-popover__trigger[aria-expanded='true'],
 .dsh-jobs-popover__trigger:hover,
 .dsh-jobs-popover__trigger:focus-visible,
-.dsh-jobs-popover__trigger[aria-expanded='true'],
-.dsh-subagent-tree__trigger:hover,
-.dsh-subagent-tree__trigger:focus-visible,
-.dsh-subagent-tree__trigger[aria-expanded='true'] {
+.dsh-jobs-popover__trigger[aria-expanded='true'] {
   border-color: var(--dsh-border-color);
   color: var(--dsh-text);
   background: var(--dsh-surface-hover);
@@ -75,8 +70,7 @@
 .dsh-checkpoints-popover__trigger > span,
 .dsh-prompt-templates-popover__trigger > span,
 .dsh-jobs-popover__trigger > span,
-.dsh-diagnostics-popover__trigger > span,
-.dsh-subagent-tree__trigger > span {
+.dsh-diagnostics-popover__trigger > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -88,15 +82,13 @@
 .dsh-checkpoints-popover__trigger > .dsh-icon,
 .dsh-prompt-templates-popover__trigger > .dsh-icon,
 .dsh-jobs-popover__trigger > .dsh-icon,
-.dsh-diagnostics-popover__trigger > .dsh-icon,
-.dsh-subagent-tree__trigger > .dsh-icon {
+.dsh-diagnostics-popover__trigger > .dsh-icon {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
 }
 
-.dsh-jobs-popover__trigger,
-.dsh-subagent-tree__trigger {
+.dsh-jobs-popover__trigger {
   border-radius: 999px;
 }
 

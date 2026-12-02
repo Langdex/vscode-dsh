@@ -7,11 +7,13 @@ import { ScheduleDrawer } from './features/schedules/ScheduleDrawer.js'
 import { RuntimeMissingView } from './features/runtime/RuntimeMissingView.js'
 import { RuntimeConnectionView } from './features/runtime/RuntimeConnectionView.js'
 import { ConnectedComposer } from './features/composer/ConnectedComposer.js'
+import { ReadOnlySessionLabel } from './features/composer/ReadOnlySessionLabel.js'
 import { ModsBand } from './features/mods/ModsBand.js'
 import { SessionInspector } from './features/inspector/SessionInspector.js'
 import type { AppNotice } from './features/shell/AppNotices.js'
 import { AppHeader } from './features/shell/AppHeader.js'
 import { SessionLineage } from './features/subagents/SessionLineage.js'
+import { SubagentDrawer } from './features/subagents/SubagentDrawer.js'
 import { ExportDialog } from './features/export/ExportDialog.js'
 import { GoalsTasksStrip } from './features/goals/GoalsTasksStrip.js'
 import { Timeline } from './features/chat/Timeline.js'
@@ -29,6 +31,7 @@ import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
 import { useConversationLayout } from './app/ConversationLayoutProvider.js'
 import { addDraftQuote, sessionDraftKey } from './app/draft-store.js'
 import { readTimelineNavigationOpen, rememberTimelineNavigationOpen } from './app/ui-preferences.js'
+import { subagentComposerDetails } from './app/store/subagent.js'
 
 const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
@@ -88,7 +91,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     headerOnOpenSettings,
     conversationFontSizePx,
     imageLimits,
-    lineageActiveSubagent,
     lineageOnOpenSession,
     loadAccountDetailsFromSettings,
     locale,
@@ -129,6 +131,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     state,
     store,
     streaming,
+    subagentOnOpen,
     subagentReadOnlyReason,
     t,
     themePreference,
@@ -153,9 +156,15 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     welcomeVisible,
   } = props
   const agentTeamMode = active === undefined ? undefined : state.projections[active.id]?.agentTeam
-  const conversationInputDisabled =
-    subagentReadOnlyReason !== undefined ||
-    (activeSubagent !== undefined && activeSubagentState?.parentAvailable === false)
+  const subagentDetails =
+    activeSubagent === undefined
+      ? undefined
+      : subagentComposerDetails(
+          state.projections[activeSubagent.id] ?? active?.projection?.values,
+          state.models,
+          active?.modelLabel,
+        )
+  const conversationInputDisabled = subagentReadOnlyReason !== undefined
   const quoteSessionId = active?.id
   const quoteConnectionEpoch = state.connectionEpoch
   const quoteTranscriptText = useCallback(
@@ -342,6 +351,17 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           notices={notices}
           onRetryConnection={retryConnection}
           title={active?.title || (state.pendingSession === undefined ? 'DSH' : t('sessions.new'))}
+          titleContent={
+            active !== undefined && (activeSubagent !== undefined || active.parentSessionId !== undefined) ? (
+              <SessionLineage
+                active={active}
+                activeSubagent={activeSubagent}
+                ancestors={activeSubagentState?.ancestors}
+                sessions={state.sessions}
+                onOpenSession={lineageOnOpenSession}
+              />
+            ) : undefined
+          }
           runtime={backend}
           connectedDshVersion={state.connectedDshVersion}
           compatibilityWarning={compatibilityWarning}
@@ -574,6 +594,15 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         <TabUnderline activeTabId={CONVERSATION_VIEW_IDS[conversationView].tab} />
                       )}
                     </div>
+                    <SubagentDrawer
+                      key={`${state.connectionEpoch}:${active.id}`}
+                      parentSessionId={active.id}
+                      catalog={state.subagents}
+                      summaries={state.sessions}
+                      followUpWithoutLiveParent={state.subagentFollowUpWithoutLiveParent === true}
+                      onLoadChildren={store.loadSubagentChildren}
+                      onOpenChild={subagentOnOpen}
+                    />
                     <GoalsTasksStrip
                       key={active.id}
                       goals={state.goals}
@@ -581,16 +610,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onUpdateGoal={goalOnUpdate}
                       onClearGoal={goalOnClear}
                     />
-                    {activeSubagent !== undefined || active.parentSessionId !== undefined ? (
-                      <SessionLineage
-                        active={active}
-                        {...(lineageActiveSubagent === undefined
-                          ? {}
-                          : { activeSubagent: lineageActiveSubagent })}
-                        sessions={state.sessions}
-                        onOpenSession={lineageOnOpenSession}
-                      />
-                    ) : null}
                     <button
                       type="button"
                       className="dsh-icon-button dsh-conversation__timeline-toggle"
@@ -803,7 +822,8 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                                 onPreviewEditorContext: composerOnPreviewEditorContext,
                               }
                             : {})}
-                          configuration={state.configuration}
+                          configuration={activeSubagent === undefined ? state.configuration : undefined}
+                          readOnlySessionDetails={subagentDetails}
                           presets={state.presets}
                           {...(newSessionPresetSelectionEnabled === undefined
                             ? {}
@@ -886,6 +906,12 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                               : 'subagents.readOnly.parent',
                           )}
                         </span>
+                        {subagentDetails === undefined ? null : (
+                          <div className="dsh-subagent-readonly__details">
+                            <ReadOnlySessionLabel kind="permission" value={subagentDetails.permission} />
+                            <ReadOnlySessionLabel kind="model" value={subagentDetails.model} />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

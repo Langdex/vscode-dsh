@@ -60,6 +60,7 @@ export class Alpha171VersionAdapter extends Alpha162VersionAdapter {
         dshVersion: this.supportedVersion,
         sessionRestore: true,
         jobController: true,
+        ...(this.supportsTreeScopedSubagentWire ? { subagentFollowUpWithoutLiveParent: true } : {}),
         features: new Set([
           'host',
           'workspace',

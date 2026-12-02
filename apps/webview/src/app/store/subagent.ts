@@ -1,4 +1,5 @@
 import type {
+  ModelDescriptor,
   SessionSummary,
   SubagentCatalog,
   SubagentView,
@@ -9,6 +10,49 @@ import { translate } from '../../i18n.js'
 import { object } from './unknown-record.js'
 import { parseTranscript } from './transcript-state.js'
 import type { TranscriptWindow } from '@dsh-vscode/webview-protocol'
+import type { ActiveSubagent, SubagentLocation } from './types.js'
+
+export function subagentComposerDetails(
+  projection: SessionProjectionSnapshot['values'] | undefined,
+  models: readonly ModelDescriptor[],
+  summaryModel: string | undefined,
+): { readonly model: string | undefined; readonly permission: string | undefined } {
+  const selection = object(projection?.modelSelection)
+  const model = object(selection?.next) ?? object(selection?.lastUsed)
+  const modelId = model?.model ?? model?.modelId
+  const providerId = model?.provider ?? model?.providerId
+  const permission = object(projection?.permissions)?.currentValue
+  return {
+    model:
+      typeof modelId === 'string' && modelId.trim() !== ''
+        ? (models.find((entry) => entry.id === modelId && entry.providerId === providerId)?.label ?? modelId)
+        : summaryModel?.trim() || undefined,
+    permission: typeof permission === 'string' ? permission.trim() || undefined : undefined,
+  }
+}
+
+export function subagentAncestors(
+  entry: SubagentView,
+  current: ActiveSubagent | undefined,
+  selectedAncestors: readonly SubagentLocation[],
+): readonly SubagentLocation[] {
+  const locations = new Map(current?.ancestors?.map((location) => [location.entry.id, location]))
+  if (current !== undefined)
+    locations.set(current.entry.id, { entry: current.entry, parentAvailable: current.parentAvailable })
+  for (const location of selectedAncestors) locations.set(location.entry.id, location)
+
+  const ancestors: SubagentLocation[] = []
+  const seen = new Set([entry.id])
+  let parentId = entry.parentSessionId
+  while (!seen.has(parentId)) {
+    const parent = locations.get(parentId)
+    if (parent === undefined) break
+    ancestors.push(parent)
+    seen.add(parentId)
+    parentId = parent.entry.parentSessionId
+  }
+  return ancestors.reverse()
+}
 
 export function parseSubagentCatalog(value: unknown): SubagentCatalog {
   const catalog = object(value)

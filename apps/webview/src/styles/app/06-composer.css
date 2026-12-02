@@ -149,6 +149,29 @@
   justify-content: flex-end;
 }
 
+.dsh-session-controls__read-only {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dsh-space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--dsh-space-1);
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-session-controls__read-only > svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.dsh-session-controls__read-only-value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .dsh-composer__hint {
   min-width: 0;
   overflow: hidden;

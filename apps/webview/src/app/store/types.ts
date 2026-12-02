@@ -174,6 +174,7 @@ export interface AppState extends SessionModelDirectoryState {
   readonly connectedDshVersion: string | undefined
   /** True only when the selected pinned adapter accepts inline subagent images. */
   readonly subagentImagePrompts: boolean
+  readonly subagentFollowUpWithoutLiveParent?: boolean
   readonly sessionRestore?: boolean
   readonly jobControllerAvailable: boolean
   /** Safe compatibility warning for an unknown/fallback DSH runtime. */
@@ -320,7 +321,11 @@ export interface AppActions {
   ) => Promise<boolean>
   navigateTranscript(direction: 'newer' | 'latest'): Promise<void>
   openTranscriptContent(nodeId: string): Promise<void>
-  openSubagent(entry: SubagentView, parentAvailable: boolean): Promise<void>
+  openSubagent(
+    entry: SubagentView,
+    parentAvailable: boolean,
+    ancestors?: readonly SubagentLocation[],
+  ): Promise<void>
   renameSession(sessionId: string, title: string): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>
   addWorkspaceFolder(): Promise<void>
@@ -505,7 +510,7 @@ export interface AppActions {
   /** Recover the active install result using its original request id. */
   recoverPluginInstall(): Promise<void>
   /** Lazily load one parent's subagent catalog level (`subagent.list`). */
-  loadSubagentChildren(sessionId: string): Promise<SubagentCatalog | undefined>
+  loadSubagentChildren(this: void, sessionId: string): Promise<SubagentCatalog | undefined>
   /** Run the host-mediated save flow for one session (`session.export`). */
   exportSession(options: SessionExportOptions): Promise<void>
   /** Ask the Host to close every editor chat tab and make the side bar live again. */
@@ -528,10 +533,14 @@ export interface AppStore extends AppState, AppActions {
   dispose(): void
 }
 
-export interface ActiveSubagent {
+export interface SubagentLocation {
   readonly entry: SubagentView
   readonly parentAvailable: boolean
+}
+
+export interface ActiveSubagent extends SubagentLocation {
   readonly workspaceId: string
+  readonly ancestors?: readonly SubagentLocation[]
 }
 
 export type StateSetter = (next: AppState | ((current: AppState) => AppState)) => void

@@ -35,6 +35,9 @@ export function publicState(state: BackendState, output?: readonly ConnectionLog
             ? { agentTeamsAvailable: true }
             : {}),
           ...(state.backend.capabilities.subagentImagePrompts === true ? { subagentImagePrompts: true } : {}),
+          ...(state.backend.capabilities.subagentFollowUpWithoutLiveParent === true
+            ? { subagentFollowUpWithoutLiveParent: true }
+            : {}),
           ...(state.backend.backendInstanceId === undefined
             ? {}
             : { backendInstanceId: state.backend.backendInstanceId }),

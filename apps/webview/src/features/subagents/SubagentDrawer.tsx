@@ -1,5 +1,8 @@
 import {
+  useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,6 +11,7 @@ import {
   type ReactElement,
 } from 'react'
 import type { SessionSummary, SubagentCatalog, SubagentView } from '@dsh-vscode/domain'
+import type { SubagentLocation } from '../../app/store/types.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 
@@ -18,15 +22,20 @@ export interface SubagentCatalogProps {
   readonly catalog: SubagentCatalog
   /** Session-list summaries used for the official token and duration metrics. */
   readonly summaries?: readonly SessionSummary[]
-  /** Lazily fetch one parent's catalog level (`subagent.list`). */
+  readonly followUpWithoutLiveParent?: boolean
+  /** Fetch one parent's catalog level (`subagent.list`). */
   readonly onLoadChildren: (sessionId: string) => Promise<SubagentCatalog | undefined>
   /** Open one child session for viewing, as upstream's `openChild`. */
-  readonly onOpenChild: (entry: SubagentView, parentAvailable: boolean) => void
+  readonly onOpenChild: (
+    entry: SubagentView,
+    parentAvailable: boolean,
+    ancestors: readonly SubagentLocation[],
+  ) => void
 }
 
 interface CatalogNode {
   readonly entry: SubagentCatalog['entries'][number]
-  readonly level: number
+  readonly ancestors: readonly SubagentLocation[]
   readonly parentAvailable: boolean
 }
 
@@ -35,12 +44,15 @@ interface FloatingMenuPosition {
   readonly left: number
   readonly width: number
   readonly maxHeight: number
+  readonly indent: number
 }
 
-const MENU_MAX_WIDTH = 360
-const MENU_MAX_HEIGHT = 300
+const MENU_BASE_WIDTH = 272
+const MENU_MAX_WIDTH = 384
+const MENU_MAX_HEIGHT = 216
 const VIEWPORT_GUTTER = 12
 const MENU_GAP = 6
+const CATALOG_READ_CONCURRENCY = 4
 const EMPTY_SUMMARIES: readonly SessionSummary[] = []
 
 function isRunning(entry: SubagentView): boolean {
@@ -49,6 +61,26 @@ function isRunning(entry: SubagentView): boolean {
 
 function childEntries(catalog: SubagentCatalog): readonly SubagentView[] {
   return catalog.entries.filter((entry): entry is SubagentView => entry.kind === 'child')
+}
+
+function catalogBranches(catalog: SubagentCatalog): string[] {
+  return childEntries(catalog)
+    .filter((entry) => entry.hasChildren && entry.mode !== 'external')
+    .map((entry) => entry.id)
+}
+
+function descendantMembership(summaries: readonly SessionSummary[], rootId: string): string {
+  const childrenByParent = new Map<string, string[]>()
+  for (const summary of summaries) {
+    if (summary.origin !== 'subagent' || summary.parentSessionId === undefined) continue
+    const siblings = childrenByParent.get(summary.parentSessionId)
+    if (siblings === undefined) childrenByParent.set(summary.parentSessionId, [summary.id])
+    else siblings.push(summary.id)
+  }
+  const descendants = new Set([rootId])
+  for (const id of descendants) for (const child of childrenByParent.get(id) ?? []) descendants.add(child)
+  descendants.delete(rootId)
+  return JSON.stringify([...descendants].sort())
 }
 
 function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -122,19 +154,19 @@ interface SubagentAggregate {
 
 function aggregateLoadedChildren(
   catalog: SubagentCatalog,
-  catalogs: Readonly<Record<string, SubagentCatalog>>,
-  visited: ReadonlySet<string> = new Set(),
+  catalogs: ReadonlyMap<string, SubagentCatalog>,
+  seen: Set<string>,
 ): SubagentAggregate {
   let total = 0
   let running = 0
   for (const entry of childEntries(catalog)) {
+    if (seen.has(entry.id)) continue
+    seen.add(entry.id)
     total += 1
     if (isRunning(entry)) running += 1
-    const branch = catalogs[entry.id]
-    if (!entry.hasChildren || branch === undefined || visited.has(entry.id)) continue
-    const nextVisited = new Set(visited)
-    nextVisited.add(entry.id)
-    const nested = aggregateLoadedChildren(branch, catalogs, nextVisited)
+    const branch = catalogs.get(entry.id)
+    if (!entry.hasChildren || entry.mode === 'external' || branch === undefined) continue
+    const nested = aggregateLoadedChildren(branch, catalogs, seen)
     total += nested.total
     running += nested.running
   }
@@ -143,16 +175,23 @@ function aggregateLoadedChildren(
 
 function flatten(
   catalog: SubagentCatalog,
-  catalogs: Readonly<Record<string, SubagentCatalog>>,
+  catalogs: ReadonlyMap<string, SubagentCatalog>,
   expanded: ReadonlySet<string>,
-  level: number,
+  seen: Set<string>,
+  ancestors: readonly SubagentLocation[] = [],
   output: CatalogNode[] = [],
 ): CatalogNode[] {
+  const { parentAvailable } = catalog
   for (const entry of catalog.entries) {
-    output.push({ entry, level, parentAvailable: catalog.parentAvailable })
-    if (entry.kind === 'child' && entry.hasChildren && expanded.has(entry.id)) {
-      const branch = catalogs[entry.id]
-      if (branch !== undefined) flatten(branch, catalogs, expanded, level + 1, output)
+    if (entry.kind === 'child') {
+      if (seen.has(entry.id)) continue
+      seen.add(entry.id)
+    }
+    output.push({ entry, ancestors, parentAvailable })
+    if (entry.kind === 'child' && entry.mode !== 'external' && entry.hasChildren && expanded.has(entry.id)) {
+      const branch = catalogs.get(entry.id)
+      if (branch !== undefined)
+        flatten(branch, catalogs, expanded, seen, [...ancestors, { entry, parentAvailable }], output)
     }
   }
   return output
@@ -161,8 +200,10 @@ function flatten(
 /** Compact session-header catalog for navigating direct and nested subagents. */
 export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null {
   const { t } = useI18n()
+  const menuId = useId()
   const [open, setOpen] = useState(false)
-  const [catalogs, setCatalogs] = useState<Record<string, SubagentCatalog>>({})
+  const [catalogs, setCatalogs] = useState<ReadonlyMap<string, SubagentCatalog>>(() => new Map())
+  const catalogRequests = useRef(new Map<string, Promise<SubagentCatalog | undefined>>())
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set())
   const [loadErrors, setLoadErrors] = useState<ReadonlySet<string>>(() => new Set())
@@ -174,6 +215,51 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
   const triggerRef = useRef<HTMLButtonElement>(null)
   const children = useMemo(() => childEntries(props.catalog), [props.catalog])
   const summaries = props.summaries ?? EMPTY_SUMMARIES
+  const membership = useMemo(
+    () => descendantMembership(summaries, props.parentSessionId),
+    [summaries, props.parentSessionId],
+  )
+  const { catalog, onLoadChildren, parentSessionId } = props
+  const readCatalog = useCallback(
+    (id: string): Promise<SubagentCatalog | undefined> => {
+      const requests = catalogRequests.current
+      const existing = requests.get(id)
+      if (existing !== undefined) return existing
+      const request = Promise.resolve()
+        .then(() => onLoadChildren(id))
+        .catch(() => undefined)
+        .finally(() => requests.delete(id))
+      requests.set(id, request)
+      return request
+    },
+    [onLoadChildren],
+  )
+  useEffect(() => {
+    const seen = new Set([parentSessionId])
+    const queue = catalogBranches(catalog)
+    if (queue.length === 0) return
+    let cancelled = false
+    const readBranches = async (): Promise<void> => {
+      while (!cancelled && queue.length > 0) {
+        const batch = queue.splice(0, CATALOG_READ_CONCURRENCY).filter((id) => {
+          if (seen.has(id)) return false
+          seen.add(id)
+          return true
+        })
+        const loaded = await Promise.all(batch.map(async (id) => [id, await readCatalog(id)] as const))
+        if (cancelled) return
+        const branches = loaded.filter(
+          (entry): entry is readonly [string, SubagentCatalog] => entry[1] !== undefined,
+        )
+        for (const [, branch] of branches) queue.push(...catalogBranches(branch))
+        if (branches.length > 0) setCatalogs((current) => new Map([...current, ...branches]))
+      }
+    }
+    void readBranches()
+    return () => {
+      cancelled = true
+    }
+  }, [catalog, membership, parentSessionId, readCatalog])
   const summariesById = useMemo(() => {
     const result = new Map<string, SessionSummary>()
     for (const summary of summaries) result.set(summary.id, summary)
@@ -181,8 +267,8 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
   }, [summaries])
 
   const loadedAggregate = useMemo(
-    () => aggregateLoadedChildren(props.catalog, catalogs),
-    [catalogs, props.catalog],
+    () => aggregateLoadedChildren(props.catalog, catalogs, new Set([props.parentSessionId])),
+    [catalogs, props.catalog, props.parentSessionId],
   )
   const runningCount = loadedAggregate.running
   const diagnosticCount = props.catalog.entries.length - children.length
@@ -202,17 +288,6 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
     return () => window.clearInterval(timer)
   }, [open, runningCount])
 
-  useEffect(() => {
-    if (!open) return
-    const reposition = (): void => setMenuPosition(measureFloatingMenu(triggerRef.current))
-    window.addEventListener('resize', reposition)
-    window.addEventListener('scroll', reposition, true)
-    return () => {
-      window.removeEventListener('resize', reposition)
-      window.removeEventListener('scroll', reposition, true)
-    }
-  }, [open])
-
   const toggleBranch = (entry: SubagentView): void => {
     const expanding = !expanded.has(entry.id)
     setExpanded((current) => {
@@ -221,18 +296,17 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
       else next.add(entry.id)
       return next
     })
-    if (expanding && catalogs[entry.id] === undefined && !busy.has(entry.id)) {
+    if (expanding && !busy.has(entry.id)) {
       setBusy((current) => new Set(current).add(entry.id))
       setLoadErrors((current) => {
         const next = new Set(current)
         next.delete(entry.id)
         return next
       })
-      void props
-        .onLoadChildren(entry.id)
+      void readCatalog(entry.id)
         .then((loaded) => {
           if (loaded === undefined) throw new Error('Subagent catalog is unavailable.')
-          setCatalogs((current) => ({ ...current, [entry.id]: loaded }))
+          setCatalogs((current) => new Map(current).set(entry.id, loaded))
         })
         .catch(() => {
           setLoadErrors((current) => new Set(current).add(entry.id))
@@ -260,6 +334,7 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
   }
 
   const navigate = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (!open || event.defaultPrevented) return
     const items = treeitems()
     const index = items.indexOf(document.activeElement as HTMLElement)
     if (event.key === 'Escape') {
@@ -282,17 +357,29 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
   }
 
   const rows = useMemo(
-    () => flatten(props.catalog, catalogs, expanded, 1),
-    [catalogs, expanded, props.catalog],
+    () => flatten(props.catalog, catalogs, expanded, new Set([props.parentSessionId])),
+    [catalogs, expanded, props.catalog, props.parentSessionId],
   )
+  const deepestLevel = rows.reduce((depth, row) => Math.max(depth, row.ancestors.length + 1), 1)
+  useLayoutEffect(() => {
+    if (!open) return
+    const reposition = (): void => setMenuPosition(measureFloatingMenu(triggerRef.current, deepestLevel))
+    reposition()
+    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, true)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, true)
+    }
+  }, [open, deepestLevel])
   // Roving tabindex: the tree is one tab stop, and the arrow keys that already
   // roam here move focus between rows. The stop follows that focus — Tab and
   // Shift+Tab must leave the tree from the row the user is on, not snap back
   // to the first row. Diagnostic rows never take focus.
-  const firstSelectableId = rows.find((row) => row.entry.kind !== 'diagnostic')?.entry.id
+  const selectableRows = rows.filter(({ entry }) => entry.kind === 'child' && entry.mode !== 'external')
+  const firstSelectableId = selectableRows[0]?.entry.id
   const tabStopId =
-    activeRowId !== undefined &&
-    rows.some((row) => row.entry.kind !== 'diagnostic' && row.entry.id === activeRowId)
+    activeRowId !== undefined && selectableRows.some((row) => row.entry.id === activeRowId)
       ? activeRowId
       : firstSelectableId
   if (props.catalog.entries.length === 0) return null
@@ -312,17 +399,18 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
       <button
         ref={triggerRef}
         type="button"
-        className="dsh-subagent-tree__trigger"
+        className="dsh-icon-button dsh-subagent-tree__trigger"
+        data-running={runningCount > 0 || undefined}
         aria-haspopup="tree"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label={countLabel}
+        title={countLabel}
         onClick={() => {
           const next = !open
-          if (next) setMenuPosition(measureFloatingMenu(triggerRef.current))
           setOpen(next)
           if (next)
-            void Promise.resolve()
-              .then(() => props.onLoadChildren(props.parentSessionId))
+            void readCatalog(props.parentSessionId)
               .then((catalog) => {
                 if (catalog === undefined) throw new Error('Subagent catalog unavailable')
                 setLoadErrors((current) => {
@@ -335,42 +423,45 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
         }}
       >
         <Icon name="users" />
-        {runningCount > 0 ? <span className="dsh-jobs-popover__dot" data-state="ongoing" /> : null}
-        <span className="dsh-subagent-tree__trigger-label">{t('subagents.trigger')}</span>
         <span className="dsh-subagent-tree__trigger-count" aria-hidden="true">
           {count}
         </span>
-        <Icon name="chevron-down" />
       </button>
       {open ? (
         <div
+          id={menuId}
           className="dsh-subagent-tree__menu"
+          data-compact={menuPosition !== undefined && menuPosition.width < 248 ? true : undefined}
           role="tree"
           aria-label={t('subagents.tree.aria')}
           style={floatingMenuStyle(menuPosition)}
         >
           {loadErrors.has(props.parentSessionId) ? <div role="alert">{t('subagents.loadFailed')}</div> : null}
-          {rows.map(({ entry, level, parentAvailable }) => {
+          {rows.map(({ entry, ancestors, parentAvailable }) => {
+            const level = ancestors.length + 1
+            const indent = (level - 1) * (menuPosition?.indent ?? 9)
+            const style =
+              level === 1 ? undefined : { paddingInlineStart: `calc(var(--dsh-space-2) + ${indent}px)` }
             if (entry.kind === 'diagnostic') {
               const reason = t(`subagents.diagnostic.${entry.reason}`)
               return (
                 <div
-                  key={`diagnostic:${entry.id}`}
+                  key={`diagnostic:${entry.parentSessionId}:${entry.id}`}
                   role="treeitem"
                   aria-disabled="true"
                   aria-level={level}
                   aria-label={`${entry.id} · ${reason}`}
                   title={reason}
                   className="dsh-subagent-tree__row dsh-subagent-tree__row--disabled"
+                  style={style}
                 >
-                  <span className="dsh-subagent-tree__spacer" />
                   <span className="dsh-jobs-popover__dot" data-state="error" />
                   <span className="dsh-subagent-tree__label">{entry.id}</span>
                   <span className="dsh-subagent-tree__meta">{reason}</span>
                 </div>
               )
             }
-            const branch = entry.hasChildren
+            const branch = entry.mode !== 'external' && entry.hasChildren
             const isExpanded = expanded.has(entry.id)
             const loading = busy.has(entry.id)
             const entryLabel = entry.label?.trim() || entry.id
@@ -386,7 +477,7 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
             const availability =
               entry.mode === 'external'
                 ? t('subagents.externalUnavailable')
-                : entry.mode === 'continuable' && !parentAvailable
+                : entry.mode === 'continuable' && !parentAvailable && props.followUpWithoutLiveParent !== true
                   ? t('subagents.parentUnavailable')
                   : undefined
             const summary = summariesById.get(entry.id)
@@ -400,6 +491,13 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
               durationMs === undefined ? undefined : formatSubagentDuration(durationMs, t)
             const metrics = [tokenMetric, durationMetric].filter(Boolean).join(' · ')
             const label = [entryLabel, mode, status, availability, metrics].filter(Boolean).join(' · ')
+            const detail = loading
+              ? t('subagents.loading')
+              : loadErrors.has(entry.id)
+                ? t('subagents.loadFailed')
+                : entry.mode === 'external'
+                  ? mode
+                  : metrics
             return (
               <div
                 key={entry.id}
@@ -411,11 +509,13 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
                 aria-disabled={entry.mode === 'external' || undefined}
                 aria-busy={loading || undefined}
                 className="dsh-subagent-tree__row"
+                style={style}
+                title={label}
                 onFocus={() => setActiveRowId(entry.id)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
-                    if (entry.mode !== 'external') props.onOpenChild(entry, parentAvailable)
+                    if (entry.mode !== 'external') props.onOpenChild(entry, parentAvailable, ancestors)
                   } else if (
                     (event.key === 'ArrowRight' && branch && !isExpanded) ||
                     (event.key === 'ArrowLeft' && isExpanded)
@@ -425,7 +525,7 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
                   }
                 }}
                 onClick={() => {
-                  if (entry.mode !== 'external') props.onOpenChild(entry, parentAvailable)
+                  if (entry.mode !== 'external') props.onOpenChild(entry, parentAvailable, ancestors)
                 }}
               >
                 {branch ? (
@@ -446,21 +546,17 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
                   >
                     <Icon name="chevron-right" />
                   </button>
-                ) : (
-                  <span className="dsh-subagent-tree__spacer" />
-                )}
+                ) : null}
                 <span className="dsh-jobs-popover__dot" data-state={isRunning(entry) ? 'ongoing' : 'done'} />
                 <span className="dsh-subagent-tree__label">{entryLabel}</span>
-                <span className="dsh-subagent-tree__meta">
-                  {loading
-                    ? t('subagents.loading')
-                    : loadErrors.has(entry.id)
-                      ? t('subagents.loadFailed')
-                      : [mode, status, availability].filter(Boolean).join(' · ')}
-                </span>
-                {metrics === '' ? null : (
-                  <span className="dsh-subagent-tree__metrics" title={metrics}>
-                    {metrics}
+                {detail === '' ? null : (
+                  <span className="dsh-subagent-tree__meta" data-metrics={detail === metrics || undefined}>
+                    {detail}
+                  </span>
+                )}
+                {entry.mode === 'external' ? null : (
+                  <span className="dsh-subagent-tree__open-icon" aria-hidden="true">
+                    <Icon name="chevron-right" />
                   </span>
                 )}
               </div>
@@ -472,14 +568,19 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
   )
 }
 
-function measureFloatingMenu(trigger: HTMLButtonElement | null): FloatingMenuPosition | undefined {
+function measureFloatingMenu(
+  trigger: HTMLButtonElement | null,
+  deepestLevel: number,
+): FloatingMenuPosition | undefined {
   if (trigger === null) return undefined
   const rect = trigger.getBoundingClientRect()
   const availableWidth = Math.max(0, window.innerWidth - VIEWPORT_GUTTER * 2)
-  const width = Math.min(MENU_MAX_WIDTH, availableWidth)
-  const centeredLeft = rect.left + rect.width / 2 - width / 2
+  const indentLevels = Math.max(1, deepestLevel - 1)
+  const width = Math.min(MENU_BASE_WIDTH + (deepestLevel - 1) * 14, MENU_MAX_WIDTH, availableWidth)
+  // Compress the whole visible tree uniformly when the viewport caps its width.
+  const indent = Math.max(3, Math.min(9, Math.floor((width - 236) / indentLevels)))
   const maxLeft = Math.max(VIEWPORT_GUTTER, window.innerWidth - width - VIEWPORT_GUTTER)
-  const left = Math.min(Math.max(VIEWPORT_GUTTER, centeredLeft), maxLeft)
+  const left = Math.min(Math.max(VIEWPORT_GUTTER, rect.left), maxLeft)
   const belowHeight = Math.max(0, window.innerHeight - rect.bottom - VIEWPORT_GUTTER - MENU_GAP)
   const aboveHeight = Math.max(0, rect.top - VIEWPORT_GUTTER - MENU_GAP)
   const opensBelow = belowHeight >= aboveHeight
@@ -492,6 +593,7 @@ function measureFloatingMenu(trigger: HTMLButtonElement | null): FloatingMenuPos
     left,
     width,
     maxHeight,
+    indent,
   }
 }
 

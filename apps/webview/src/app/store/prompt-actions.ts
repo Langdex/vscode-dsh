@@ -98,7 +98,8 @@ export function createPromptActions(deps: PromptActionDependencies): {
     const showOptimisticPreview = subagent !== undefined || (mode === 'steer' && !direct)
     if (subagent !== undefined) {
       if (subagent.entry.mode !== 'continuable') throw new Error(translate('app.error.subagentReadOnly'))
-      if (!subagent.parentAvailable) throw new Error(translate('app.error.subagentParentUnavailable'))
+      if (!subagent.parentAvailable && state.subagentFollowUpWithoutLiveParent !== true)
+        throw new Error(translate('app.error.subagentParentUnavailable'))
       if (attachments.length > 0 && state.subagentImagePrompts !== true)
         throw new Error(translate('app.error.subagentAttachments'))
       if (text.trim() === '') throw new Error(translate('app.error.subagentMessageRequired'))

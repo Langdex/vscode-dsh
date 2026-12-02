@@ -43,6 +43,7 @@ import { useComposerSubmit } from './useComposerSubmit.js'
 import { useDraftHistory } from './useDraftHistory.js'
 import { ComposerAttachmentsRail } from './ComposerAttachmentsRail.js'
 import { SessionControls, type SessionControlsProps } from './SessionControls.js'
+import { ReadOnlySessionLabel } from './ReadOnlySessionLabel.js'
 import {
   embeddedReferenceRange,
   fitComposerTextarea,
@@ -86,6 +87,8 @@ export interface ComposerProps {
   /** Optional DSH `imageLimits` projection; absent on older/partial hosts. */
   readonly imageLimits?: ImageAttachmentLimits
   readonly configuration?: AgentConfiguration | undefined
+  readonly readOnlySessionDetails?:
+    { readonly model: string | undefined; readonly permission: string | undefined } | undefined
   readonly models?: readonly ModelDescriptor[]
   /** Providers the session directory could not enumerate, with the host's reason. */
   readonly modelFailures?: readonly ModelCatalogFailure[]
@@ -933,7 +936,11 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               ? {}
               : { onCapture: props.onCaptureEditorContext })}
           />
-          {renderSessionControls('permission')}
+          {props.readOnlySessionDetails === undefined ? (
+            renderSessionControls('permission')
+          ) : (
+            <ReadOnlySessionLabel kind="permission" value={props.readOnlySessionDetails.permission} />
+          )}
           <span
             id={hintId}
             className={focused ? 'dsh-sr-only' : 'dsh-composer__hint'}
@@ -948,7 +955,11 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               : t('composer.idleHintShort')}
           </span>
         </div>
-        {configuration === undefined || onConfigurationChange === undefined ? null : (
+        {props.readOnlySessionDetails !== undefined ? (
+          <div className="dsh-composer__toolbar-controls">
+            <ReadOnlySessionLabel kind="model" value={props.readOnlySessionDetails.model} />
+          </div>
+        ) : configuration === undefined || onConfigurationChange === undefined ? null : (
           <div className="dsh-composer__toolbar-controls">{renderSessionControls('model')}</div>
         )}
         <span className="dsh-composer__toolbar-balance" aria-hidden="true" />

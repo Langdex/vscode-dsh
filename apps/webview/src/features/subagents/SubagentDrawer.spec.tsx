@@ -60,7 +60,7 @@ describe('SubagentDrawer tree', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('uses a descriptive trigger with a separate count badge', () => {
+  it('keeps the trigger to an icon and count with a descriptive accessible name', () => {
     const { container } = render(
       <SubagentDrawer
         parentSessionId="root"
@@ -70,8 +70,9 @@ describe('SubagentDrawer tree', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Subagents: 1' })).toBeDefined()
-    expect(screen.getByText('Subagents')).toBeDefined()
+    const trigger = screen.getByRole('button', { name: 'Subagents: 1' })
+    expect(trigger.textContent).toBe('1')
+    expect(trigger.title).toBe('Subagents: 1')
     expect(container.querySelector('.dsh-subagent-tree__trigger-count')?.textContent).toBe('1')
   })
 
@@ -248,8 +249,8 @@ describe('SubagentDrawer tree', () => {
     const menu = screen.getByRole('tree')
     expect(menu.style.position).toBe('')
     expect(menu.style.top).toBe('44px')
-    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(12)
-    expect(Number.parseFloat(menu.style.width)).toBeLessThanOrEqual(window.innerWidth - 24)
+    expect(menu.style.width).toBe('272px')
+    expect(menu.style.left).toBe('430px')
   })
 
   it('opens upward when the trigger is close to the viewport bottom', () => {
@@ -281,14 +282,19 @@ describe('SubagentDrawer tree', () => {
     expect(Number.parseFloat(menu.style.maxHeight)).toBeGreaterThan(0)
   })
 
-  it('lazily loads a branch on disclosure and nests it at level 2', async () => {
-    const onLoadChildren = vi.fn().mockResolvedValue(catalog([child({ id: 'g1', label: 'Grandchild' })]))
+  it('opens a third-level child with its catalog ancestry', async () => {
+    const grandchild = child({ id: 'g1', parentSessionId: 'c1', label: 'Grandchild', hasChildren: true })
+    const leaf = child({ id: 'leaf', parentSessionId: 'g1', label: 'Leaf' })
+    const onLoadChildren = vi.fn((id: string) =>
+      Promise.resolve(id === 'c1' ? catalog([grandchild], false) : catalog([leaf])),
+    )
+    const onOpenChild = vi.fn()
     render(
       <SubagentDrawer
         parentSessionId="root"
         catalog={catalog(ROOT)}
         onLoadChildren={onLoadChildren}
-        onOpenChild={vi.fn()}
+        onOpenChild={onOpenChild}
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Subagents: 2, 1 running' }))
@@ -300,6 +306,106 @@ describe('SubagentDrawer tree', () => {
     expect(
       screen.getByRole('treeitem', { name: 'Grandchild · One-shot · Inactive' }).getAttribute('aria-level'),
     ).toBe('2')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Grandchild' }))
+    const leafRow = await screen.findByRole('treeitem', { name: 'Leaf · One-shot · Inactive' })
+    expect(leafRow.getAttribute('aria-level')).toBe('3')
+    fireEvent.click(leafRow)
+    expect(onOpenChild).toHaveBeenCalledWith(leaf, true, [
+      { entry: ROOT[0], parentAvailable: true },
+      { entry: grandchild, parentAvailable: false },
+    ])
+  })
+
+  it('widens a tree expanded to eight levels and compresses its indentation in a narrow viewport', async () => {
+    const chain = Array.from({ length: 8 }, (_, index) =>
+      child({
+        id: `child-${index + 1}`,
+        label: `Worker ${index + 1}`,
+        parentSessionId: index === 0 ? 'root' : `child-${index}`,
+        hasChildren: index < 7,
+      }),
+    )
+    const onOpenChild = vi.fn()
+    const onLoadChildren = (id: string): Promise<SubagentCatalog> =>
+      Promise.resolve(catalog(chain.filter((entry) => entry.parentSessionId === id)))
+    render(
+      <SubagentDrawer
+        parentSessionId="root"
+        catalog={catalog(chain.slice(0, 1))}
+        onLoadChildren={onLoadChildren}
+        onOpenChild={onOpenChild}
+      />,
+    )
+    const trigger = await screen.findByRole('button', { name: 'Subagents: 8' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(trigger)
+    expect(screen.getAllByRole('treeitem')).toHaveLength(1)
+    for (let level = 1; level < 8; level += 1) {
+      fireEvent.click(await screen.findByRole('button', { name: `Expand Worker ${level}` }))
+    }
+
+    const leaf = await screen.findByRole('treeitem', { name: /^Worker 8 ·/u })
+    const menu = screen.getByRole('tree')
+    expect(leaf.getAttribute('aria-level')).toBe('8')
+    await waitFor(() => expect(menu.style.width).toBe('370px'))
+    expect(leaf.style.paddingInlineStart).toContain('63px')
+
+    vi.stubGlobal('innerWidth', 260)
+    try {
+      fireEvent(window, new Event('resize'))
+      expect(menu.style.width).toBe('236px')
+      expect(menu.dataset.compact).toBe('true')
+      expect(leaf.style.paddingInlineStart).toContain('21px')
+      fireEvent.click(leaf)
+      expect(onOpenChild).toHaveBeenCalledWith(
+        chain[7],
+        true,
+        chain.slice(0, 7).map((entry) => ({ entry, parentAvailable: true })),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse Worker 1' }))
+      expect(screen.getByRole('button', { name: 'Subagents: 8' }).textContent).toBe('8')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('updates the closed button when a loaded descendant spawns another child', async () => {
+    const root = catalog(ROOT)
+    const grandchild = child({ id: 'g1', parentSessionId: 'c1' })
+    const leaf = child({ id: 'leaf', parentSessionId: 'g1' })
+    let spawned = false
+    const onLoadChildren = vi.fn((id: string) =>
+      Promise.resolve(id === 'c1' ? catalog([{ ...grandchild, hasChildren: spawned }]) : catalog([leaf])),
+    )
+    const onOpenChild = vi.fn()
+    const summary = (entry: SubagentView): SessionSummary => ({
+      id: entry.id,
+      parentSessionId: entry.parentSessionId,
+      origin: 'subagent',
+      workspaceId: 'w1',
+      title: entry.id,
+      blank: false,
+      status: 'completed',
+      createdAt: '',
+      updatedAt: '',
+    })
+    const renderDrawer = (summaries: readonly SessionSummary[]): React.ReactElement => (
+      <SubagentDrawer
+        parentSessionId="root"
+        catalog={root}
+        summaries={summaries}
+        onLoadChildren={onLoadChildren}
+        onOpenChild={onOpenChild}
+      />
+    )
+    const initial = [...ROOT, grandchild].map(summary)
+    const view = render(renderDrawer(initial))
+    await screen.findByRole('button', { name: 'Subagents: 3, 1 running' })
+
+    spawned = true
+    view.rerender(renderDrawer([...initial, summary(leaf)]))
+    const trigger = await screen.findByRole('button', { name: 'Subagents: 4, 1 running' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('reports a failed branch load and retries after collapsing and expanding it again', async () => {
@@ -344,7 +450,7 @@ describe('SubagentDrawer tree', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Subagents: 2, 1 running' }))
     const coder = screen.getByRole('treeitem', { name: 'Coder · One-shot · Inactive' })
     fireEvent.keyDown(coder, { key: 'Enter' })
-    expect(onOpenChild).toHaveBeenCalledWith(ROOT[1], true)
+    expect(onOpenChild).toHaveBeenCalledWith(ROOT[1], true, [])
     const researcher = screen.getByRole('treeitem', { name: 'Researcher · Continuable · Running' })
     fireEvent.keyDown(researcher, { key: 'ArrowRight' })
     expect(researcher.getAttribute('aria-expanded')).toBe('true')
@@ -387,6 +493,6 @@ describe('SubagentDrawer tree', () => {
         name: 'Researcher · Continuable · Inactive · Parent unavailable',
       }),
     )
-    expect(onOpenChild).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), false)
+    expect(onOpenChild).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }), false, [])
   })
 })

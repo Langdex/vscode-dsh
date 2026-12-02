@@ -197,6 +197,45 @@ describe('AppStore subagent transport routing', () => {
     store.dispose()
   })
 
+  it('restores missing routes and keeps nested ancestors outside the session roster navigable', async () => {
+    const worker = child({ hasChildren: true })
+    const grandchild = child({ id: 'grandchild', parentSessionId: worker.id })
+    let workerRouted = false
+    const client = new FakeClient((request) => {
+      if (request.type === 'subagent.list') {
+        if (request.payload.sessionId === worker.parentSessionId) {
+          workerRouted = true
+          return { entries: [worker], parentAvailable: true }
+        }
+        if (request.payload.sessionId === worker.id) {
+          if (!workerRouted) throw new Error('Worker route is missing')
+          return { entries: [grandchild], parentAvailable: false }
+        }
+      }
+      return answer(request)
+    })
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSubagent(grandchild, true, [{ entry: worker, parentAvailable: true }])
+      expect(store.activeSubagent).toMatchObject({
+        entry: grandchild,
+        parentAvailable: false,
+        ancestors: [{ entry: worker, parentAvailable: true }],
+      })
+      expect(store.timeline.sessionId).toBe(grandchild.id)
+
+      await store.openSubagent(worker, true)
+      expect(store.activeSubagent).toMatchObject({ entry: worker, ancestors: [] })
+      expect(store.timeline.sessionId).toBe(worker.id)
+      expect(client.requests.filter((request) => request.type === 'subagent.history')).toEqual([
+        expect.objectContaining({ payload: { sessionId: grandchild.id } }),
+        expect.objectContaining({ payload: { sessionId: worker.id } }),
+      ])
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('routes a newly announced subagent child through the parent catalog', async () => {
     const parent = {
       id: 'parent',
@@ -625,6 +664,42 @@ describe('AppStore subagent transport routing', () => {
     expect(client.requests.some((request) => request.type === 'subagent.interrupt')).toBe(true)
     store.dispose()
   })
+
+  it.each([2, 3, 4, 5, 6, 7, 8])(
+    'routes follow-up for a level %i child with an offline creator',
+    async (depth) => {
+      const nested = child({ id: `layer-${depth}`, parentSessionId: `layer-${depth - 1}` })
+      let rootAvailable = false
+      const client = new FakeClient((request) => {
+        if (request.type === 'subagent.send' && !rootAvailable)
+          throw new Error('The subagent tree root is unavailable')
+        return answer(request)
+      })
+      const store = createAppStore(client as unknown as ProtocolClient)
+      try {
+        client.emit({
+          type: 'event',
+          name: 'connection.snapshot',
+          sequence: 1,
+          payload: { kind: 'connected', subagentFollowUpWithoutLiveParent: true },
+        })
+        await store.openSubagent(nested, false)
+        await expect(store.sendPrompt(nested.id, 'continue', [], 'queue')).rejects.toThrow(
+          'The subagent tree root is unavailable',
+        )
+        rootAvailable = true
+        await expect(store.sendPrompt(nested.id, 'retry', [], 'queue')).resolves.toBeUndefined()
+        expect(client.requests).toContainEqual(
+          expect.objectContaining({
+            type: 'subagent.send',
+            payload: { sessionId: nested.id, message: 'retry', mode: 'queue' },
+          }),
+        )
+      } finally {
+        store.dispose()
+      }
+    },
+  )
 
   it('keeps one-shot histories read-only and never emits mutation RPCs', async () => {
     const client = new FakeClient(answer)

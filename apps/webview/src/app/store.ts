@@ -1103,7 +1103,9 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       })
     },
     loadSubagentChildren: async (sessionId) => {
+      const version = openVersion
       const catalog = await loadSubagentCatalog(sessionId)
+      if (disposed || version !== openVersion) return undefined
       if (catalog !== undefined)
         setState((current) =>
           current.activeSessionId === sessionId ? { ...current, subagents: catalog } : current,

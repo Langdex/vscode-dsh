@@ -12,7 +12,12 @@ describe('public connection progress', () => {
           pid: 1234,
           ownership: 'external',
           connectionSource: 'desktop',
-          capabilities: { protocolVersion: 'fixture', dshVersion: 'fixture', features: new Set() },
+          capabilities: {
+            protocolVersion: 'fixture',
+            dshVersion: 'fixture',
+            features: new Set(),
+            subagentFollowUpWithoutLiveParent: true,
+          },
         },
       }),
     ).toEqual({
@@ -22,6 +27,7 @@ describe('public connection progress', () => {
       sessionRestore: false,
       jobController: false,
       accountLifecycleAvailable: false,
+      subagentFollowUpWithoutLiveParent: true,
     })
   })
 

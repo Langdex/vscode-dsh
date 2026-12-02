@@ -693,6 +693,7 @@
   "controls.contextKnown": "DSH 报告的下一次请求预计上下文用量，以及所选路由容量。",
   "controls.contextUnknown": "预计上下文用量；DSH 尚未报告路由容量。",
   "model.default": "默认模型",
+  "model.unknown": "未知模型",
   "model.aria": "模型与推理",
   "model.select": "选择模型和推理级别",
   "model.menuModel": "模型",

@@ -224,6 +224,8 @@ export function applyHostMessage(
           jobControllerAvailable: kind === 'connected' && snapshot?.jobController === true,
           accountLifecycleAvailable: kind === 'connected' && snapshot?.accountLifecycleAvailable === true,
           subagentImagePrompts: kind === 'connected' && snapshot?.subagentImagePrompts === true,
+          subagentFollowUpWithoutLiveParent:
+            kind === 'connected' && snapshot?.subagentFollowUpWithoutLiveParent === true,
           dshCompatibilityWarning:
             kind === 'connected' && typeof snapshot?.compatibilityWarning === 'string'
               ? snapshot.compatibilityWarning
@@ -548,6 +550,7 @@ export function withoutConnectionScopedSurfaces(state: AppState): AppState {
   const pending = state.pendingSession
   return {
     ...withoutPresetSelection,
+    subagentFollowUpWithoutLiveParent: false,
     unreadCompletedSessionIds: new Set(),
     // Only reuse a session created by an earlier send on the same connection.
     pendingSession:

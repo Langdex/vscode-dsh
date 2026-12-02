@@ -579,13 +579,6 @@
   min-width: 0;
 }
 
-.dsh-subagent-tree__menu {
-  box-sizing: border-box;
-  width: min(360px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: min(300px, calc(100vh - 24px));
-}
-
 .dsh-lightbox {
   max-width: min(860px, calc(92vw), calc(100vw - 48px));
   max-height: min(88vh, calc(100vh - 48px));

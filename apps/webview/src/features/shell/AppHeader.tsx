@@ -9,6 +9,7 @@ import { RuntimeStatus } from '../runtime/RuntimeStatus.js'
 export interface AppHeaderProps {
   readonly notices?: readonly AppNotice[]
   readonly title?: string | undefined
+  readonly titleContent?: ReactNode
   readonly onRetryConnection: () => void
   readonly runtime: WebviewBackendState
   readonly connectedDshVersion?: string | undefined
@@ -23,9 +24,11 @@ export const AppHeader = memo(function AppHeader(props: AppHeaderProps): ReactEl
   const { t } = useI18n()
   return (
     <header className="dsh-app-toolbar" role="toolbar" aria-label={t('app.toolbar')}>
-      <span className="dsh-app-toolbar__title" title={props.title || 'DSH'}>
-        {props.title || 'DSH'}
-      </span>
+      {props.titleContent ?? (
+        <span className="dsh-app-toolbar__title" title={props.title || 'DSH'}>
+          {props.title || 'DSH'}
+        </span>
+      )}
       <div className="dsh-app-toolbar__actions">
         <RuntimeStatus
           state={props.runtime}

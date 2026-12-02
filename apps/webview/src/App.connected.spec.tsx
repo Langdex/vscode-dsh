@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode, type ReactElement } from 'react'
 import type { HostMessage, FeatureHostMessage, WebviewRequest } from '@dsh-vscode/webview-protocol'
+import type { SubagentView } from '@dsh-vscode/domain'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppState, AppStore, DshSettingsSnapshot, OpenFileCandidate } from './app/store.js'
 import type * as StoreModule from './app/store.js'
@@ -1692,12 +1693,68 @@ describe('App connected rendering', () => {
     expect(stageSession).toHaveBeenCalledWith('w1', undefined)
   })
 
+  it('opens child previews from the conversation top bar and navigates back to a catalog-only ancestor', () => {
+    const worker: SubagentView = {
+      kind: 'child',
+      id: 'worker',
+      label: 'Worker',
+      activity: 'inactive',
+      parentSessionId: 's1',
+      mode: 'one-shot',
+      hasChildren: true,
+    }
+    const child: SubagentView = { ...worker, id: 'child', label: 'Child', parentSessionId: worker.id }
+    const grandchild: SubagentView = {
+      ...child,
+      id: 'grandchild',
+      label: 'Grandchild',
+      parentSessionId: child.id,
+      hasChildren: false,
+    }
+    const catalog = { entries: [grandchild], parentAvailable: true }
+    const openSubagent = vi.fn().mockResolvedValue(undefined)
+    currentStore = {
+      ...storeFor({
+        ...connectedState(true),
+        activeSessionId: child.id,
+        activeSubagent: {
+          entry: child,
+          parentAvailable: true,
+          workspaceId: 'w1',
+          ancestors: [{ entry: worker, parentAvailable: false }],
+        },
+        subagents: catalog,
+      }),
+      loadSubagentChildren: vi.fn().mockResolvedValue(catalog),
+      openSubagent,
+    }
+
+    const { container } = render(<App />)
+    const topbar = within(container.querySelector<HTMLElement>('.dsh-conversation__topbar')!)
+    const header = within(container.querySelector<HTMLElement>('.dsh-app-toolbar')!)
+    const subagentTrigger = topbar.getByRole('button', { name: 'Subagents: 1' })
+    expect(topbar.getByRole('tablist').nextElementSibling?.contains(subagentTrigger)).toBe(true)
+    fireEvent.click(subagentTrigger)
+    fireEvent.click(topbar.getByRole('treeitem', { name: 'Grandchild · One-shot · Inactive' }))
+    expect(openSubagent).toHaveBeenCalledWith(grandchild, true, [])
+
+    expect(topbar.queryByRole('navigation')).toBeNull()
+    fireEvent.click(header.getByRole('button', { name: 'Open ancestor Worker' }))
+    expect(openSubagent).toHaveBeenCalledWith(worker, false, undefined)
+    expect(header.getByRole('button', { name: 'Open ancestor Session' })).toBeDefined()
+  })
+
   it('renders one-shot subagent history as read-only', () => {
     const state = connectedState(true)
     currentStore = storeFor({
       ...state,
       activeSessionId: 'child-1',
       configuration: undefined,
+      projections: {
+        'child-1': {
+          modelSelection: { next: null, lastUsed: { provider: 'provider', model: 'past-model' } },
+        },
+      },
       activeSubagent: {
         workspaceId: 'w1',
         parentAvailable: true,
@@ -1716,7 +1773,50 @@ describe('App connected rendering', () => {
     render(<App />)
 
     expect(screen.getByText('One-shot tasks do not accept follow-up messages.')).toBeDefined()
+    expect(screen.getByTitle('Model · past-model')).toBeDefined()
+    expect(screen.getByTitle('Access · Unknown permission')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull()
+  })
+
+  it('shows a continuable child’s own model and workspace permission as read-only composer labels', () => {
+    const state = connectedState(true)
+    currentStore = storeFor({
+      ...state,
+      activeSessionId: 'nested-child',
+      activeSubagent: {
+        workspaceId: 'w1',
+        parentAvailable: true,
+        entry: {
+          kind: 'child',
+          id: 'nested-child',
+          label: 'Nested child',
+          activity: 'inactive',
+          parentSessionId: 'parent-child',
+          mode: 'continuable',
+          hasChildren: false,
+        },
+      },
+      models: [
+        { id: 'child-model', label: 'Child Model', providerId: 'child-provider', supportsReasoning: false },
+      ],
+      projections: {
+        'parent-child': { permissions: { currentValue: 'danger-full-access' } },
+        'nested-child': {
+          permissions: { currentValue: 'workspace-write' },
+          modelSelection: {
+            next: { provider: 'child-provider', model: 'child-model' },
+            lastUsed: { provider: 'child-provider', model: 'old-model' },
+          },
+        },
+      },
+      timeline: { sessionId: 'nested-child', nodes: [], lastSequence: -1 },
+    })
+    const { container } = render(<App />)
+    const toolbar = within(container.querySelector<HTMLElement>('.dsh-composer__toolbar')!)
+    expect(toolbar.getByTitle('Model · Child Model').tagName).toBe('SPAN')
+    expect(toolbar.getByTitle('Access · Workspace Write').tagName).toBe('SPAN')
+    expect(toolbar.queryByRole('button', { name: 'Access' })).toBeNull()
+    expect(toolbar.queryByRole('button', { name: 'Model and reasoning' })).toBeNull()
   })
 
   it('keeps Stop available for a running continuable child whose parent is offline', () => {
@@ -1753,40 +1853,45 @@ describe('App connected rendering', () => {
     expect(cancelSession).toHaveBeenCalledWith('child-1')
   })
 
-  it('allows text follow-up but disables attachments for an available continuable child', () => {
-    const state = connectedState(true)
-    const sendPrompt = vi.fn().mockResolvedValue(undefined)
-    currentStore = {
-      ...storeFor({
-        ...state,
-        activeSessionId: 'child-1',
-        configuration: undefined,
-        activeSubagent: {
-          workspaceId: 'w1',
-          parentAvailable: true,
-          entry: {
-            kind: 'child',
-            id: 'child-1',
-            label: 'Worker',
-            activity: 'inactive',
-            parentSessionId: 's1',
-            mode: 'continuable',
-            hasChildren: false,
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'shows the composer for an eligible continuable child at level %i',
+    (depth) => {
+      const state = connectedState(true)
+      const childId = `child-${depth}`
+      const sendPrompt = vi.fn().mockResolvedValue(undefined)
+      currentStore = {
+        ...storeFor({
+          ...state,
+          subagentFollowUpWithoutLiveParent: depth > 1,
+          activeSessionId: childId,
+          configuration: undefined,
+          activeSubagent: {
+            workspaceId: 'w1',
+            parentAvailable: depth === 1,
+            entry: {
+              kind: 'child',
+              id: childId,
+              label: 'Worker',
+              activity: 'inactive',
+              parentSessionId: depth === 1 ? 's1' : `child-${depth - 1}`,
+              mode: 'continuable',
+              hasChildren: false,
+            },
           },
-        },
-        timeline: { sessionId: 'child-1', nodes: [], lastSequence: -1 },
-      }),
-      sendPrompt,
-    }
+          timeline: { sessionId: childId, nodes: [], lastSequence: -1 },
+        }),
+        sendPrompt,
+      }
 
-    render(<App />)
-    expect(screen.getByRole('button', { name: 'Editor context' }).hasAttribute('disabled')).toBe(false)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Prompt' }), {
-      target: { value: 'continue' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
-    expect(sendPrompt).toHaveBeenCalledWith('child-1', 'continue', [], 'queue', expect.any(AbortSignal))
-  })
+      render(<App />)
+      expect(screen.getByRole('button', { name: 'Editor context' }).hasAttribute('disabled')).toBe(false)
+      fireEvent.change(screen.getByRole('textbox', { name: 'Prompt' }), {
+        target: { value: 'continue' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+      expect(sendPrompt).toHaveBeenCalledWith(childId, 'continue', [], 'queue', expect.any(AbortSignal))
+    },
+  )
 
   it('uses DSH context pressure instead of estimating tokens from rendered text', () => {
     const state = connectedState(true)

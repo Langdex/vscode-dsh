@@ -8,7 +8,6 @@ import { ChangesDrawer } from '../changes/ChangesDrawer.js'
 import { TasksDrawer } from '../tasks/TasksDrawer.js'
 import { CheckpointDrawer } from '../checkpoints/CheckpointDrawer.js'
 import { PromptTemplatesDrawer } from '../prompt-templates/PromptTemplatesDrawer.js'
-import { SubagentDrawer } from '../subagents/SubagentDrawer.js'
 import { DiagnosticsDrawer } from '../diagnostics/DiagnosticsDrawer.js'
 import { ConversationEventToggle } from './ConversationEventToggle.js'
 
@@ -33,9 +32,6 @@ interface ConversationActionItemsProps {
     | 'checkpointsLoading'
     | 'promptTemplates'
     | 'promptTemplatesLoading'
-    | 'subagents'
-    | 'sessions'
-    | 'subagentImagePrompts'
   >
   readonly store: AppStore
   readonly codingToolsEnabled: boolean
@@ -48,7 +44,6 @@ interface ConversationActionItemsProps {
   readonly locale: ReturnType<typeof useI18n>['locale']
   readonly applyLocale: (locale: 'en' | 'zh') => void
   readonly timelineOnOpenLink: (href: string) => Promise<void>
-  readonly discardAttachmentDrafts: () => void
   readonly setError: (message: string | undefined) => void
   readonly t: ReturnType<typeof useI18n>['t']
 }
@@ -68,7 +63,6 @@ export function ConversationActionItems({
   locale,
   applyLocale,
   timelineOnOpenLink,
-  discardAttachmentDrafts,
   setError,
   t,
 }: ConversationActionItemsProps): ReactElement | null {
@@ -172,24 +166,6 @@ export function ConversationActionItems({
             current.trim() === '' ? text : `${current}\n\n${text}`,
           )
           setError(undefined)
-        }}
-      />
-      <SubagentDrawer
-        key={`subagents-${activeId}`}
-        parentSessionId={activeId}
-        catalog={state.subagents}
-        summaries={state.sessions}
-        onLoadChildren={(sessionId) => store.loadSubagentChildren(sessionId)}
-        onOpenChild={(entry, parentAvailable) => {
-          // rc.6 requires already-durable image blocks and therefore does
-          // not advertise inline subagent image prompts. Alpha hosts do;
-          // preserve those opaque drafts across child navigation.
-          if (!state.subagentImagePrompts) discardAttachmentDrafts()
-          void store
-            .openSubagent(entry, parentAvailable)
-            .catch((reason: unknown) =>
-              setError(reason instanceof Error ? reason.message : t('app.error.openSubagent')),
-            )
         }}
       />
       <DiagnosticsDrawer

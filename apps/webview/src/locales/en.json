@@ -697,6 +697,7 @@
   "controls.contextKnown": "Approximate next-request context usage reported by DSH, compared with the selected route capacity.",
   "controls.contextUnknown": "Approximate context usage. DSH has not reported a route capacity yet.",
   "model.default": "Default model",
+  "model.unknown": "Unknown model",
   "model.aria": "Model and reasoning",
   "model.select": "Select model and reasoning level",
   "model.menuModel": "Model",

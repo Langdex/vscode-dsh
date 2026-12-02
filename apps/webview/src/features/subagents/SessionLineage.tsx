@@ -1,5 +1,6 @@
 import { memo, type ReactElement } from 'react'
 import type { SessionSummary } from '@dsh-vscode/domain'
+import type { SubagentLocation } from '../../app/store/types.js'
 import { useI18n, type Translate } from '../../i18n.js'
 import { displaySessionTitle } from '../sessions/session-title.js'
 
@@ -11,11 +12,14 @@ interface LineageEntry {
 
 export interface SessionLineageProps {
   readonly active: SessionSummary
-  readonly activeSubagent?: {
-    readonly id: string
-    readonly label?: string
-    readonly parentSessionId: string
-  }
+  readonly activeSubagent?:
+    | {
+        readonly id: string
+        readonly label?: string
+        readonly parentSessionId: string
+      }
+    | undefined
+  readonly ancestors?: readonly SubagentLocation[] | undefined
   readonly sessions: readonly SessionSummary[]
   readonly onOpenSession: (sessionId: string) => void
 }
@@ -38,7 +42,7 @@ export const SessionLineage = memo(function SessionLineage(props: SessionLineage
             </span>
           )}
           {index === entries.length - 1 ? (
-            <span className="dsh-session-lineage__current" title={entry.title}>
+            <span className="dsh-session-lineage__current" aria-current="page" title={entry.title}>
               {entry.title}
             </span>
           ) : (
@@ -60,6 +64,7 @@ export const SessionLineage = memo(function SessionLineage(props: SessionLineage
 
 function deriveLineage(props: SessionLineageProps, t: Translate): readonly LineageEntry[] {
   const summaries = new Map(props.sessions.map((session) => [session.id, session]))
+  const catalogAncestors = new Map(props.ancestors?.map(({ entry }) => [entry.id, entry]))
   const activeSubagent = props.activeSubagent
   const result: LineageEntry[] = [
     activeSubagent === undefined
@@ -78,14 +83,15 @@ function deriveLineage(props: SessionLineageProps, t: Translate): readonly Linea
   let parentId = activeSubagent?.parentSessionId ?? props.active.parentSessionId
   while (parentId !== undefined && !seen.has(parentId)) {
     const parent = summaries.get(parentId)
-    if (parent === undefined) break
+    const catalogParent = catalogAncestors.get(parentId)
+    if (parent === undefined && catalogParent === undefined) break
     result.unshift({
-      id: parent.id,
-      title: displaySessionTitle(parent.title, t),
-      subagent: parent.origin === 'subagent',
+      id: parentId,
+      title: displaySessionTitle(catalogParent?.label ?? parent?.title ?? '', t),
+      subagent: catalogParent !== undefined || parent?.origin === 'subagent',
     })
-    seen.add(parent.id)
-    parentId = parent.origin === 'subagent' ? parent.parentSessionId : undefined
+    seen.add(parentId)
+    parentId = catalogParent?.parentSessionId ?? parent?.parentSessionId
   }
   return result
 }

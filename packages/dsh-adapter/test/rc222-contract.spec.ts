@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ConnectedBackend, PluginBundleRepository } from '@dsh-vscode/domain'
+import type { DshTransport } from '../src/contracts.js'
 import { Rc6SubagentRepository } from '../src/repositories/subagent-repository.js'
 import { SubagentAddressRegistry } from '../src/repositories/shared/subagent-addresses.js'
 import { normalizeEnvelope } from '../src/stream-envelopes.js'
@@ -10,16 +11,19 @@ import {
   validAlpha171SessionSnapshot,
 } from '../src/versions/alpha171/session-wire.js'
 import { alpha213SessionProfile } from '../src/versions/alpha213/session-wire.js'
+import { Rc221VersionAdapter } from '../src/versions/rc221/adapter.js'
 import { Rc222VersionAdapter } from '../src/versions/rc222/adapter.js'
 import { mapTeamModeEvent, mapTeamModeValues } from '../src/versions/rc222/agent-team.js'
 import { rc222SessionProfile } from '../src/versions/rc222/session-wire.js'
 import {
   bodyText,
+  candidate,
   endpoint,
   failureResponse,
   transportOptions,
   wrappedResponse,
 } from './support/contract-harness.js'
+import { ProbeFixtureTransport } from './support/probe-fixture.js'
 
 // dsh-v0.2.2-rc.2 / ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c.
 const namedChild = {
@@ -58,6 +62,24 @@ interface DiffableSnapshot extends Record<string, unknown> {
 }
 
 describe('DSH 0.2.2-rc.2', () => {
+  it.each([
+    ['0.2.2-rc.1', Rc221VersionAdapter, undefined],
+    ['0.2.2-rc.2', Rc222VersionAdapter, true],
+  ] as const)('advertises the direct parent requirement of %s', async (version, Adapter, supported) => {
+    const fixture = new ProbeFixtureTransport()
+    const Base: typeof Rc221VersionAdapter = Adapter
+    class FixtureAdapter extends Base {
+      public override createTransport(): DshTransport {
+        return fixture
+      }
+    }
+    const adapter = new FixtureAdapter(transportOptions(globalThis.fetch))
+    const capabilities = await adapter.probe(candidate(version))
+    expect(capabilities?.dshVersion).toBe(version)
+    expect(capabilities?.subagentFollowUpWithoutLiveParent).toBe(supported)
+    await fixture.close()
+  })
+
   it('reads the sequenced Team projection only after a successful void receipt', async () => {
     const calls: unknown[] = []
     let writes = 0

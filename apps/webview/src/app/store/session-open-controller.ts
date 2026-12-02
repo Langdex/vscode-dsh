@@ -18,10 +18,10 @@ import {
   upsertOpenedSession,
   type ProjectionSequenceIndex,
 } from './session-projection.js'
-import { parseSubagentHistory } from './subagent.js'
+import { parseSubagentHistory, subagentAncestors } from './subagent.js'
 import { safeList, type FeedbackListResult } from './session-registry.js'
 import { object } from './unknown-record.js'
-import type { AppState, StateSetter } from './types.js'
+import type { AppState, AppStore, StateSetter, SubagentLocation } from './types.js'
 import type { PendingOpenBuffer, PendingSessionOpen } from './opening-state.js'
 import type { createFeatureActions } from './feature-actions.js'
 import type { createJobActions } from './job-actions.js'
@@ -70,7 +70,7 @@ interface SessionAdvisoryReads {
 
 export function createSessionOpenController(host: SessionOpenHost): {
   readonly open: (requestedSessionId: string, options?: { readonly startup?: boolean }) => Promise<void>
-  readonly openSubagent: (entry: SubagentView, parentAvailable: boolean) => Promise<void>
+  readonly openSubagent: AppStore['openSubagent']
 } {
   const {
     client,
@@ -351,7 +351,11 @@ export function createSessionOpenController(host: SessionOpenHost): {
       if (!advisoryPending) pendingOpenBuffer.settle(pending, completed)
     }
   }
-  const openSubagent = async (entry: SubagentView, parentAvailable: boolean): Promise<void> => {
+  const openSubagent = async (
+    entry: SubagentView,
+    parentAvailable: boolean,
+    selectedAncestors: readonly SubagentLocation[] = [],
+  ): Promise<void> => {
     if (entry.mode === 'external') throw new Error(translate('subagents.externalUnavailable'))
     // A direct child open (drawer, task row) also supersedes an in-flight
     // by-id resolution inside `open`.
@@ -365,9 +369,11 @@ export function createSessionOpenController(host: SessionOpenHost): {
     // after this open began for the final control-state merge.
     let completed = false
     let advisoryPending = false
+    const source = getState()
+    const ancestors = subagentAncestors(entry, source.activeSubagent, selectedAncestors)
     const workspaceId =
-      getState().sessions.find((session) => session.id === getState().activeSessionId)?.workspaceId ??
-      getState().activeSubagent?.workspaceId ??
+      source.sessions.find((session) => session.id === source.activeSessionId)?.workspaceId ??
+      source.activeSubagent?.workspaceId ??
       ''
     try {
       void featureActions.discardEditorContextForSessionSwitch(entry.id)
@@ -376,9 +382,24 @@ export function createSessionOpenController(host: SessionOpenHost): {
       // catalog: a child transcript can only be read after its parent catalog
       // was read on *this* connection, and a replacement process starts
       // without one. Read it first instead of beside the history request; the
-      // caller still owns `parentAvailable`, which it read from that catalog.
-      await loadSubagentCatalog(entry.parentSessionId)
+      // fresh catalog also updates the selected child's availability and mode.
+      let parentCatalog = await loadSubagentCatalog(entry.parentSessionId)
       if (version !== host.getOpenVersion()) return
+      if (parentCatalog === undefined && ancestors.length > 0) {
+        // A replacement backend may need each ancestor catalog to restore
+        // the address of the next parent before it can read the leaf.
+        for (const ancestor of ancestors) {
+          const catalog = await loadSubagentCatalog(ancestor.entry.parentSessionId)
+          if (version !== host.getOpenVersion()) return
+          if (catalog === undefined) break
+        }
+        parentCatalog = await loadSubagentCatalog(entry.parentSessionId)
+        if (version !== host.getOpenVersion()) return
+      }
+      const freshEntry = parentCatalog?.entries.find(
+        (candidate): candidate is SubagentView => candidate.kind === 'child' && candidate.id === entry.id,
+      )
+      if (freshEntry?.mode === 'external') throw new Error(translate('subagents.externalUnavailable'))
       const historyData = client
         .request<unknown>({
           type: 'subagent.history',
@@ -400,7 +421,15 @@ export function createSessionOpenController(host: SessionOpenHost): {
             activeSessionId: entry.id,
             pendingSession: undefined,
             liveNotificationIds: [],
-            activeSubagent: { entry, parentAvailable, workspaceId },
+            activeSubagent: {
+              entry: freshEntry ?? entry,
+              parentAvailable:
+                freshEntry === undefined
+                  ? parentAvailable
+                  : (parentCatalog?.parentAvailable ?? parentAvailable),
+              workspaceId,
+              ancestors,
+            },
             timeline,
             transcript,
             historyHasMore: transcript.hasMore,

@@ -4,6 +4,7 @@ export const STATE_VIEW_KEYS_A = ['backend', 'connectedDshVersion'] as const
 
 export const STATE_VIEW_KEYS_B = [
   'subagentImagePrompts',
+  'subagentFollowUpWithoutLiveParent',
   'dshCompatibilityWarning',
   'dshUpdate',
   'extensionUpdate',
