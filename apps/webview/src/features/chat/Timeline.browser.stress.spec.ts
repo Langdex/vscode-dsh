@@ -127,6 +127,11 @@ it.skipIf(browser === undefined)(
           return { gutter: style.scrollbarGutter, width: style.scrollbarWidth,
             reserved: viewport.offsetWidth - viewport.clientWidth };
         })()`)
+      const toggleStyle = (): Promise<unknown> =>
+        evaluate(`(() => {
+          const style = getComputedStyle(document.querySelector('.dsh-conversation__timeline-toggle'));
+          return { border: style.borderColor, background: style.backgroundColor, color: style.color };
+        })()`)
       type NavigationMotion = {
         opacity: readonly number[]
         inert: boolean
@@ -189,6 +194,7 @@ it.skipIf(browser === undefined)(
           .toBe(true)
         const initialScrollbar = await transcriptScrollbar()
         expect(initialScrollbar).toMatchObject({ gutter: 'stable', width: 'thin' })
+        const closedStyle = (await toggleStyle()) as { border: string; background: string; color: string }
         const entrance = await animateNavigation(true)
         expect(entrance).toMatchObject({
           opacity: [0, 1],
@@ -197,6 +203,9 @@ it.skipIf(browser === undefined)(
           scrollbar: 'none',
         })
         expectSmoothWidth(entrance.widths, true)
+        const openedStyle = (await toggleStyle()) as typeof closedStyle
+        expect(openedStyle).toMatchObject({ background: closedStyle.background, color: closedStyle.color })
+        expect(openedStyle.border).not.toBe(closedStyle.border)
         expect(await transcriptScrollbar()).toEqual({ gutter: 'auto', width: 'none', reserved: 0 })
         await expect
           .poll(() => evaluate("document.querySelector('[aria-current=location]')?.ariaLabel"))

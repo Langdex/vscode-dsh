@@ -44,9 +44,10 @@
   height: 14px;
 }
 
-.dsh-conversation__timeline-toggle[aria-pressed='true'] {
+.dsh-conversation__topbar > .dsh-conversation__timeline-toggle[aria-pressed='true'] {
   border-color: var(--dsh-accent-line);
-  color: var(--dsh-accent-line);
+  color: var(--dsh-muted);
+  background: transparent;
 }
 
 @property --dsh-timeline-navigation-progress {
