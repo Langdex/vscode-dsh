@@ -4,6 +4,7 @@ import { terminalPresentationFailed, type MessageImageReference } from '@dsh-vsc
 import { projectToolCallTree, type TimelineNode, type ToolCallTreeNode } from '@dsh-vscode/timeline'
 import {
   DisclosureChevron,
+  ToolGroupIcon,
   ToolRendererRegistry,
   toolNameLabel,
   toolStatusLabel,
@@ -14,7 +15,6 @@ import {
   type ToolWebRenderProps,
 } from '@dsh-vscode/ui'
 import { ContentFlow } from '../../components/common/index.js'
-import { Icon } from '../../ui/Icon.js'
 import type { Translate } from '../../i18n.js'
 import { MessageImages } from './MessageImages.js'
 import { ToolCodePreview } from './ToolCodePreview.js'
@@ -121,6 +121,7 @@ function ToolCallGroup(input: {
         type="button"
         className="dsh-timeline__tool-group-summary"
         aria-label={props.translate('timeline.showToolCalls', { count: tools.length })}
+        aria-describedby={hasFailure ? `${contentId}:status` : undefined}
         aria-controls={contentId}
         aria-expanded={open}
         onClick={(event) => {
@@ -129,7 +130,7 @@ function ToolCallGroup(input: {
         }}
       >
         <span className="dsh-timeline__tool-group-icon" aria-hidden="true">
-          <Icon name="tool" />
+          <ToolGroupIcon tools={tools.map((node) => node.tool)} failed={hasFailure} />
         </span>
         <span className="dsh-timeline__tool-group-count" aria-hidden="true">
           {tools.length}
@@ -142,9 +143,13 @@ function ToolCallGroup(input: {
         >
           {toolSummary(latest.tool, props.translate)}
         </ContentFlow>
-        {hasFailure ? <span className="dsh-timeline__tool-group-failure" aria-hidden="true" /> : null}
         <DisclosureChevron expanded={open} />
       </button>
+      {hasFailure ? (
+        <span id={`${contentId}:status`} className="dsh-sr-only">
+          {toolStatusLabel('failed', props.translate)}
+        </span>
+      ) : null}
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__tool-group-list">
           {roots.map((root) => (
@@ -171,8 +176,14 @@ function renderToolCard(tree: ToolCallTreeNode, props: ToolCallCollectionProps):
 
 /** The row-level failed verdict, including Auto Review denials, for a subtree. */
 function treeHasFailure(tree: ToolCallTreeNode): boolean {
-  const status = terminalPresentationFailed(tree.node.tool.presentation) ? 'failed' : tree.node.tool.status
-  return status === 'failed' || tree.children.some(treeHasFailure)
+  const { tool } = tree.node
+  return (
+    tool.status === 'failed' ||
+    tool.error !== undefined ||
+    tool.autoReviewDenial !== undefined ||
+    terminalPresentationFailed(tool.presentation) ||
+    tree.children.some(treeHasFailure)
+  )
 }
 
 interface ToolCardViewProps {

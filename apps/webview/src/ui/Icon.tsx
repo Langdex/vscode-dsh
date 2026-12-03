@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react'
+import { pencilIconPath, terminalIconPath } from '@dsh-vscode/ui'
 
 export type IconName =
   | 'add'
   | 'alert'
   | 'analysis'
+  | 'archive'
+  | 'archive-restore'
   | 'arrow-down'
   | 'arrow-up'
   | 'bell'
@@ -23,6 +26,8 @@ export type IconName =
   | 'file'
   | 'folder'
   | 'folder-add'
+  | 'folder-open'
+  | 'fork'
   | 'help'
   | 'image'
   | 'list'
@@ -105,6 +110,15 @@ function renderIcon(name: IconName): ReactElement {
           <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
         </>
       )
+    case 'archive':
+    case 'archive-restore':
+      return (
+        <>
+          <rect x="3.5" y="4.5" width="17" height="4" rx="1" />
+          <path d="M5 8.5v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9" />
+          {name === 'archive' ? <path d="M9.5 12h5" /> : <path d="M12 16.5v-5m-2.5 2.5 2.5-2.5 2.5 2.5" />}
+        </>
+      )
     case 'new-chat':
       return (
         <>
@@ -170,6 +184,15 @@ function renderIcon(name: IconName): ReactElement {
           <path d="M6 7v10a2 2 0 0 0 2 2h8" />
         </>
       )
+    case 'fork':
+      return (
+        <>
+          <path d="M12 16.5v-4M12 12.5 6 7.8m6 4.7 6-4.7" />
+          <circle cx="6" cy="5.5" r="2.2" />
+          <circle cx="18" cy="5.5" r="2.2" />
+          <circle cx="12" cy="18.8" r="2.2" />
+        </>
+      )
     case 'check':
       return <path d="m5 12 4.2 4.2L19 6.5" />
     case 'chevron-down':
@@ -200,14 +223,16 @@ function renderIcon(name: IconName): ReactElement {
         </>
       )
     case 'edit':
-      return (
-        <>
-          <path d="m4 16.5-.8 3.3 3.3-.8L18.8 6.7a2.2 2.2 0 0 0-3.1-3.1L4 16.5Z" />
-          <path d="m13.8 5.2 3.1 3.1" />
-        </>
-      )
+      return <path d={pencilIconPath} />
     case 'folder':
       return <path d="M3.5 6.5h6l2 2h9v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8.5a2 2 0 0 1 2-2Z" />
+    case 'folder-open':
+      return (
+        <>
+          <path d="M3.5 17.5V7a1.8 1.8 0 0 1 1.8-1.8h3.9l2.3 2.3h6a1.8 1.8 0 0 1 1.8 1.8v1.2" />
+          <path d="M3.5 17.5l2.7-7h14.9l-2.5 7a2 2 0 0 1-1.9 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z" />
+        </>
+      )
     case 'folder-add':
       return (
         <>
@@ -355,12 +380,7 @@ function renderIcon(name: IconName): ReactElement {
         </>
       )
     case 'terminal':
-      return (
-        <>
-          <rect x="3.5" y="5" width="17" height="14" rx="2" />
-          <path d="m7 10 2 2-2 2M12 14h4" />
-        </>
-      )
+      return <path d={terminalIconPath} />
     case 'thumb-down':
       return (
         <>

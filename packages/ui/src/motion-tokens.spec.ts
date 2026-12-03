@@ -100,6 +100,12 @@ describe('motion system', () => {
       'animation: dsh-retry-shimmer var(--dsh-motion-duration-loop-shimmer) var(--dsh-motion-ease-standard) var(--dsh-motion-loop-iterations, infinite);',
     )
   })
+
+  it('uses the shared motion and reduced-motion settings for active icons', () => {
+    expect(uiStyles.replace(/\s+/gu, ' ')).toContain(
+      '.dsh-activity-icon--active { animation: dsh-breathe var(--dsh-motion-duration-loop-breathe) var(--dsh-motion-ease-standard) var(--dsh-motion-loop-iterations, infinite); }',
+    )
+  })
 })
 
 function escapeRegExp(value: string): string {

@@ -9,6 +9,44 @@ import { ToolRow, type ToolSearchRenderProps } from './components/ToolRow.js'
 afterEach(() => cleanup())
 
 describe('ToolRow rendering', () => {
+  it('uses distinct action glyphs and only animates preparation or execution', () => {
+    const names = ['pwsh', 'run_code', 'read', 'edit', 'write', 'grep', 'web_fetch', 'skill', 'todo_write']
+    const tool: ToolCallView = {
+      id: 'file',
+      name: 'write',
+      title: 'Write',
+      category: 'tool',
+      status: 'queued',
+      metadata: {},
+    }
+    const view = render(names.map((name) => createElement(ToolRow, { key: name, tool: { ...tool, name } })))
+    const icons = Array.from(view.container.querySelectorAll('.dsh-tool-icon'))
+    expect(icons.map((icon) => icon.getAttribute('data-tool-icon'))).toEqual([
+      'bash',
+      'code',
+      'read',
+      'edit',
+      'write',
+      'search',
+      'web',
+      'skill',
+      'todo',
+    ])
+    expect(new Set(icons.map((icon) => icon.querySelector('path')?.getAttribute('d'))).size).toBe(
+      names.length,
+    )
+    expect(view.container.querySelector('.dsh-activity-icon--active')).toBeNull()
+
+    view.rerender(
+      createElement(ToolRow, { tool: { ...tool, preparation: { attemptId: 'preview', updateIndex: 1 } } }),
+    )
+    expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).not.toBeNull()
+    view.rerender(createElement(ToolRow, { focused: true, tool: { ...tool, status: 'running' } }))
+    expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).not.toBeNull()
+    view.rerender(createElement(ToolRow, { focused: true, tool: { ...tool, status: 'completed' } }))
+    expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).toBeNull()
+  })
+
   it('hands structured diffs to the optional host diff renderer', () => {
     const diffs = [{ path: 'src/feature.ts', oldText: 'before', newText: 'after' }]
     const tool: ToolCallView = {

@@ -104,9 +104,16 @@ describe('DSH workspace navigation posture', () => {
       within(screen.getByRole('list', { name: 'Beta' })).getByTitle('Other workspace note'),
     ).toBeDefined()
 
+    const folderIcon = child.parentElement?.querySelector('.dsh-session-switcher__workspace-icon svg')
+    if (folderIcon === null || folderIcon === undefined) throw new Error('Missing workspace folder icon')
+    const closedIcon = folderIcon.innerHTML
     fireEvent.click(child)
     expect(child.getAttribute('aria-expanded')).toBe('true')
     expect(parent.getAttribute('aria-expanded')).toBe('true')
+    expect(folderIcon.innerHTML).not.toBe(closedIcon)
+    fireEvent.click(child)
+    expect(child.getAttribute('aria-expanded')).toBe('false')
+    expect(folderIcon.innerHTML).toBe(closedIcon)
   })
 
   it('keeps the wide navigation visible through outside clicks and session selection, with an explicit close', () => {
@@ -1014,6 +1021,11 @@ it.each([false, true])('gates archived restore on advertised support: %s', async
   })
   chooseArchiveFilter('all')
   const button = await screen.findByRole('button', { name: 'Unarchive session Archived chat' })
+  const archive = screen.getByRole('button', { name: 'Archive session Fix login bug' })
+  const archiveBox = archive.querySelector('svg rect')
+  expect(archiveBox).not.toBeNull()
+  expect(button.querySelector('svg rect')?.outerHTML).toBe(archiveBox?.outerHTML)
+  expect(button.querySelector('svg')?.innerHTML).not.toBe(archive.querySelector('svg')?.innerHTML)
   expect((button as HTMLButtonElement).disabled).toBe(!canRestoreSessions)
   fireEvent.click(button)
   expect(onRestore).toHaveBeenCalledTimes(canRestoreSessions ? 1 : 0)

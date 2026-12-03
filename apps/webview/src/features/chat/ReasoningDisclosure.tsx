@@ -67,7 +67,10 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
           props.onExpandedChange(!props.expanded)
         }}
       >
-        <span className="dsh-timeline__reasoning-icon" aria-hidden="true">
+        <span
+          className={`dsh-timeline__reasoning-icon${props.streaming ? ' dsh-activity-icon--active' : ''}`}
+          aria-hidden="true"
+        >
           <Icon name="sparkles" />
         </span>
         <span className="dsh-timeline__reasoning-heading">
@@ -79,7 +82,6 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
             </ContentFlow>
           ) : null}
         </span>
-        {props.streaming ? <span className="dsh-timeline__streaming" aria-hidden="true" /> : null}
         {focused ? null : chevron}
       </button>
       <AnimatedDisclosure id={contentId} open={props.expanded} keepClosedContent>

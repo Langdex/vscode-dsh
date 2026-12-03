@@ -50,7 +50,7 @@ export function WorkspaceBrowserGroups(props: {
   activeWorkspaceId?: string | undefined
   query: string
   archiveFilter: string
-  renderHeader: (workspace: WorkspaceSummary) => ReactNode
+  renderHeader: (workspace: WorkspaceSummary, expanded: boolean) => ReactNode
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
   onCreate: (workspaceId: string) => void
 }): ReactElement {
@@ -278,7 +278,7 @@ export function WorkspaceBrowserGroups(props: {
             {workspace.pinnedFolder !== undefined ? (
               <>
                 <div className="dsh-workspace-browser__pinned-name">
-                  <Icon name="folder" />
+                  <Icon name={isCurrentGroupOpen(workspace.id) ? 'folder-open' : 'folder'} />
                   <strong>{workspace.name}</strong>
                   <span className="dsh-workspace-browser__status">
                     <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
@@ -311,7 +311,7 @@ export function WorkspaceBrowserGroups(props: {
               </>
             ) : (
               <>
-                <div>{props.renderHeader(workspace)}</div>
+                <div>{props.renderHeader(workspace, isCurrentGroupOpen(workspace.id))}</div>
                 <small>{t('sessions.browser.current')}</small>
               </>
             )}
@@ -351,7 +351,7 @@ export function WorkspaceBrowserGroups(props: {
                 }}
               >
                 <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
-                <Icon name="folder" />
+                <Icon name={open ? 'folder-open' : 'folder'} />
                 <span className="dsh-workspace-browser__heading-title">
                   <strong>{project.name}</strong>
                   {project.canPin || project.isChildFolder ? (
@@ -408,7 +408,7 @@ export function WorkspaceBrowserGroups(props: {
                       type="button"
                       onClick={() => setPreview({ project, session })}
                     >
-                      <Icon name={session.archived ? 'box' : 'clock'} />
+                      <Icon name={session.archived ? 'archive' : 'clock'} />
                       <span>{session.title}</span>
                       <small>{t(session.archived ? 'sessions.archived' : 'sessions.browser.preview')}</small>
                     </button>

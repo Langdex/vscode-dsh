@@ -289,7 +289,7 @@ button.dsh-timeline__presented-file-reveal:hover {
 
 .dsh-timeline__reasoning-toggle {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -430,14 +430,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   max-width: 100%;
   margin-inline-start: auto;
   font-size: var(--dsh-font-size-xs);
-}
-
-.dsh-timeline__streaming {
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 .dsh-timeline:has(.dsh-timeline__tail-footer) {
@@ -740,7 +732,7 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 
 .dsh-timeline__tool-group > .dsh-timeline__tool-group-summary {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -765,21 +757,16 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   color: var(--dsh-muted);
 }
 
+.dsh-timeline__tool-group-icon > .dsh-tool-icon {
+  width: 100%;
+  height: 100%;
+}
+
 .dsh-timeline__tool-group-count {
   min-width: 1.1em;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   text-align: center;
-}
-
-/* The summary text names the latest call only, so a failure elsewhere in the
- * batch would be invisible while collapsed. The dot carries the row-level
- * failed verdict for the whole group. */
-.dsh-timeline__tool-group-failure {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--dsh-danger);
 }
 
 .dsh-timeline__tool-group > .dsh-timeline__tool-group-summary:hover,

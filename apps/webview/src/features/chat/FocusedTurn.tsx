@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { DisclosureChevron } from '@dsh-vscode/ui'
+import { DisclosureChevron, ToolGroupIcon } from '@dsh-vscode/ui'
 import {
   preserveDisclosurePosition,
   useScrollFollow,
@@ -210,19 +210,13 @@ function FocusedProcess(props: {
           toggle()
         }}
       >
-        <Icon
-          name={
-            failedCount > 0
-              ? 'alert'
-              : summary.toolCount > 0
-                ? commandsOnly
-                  ? 'terminal'
-                  : 'tool'
-                : finished
-                  ? 'analysis'
-                  : 'status'
-          }
-        />
+        {summary.toolCount > 0 && !commandsOnly && failedCount === 0 ? (
+          <ToolGroupIcon />
+        ) : (
+          <Icon
+            name={failedCount > 0 ? 'alert' : commandsOnly ? 'terminal' : finished ? 'analysis' : 'status'}
+          />
+        )}
         <span>{summaryLabel}</span>
         <DisclosureChevron expanded={open} />
       </button>

@@ -493,11 +493,12 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     />
   )
 
-  const renderWorkspaceCard = (workspace: WorkspaceSummary): ReactElement => (
+  const renderWorkspaceCard = (workspace: WorkspaceSummary, expanded: boolean): ReactElement => (
     <WorkspaceCard
       key={workspace.id}
       workspace={workspace}
       selected={workspace.id === selectedWorkspaceKey}
+      expanded={expanded}
       sorting={sorting}
       sessionCount={
         archiveFilter === 'archived'
@@ -553,7 +554,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const workspaceNavigation =
     !open || visibleWorkspaces.length === 0 ? null : (
       <div role="group" className="dsh-session-switcher__workspaces" aria-label={t('sessions.workspaces')}>
-        {visibleWorkspaces.map(renderWorkspaceCard)}
+        {visibleWorkspaces.map((workspace) => renderWorkspaceCard(workspace, false))}
       </div>
     )
 
@@ -820,7 +821,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   disabled={archiveFilter === 'archived'}
                   onClick={() => setArchivedOpen((current) => !current)}
                 >
-                  <Icon name="box" />
+                  <Icon name="archive" />
                   <span className="dsh-session-switcher__archived-label">{t('sessions.archived')}</span>
                   {archivedSessionsToShow.length === 0 ? null : (
                     <small className="dsh-session-switcher__archived-count">

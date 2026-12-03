@@ -1458,6 +1458,7 @@ describe('Timeline', () => {
     )
 
     const preview = container.querySelector<HTMLElement>('.dsh-timeline__reasoning-preview-content')
+    expect(container.querySelector('.dsh-timeline__reasoning-icon.dsh-activity-icon--active')).not.toBeNull()
     expect(preview?.textContent).toBe('latest one\nlatest two\nlatest three')
     expect(preview?.textContent).not.toContain('old line')
     const answer = screen.getByText('The answer is ready.')
@@ -1483,6 +1484,7 @@ describe('Timeline', () => {
     )
 
     expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toBe('')
+    expect(container.querySelector('.dsh-timeline__reasoning-icon.dsh-activity-icon--active')).toBeNull()
     expect(
       container.querySelector('.dsh-timeline__reasoning-preview-content')?.getAttribute('aria-hidden'),
     ).toBe('true')

@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
-import { DisclosureChevron, toolNameLabel, toolStatusLabel } from '@dsh-vscode/ui'
+import { DisclosureChevron, ToolGroupIcon, toolNameLabel, toolStatusLabel } from '@dsh-vscode/ui'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
-import { Icon } from '../../ui/Icon.js'
 import { ToolCallCollection, type ToolCallCollectionProps } from './ToolCallCollection.js'
 import { SubmittedPlanCard } from './SubmittedPlanCard.js'
 import { focusedPresentationPolicy } from './focused-presentation-policy.js'
@@ -91,7 +90,7 @@ export function FocusedToolActivity(
           })
         }}
       >
-        <Icon name="tool" />
+        <ToolGroupIcon tools={props.tools.map((node) => node.tool)} failed={failed} />
         <span>
           {summary}
           {policy.liveProcessDetail && names !== '' ? ` · ${names}` : ''}

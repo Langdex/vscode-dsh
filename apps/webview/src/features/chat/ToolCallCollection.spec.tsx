@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { TimelineNode } from '@dsh-vscode/timeline'
@@ -183,6 +184,44 @@ describe('ToolCallCollection', () => {
     )
 
     expect(screen.getByText('Bash · Failed')).toBeDefined()
+    const summary = screen.getByRole('button', { name: 'Show 2 tool calls', description: 'Failed' })
+    expect(summary.querySelector('[data-tool-icon="warning"]')).not.toBeNull()
+  })
+
+  it('shows the action icon for matching calls and a stacked icon for mixed calls', () => {
+    const view = (tools: readonly ReturnType<typeof toolNode>[]): ReactElement => (
+      <ToolCallCollection
+        tools={tools}
+        expanded={new Set()}
+        onExpandedChange={vi.fn()}
+        translate={translate}
+      />
+    )
+    const bash = toolNode('bash', undefined, 'running')
+    const { rerender } = render(view([bash, toolNode('pwsh')]))
+    const summary = screen.getByRole('button', { name: 'Show 2 tool calls' })
+    expect(summary.querySelector('[data-tool-icon="bash"].dsh-activity-icon--active')).not.toBeNull()
+
+    rerender(view([toolNode('read'), toolNode('edit')]))
+    expect(summary.querySelector('[data-tool-icon="group"]')).not.toBeNull()
+    expect(summary.querySelector('.dsh-activity-icon--active')).toBeNull()
+
+    const page = toolNode('read_page')
+    const pageCall = (id: string, inputSummary: string): ReturnType<typeof toolNode> => ({
+      ...page,
+      id,
+      tool: { ...page.tool, id, inputSummary },
+    })
+    rerender(
+      view([
+        pageCall('page-a', 'https://example.test/news'),
+        pageCall('page-b', JSON.stringify({ url: 'https://example.test/releases' })),
+      ]),
+    )
+    expect(summary.querySelector('[data-tool-icon="page"]')).not.toBeNull()
+    fireEvent.click(summary)
+    const panel = document.getElementById(summary.getAttribute('aria-controls') ?? '')
+    expect(panel?.querySelectorAll('.dsh-tool-card__icon [data-tool-icon="page"]')).toHaveLength(2)
   })
 
   it('renders recursively nested child calls with their independent lifecycle status', () => {

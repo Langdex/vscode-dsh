@@ -638,19 +638,25 @@
 .dsh-tool-row__chevron {
   display: inline-grid;
   place-items: center;
-  width: 1rem;
-  height: 1rem;
+  width: var(--dsh-icon-size);
+  height: var(--dsh-icon-size);
   color: var(--dsh-muted);
 }
 
-.dsh-tool-card__icon svg,
-.dsh-tool-row__icon svg {
-  width: 100%;
-  height: 100%;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.dsh-tool-icon {
+  display: block;
+  flex: 0 0 auto;
+  width: var(--dsh-icon-size);
+  height: var(--dsh-icon-size);
+}
+
+.dsh-tool-icon[data-tool-icon='warning'] {
+  color: var(--dsh-danger);
+}
+
+.dsh-activity-icon--active {
+  animation: dsh-breathe var(--dsh-motion-duration-loop-breathe) var(--dsh-motion-ease-standard)
+    var(--dsh-motion-loop-iterations, infinite);
 }
 
 .dsh-tool-card__heading {
@@ -719,12 +725,6 @@
 .dsh-tool-card__status--queued,
 .dsh-tool-row--running .dsh-tool-row__status {
   color: var(--dsh-accent-line);
-}
-
-.dsh-tool-card__status--running::before,
-.dsh-tool-row--running .dsh-tool-row__status::before {
-  animation: dsh-pulse-dot var(--dsh-motion-duration-loop-pulse) var(--dsh-motion-ease-standard)
-    var(--dsh-motion-loop-iterations, infinite);
 }
 
 .dsh-tool-card__status--failed,

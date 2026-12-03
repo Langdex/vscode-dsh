@@ -124,8 +124,7 @@ export function ToolRow(props: ToolRowProps): ReactElement {
         <FocusedToolSummary
           title={model.title}
           summary={summary}
-          variant={model.variant}
-          state={model.state}
+          tool={props.tool}
           status={status}
           expanded={expanded}
           hasDetails={hasDetails}
@@ -154,7 +153,7 @@ export function ToolRow(props: ToolRowProps): ReactElement {
           disabled={!hasDetails}
         >
           <span className="dsh-tool-row__icon" aria-hidden="true">
-            <ToolIcon variant={model.variant} state={model.state} />
+            <ToolIcon tool={props.tool} />
           </span>
           <span className="dsh-tool-row__title">{model.title}</span>
           <span className="dsh-tool-row__separator" aria-hidden="true">

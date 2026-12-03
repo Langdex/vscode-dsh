@@ -165,7 +165,9 @@ export function SessionRow({
             <span className="dsh-session-item__status-dot" aria-hidden="true" />
           ) : (
             <Icon
-              name={archived ? 'box' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'}
+              name={
+                archived ? 'archive' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'
+              }
             />
           )}
         </span>
@@ -237,7 +239,7 @@ export function SessionRow({
             disabled={disabled || (archived && !canRestore)}
             onClick={() => (archived ? onRestore(session) : onArchive(session))}
           >
-            <Icon name={archived ? 'refresh' : 'box'} />
+            <Icon name={archived ? 'archive-restore' : 'archive'} />
           </button>
         )}
       </div>
@@ -248,6 +250,7 @@ export function SessionRow({
 export interface WorkspaceCardProps {
   readonly workspace: WorkspaceSummary
   readonly selected: boolean
+  readonly expanded: boolean
   readonly sorting: SessionSorting
   readonly sessionCount: number
   readonly busy: boolean
@@ -260,6 +263,7 @@ export interface WorkspaceCardProps {
 export function WorkspaceCard({
   workspace,
   selected,
+  expanded,
   sorting,
   sessionCount,
   busy,
@@ -302,7 +306,7 @@ export function WorkspaceCard({
         onClick={() => onSelect(workspace)}
       >
         <span className="dsh-session-switcher__workspace-icon" aria-hidden="true">
-          <Icon name="folder" />
+          <Icon name={expanded ? 'folder-open' : 'folder'} />
         </span>
         <span className="dsh-session-switcher__workspace-name" title={displayName}>
           {displayName}

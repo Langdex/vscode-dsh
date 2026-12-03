@@ -7,6 +7,7 @@ import {
   type PresentationTranslate,
 } from '../tool-presentation.js'
 import { toolStatusLabel } from '../tool-status.js'
+import { ToolIcon } from '../tool-row-icons.js'
 import { AnimatedDisclosure } from './AnimatedDisclosure.js'
 import { DisclosureChevron } from './DisclosureChevron.js'
 import { ToolRow } from './ToolRow.js'
@@ -61,11 +62,7 @@ export function ToolCard(props: ToolCardProps): ReactElement {
         disabled={!hasDetails}
       >
         <span className="dsh-tool-card__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" focusable="false">
-            <path d="m14.5 5.5 4-2 .5 4-2.2 1.4-4.8 4.8" />
-            <path d="m11.8 13.2-3.7 3.7a2.1 2.1 0 1 1-3-3l3.7-3.7" />
-            <path d="m12.2 6.2 5.6 5.6" />
-          </svg>
+          <ToolIcon tool={props.tool} />
         </span>
         <span
           className={`dsh-tool-card__heading${

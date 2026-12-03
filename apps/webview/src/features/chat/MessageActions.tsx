@@ -256,7 +256,7 @@ export function MessageActions(props: MessageActionsProps): ReactElement {
             title={branchUnavailable ? translate('message.branchUnavailable') : translate('message.branch')}
             onClick={branchUnavailable ? undefined : props.onBranch}
           >
-            <Icon name="branch" />
+            <Icon name="fork" />
           </button>
         )}
       </div>

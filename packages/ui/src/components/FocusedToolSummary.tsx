@@ -1,14 +1,13 @@
 import type { ReactElement } from 'react'
+import type { ToolCallView } from '@dsh-vscode/domain'
 import { ToolIcon } from '../tool-row-icons.js'
 import { DisclosureChevron } from './DisclosureChevron.js'
-import type { ToolRowState, ToolRowVariant } from '../tool-row-model.js'
 
 /** Native sibling buttons keep file navigation independent from row disclosure. */
 export function FocusedToolSummary(props: {
   readonly title: string
   readonly summary: string
-  readonly variant: ToolRowVariant
-  readonly state: ToolRowState
+  readonly tool: ToolCallView
   readonly status: string
   readonly expanded: boolean
   readonly hasDetails: boolean
@@ -30,7 +29,7 @@ export function FocusedToolSummary(props: {
         onClick={props.onToggle}
       />
       <span className="dsh-tool-row__icon" aria-hidden="true">
-        <ToolIcon variant={props.variant} state={props.state} />
+        <ToolIcon tool={props.tool} />
       </span>
       <span className="dsh-tool-row__title" aria-hidden="true">
         {props.title}

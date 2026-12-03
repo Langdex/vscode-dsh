@@ -87,7 +87,7 @@
   color: inherit;
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-focused-tools__summary > .dsh-icon:first-child {
+.dsh-app[data-conversation-layout='focused'] .dsh-focused-tools__summary > .dsh-tool-icon {
   width: var(--dsh-icon-size-sm);
   height: var(--dsh-icon-size-sm);
 }

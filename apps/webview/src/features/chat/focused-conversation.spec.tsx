@@ -109,6 +109,7 @@ describe('focused conversation interactions', () => {
 
     view.rerender(content(nodes, false))
 
+    expect(canvas.querySelector('.dsh-focused-turn__summary [data-tool-icon="group"]')).not.toBeNull()
     expect(disclosure.getAttribute('data-open')).toBe('false')
     expect(disclosure.hasAttribute('inert')).toBe(true)
     expect(Number.parseFloat(canvas.style.height)).toBe(liveHeight - 200)
