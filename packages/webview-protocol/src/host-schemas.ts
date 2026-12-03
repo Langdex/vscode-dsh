@@ -1,3 +1,4 @@
+import { surfaceMovePayloadSchema } from './request-surface-schemas.js'
 import { z } from 'zod'
 import { containsControlCharacters, featureRelativePathSchema } from './feature-schemas/feature-shared.js'
 import { protocolAppErrorCodeSchema } from './feature-schemas.js'
@@ -223,6 +224,7 @@ const genericHostEventSchema = z
           name !== 'job.follow.updated' &&
           name !== 'job.follow.failed' &&
           name !== 'queue.updated' &&
+          name !== 'ui.surface.move' &&
           name !== 'tool.preparing' &&
           name !== 'extension.update' &&
           name !== 'session.transcript' &&
@@ -273,6 +275,14 @@ const jobFollowFailedHostEventSchema = z
   .strict()
 
 export const hostEventSchema = z.union([
+  z
+    .object({
+      type: z.literal('event'),
+      name: z.literal('ui.surface.move'),
+      sequence: jobFollowSafeOffsetSchema,
+      payload: surfaceMovePayloadSchema,
+    })
+    .strict(),
   z
     .object({
       type: z.literal('event'),

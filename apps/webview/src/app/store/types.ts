@@ -513,7 +513,7 @@ export interface AppActions {
   loadSubagentChildren(this: void, sessionId: string): Promise<SubagentCatalog | undefined>
   /** Run the host-mediated save flow for one session (`session.export`). */
   exportSession(options: SessionExportOptions): Promise<void>
-  /** Ask the Host to close every editor chat tab and make the side bar live again. */
+  /** Ask the Host to move one editor chat and its draft to the side bar. */
   moveChatToSidebar(): Promise<void>
   /**
    * Ask the Host to show a session in the editor area. Used while the side bar

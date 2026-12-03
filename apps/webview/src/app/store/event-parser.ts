@@ -60,6 +60,7 @@ export function isSurfaceEventName(name: string): boolean {
   return [
     'ui.surface.assigned',
     'ui.surface.handoff',
+    'ui.surface.move',
     'ui.surface.openInEditor',
     'ui.surface.openInSidebar',
   ].includes(name)

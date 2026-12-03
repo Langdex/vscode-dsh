@@ -1,4 +1,18 @@
-import type { HostMessage } from '@dsh-vscode/webview-protocol'
+import {
+  surfaceDraftSchema,
+  surfaceMovePayloadSchema,
+  type HostMessage,
+  type SurfaceDraft,
+} from '@dsh-vscode/webview-protocol'
+import {
+  appendMovedDraft,
+  hasDraftAttachments,
+  hasOtherDrafts,
+  readDraft,
+  readDraftQuotes,
+  selectDraftKey,
+  sessionDraftKey,
+} from '../draft-store.js'
 import { isMovetoCommandLine, movetoTargetOf, type MovetoOutcome } from '../client-commands.js'
 import type { ProtocolClient } from '../protocol-client.js'
 import { isSurfaceEventName } from './event-parser.js'
@@ -125,12 +139,18 @@ export function createSurfaceActions(host: SurfaceActionHost): SurfaceActions {
    * is reported instead of being spelled as a prompt, and the line is never
    * forwarded to DSH.
    */
+  let submittedMoveCommand: string | undefined
   const runMovetoCommand = async (line: string): Promise<MovetoOutcome> => {
     const target = isMovetoCommandLine(line) ? movetoTargetOf(line) : undefined
     if (target === undefined) return 'unknown-target'
     if (target === 'sidebar') {
-      await moveChatToSidebar()
-      return 'sidebar'
+      submittedMoveCommand = line
+      try {
+        await moveChatToSidebar()
+        return 'sidebar'
+      } finally {
+        submittedMoveCommand = undefined
+      }
     }
     const current = getState()
     // An editor surface already shows its own session in the editor area.
@@ -141,9 +161,93 @@ export function createSurfaceActions(host: SurfaceActionHost): SurfaceActions {
     return 'editor'
   }
 
+  let moveSnapshot:
+    | {
+        transferId: string
+        sessionId: string
+        draft: SurfaceDraft
+        sourceText: string
+        sourceQuotes: ReturnType<typeof readDraftQuotes>
+      }
+    | undefined
+  const installedDrafts = new Map<string, string>()
+  const applyMove = async (payload: unknown): Promise<void> => {
+    const parsed = surfaceMovePayloadSchema.safeParse(payload)
+    if (!parsed.success) return
+    const { phase, transferId, sessionId, expiresAt } = parsed.data
+    const key = sessionDraftKey(sessionId)
+    const state = getState()
+    let accepted = false
+    let draft: SurfaceDraft | undefined
+    try {
+      if (Date.now() >= expiresAt) throw new Error(translate('surface.handoff.moveFailed'))
+      if (phase === 'install' && state.surface?.kind === 'sidebar') {
+        const incoming = parsed.data.draft
+        const currentKey = selectDraftKey(state)
+        if (
+          currentKey !== key &&
+          (hasDraftAttachments() ||
+            (state.pendingSession && (readDraft(currentKey) || readDraftQuotes(currentKey).length)))
+        )
+          throw new Error(translate('surface.handoff.localDraft'))
+        if (currentKey !== key) await openSession(sessionId)
+        if (
+          Date.now() >= expiresAt ||
+          state.connectionEpoch !== getState().connectionEpoch ||
+          selectDraftKey(getState()) !== key
+        )
+          throw new Error(translate('surface.handoff.moveFailed'))
+        if (installedDrafts.get(sessionId) !== incoming.id) {
+          appendMovedDraft(key, incoming.text, incoming.quotes)
+          installedDrafts.set(sessionId, incoming.id)
+        }
+        accepted = true
+      } else if (
+        state.surface?.kind === 'editor' &&
+        state.surface.sessionId === sessionId &&
+        selectDraftKey(state) === key
+      ) {
+        if (hasDraftAttachments() || hasOtherDrafts(key))
+          throw new Error(translate('surface.handoff.localDraft'))
+        const sourceText = readDraft(key)
+        const sourceQuotes = readDraftQuotes(key)
+        if (phase === 'read') {
+          // Reuse the content identity after a lost acknowledgment; a retry must not append twice.
+          const unchanged =
+            moveSnapshot?.sessionId === sessionId &&
+            moveSnapshot.sourceText === sourceText &&
+            moveSnapshot.sourceQuotes === sourceQuotes
+          draft = surfaceDraftSchema.parse({
+            id: unchanged && moveSnapshot ? moveSnapshot.draft.id : requestId(),
+            text:
+              submittedMoveCommand !== undefined && sourceText.trim() === submittedMoveCommand.trim()
+                ? ''
+                : sourceText,
+            quotes: sourceQuotes,
+          })
+          moveSnapshot = { transferId, sessionId, draft, sourceText, sourceQuotes }
+          accepted = true
+        } else if (phase === 'close') {
+          accepted =
+            moveSnapshot?.transferId === transferId &&
+            moveSnapshot.sourceText === sourceText &&
+            moveSnapshot.sourceQuotes === sourceQuotes
+        }
+      }
+    } catch (error) {
+      reportFailure(error)
+    }
+    await client.request({
+      type: 'surface.moveReply',
+      requestId: requestId(),
+      payload: { transferId, phase, accepted, ...(draft ? { draft } : {}) },
+    })
+  }
+
   const applySurfaceEvent = (message: HostMessage): boolean => {
     if (message.type !== 'event' || !isSurfaceEventName(message.name)) return false
-    if (message.name === 'ui.surface.assigned') applyAssigned(message.payload)
+    if (message.name === 'ui.surface.move') void applyMove(message.payload).catch(reportFailure)
+    else if (message.name === 'ui.surface.assigned') applyAssigned(message.payload)
     else if (message.name === 'ui.surface.handoff') applyHandoff(message.payload)
     else if (message.name === 'ui.surface.openInSidebar') {
       const sessionId = object(message.payload)?.sessionId
@@ -154,8 +258,15 @@ export function createSurfaceActions(host: SurfaceActionHost): SurfaceActions {
     return true
   }
 
-  const moveChatToSidebar = (): Promise<void> =>
-    client.request<unknown>({ type: 'surface.moveToSidebar', requestId: requestId() }).then(() => undefined)
+  const moveChatToSidebar = async (): Promise<void> => {
+    const state = getState()
+    const preferredSessionId = state.surface?.kind === 'sidebar' ? state.activeSessionId : undefined
+    await client.request({
+      type: 'surface.moveToSidebar',
+      requestId: requestId(),
+      ...(preferredSessionId ? { payload: { preferredSessionId } } : {}),
+    })
+  }
 
   return {
     methods: { moveChatToSidebar, openSessionInEditor, runMovetoCommand },

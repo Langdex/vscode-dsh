@@ -1,5 +1,6 @@
 export * from './messages.js'
 export * from './schemas.js'
+export { surfaceDraftSchema, surfaceMovePayloadSchema, type SurfaceDraft } from './request-surface-schemas.js'
 export * from './feature-schemas.js'
 export * from './account-lifecycle-schemas.js'
 export * from './transcript.js'

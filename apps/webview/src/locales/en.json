@@ -1952,6 +1952,7 @@
   "plugins.bundles.restart.host-module": "DSH is using this package and must restart to update it.",
   "plugins.bundles.restart.unmanaged-plugin": "This plugin cannot be reloaded while DSH is running.",
   "plugins.bundles.restart.module-comparison": "Could not confirm whether the running plugin matches the updated files.",
+  "surface.handoff.localDraft": "Finish or remove local attachments and other pending drafts before moving this chat. Your input is still here.",
   "surface.handoff.moveFailed": "Could not move the chat back to the side bar.",
   "commands.movetoDescription": "Move the chat into the editor area or back to the side bar",
   "commands.movetoUnknownTarget": "Unknown /moveto target. Use /moveto:editor or /moveto:sidebar.",

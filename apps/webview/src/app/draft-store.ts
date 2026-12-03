@@ -12,6 +12,32 @@ export interface DraftQuote {
 const draftQuotes = new Map<string, readonly DraftQuote[]>()
 const emptyQuotes: readonly DraftQuote[] = []
 const listeners = new Set<() => void>()
+let hasLocalAttachments: (() => boolean) | undefined
+
+/** Native attachment handles and in-flight file reads belong to this composer. */
+export function registerDraftAttachments(check: () => boolean): () => void {
+  hasLocalAttachments = check
+  return () => {
+    if (hasLocalAttachments === check) hasLocalAttachments = undefined
+  }
+}
+
+export function hasDraftAttachments(): boolean {
+  return hasLocalAttachments?.() === true
+}
+
+export function hasOtherDrafts(key: string): boolean {
+  return [...drafts.keys(), ...draftQuotes.keys()].some((other) => other !== key)
+}
+
+export function appendMovedDraft(key: string, text: string, quotes: readonly DraftQuote[]): void {
+  if (text) setDraft(key, (current) => (current ? current + '\n\n' + text : text))
+  if (quotes.length) {
+    const previous = readDraftQuotes(key)
+    const ids = new Set(previous.map((quote) => quote.id))
+    setDraftQuotes(key, [...previous, ...quotes.filter((quote) => !ids.has(quote.id))])
+  }
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)

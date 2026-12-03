@@ -6,6 +6,7 @@ const host = vi.hoisted(() => {
   const panels: {
     readonly title: string
     disposeCount: number
+    ready(): void
   }[] = []
   return {
     panels,
@@ -15,6 +16,8 @@ const host = vi.hoisted(() => {
     contexts: [] as { readonly key: unknown; readonly value: unknown }[],
     focusFails: false,
     deliveryFails: false,
+    refusedMovePhase: '',
+    chooseEditor: undefined as number | undefined,
     sessionGate: undefined as Promise<void> | undefined,
     setProviderSecret: vi.fn((): Promise<void> => Promise.resolve()),
   }
@@ -35,20 +38,32 @@ vi.mock('vscode', () => ({
     },
   },
   window: {
+    showQuickPick: (items: readonly unknown[]) =>
+      Promise.resolve(host.chooseEditor === undefined ? undefined : items[host.chooseEditor]),
     createWebviewPanel: (viewType: string, title: string) => {
       void viewType
       const listeners = new Set<() => void>()
+      let receive: ((message: unknown) => void) | undefined
       const panel = {
         title,
         disposeCount: 0,
         visible: true,
+        ready: () =>
+          receive?.({ protocolVersion: 1, message: { type: 'app.ready', requestId: 'editor-ready' } }),
         webview: {
           options: undefined,
           html: '',
           cspSource: 'vscode-resource:',
           asWebviewUri: (uri: unknown) => uri,
           postMessage: () => Promise.resolve(true),
-          onDidReceiveMessage: () => ({ dispose: () => undefined }),
+          onDidReceiveMessage: (listener: (message: unknown) => void) => {
+            receive = listener
+            return {
+              dispose: () => {
+                receive = undefined
+              },
+            }
+          },
         },
         onDidDispose: (listener: () => void) => {
           listeners.add(listener)
@@ -110,6 +125,8 @@ function buildGateway(connection?: {
   host.isTrusted = true
   host.focusFails = false
   host.deliveryFails = false
+  host.refusedMovePhase = ''
+  host.chooseEditor = undefined
   host.sessionGate = undefined
   host.setProviderSecret.mockClear()
   const sent: Sent[] = []
@@ -126,6 +143,10 @@ function buildGateway(connection?: {
       surfaceId,
       type: parsed.message?.type ?? entry.type ?? 'unknown',
     })
+  }
+  const backend = {
+    sessions: { rename: () => Promise.resolve(host.renamedTitle) },
+    credentials: { setSecret: host.setProviderSecret },
   }
   const gateway = createRequestGateway({
     startChatBackgroundWork: connection?.startChatBackgroundWork,
@@ -144,6 +165,18 @@ function buildGateway(connection?: {
     },
     postEventTo: (surfaceId: string, name: string, payload: unknown) => {
       events.push({ surfaceId, type: 'event', name, payload })
+      if (name === 'ui.surface.move' && !host.deliveryFails) {
+        const { phase, transferId } = payload as { phase: string; transferId: string }
+        void gateway.router.handle(
+          request('surface.moveReply', 'reply-' + phase, {
+            phase,
+            transferId,
+            accepted: phase !== host.refusedMovePhase,
+            ...(phase === 'read' ? { draft: { id: 'draft-A', text: 'unsent', quotes: [] } } : {}),
+          }),
+          surfaceId,
+        )
+      }
       return Promise.resolve(!host.deliveryFails)
     },
     surfaces,
@@ -157,10 +190,7 @@ function buildGateway(connection?: {
     stopAllJobFollows: () => teardowns.push('job-follows'),
     backendService: {
       replayEvents: () => [],
-      requireBackend: () => ({
-        sessions: { rename: () => Promise.resolve(host.renamedTitle) },
-        credentials: { setSecret: host.setProviderSecret },
-      }),
+      requireBackend: () => backend,
     },
     editorContextProvider: { dispose: () => teardowns.push('editor-context') },
     connect: connection?.connect ?? (() => Promise.resolve()),
@@ -412,7 +442,7 @@ describe('request gateway editor surface routes', () => {
     expect(host.panels[0]?.title).toBe('A much better title')
   })
 
-  it('moves a single editor tab back but every tab from the sidebar', async () => {
+  it('moves only the chosen editor after the sidebar installs its draft', async () => {
     harness.openSidebar()
     await new Promise((resolve) => setTimeout(resolve, 0))
     await harness.gateway.router.handle(
@@ -424,37 +454,68 @@ describe('request gateway editor surface routes', () => {
       'sidebar',
     )
 
-    await harness.gateway.router.handle(request('surface.moveToSidebar', 'r3'), 'editor:session-1')
+    for (const panel of host.panels) panel.ready()
+    await harness.gateway.router.handle(
+      request('surface.moveToSidebar', 'r3', { preferredSessionId: 'session-1' }),
+      'sidebar',
+    )
     expect(host.panels[0]?.disposeCount).toBe(1)
     expect(host.panels[1]?.disposeCount).toBe(0)
     expect(harness.gateway.editorSurfaces.count).toBe(1)
     expect(host.commands).toContain('dsh.chatView.focus')
-    expect(harness.events).toContainEqual(
-      expect.objectContaining({
-        surfaceId: 'sidebar',
-        name: 'ui.surface.openInSidebar',
-        payload: { sessionId: 'session-1' },
-      }),
+    const install = harness.events.find(
+      (event) => event.surfaceId === 'sidebar' && event.name === 'ui.surface.move',
     )
+    expect(install?.payload).toMatchObject({
+      phase: 'install',
+      sessionId: 'session-1',
+      draft: { id: 'draft-A', text: 'unsent', quotes: [] },
+    })
 
     await harness.gateway.router.handle(request('surface.moveToSidebar', 'r4'), 'sidebar')
     expect(host.panels[1]?.disposeCount).toBe(1)
     expect(harness.gateway.editorSurfaces.count).toBe(0)
   })
 
-  it.each(['focus', 'delivery'] as const)('preserves editor chats when sidebar %s fails', async (failure) => {
+  it('lets the command palette select one tab when no editor chat has focus', async () => {
     harness.openSidebar()
     await new Promise((resolve) => setTimeout(resolve, 0))
     await harness.gateway.router.handle(
-      request('surface.openInEditor', 'open', { sessionId: 'session-1' }),
+      request('surface.openInEditor', 'one', { sessionId: 'session-1' }),
       'sidebar',
     )
-    host.focusFails = failure === 'focus'
-    host.deliveryFails = failure === 'delivery'
-    await harness.gateway.router.handle(request('surface.moveToSidebar', 'move'), 'sidebar')
-    expect(host.panels[0]?.disposeCount).toBe(0)
-    expect(harness.sent.find((entry) => entry.requestId === 'move')?.ok).toBe(false)
+    await harness.gateway.router.handle(
+      request('surface.openInEditor', 'two', { sessionId: 'session-2' }),
+      'sidebar',
+    )
+    for (const panel of host.panels) panel.ready()
+
+    await harness.gateway.moveChatToSidebar()
+    expect(host.panels.map((panel) => panel.disposeCount)).toEqual([0, 0])
+
+    host.chooseEditor = 1
+    await harness.gateway.moveChatToSidebar()
+    expect(host.panels.map((panel) => panel.disposeCount)).toEqual([0, 1])
   })
+
+  it.each(['focus', 'delivery', 'install', 'close'] as const)(
+    'preserves editor chats when sidebar %s fails',
+    async (failure) => {
+      harness.openSidebar()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await harness.gateway.router.handle(
+        request('surface.openInEditor', 'open', { sessionId: 'session-1' }),
+        'sidebar',
+      )
+      host.panels[0]?.ready()
+      host.refusedMovePhase = failure
+      host.focusFails = failure === 'focus'
+      host.deliveryFails = failure === 'delivery'
+      await harness.gateway.router.handle(request('surface.moveToSidebar', 'move'), 'sidebar')
+      expect(host.panels[0]?.disposeCount).toBe(0)
+      expect(harness.sent.find((entry) => entry.requestId === 'move')?.ok).toBe(false)
+    },
+  )
 
   it('rebinds a created session using the Host sender identity and preserves both session lookups', async () => {
     await harness.gateway.router.handle(

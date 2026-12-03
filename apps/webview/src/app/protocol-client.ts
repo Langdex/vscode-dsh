@@ -66,6 +66,7 @@ const EXTENDED_TIMEOUT_MS: Readonly<Record<string, number>> = {
   'connection.configure': CONNECTION_TIMEOUT_MS,
   'connection.retry': CONNECTION_TIMEOUT_MS,
   'workspace.addFolder': NATIVE_DIALOG_TIMEOUT_MS,
+  'surface.moveToSidebar': NATIVE_DIALOG_TIMEOUT_MS,
   'attachment.pick': NATIVE_DIALOG_TIMEOUT_MS,
   'provider.secret.configure': NATIVE_DIALOG_TIMEOUT_MS,
   'provider.custom.create': CUSTOM_PROVIDER_TIMEOUT_MS,
@@ -177,6 +178,7 @@ export class ProtocolClient {
         // waiter expires; request cancellation is best effort, so the UI
         // reports that delivery is unconfirmed instead of claiming failure.
         if (
+          parsed.type === 'surface.moveToSidebar' ||
           parsed.type === 'session.sendPrompt' ||
           parsed.type === 'session.transcript.index' ||
           parsed.type === 'subagent.send' ||

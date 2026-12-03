@@ -1,3 +1,4 @@
+import { SidebarHandoff } from './sidebar-handoff.js'
 import { workspaceBrowser } from './workspace-browser.js'
 import { AppError } from '@dsh-vscode/domain'
 import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
@@ -236,26 +237,64 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       message: 'The editor chat surface is not available in this extension build.',
       retryable: false,
     })
-  const moveChatToSidebar = async (surfaceId?: string, signal?: AbortSignal): Promise<void> => {
+  const sidebarHandoff = new SidebarHandoff(postEventTo)
+  const moveChatToSidebar = async (
+    surfaceId?: string,
+    signal?: AbortSignal,
+    preferredSessionId?: string,
+  ): Promise<void> => {
     const manager = editorChatSurfaces.current
     if (manager === undefined) throw surfaceRoutesUnavailable()
-    const source =
-      surfaceId === undefined || surfaceId === SIDEBAR_SURFACE_ID
-        ? (manager.surfacesById.find((surface) => surface.panel.active) ?? manager.mostRecent)
-        : surfaces.get(surfaceId)
-    const sessionId = source?.sessionId
-    if (sessionId !== undefined)
-      await requireCurrentWorkspaceSession(sessionId, signal ?? new AbortController().signal)
-    await vscode.commands.executeCommand(`${VIEW_ID}.focus`)
-    if (!(await provider.waitUntilReady()) || signal?.aborted === true) throw surfaceRoutesUnavailable()
-    if (
-      sessionId !== undefined &&
-      !(await postEventTo(SIDEBAR_SURFACE_ID, 'ui.surface.openInSidebar', { sessionId }))
+    if (surfaceId === SIDEBAR_SURFACE_ID && preferredSessionId) {
+      const editor = manager.forSession(preferredSessionId)
+      if (!editor) return
+      surfaceId = editor.surfaceId
+    }
+    const editors = manager.surfacesById
+    let source =
+      surfaceId && surfaceId !== SIDEBAR_SURFACE_ID
+        ? surfaces.get(surfaceId)
+        : editors.find((editor) => editor.panel.active)
+    if (!source && (!surfaceId || surfaceId === SIDEBAR_SURFACE_ID)) {
+      if (editors.length === 0) {
+        await vscode.commands.executeCommand(`${VIEW_ID}.focus`)
+        return
+      }
+      source =
+        editors.length === 1
+          ? editors[0]
+          : (
+              await vscode.window.showQuickPick(
+                editors.map((editor) => ({
+                  label: editor.panel.title,
+                  description: editor.sessionId ?? '',
+                  editor,
+                })),
+                {
+                  placeHolder: vscode.env.language.startsWith('zh')
+                    ? '选择要移回侧栏的聊天'
+                    : 'Select the chat to move to the side bar',
+                },
+              )
+            )?.editor
+      if (!source) return
+    }
+    if (!source?.sessionId || !vscode.workspace.isTrusted) throw surfaceRoutesUnavailable()
+    const sessionId = source.sessionId
+    const lifetime = signal ?? new AbortController().signal
+    const backend = backendService.requireBackend()
+    await requireCurrentWorkspaceSession(sessionId, lifetime)
+    const origin = source
+    await sidebarHandoff.move(
+      origin,
+      provider,
+      lifetime,
+      () =>
+        surfaces.get(origin.surfaceId) === origin &&
+        origin.sessionId === sessionId &&
+        vscode.workspace.isTrusted &&
+        backendService.requireBackend() === backend,
     )
-      throw surfaceRoutesUnavailable()
-    // Preserve the source if the target could not be shown or delivered to.
-    if (surfaceId !== undefined && surfaceId !== SIDEBAR_SURFACE_ID) manager.close(surfaceId)
-    else manager.closeAll()
   }
 
   let openingConnection: { readonly abort: AbortController; readonly promise: Promise<unknown> } | undefined
@@ -413,8 +452,12 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       } else manager.open(request.payload.sessionId, editorTabTitle(request.payload.title))
       return { surface: 'editor' as const }
     }
+    if (request.type === 'surface.moveReply') {
+      sidebarHandoff.reply(surfaceId, request.payload)
+      return {}
+    }
     if (request.type === 'surface.moveToSidebar') {
-      await moveChatToSidebar(surfaceId, signal)
+      await moveChatToSidebar(surfaceId, signal, request.payload?.preferredSessionId)
       return { surface: 'sidebar' as const }
     }
     if (isSessionRequest(request)) {
@@ -869,6 +912,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     editorContextProvider.dispose()
   }
   const onSurfaceWorkCancelled = (disposedSurfaceId: string): void => {
+    sidebarHandoff.cancel(disposedSurfaceId)
     customProviders.clearSurface(disposedSurfaceId)
     deps.transcript.remove(disposedSurfaceId)
     router.cancelSurface(disposedSurfaceId)

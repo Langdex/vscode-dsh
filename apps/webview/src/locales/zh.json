@@ -1952,6 +1952,7 @@
   "plugins.bundles.restart.host-module": "DSH 正在使用此扩展包，需重启后更新。",
   "plugins.bundles.restart.unmanaged-plugin": "此插件无法在 DSH 运行中重新加载。",
   "plugins.bundles.restart.module-comparison": "无法确认运行中的插件是否已使用更新后的文件。",
+  "surface.handoff.localDraft": "此页面还有附件或其他待处理草稿。请先处理这些内容，再移动聊天；你的输入已保留。",
   "surface.handoff.moveFailed": "无法将聊天移回侧边栏。",
   "commands.movetoDescription": "把聊天移动到编辑器区或移回侧边栏",
   "commands.movetoUnknownTarget": "未知的 /moveto 目标。请使用 /moveto:editor 或 /moveto:sidebar。",

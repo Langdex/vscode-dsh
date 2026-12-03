@@ -61,6 +61,8 @@ Select the timeline icon at the right end of the chat toolbar to browse the whol
   </a>
 </p>
 
+Use **DSH: Move Chat to Side Bar** to move one chat tab. The sidebar keeps its existing draft and appends the incoming text and quotes. A tab with local attachments stays open.
+
 Edits through VS Code save the entire file, including your existing unsaved changes, and support Undo.
 
 ## Install the extension

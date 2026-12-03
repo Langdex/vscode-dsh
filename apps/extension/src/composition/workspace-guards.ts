@@ -85,6 +85,7 @@ export function requiresTrustedWorkspace(type: WebviewRequest['type']): boolean 
     case 'preset.openDocument':
     case 'preset.remove':
     case 'session.export':
+    case 'surface.moveReply':
     case 'surface.openInEditor':
       return true
     default:

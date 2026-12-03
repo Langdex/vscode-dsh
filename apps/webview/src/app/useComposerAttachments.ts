@@ -8,6 +8,7 @@ import type {
 } from '@dsh-vscode/domain'
 import type { AppState, AppStore, OpenFileCandidate, ReferenceCandidate } from './store.js'
 import {
+  registerDraftAttachments,
   readDraft,
   readDraftQuotes,
   removeDraftQuotes,
@@ -153,6 +154,17 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
   const openFileRequestRef = useRef(0)
   const openFilePickerRequestRef = useRef(0)
   const attachmentGenerationRef = useRef(0)
+  const pendingAttachments = useRef(0)
+  useEffect(
+    () =>
+      registerDraftAttachments(
+        () =>
+          attachmentDraftKeysRef.current.size > 0 ||
+          pendingAttachments.current > 0 ||
+          attachingOpenFileRef.current !== undefined,
+      ),
+    [],
+  )
   const admissionWaitsRef = useRef(new Set<() => void>())
 
   useEffect(() => {
@@ -371,6 +383,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
         pendingImageStatsRef.current.count += 1
         pendingImageStatsRef.current.bytes += file.size
       }
+      pendingAttachments.current++
       void readFileAsBase64(file, t, imageLimits)
         .then((payload) => store.ingestAttachment(payload))
         .then((attachment) => {
@@ -389,6 +402,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
           setError(reason instanceof Error ? reason.message : t('app.error.attachPasted')),
         )
         .finally(() => {
+          pendingAttachments.current--
           if (isImage) {
             pendingImageStatsRef.current.count -= 1
             pendingImageStatsRef.current.bytes -= file.size
@@ -642,6 +656,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
   )
   const composerOnPickAttachment = useStableCallback((): void => {
     const generation = attachmentGenerationRef.current
+    pendingAttachments.current++
     void store
       .pickAttachment()
       .then((attachment) => {
@@ -650,6 +665,9 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       .catch((reason: unknown) =>
         setError(reason instanceof Error ? reason.message : t('app.error.attachmentSelection')),
       )
+      .finally(() => {
+        pendingAttachments.current--
+      })
   })
   const composerOnIngestFiles = useStableCallback((files: readonly File[]): void => ingestFiles(files))
   const composerOnToggleOpenFilePicker = useStableCallback((): void => toggleOpenFilePicker())

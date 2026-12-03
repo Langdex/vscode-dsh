@@ -2,6 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import type { HostEvent, HostMessage, WebviewRequest } from '@dsh-vscode/webview-protocol'
+import { readDraft, readDraftQuotes, resetDraft, sessionDraftKey, setDraft } from './draft-store.js'
 import type { ProtocolClient } from './protocol-client.js'
 import { createHostBackedAppStore as createAppStore } from '../test/host-window-store.js'
 
@@ -299,6 +300,62 @@ describe('AppStore bound-session startup', () => {
 })
 
 describe('AppStore move-to-sidebar action', () => {
+  it('preserves the destination text and installs source quotes only once on retry', async () => {
+    const client = new SurfaceClient()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    const key = sessionDraftKey('s2')
+    try {
+      setDraft(key, 'destination')
+      client.emit('ui.surface.assigned', { kind: 'sidebar' })
+      const move = {
+        expiresAt: Date.now() + 25_000,
+        sessionId: 's2',
+        phase: 'install',
+        draft: { id: 'content', text: 'source', quotes: [{ id: 'q', text: 'quote' }] },
+      }
+      client.emit('ui.surface.move', { ...move, transferId: 'first' })
+      await vi.waitFor(() => expect(readDraft(key)).toBe('destination\n\nsource'))
+      client.emit('ui.surface.move', { ...move, transferId: 'retry' })
+      await vi.waitFor(() => expect(requestsOfType(client, 'surface.moveReply')).toHaveLength(2))
+      expect(readDraft(key)).toBe('destination\n\nsource')
+      expect(readDraftQuotes(key)).toEqual(move.draft.quotes)
+    } finally {
+      resetDraft()
+      store.dispose()
+    }
+  })
+
+  it('refuses to close when the source changes during a move', async () => {
+    const client = new SurfaceClient()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    const key = sessionDraftKey('s1')
+    try {
+      client.emit('ui.surface.assigned', { kind: 'editor', sessionId: 's1' })
+      await vi.waitFor(() => expect(store.getState().activeSessionId).toBe('s1'))
+      setDraft(key, 'first')
+      client.emit('ui.surface.move', {
+        expiresAt: Date.now() + 25_000,
+        sessionId: 's1',
+        phase: 'read',
+        transferId: 'move',
+      })
+      setDraft(key, 'still writing')
+      client.emit('ui.surface.move', {
+        expiresAt: Date.now() + 25_000,
+        sessionId: 's1',
+        phase: 'close',
+        transferId: 'move',
+      })
+      expect(requestsOfType(client, 'surface.moveReply').at(-1)).toMatchObject({
+        payload: { phase: 'close', accepted: false },
+      })
+      expect(readDraft(key)).toBe('still writing')
+    } finally {
+      resetDraft()
+      store.dispose()
+    }
+  })
+
   it('sends the surface.moveToSidebar request without a payload', async () => {
     const client = new SurfaceClient()
     const store = createAppStore(client as unknown as ProtocolClient)

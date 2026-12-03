@@ -51,6 +51,8 @@ Browse and search existing sessions by workspace, then return to a conversation 
 
 <img src="https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/session-list.png" alt="Session search and workspace groups" width="720">
 
+Use **DSH: Move Chat to Side Bar** to move one chat tab. The sidebar keeps its existing draft and appends the incoming text and quotes. A tab with local attachments stays open.
+
 Edits through VS Code save the entire file, including your existing unsaved changes, and support Undo.
 
 ### Choose how to connect
