@@ -67,12 +67,15 @@ export function compactionMeta(
 export function turnTerminalLabel(
   reason: Extract<TimelineNode, { readonly kind: 'turn-terminal' }>['reason'],
   t: Translate,
+  failureLabel?: string,
 ): string {
   switch (reason) {
     case 'max-tokens':
       return t('timeline.turnMaxTokens')
     case 'error':
-      return t('timeline.turnError')
+      return failureLabel === undefined
+        ? t('timeline.turnError')
+        : t('timeline.turnErrorWithReason', { reason: failureLabel })
     case 'blocked':
       return t('timeline.turnBlocked')
     case 'aborted':
@@ -82,6 +85,15 @@ export function turnTerminalLabel(
     default:
       return t('timeline.turnEndedUnexpectedly')
   }
+}
+
+export function turnFailureLabel(code: string | undefined, t: Translate): string | undefined {
+  if (code === undefined || !/^[A-Z0-9_]+$/u.test(code)) return undefined
+  const key = `timeline.turnFailure.${code}`
+  const label = t(key)
+  if (label !== key) return label
+  const status = /^HTTP_([1-5]\d{2})$/u.exec(code)?.[1]
+  return status === undefined ? undefined : t('timeline.turnFailureHttp', { status })
 }
 
 export function formatTokenCount(value: number): string {

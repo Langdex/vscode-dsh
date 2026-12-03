@@ -45,6 +45,7 @@ import {
   compactionMeta,
   formatExactTokens,
   reasoningExpandedChange,
+  turnFailureLabel,
   turnTerminalLabel,
 } from './timeline-labels.js'
 
@@ -839,10 +840,8 @@ function TurnFailureDisclosure(props: {
 }): ReactElement {
   const { node, translate: t, open, onOpenChange } = props
   const contentId = useId()
-  const title = turnTerminalLabel(node.reason, t)
   const failure = node.failure
-  // The failure code is the provider's own vocabulary (it passes through the
-  // adapter unmodified), so the row shows it as-is instead of guessing a class.
+  const title = turnTerminalLabel(node.reason, t, turnFailureLabel(failure?.code, t))
   if (failure === undefined) {
     return (
       <div className="dsh-timeline__turn-terminal" data-reason={node.reason} role="status">
@@ -875,7 +874,7 @@ function TurnFailureDisclosure(props: {
       </div>
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__turn-terminal-detail">
-          <span>{failure.message}</span>
+          <span>{failure.diagnostic ?? failure.message}</span>
           {failure.code === undefined ? null : <code>{failure.code}</code>}
         </div>
       </AnimatedDisclosure>

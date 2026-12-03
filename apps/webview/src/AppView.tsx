@@ -17,7 +17,7 @@ import { SubagentDrawer } from './features/subagents/SubagentDrawer.js'
 import { ExportDialog } from './features/export/ExportDialog.js'
 import { GoalsTasksStrip } from './features/goals/GoalsTasksStrip.js'
 import { Timeline } from './features/chat/Timeline.js'
-import { turnTerminalLabel } from './features/chat/timeline-labels.js'
+import { turnFailureLabel, turnTerminalLabel } from './features/chat/timeline-labels.js'
 import { TrajectoryView } from './features/trajectory/TrajectoryView.js'
 import { QueuePanel } from './features/input/QueuePanel.js'
 import { ApprovalCard } from './features/interactions/ApprovalCard.js'
@@ -310,8 +310,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
       title = node.text
       tone = node.level === 'error' ? 'danger' : node.level
     } else if (node.kind === 'turn-terminal') {
-      title = turnTerminalLabel(node.reason, t)
-      message = node.failure?.message
+      const failureLabel = turnFailureLabel(node.failure?.code, t)
+      title = turnTerminalLabel(node.reason, t, failureLabel)
+      if (failureLabel === undefined) message = node.failure?.message
       tone = node.reason === 'error' ? 'danger' : 'warning'
     } else if (node.kind === 'retry') {
       title =

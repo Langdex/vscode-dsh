@@ -428,7 +428,10 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       turn: count,
       sequence: count,
       reason: z.enum(['aborted', 'blocked', 'error', 'max-tokens', 'interrupted', 'unknown']),
-      failure: z.object({ message: text, code: opt }).strict().optional(),
+      failure: z
+        .object({ message: text, code: opt, diagnostic: text.max(512).optional() })
+        .strict()
+        .optional(),
     })
     .strict(),
   z

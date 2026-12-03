@@ -47,10 +47,71 @@ export function turnEndFailure(value: unknown): TurnEndFailure | undefined {
   if (reason?.kind !== 'error') return undefined
   const failure = objectOrUndefined(reason.error)
   if (failure === undefined) return undefined
+  const payment = paymentFailure(failure.message, failure.code, failure.status)
+  if (payment !== undefined) return payment
   const message = safeFailureText(failure.message)
   if (message === undefined) return undefined
   const code = safeFailureCode(failure.code)
   return { message, ...(code === undefined ? {} : { code }) }
+}
+
+/** Shared by the durable turn failure and its unstructured live notice. */
+export function paymentFailure(value: unknown, code?: unknown, status?: unknown): TurnEndFailure | undefined {
+  const message = typeof value === 'string' ? value.trim() : ''
+  // pi-ai includes the HTTP status and the decoded error body in the message.
+  const statusPrefix = /^402(?:\s*:\s*|$)/u.exec(message)
+  const paymentRequired =
+    typeof status === 'number' ? status === 402 : statusPrefix !== null || code === 'HTTP_402'
+  const detail = message.slice(statusPrefix?.[0].length ?? 0)
+  const body = paymentRequired ? parsePaymentBody(detail) : undefined
+  const nestedError = objectOrUndefined(body?.error)
+  const error = nestedError ?? body
+  const insufficientBalance =
+    code === 'insufficient_balance_error' ||
+    isInsufficientBalanceText(detail) ||
+    error?.code === 'insufficient_balance_error' ||
+    error?.type === 'insufficient_balance_error' ||
+    isInsufficientBalanceText(error?.message)
+  if (!insufficientBalance && !paymentRequired) return undefined
+
+  const summary = insufficientBalance ? 'Insufficient balance' : 'Payment required (HTTP 402)'
+  const diagnostic =
+    error === undefined ? undefined : paymentDiagnostic(error, nestedError !== undefined, summary)
+  return {
+    code: insufficientBalance ? 'INSUFFICIENT_BALANCE' : code === 'ACCOUNT_QUOTA' ? code : 'PAYMENT_REQUIRED',
+    message: summary,
+    ...(diagnostic === undefined ? {} : { diagnostic }),
+  }
+}
+
+function isInsufficientBalanceText(message: unknown): boolean {
+  return (
+    typeof message === 'string' &&
+    /^insufficient balance\s*(?:\(request_id:\s*[^)]+\))?\.?$/iu.test(message.trim())
+  )
+}
+
+function parsePaymentBody(detail: string): Record<string, unknown> | undefined {
+  if (!detail.startsWith('{')) return undefined
+  try {
+    return objectOrUndefined(JSON.parse(detail))
+  } catch {
+    return undefined
+  }
+}
+
+function paymentDiagnostic(error: Record<string, unknown>, nested: boolean, summary: string): string {
+  // Keep provider identifiers and null param; the original message and extra
+  // fields may contain request IDs, credentials or other host-only data.
+  const type = safeFailureCode(error.type)
+  const code = safeFailureCode(error.code)
+  const fields = {
+    message: summary,
+    ...(type === undefined ? {} : { type }),
+    ...(error.param === null ? { param: null } : {}),
+    ...(code === undefined ? {} : { code }),
+  }
+  return `402: ${JSON.stringify(nested ? { error: fields } : fields)}`
 }
 
 function safeFailureText(value: unknown): string | undefined {

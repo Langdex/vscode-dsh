@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
-import type { TranscriptIndexPage } from '@dsh-vscode/webview-protocol'
+import { transcriptNodeSchema, type TranscriptIndexPage } from '@dsh-vscode/webview-protocol'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { I18nProvider, setActiveLocale } from '../../i18n.js'
 import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
 import { Timeline } from './Timeline.js'
 
@@ -1575,6 +1576,85 @@ describe('Timeline', () => {
     expect(screen.queryByRole('button', { name: /Turn/ })).toBeNull()
   })
 
+  it('shows localized payment reasons and discloses the provider JSON when expanded', () => {
+    const diagnostic = '402: {"message":"Insufficient balance","code":"insufficient_balance_error"}'
+    const failureNode: TimelineNode = {
+      kind: 'turn-terminal',
+      id: 'turn-terminal:1',
+      turn: 1,
+      sequence: 3,
+      reason: 'error',
+      failure: { code: 'INSUFFICIENT_BALANCE', message: 'Insufficient balance', diagnostic },
+    }
+    expect(transcriptNodeSchema.parse(failureNode)).toEqual(failureNode)
+    const originalLanguage = document.documentElement.lang
+    document.documentElement.lang = 'zh-CN'
+    try {
+      render(
+        <I18nProvider>
+          <Timeline
+            sessionId="session-1"
+            streaming={false}
+            nodes={[
+              failureNode,
+              {
+                kind: 'turn-terminal',
+                id: 'turn-terminal:2',
+                turn: 2,
+                sequence: 5,
+                reason: 'error',
+                failure: { code: 'PAYMENT_REQUIRED', message: 'Payment required (HTTP 402)' },
+              },
+            ]}
+          />
+        </I18nProvider>,
+      )
+
+      const balance = screen.getByRole('button', { name: '本轮运行失败：余额不足', expanded: false })
+      expect(screen.queryByText(diagnostic)).toBeNull()
+      fireEvent.click(balance)
+      expect(screen.getByText(diagnostic)).toBeDefined()
+      expect(
+        screen.getByRole('button', { name: '本轮运行失败：需要付款（HTTP 402）', expanded: false }),
+      ).toBeDefined()
+    } finally {
+      document.documentElement.lang = originalLanguage
+      setActiveLocale('en')
+    }
+  })
+
+  it.each([
+    ['RATE_LIMIT', 'Turn failed: The provider is limiting request frequency'],
+    ['CONTEXT_WINDOW_EXCEEDED', 'Turn failed: The request exceeds the model’s context window'],
+    ['HTTP_403', 'Turn failed: The provider denied access (HTTP 403)'],
+    ['HTTP_507', 'Turn failed: The provider request failed (HTTP 507)'],
+    ['CUSTOM_PROVIDER_CODE', 'Turn failed'],
+  ])('shows the summary for %s and keeps the available diagnostics accessible', (code, label) => {
+    const message = 'Provider diagnostic detail'
+    render(
+      <Timeline
+        sessionId="session-1"
+        streaming={false}
+        nodes={[
+          {
+            kind: 'turn-terminal',
+            id: 'turn-terminal:1',
+            turn: 1,
+            sequence: 3,
+            reason: 'error',
+            failure: { code, message },
+          },
+        ]}
+      />,
+    )
+
+    const title = screen.getByRole('button', { name: label, expanded: false })
+    expect(screen.queryByText(message)).toBeNull()
+    fireEvent.click(title)
+    expect(screen.getByText(message)).toBeDefined()
+    expect(screen.getByText(code)).toBeDefined()
+  })
+
   it('shows the provider failure code and message verbatim once expanded', () => {
     const message = 'workbuddy upstream failed: quota exhausted (http 429)'
     render(
@@ -1594,10 +1674,11 @@ describe('Timeline', () => {
       />,
     )
 
-    const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
+    const label = 'Turn failed: The model request failed in the provider adapter'
+    const title = screen.getByRole('button', { name: label, expanded: false })
     // The chevron is decorative; it must not widen the accessible name.
     expect(title.querySelector('svg.dsh-disclosure-chevron')?.getAttribute('aria-hidden')).toBe('true')
-    expect(title.textContent).toBe('Turn failed')
+    expect(title.textContent).toBe(label)
     const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
     if (panel === null) throw new Error('Missing turn failure details')
     expect(panel.textContent).toBe('')

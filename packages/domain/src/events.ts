@@ -197,14 +197,14 @@ export type TurnEndReasonKind =
 /**
  * Display-safe failure facts carried by an error turn/end reason.
  *
- * The message is the provider's own failure text, kept whole: the host bounds
- * it nowhere and the reference client renders all of it. What the adapter
- * strips is provider-owned metadata such as request ids and status details,
- * which must not cross into the Webview projection.
+ * Recognized payment failures use a safe summary and a normalized code.
+ * Other failures keep the provider's display text with sensitive fields redacted.
  */
 export interface TurnEndFailure {
   readonly message: string
   readonly code?: string
+  /** Display-safe preview rebuilt from allowlisted provider fields. */
+  readonly diagnostic?: string
 }
 
 type BackendEventPayload =

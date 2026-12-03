@@ -400,8 +400,8 @@ button.dsh-timeline__turn-terminal-title {
   cursor: pointer;
 }
 
-button.dsh-timeline__turn-terminal-title:hover {
-  background: var(--dsh-surface-hover);
+button.dsh-timeline__turn-terminal-title:hover:not(:disabled) {
+  background: transparent;
 }
 
 button.dsh-timeline__turn-terminal-title:focus-visible {

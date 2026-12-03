@@ -44,6 +44,7 @@ import {
   contentText,
   messageImages,
   messageText,
+  paymentFailure,
   reasoningText,
   structuredSessionReferenceLabels,
   structuredUserQuestionReply,
@@ -843,10 +844,9 @@ export const rc6Mapper = {
           type: 'notice',
           sessionId,
           level: 'error',
-          // The host sends its whole `errorChain` here, and this frame is the
-          // only outlet for a live failure with no turn position. The notice
-          // row renders the text in full, so the message is kept as sent.
-          text: data.message,
+          // Use the same safe payment summary as the turn row so duplicate
+          // notices can still be matched by text.
+          text: paymentFailure(data.message)?.message ?? data.message,
         }
       case 'stream/error':
         return { type: 'connection.lost', reason: 'DSH event stream reported an error.' }

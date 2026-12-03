@@ -1912,6 +1912,76 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
   })
 })
 
+describe('payment failures in the shared turn mapper', () => {
+  // DSH 0.2.2-rc.5 persists LlmFailure on turn/end. The pi-ai message can
+  // include a leading status and the provider's JSON error body.
+  const balance = { code: 'INSUFFICIENT_BALANCE', message: 'Insufficient balance' }
+  const payment = { code: 'PAYMENT_REQUIRED', message: 'Payment required (HTTP 402)' }
+
+  it.each([
+    {
+      error: {
+        code: 'QUOTA',
+        message:
+          '402: {"message":"Insufficient Balance (request_id: test-request)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error","api_key":"hidden-test-key"}',
+      },
+      expected: {
+        ...balance,
+        diagnostic:
+          '402: {"message":"Insufficient balance","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}',
+      },
+    },
+    {
+      error: { code: 'QUOTA', status: 402, message: '{"error":{"type":"insufficient_balance_error"}}' },
+      expected: {
+        ...balance,
+        diagnostic: '402: {"error":{"message":"Insufficient balance","type":"insufficient_balance_error"}}',
+      },
+    },
+    {
+      error: { code: 'QUOTA', status: 402, message: 'Insufficient Balance (request_id: test-request)' },
+      expected: balance,
+    },
+    {
+      error: {
+        code: 'QUOTA',
+        message: '402: {"code":"other_billing_error","message":"Bearer hidden-test-token"}',
+      },
+      expected: {
+        ...payment,
+        diagnostic: '402: {"message":"Payment required (HTTP 402)","code":"other_billing_error"}',
+      },
+    },
+    { error: { code: 'QUOTA', message: '402: {broken JSON' }, expected: payment },
+    {
+      error: { code: 'ACCOUNT_QUOTA', status: 402, message: 'Account credits exhausted' },
+      expected: { ...payment, code: 'ACCOUNT_QUOTA' },
+    },
+    {
+      error: { code: 'QUOTA', status: 429, message: 'Account quota exhausted' },
+      expected: { code: 'QUOTA', message: 'Account quota exhausted' },
+    },
+  ])('projects $expected.code from $error.message', ({ error, expected }) => {
+    const reason = { kind: 'error', error }
+    expect(rc6Mapper.event('turn/end', { sessionId: 's1', data: { turn: 1, reason } })).toEqual({
+      type: 'turn.ended',
+      sessionId: 's1',
+      turn: 1,
+      reason: 'error',
+      failure: expected,
+    })
+  })
+
+  it('gives the matching live notice the same display text without the provider payload', () => {
+    expect(
+      rc6Mapper.event('host/agent-error', {
+        sessionId: 's1',
+        message: '402: {"error":{"code":"insufficient_balance_error","request_id":"test-request"}}',
+      }),
+    ).toEqual({ type: 'notice', sessionId: 's1', level: 'error', text: balance.message })
+  })
+})
+
 describe('rc6 queue frame degradation', () => {
   it('fails closed on a malformed session/queue frame instead of publishing an empty queue', () => {
     // A malformed frame mapped to `items: []` would make the session
