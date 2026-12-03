@@ -11,14 +11,18 @@ export interface AppLifecycleActionDependencies {
   readonly checkDshUpdates: DshUpdateActions['checkDshUpdates']
   readonly client: ProtocolClient
   readonly invalidateFeedback: () => void
+  readonly isConnected: () => boolean
   readonly markStartupRestoreArmed: () => void
   readonly setConnectionInitializing: (pending: boolean) => void
   readonly refresh: () => Promise<void>
 }
 
-export function createAppLifecycleActions(
-  deps: AppLifecycleActionDependencies,
-): Pick<AppActions, 'initialize' | 'reconnect' | 'readDiagnostics' | 'showDiagnostics'> {
+export function createAppLifecycleActions(deps: AppLifecycleActionDependencies): Pick<
+  AppActions,
+  'initialize' | 'reconnect' | 'readDiagnostics' | 'showDiagnostics'
+> & {
+  readonly refreshOnConnected: () => void
+} {
   const {
     applyBusyEnterPreference,
     checkDshUpdates,
@@ -28,36 +32,54 @@ export function createAppLifecycleActions(
     refresh,
   } = deps
 
-  return {
-    initialize: async () => {
-      let armed = false
-      deps.setConnectionInitializing(true)
+  let initialization: Promise<void> | undefined
+  let awaitingReady: { connected: boolean } | undefined
+  const refreshOnConnected = (): void => {
+    if (awaitingReady !== undefined) {
+      awaitingReady.connected = true
+      return
+    }
+    void refresh().catch(() => undefined)
+  }
+
+  const initialize = async (): Promise<void> => {
+    let armed = false
+    const handshake = { connected: false }
+    awaitingReady = handshake
+    deps.setConnectionInitializing(true)
+    try {
       try {
-        try {
-          await client.request<unknown>({ type: 'app.ready', requestId: requestId() })
-        } finally {
-          deps.setConnectionInitializing(false)
-        }
-        // Official ui-conversation row: the host-side busy-Enter preference is
-        // the composer's plain-Enter policy while a turn is running. It is
-        // independent of the session/catalog snapshot. Start it alongside the
-        // critical refresh, but keep the official default ('queue') on the
-        // first-paint path when the settings read is slow or unavailable.
-        markStartupRestoreArmed()
-        armed = true
-        const refreshPromise = refresh()
-        void applyBusyEnterPreference()
-        await refreshPromise
-        // Refresh owns the directory + restore barrier and its surface guard;
-        // do not start a second restore after it has reported an outcome.
+        await client.request<unknown>({ type: 'app.ready', requestId: requestId() })
       } finally {
-        // A failed initial handshake must still allow a later successful
-        // connection snapshot to prepare the remembered session.
-        if (!armed) markStartupRestoreArmed()
-        // Runtime/npm inspection competes with connection and session reads.
-        // Start it after startup settles, including when connection failed.
-        void checkDshUpdates(false).catch(() => undefined)
+        awaitingReady = undefined
+        deps.setConnectionInitializing(false)
       }
+      // The Host sends its connection snapshot and surface assignment before
+      // replying. Read the directory once, after both can inform restoration.
+      markStartupRestoreArmed()
+      armed = true
+      const refreshPromise = refresh()
+      // The busy-Enter preference is independent of the directory snapshot.
+      void applyBusyEnterPreference()
+      await refreshPromise
+    } finally {
+      if (!armed) {
+        markStartupRestoreArmed()
+        if (handshake.connected && deps.isConnected()) refreshOnConnected()
+      }
+      // Runtime/npm inspection competes with connection and session reads.
+      // Start it after startup settles, including when connection failed.
+      void checkDshUpdates(false).catch(() => undefined)
+    }
+  }
+
+  return {
+    refreshOnConnected,
+    initialize: () => {
+      initialization ??= initialize().finally(() => {
+        initialization = undefined
+      })
+      return initialization
     },
     reconnect: async () => {
       invalidateFeedback()

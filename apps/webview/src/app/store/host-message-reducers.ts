@@ -47,7 +47,7 @@ export function applyHostMessage(
   setState: StateSetter,
   parsedEvent?: BackendEvent | null,
   projectionSequences?: ProjectionSequenceIndex,
-  onConnectionEpoch?: () => void,
+  recoverView?: (reason: 'connection' | 'transcript') => void,
 ): void {
   if (message.type !== 'event') return
   if (message.name === 'extension.update') {
@@ -61,7 +61,7 @@ export function applyHostMessage(
     } catch {
       // A lost baseline is repaired by reading the Host's current window,
       // never by sorting or replaying patches in the renderer.
-      if (object(message.payload)?.sessionId === state.activeSessionId) onConnectionEpoch?.()
+      if (object(message.payload)?.sessionId === state.activeSessionId) recoverView?.('transcript')
     }
     return
   }
@@ -71,7 +71,7 @@ export function applyHostMessage(
     } catch {
       // Keeping the current rows alone leaves a broken baseline frozen until
       // the user re-enters the session. Reopen just as for a lost patch base.
-      if (object(message.payload)?.sessionId === state.activeSessionId) onConnectionEpoch?.()
+      if (object(message.payload)?.sessionId === state.activeSessionId) recoverView?.('transcript')
     }
     return
   }
@@ -235,7 +235,7 @@ export function applyHostMessage(
       // process never inherits the previous one's, so the conversation on
       // screen would silently stop receiving model and tool events even
       // though the shell reports a healthy connection.
-      if (connectionEpochChanged) onConnectionEpoch?.()
+      if (connectionEpochChanged) recoverView?.('connection')
     }
     return
   }

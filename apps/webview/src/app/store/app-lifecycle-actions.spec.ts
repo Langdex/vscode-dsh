@@ -31,6 +31,7 @@ describe('connection startup priority', () => {
         checkDshUpdates: updates,
         applyBusyEnterPreference: () => Promise.resolve(),
         invalidateFeedback: () => undefined,
+        isConnected: () => false,
         markStartupRestoreArmed: arm,
         refresh,
       })

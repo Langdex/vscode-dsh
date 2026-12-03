@@ -275,6 +275,37 @@ describe('AppStore startup session restoration', () => {
     }
   })
 
+  it.each([false, true])(
+    'reads the directory once for a connected snapshot during app.ready when the handshake fails=%s',
+    async (failed) => {
+      let finishReady!: () => void
+      const ready = new Promise<void>((resolve, reject) => {
+        finishReady = () => (failed ? reject(new Error('Ready reply lost')) : resolve())
+      })
+      const client = new StartupClient((request) =>
+        request.type === 'app.ready' ? ready : startupResponse(request),
+      )
+      const store = createAppStore(client as unknown as ProtocolClient)
+      const directoryRequests = (): string[] =>
+        client.requests
+          .map(({ type }) => type)
+          .filter((type) => type === 'session.list' || type === 'workspace.list')
+      try {
+        const first = store.initialize()
+        expect(store.initialize()).toBe(first)
+        expect(store.getState().backend.kind).toBe('connected')
+        expect(directoryRequests()).toEqual([])
+        finishReady()
+        if (failed) await expect(first).rejects.toThrow('Ready reply lost')
+        else await expect(first).resolves.toBeUndefined()
+        await vi.waitFor(() => expect(store.activeSessionId).toBe(activeSession.id))
+        expect(directoryRequests()).toEqual(['session.list', 'workspace.list'])
+      } finally {
+        store.dispose()
+      }
+    },
+  )
+
   afterEach(() => {
     persisted.state = undefined
     document.body.replaceChildren()

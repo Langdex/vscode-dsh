@@ -722,21 +722,20 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       }
     }
   }
-  const reopenActiveView = (): void => {
-    if (manualOpenOwner !== undefined) return
-    if (
+  const reopenActiveView = (reason: 'connection' | 'transcript'): void => {
+    const reopenInFlight =
       activeReopen?.version === openVersion &&
       activeReopen.identity === projectionSequences.connectionIdentity
-    )
-      return
-    const owner = { version: openVersion, identity: projectionSequences.connectionIdentity }
-    activeReopen = owner
-    void resubscribeActiveView(owner).finally(() => {
-      if (activeReopen === owner) activeReopen = undefined
-    })
-    // The replacement process may expose a different catalog entirely; the
-    // session switcher has to reflect that backend, not the previous one.
-    void refresh().catch(() => undefined)
+    const shouldReopen = manualOpenOwner === undefined && !reopenInFlight
+    if (shouldReopen) {
+      const owner = { version: openVersion, identity: projectionSequences.connectionIdentity }
+      activeReopen = owner
+      void resubscribeActiveView(owner).finally(() => {
+        if (activeReopen === owner) activeReopen = undefined
+      })
+    }
+    if (reason === 'connection') refreshOnConnected()
+    else if (shouldReopen) void refresh().catch(() => undefined)
   }
   const openCreatedSession = async (sessionId: string): Promise<void> => {
     if (state.surface?.kind === 'editor') {
@@ -758,6 +757,25 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     getState: () => state,
     setState,
     openSession: open,
+  })
+  const { checkDshUpdates, installDshVersion } = createDshUpdateActions({ client, setState })
+  const { refreshOnConnected, ...lifecycleActions } = createAppLifecycleActions({
+    setConnectionInitializing: (pending) => {
+      setState((current) =>
+        current.connectionInitializing === pending
+          ? current
+          : { ...current, connectionInitializing: pending },
+      )
+    },
+    applyBusyEnterPreference,
+    checkDshUpdates,
+    client,
+    invalidateFeedback,
+    isConnected: () => state.backend.kind === 'connected',
+    markStartupRestoreArmed: () => {
+      startupRestoreArmed = true
+    },
+    refresh,
   })
   const unsubscribeHostEvents = subscribeHostEvents({
     accountActions,
@@ -847,24 +865,6 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     startupRestorePromise = restore
     return restore
   }
-  const { checkDshUpdates, installDshVersion } = createDshUpdateActions({ client, setState })
-  const lifecycleActions = createAppLifecycleActions({
-    setConnectionInitializing: (pending) => {
-      setState((current) =>
-        current.connectionInitializing === pending
-          ? current
-          : { ...current, connectionInitializing: pending },
-      )
-    },
-    applyBusyEnterPreference,
-    checkDshUpdates,
-    client,
-    invalidateFeedback,
-    markStartupRestoreArmed: () => {
-      startupRestoreArmed = true
-    },
-    refresh,
-  })
   const settingsActions = createSettingsActions({
     client,
     setState,

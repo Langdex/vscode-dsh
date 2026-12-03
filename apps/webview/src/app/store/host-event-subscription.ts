@@ -57,7 +57,7 @@ export interface HostEventSubscriptionDependencies {
   readonly refreshCommands: (sessionId?: string, force?: boolean) => Promise<void>
   readonly refreshLiveGoals: () => Promise<void>
   readonly refreshSessionModelDirectoryForSession: (sessionId: string) => Promise<void>
-  readonly reopenActiveView: () => void
+  readonly reopenActiveView: (reason: 'connection' | 'transcript') => void
   readonly setState: StateSetter
   readonly surfaceActions: SurfaceActions
   readonly turnWatchers: TurnWatchers
@@ -90,7 +90,6 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
   let permissionCatalogGeneration = 0
   const unsubscribe = client.subscribe((message) => {
     if (lifecycle.isDisposed()) return
-    const previousBackendKind = getState().backend.kind
     // Surface frames are Host-owned UI control messages whose handling includes
     // store side effects (opening the bound session, asking the Host to open the
     // active session in the editor area). They own their own reduction and never
@@ -119,7 +118,7 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
         getState().transcript !== undefined &&
         getState().transcript?.historical !== true
       )
-        reopenActiveView()
+        reopenActiveView('transcript')
       return
     }
     if (
@@ -219,7 +218,6 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
       message.name === 'connection.snapshot' &&
       object(message.payload)?.kind === 'connected'
     ) {
-      if (previousBackendKind !== 'connected') void refresh().catch(() => undefined)
       setState((current) => ({
         ...current,
         pluginInventoryRevision: current.pluginInventoryRevision + 1,
