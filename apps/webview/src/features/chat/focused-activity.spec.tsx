@@ -39,7 +39,7 @@ describe('quiet process summaries', () => {
     const view = render(conversation([call('a'), call('b'), answer]))
     const disclosure = screen.getByRole('button', { name: 'Commands executed: 2' })
     expect(disclosure.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByText(answer.markdown)).toBeTruthy()
+    expect(screen.getByText(answer.markdown).closest('article')?.getAttribute('title')).toBeNull()
     expect(view.container.querySelector('.dsh-focused-turn__count')).toBeNull()
     fireEvent.click(disclosure)
     expect(disclosure.getAttribute('aria-expanded')).toBe('true')
@@ -62,7 +62,9 @@ describe('quiet process summaries', () => {
     expect(screen.getByText(reply.reasoning.markdown)).toBeTruthy()
     expect(view.container.querySelector('.dsh-timeline__assistant-metrics')).toBeNull()
     expect(screen.queryByText('Fixture model')).toBeNull()
-    expect(view.container.querySelector('article[title*="Fixture model"][title*="TTFT 1s"]')).not.toBeNull()
+    const replyHint = screen.getByText(answer.markdown).closest('article')?.getAttribute('title')
+    expect(replyHint).toContain('TTFT 1s')
+    expect(replyHint).not.toContain('Fixture model')
     view.rerender(
       conversation([
         { ...answer, id: 'empty', markdown: '', reasoning: { markdown: ' ', streaming: false } },

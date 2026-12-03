@@ -513,9 +513,7 @@ function renderAssistantTurn(
     <div className="dsh-timeline__message-stack">
       <article
         className="dsh-timeline__card dsh-timeline__card--assistant"
-        title={
-          focused ? [node.modelLabel ?? assistantLabel, metricsLabel].filter(Boolean).join(' · ') : undefined
-        }
+        title={focused ? metricsLabel : undefined}
       >
         <header className="dsh-timeline__card-header">
           {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
@@ -610,9 +608,7 @@ function renderAssistantMessage(
     <div className="dsh-timeline__message-stack">
       <article
         className="dsh-timeline__card dsh-timeline__card--assistant"
-        title={
-          focused ? [node.modelLabel ?? assistantLabel, metricsLabel].filter(Boolean).join(' · ') : undefined
-        }
+        title={focused ? metricsLabel : undefined}
       >
         <header className="dsh-timeline__card-header">
           {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
