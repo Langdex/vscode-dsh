@@ -1576,8 +1576,8 @@ describe('Timeline', () => {
     expect(screen.queryByRole('button', { name: /Turn/ })).toBeNull()
   })
 
-  it('shows localized payment reasons and discloses the provider JSON when expanded', () => {
-    const diagnostic = '402: {"message":"Insufficient balance","code":"insufficient_balance_error"}'
+  it('shows localized payment reasons and discloses the structured diagnostic JSON when expanded', () => {
+    const diagnostic = '{"message":"Insufficient balance","code":"ACCOUNT_QUOTA","status":402}'
     const failureNode: TimelineNode = {
       kind: 'turn-terminal',
       id: 'turn-terminal:1',

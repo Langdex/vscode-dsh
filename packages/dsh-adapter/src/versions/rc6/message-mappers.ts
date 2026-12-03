@@ -48,11 +48,30 @@ export function turnEndFailure(value: unknown): TurnEndFailure | undefined {
   const failure = objectOrUndefined(reason.error)
   if (failure === undefined) return undefined
   const payment = paymentFailure(failure.message, failure.code, failure.status)
-  if (payment !== undefined) return payment
+  if (payment !== undefined) {
+    return { ...payment, diagnostic: payment.diagnostic ?? paymentFailureFacts(failure, payment.message) }
+  }
   const message = safeFailureText(failure.message)
   if (message === undefined) return undefined
   const code = safeFailureCode(failure.code)
   return { message, ...(code === undefined ? {} : { code }) }
+}
+
+/** DeepSeek Messages delivers these fields separately, including on history replay. */
+function paymentFailureFacts(failure: Record<string, unknown>, summary: string): string {
+  const code = safeFailureCode(failure.code)
+  const { status, providerRetryAfterMs } = failure
+  const validStatus = typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+  const validRetryAfter =
+    typeof providerRetryAfterMs === 'number' &&
+    Number.isFinite(providerRetryAfterMs) &&
+    providerRetryAfterMs > 0
+  return JSON.stringify({
+    message: summary,
+    ...(code === undefined ? {} : { code }),
+    ...(validStatus ? { status } : {}),
+    ...(validRetryAfter ? { providerRetryAfterMs } : {}),
+  })
 }
 
 /** Shared by the durable turn failure and its unstructured live notice. */
@@ -67,10 +86,10 @@ export function paymentFailure(value: unknown, code?: unknown, status?: unknown)
   const nestedError = objectOrUndefined(body?.error)
   const error = nestedError ?? body
   const insufficientBalance =
-    code === 'insufficient_balance_error' ||
+    isInsufficientBalanceCode(code) ||
     isInsufficientBalanceText(detail) ||
-    error?.code === 'insufficient_balance_error' ||
-    error?.type === 'insufficient_balance_error' ||
+    isInsufficientBalanceCode(error?.code) ||
+    isInsufficientBalanceCode(error?.type) ||
     isInsufficientBalanceText(error?.message)
   if (!insufficientBalance && !paymentRequired) return undefined
 
@@ -82,6 +101,10 @@ export function paymentFailure(value: unknown, code?: unknown, status?: unknown)
     message: summary,
     ...(diagnostic === undefined ? {} : { diagnostic }),
   }
+}
+
+function isInsufficientBalanceCode(code: unknown): boolean {
+  return code === 'insufficient_balance' || code === 'insufficient_balance_error'
 }
 
 function isInsufficientBalanceText(message: unknown): boolean {

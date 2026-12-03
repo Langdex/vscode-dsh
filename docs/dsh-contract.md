@@ -175,7 +175,7 @@ Host 首屏转录窗口按实际正文保留上下文：普通软预算不足以
 
 打开右侧时间线时，Host 从最早已加载正文的游标向前独立读取索引。响应仅包含可见提问的身份、序号和有长度限制的文本摘要。索引读取不发布正文窗口，也不更新当前会话的附件策略。点击尚未加载的提问时以消息身份锁定目标并暂存有界的历史页。目标正文到齐后，Webview 一次追加连续历史并定位目标，期间到达的实时正文仍保留。
 
-轮次失败从 `turn/end` 的 `reason.error` 读取。界面按[内置 LLM 错误码](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm/src/error.ts#L15-L71)显示本地化原因，也支持历史 `TOOL_ACTIVATION_FAILED` 和上游新增的 `INVALID_TOOL_ARGUMENTS`。未单独列出的 `HTTP_<status>` 显示状态码，插件自定义错误使用通用失败标题和可展开的脱敏说明。适配器对 402 响应识别明确的余额不足原因，保留 DeepSeek 账号额度与通用付款要求的区别。展开后的 402 JSON 由安全摘要和允许显示的错误字段重建，原始响应及请求标识留在 Host。
+轮次失败从 `turn/end` 的 `reason.error` 读取。界面按[内置 LLM 错误码](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm/src/error.ts#L15-L71)显示本地化原因，也支持历史 `TOOL_ACTIVATION_FAILED` 和上游新增的 `INVALID_TOOL_ARGUMENTS`。未单独列出的 `HTTP_<status>` 显示状态码，插件自定义错误使用通用失败标题和可展开的脱敏说明。适配器对 402 响应识别明确的余额不足原因，保留 DeepSeek 账号额度与通用付款要求的区别。失败说明含有 402 JSON 时，展开详情保留允许显示的响应字段。[DeepSeek Messages 的错误转换](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm-deepseek/src/transport.ts#L23-L45)只传递结构化失败字段，展开详情会据此显示说明、上游错误码以及实际提供的状态码和重试间隔。原始响应及请求标识留在 Host。
 
 ## 工具、命令与交互
 

@@ -1914,7 +1914,7 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
 
 describe('payment failures in the shared turn mapper', () => {
   // DSH 0.2.2-rc.5 persists LlmFailure on turn/end. The pi-ai message can
-  // include a leading status and the provider's JSON error body.
+  // embed the provider body, while DeepSeek Messages sends separate fields.
   const balance = { code: 'INSUFFICIENT_BALANCE', message: 'Insufficient balance' }
   const payment = { code: 'PAYMENT_REQUIRED', message: 'Payment required (HTTP 402)' }
 
@@ -1932,15 +1932,40 @@ describe('payment failures in the shared turn mapper', () => {
       },
     },
     {
-      error: { code: 'QUOTA', status: 402, message: '{"error":{"type":"insufficient_balance_error"}}' },
+      error: { code: 'QUOTA', status: 402, message: '{"error":{"code":"insufficient_balance"}}' },
       expected: {
         ...balance,
-        diagnostic: '402: {"error":{"message":"Insufficient balance","type":"insufficient_balance_error"}}',
+        diagnostic: '402: {"error":{"message":"Insufficient balance","code":"insufficient_balance"}}',
       },
     },
     {
       error: { code: 'QUOTA', status: 402, message: 'Insufficient Balance (request_id: test-request)' },
-      expected: balance,
+      expected: {
+        ...balance,
+        diagnostic: '{"message":"Insufficient balance","code":"QUOTA","status":402}',
+      },
+    },
+    {
+      error: {
+        code: 'ACCOUNT_QUOTA',
+        status: 402,
+        message: 'Insufficient balance',
+        requestId: 'hidden-test-request',
+        providerRetryAfterMs: 1_500,
+        response: { token: 'hidden-test-token' },
+      },
+      expected: {
+        ...balance,
+        diagnostic:
+          '{"message":"Insufficient balance","code":"ACCOUNT_QUOTA","status":402,"providerRetryAfterMs":1500}',
+      },
+    },
+    {
+      error: { code: 'ACCOUNT_QUOTA', message: 'Insufficient balance', requestId: 'hidden-test-request' },
+      expected: {
+        ...balance,
+        diagnostic: '{"message":"Insufficient balance","code":"ACCOUNT_QUOTA"}',
+      },
     },
     {
       error: {
@@ -1952,10 +1977,20 @@ describe('payment failures in the shared turn mapper', () => {
         diagnostic: '402: {"message":"Payment required (HTTP 402)","code":"other_billing_error"}',
       },
     },
-    { error: { code: 'QUOTA', message: '402: {broken JSON' }, expected: payment },
+    {
+      error: { code: 'QUOTA', message: '402: {broken JSON' },
+      expected: {
+        ...payment,
+        diagnostic: '{"message":"Payment required (HTTP 402)","code":"QUOTA"}',
+      },
+    },
     {
       error: { code: 'ACCOUNT_QUOTA', status: 402, message: 'Account credits exhausted' },
-      expected: { ...payment, code: 'ACCOUNT_QUOTA' },
+      expected: {
+        ...payment,
+        code: 'ACCOUNT_QUOTA',
+        diagnostic: '{"message":"Payment required (HTTP 402)","code":"ACCOUNT_QUOTA","status":402}',
+      },
     },
     {
       error: { code: 'QUOTA', status: 429, message: 'Account quota exhausted' },
