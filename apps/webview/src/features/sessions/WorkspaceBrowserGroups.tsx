@@ -77,6 +77,10 @@ export function WorkspaceBrowserGroups(props: {
   const [preview, setPreview] = useState<{ project: Project; session: Row }>()
   const [pathHintTarget, setPathHintTarget] = useState<PathHintTarget>()
   const [pathHint, setPathHint] = useState<{ target: PathHintTarget; text: string }>()
+  const dismissPathHint = useCallback((): void => {
+    setPathHintTarget(undefined)
+    setPathHint(undefined)
+  }, [])
   const epoch = useRef(0)
   const loading = useRef(new Set<string>())
   useEffect(() => {
@@ -131,35 +135,34 @@ export function WorkspaceBrowserGroups(props: {
         })
         .catch(() => undefined)
     }, 250)
-    const dismiss = (): void => {
-      setPathHintTarget(undefined)
-      setPathHint(undefined)
-    }
-    window.addEventListener('scroll', dismiss, true)
-    window.addEventListener('resize', dismiss)
+    window.addEventListener('click', dismissPathHint, true)
+    window.addEventListener('scroll', dismissPathHint, true)
+    window.addEventListener('resize', dismissPathHint)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
-      window.removeEventListener('scroll', dismiss, true)
-      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('click', dismissPathHint, true)
+      window.removeEventListener('scroll', dismissPathHint, true)
+      window.removeEventListener('resize', dismissPathHint)
     }
-  }, [browserOpen, pathHintTarget, request])
+  }, [browserOpen, dismissPathHint, pathHintTarget, request])
   const visiblePathHint = browserOpen && pathHint?.target === pathHintTarget ? pathHint : undefined
+  useEffect(() => {
+    if (visiblePathHint === undefined) return
+    window.addEventListener('mousemove', dismissPathHint, true)
+    return () => window.removeEventListener('mousemove', dismissPathHint, true)
+  }, [dismissPathHint, visiblePathHint])
   const pathHintId = `${disclosureId}-path`
   const pathHintEvents = (id: string): HTMLAttributes<HTMLElement> => ({
     'aria-describedby': visiblePathHint?.target.id === id ? pathHintId : undefined,
     onMouseEnter: ({ currentTarget }) => setPathHintTarget({ id, anchor: currentTarget }),
-    onMouseLeave: () => {
-      setPathHintTarget(undefined)
-      setPathHint(undefined)
-    },
+    onMouseLeave: dismissPathHint,
     onFocus: ({ currentTarget, relatedTarget }) => {
       if (!currentTarget.contains(relatedTarget)) setPathHintTarget({ id, anchor: currentTarget })
     },
     onBlur: ({ currentTarget, relatedTarget }) => {
       if (currentTarget.contains(relatedTarget)) return
-      setPathHintTarget(undefined)
-      setPathHint(undefined)
+      dismissPathHint()
     },
   })
   const others = useMemo(() => {

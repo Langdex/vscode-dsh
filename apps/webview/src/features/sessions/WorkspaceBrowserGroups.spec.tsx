@@ -9,7 +9,7 @@ import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
 
 afterEach(cleanup)
 
-it('requests the hovered workspace path on demand and dismisses it when leaving the row', async () => {
+it('requests the workspace path on demand and dismisses it on movement, click or exit', async () => {
   const request = vi.fn<AppStore['workspaceBrowser']>((action, workspaceId) =>
     Promise.resolve(
       action === 'list'
@@ -33,9 +33,23 @@ it('requests the hovered workspace path on demand and dismisses it when leaving 
   )
   const remote = await screen.findByRole('button', { name: /Remote project/u })
   expect(request.mock.calls).toEqual([['list']])
-  fireEvent.mouseEnter(screen.getByText('Current project'))
+  const current = screen.getByText('Current project')
+  fireEvent.mouseEnter(current)
+  fireEvent.mouseMove(current)
   expect((await screen.findByRole('tooltip')).textContent).toBe('C:\\fixture\\current')
-  fireEvent.mouseLeave(screen.getByText('Current project'))
+  fireEvent.mouseMove(current)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.mouseMove(current)
+  expect(request.mock.calls.filter(([action]) => action === 'pathHint')).toHaveLength(1)
+  fireEvent.mouseLeave(current)
+  fireEvent.mouseEnter(current)
+  await screen.findByRole('tooltip')
+  fireEvent.click(current)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.mouseLeave(current)
+  fireEvent.mouseEnter(current)
+  await screen.findByRole('tooltip')
+  fireEvent.mouseLeave(current)
   expect(screen.queryByRole('tooltip')).toBeNull()
   fireEvent.mouseEnter(remote)
   await waitFor(() => expect(request).toHaveBeenCalledWith('pathHint', 'remote'))

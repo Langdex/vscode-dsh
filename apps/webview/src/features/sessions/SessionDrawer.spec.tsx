@@ -87,6 +87,13 @@ describe('DSH workspace navigation posture', () => {
     vi.unstubAllGlobals()
   })
 
+  it('suppresses native tooltips on workspace and session names', () => {
+    renderDrawer()
+
+    expect(screen.getByText('Alpha', { selector: '.dsh-session-switcher__workspace-name' }).title).toBe('')
+    expect(screen.getByText('Fix login bug', { selector: 'strong' }).getAttribute('title')).toBe('')
+  })
+
   it('opens the active pinned workspace and keeps the current window workspace collapsed', async () => {
     const browseWorkspaces = vi.fn().mockResolvedValue({ items: [] })
     renderDrawer({
@@ -100,9 +107,7 @@ describe('DSH workspace navigation posture', () => {
     const parent = screen.getByRole('button', { name: 'Expand or collapse Beta' })
     expect(child.getAttribute('aria-expanded')).toBe('false')
     expect(parent.getAttribute('aria-expanded')).toBe('true')
-    expect(
-      within(screen.getByRole('list', { name: 'Beta' })).getByTitle('Other workspace note'),
-    ).toBeDefined()
+    expect(within(screen.getByRole('list', { name: 'Beta' })).getByText('Other workspace note')).toBeDefined()
 
     const folderIcon = child.parentElement?.querySelector('.dsh-session-switcher__workspace-icon svg')
     if (folderIcon === null || folderIcon === undefined) throw new Error('Missing workspace folder icon')
@@ -467,10 +472,10 @@ describe('SessionDrawer', () => {
 
     fireEvent.click(trigger)
     await waitFor(() => expect(onSearch).toHaveBeenCalledTimes(2))
-    expect(screen.queryByTitle('Other workspace note')).toBeNull()
+    expect(screen.queryByText('Other workspace note')).toBeNull()
 
     resolveSecond({ items: [session({ id: 'fresh', title: 'Fresh note', workspaceId: 'w2' })] })
-    expect(await screen.findByTitle('Fresh note')).toBeDefined()
+    expect(await screen.findByText('Fresh note')).toBeDefined()
   })
 
   it('prioritizes approval, plan review and answers over running indicators', () => {
@@ -523,7 +528,7 @@ describe('SessionDrawer', () => {
     const activityLabels = rows.map((row) => row.getAttribute('aria-description'))
     expect(new Set(activityLabels).size).toBe(2)
     expect(activityLabels.every((label) => label?.startsWith('Last active '))).toBe(true)
-    expect(screen.getByTitle('No valid date').closest('button')?.querySelector('time')).toBeNull()
+    expect(screen.getByText('No valid date').closest('button')?.querySelector('time')).toBeNull()
   })
 
   it('filters the current workspace instantly by title substring', () => {
@@ -531,8 +536,8 @@ describe('SessionDrawer', () => {
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {
       target: { value: 'login' },
     })
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
-    expect(screen.queryByTitle('Write docs')).toBeNull()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
+    expect(screen.queryByText('Write docs')).toBeNull()
   })
 
   it('waits for IME commit and cancels a superseded content search', async () => {
@@ -559,7 +564,7 @@ describe('SessionDrawer', () => {
       target: { value: 'note' },
     })
     await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
-    await waitFor(() => expect(screen.getByTitle('Other workspace note')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('Other workspace note')).toBeDefined())
     await waitFor(() => expect(screen.getAllByText('Beta').length).toBeGreaterThan(0))
     expect(screen.getByText('Content matches')).toBeDefined()
   })
@@ -571,7 +576,7 @@ describe('SessionDrawer', () => {
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {
       target: { value: 'note' },
     })
-    expect(await screen.findByTitle('Other workspace note')).toBeDefined()
+    expect(await screen.findByText('Other workspace note')).toBeDefined()
     expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal))
     expect(screen.getByText('Content matches')).toBeDefined()
   })
@@ -583,11 +588,11 @@ describe('SessionDrawer', () => {
     results.scrollTop = 500
     fireEvent.change(search, { target: { value: 'login' } })
     expect(results.scrollTop).toBe(0)
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
-    expect(screen.queryByTitle('Write docs')).toBeNull()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
+    expect(screen.queryByText('Write docs')).toBeNull()
     expect(
       screen
-        .getByTitle('Fix login bug')
+        .getByText('Fix login bug')
         .compareDocumentPosition(screen.getByRole('group', { name: 'Workspaces' })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
@@ -595,7 +600,7 @@ describe('SessionDrawer', () => {
     expect(screen.getAllByText('No sessions match this search.')).toHaveLength(1)
     fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByRole('group', { name: 'Workspaces' })).toBeDefined()
-    expect(screen.getByTitle('Write docs')).toBeDefined()
+    expect(screen.getByText('Write docs')).toBeDefined()
   })
 
   it('surfaces the active session when only its content matches the query', async () => {
@@ -608,7 +613,7 @@ describe('SessionDrawer', () => {
     await waitFor(() =>
       expect(onSearch).toHaveBeenCalledWith('a word from its conversation', expect.any(AbortSignal)),
     )
-    expect(await screen.findByTitle('Fix login bug')).toBeDefined()
+    expect(await screen.findByText('Fix login bug')).toBeDefined()
     expect(screen.getByText('Content matches')).toBeDefined()
   })
 
@@ -621,7 +626,7 @@ describe('SessionDrawer', () => {
 
     await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
     expect(await screen.findByText(/Only the first 20 are shown/u)).toBeDefined()
-    expect(screen.getByTitle('Other workspace note')).toBeDefined()
+    expect(screen.getByText('Other workspace note')).toBeDefined()
   })
 
   it('does not show the bounded-search notice when the host reports a complete result window', async () => {
@@ -632,7 +637,7 @@ describe('SessionDrawer', () => {
     })
 
     await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
-    await waitFor(() => expect(screen.getByTitle('Other workspace note')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('Other workspace note')).toBeDefined())
     expect(screen.queryByText(/Only the first 20 are shown/u)).toBeNull()
   })
 
@@ -723,9 +728,9 @@ describe('SessionDrawer', () => {
       updatedAt: '2026-01-06T00:00:00.000Z',
     })
     renderDrawer({ sessions: [...sessions, subagent] })
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
-    expect(screen.getByTitle('Write docs')).toBeDefined()
-    expect(screen.queryByTitle('Inspect the project layout')).toBeNull()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
+    expect(screen.getByText('Write docs')).toBeDefined()
+    expect(screen.queryByText('Inspect the project layout')).toBeNull()
   })
 
   it('hides the active session when it is a subagent child', () => {
@@ -739,9 +744,9 @@ describe('SessionDrawer', () => {
     // Even while a subagent conversation is open, the root picker stays clean:
     // only user-facing root sessions are listed, so switching back to the
     // parent is one click away.
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
-    expect(screen.getByTitle('Write docs')).toBeDefined()
-    expect(screen.queryByTitle('Inspect the project layout')).toBeNull()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
+    expect(screen.getByText('Write docs')).toBeDefined()
+    expect(screen.queryByText('Inspect the project layout')).toBeNull()
   })
 
   it('opens an existing root session when no session is active yet', () => {
@@ -779,7 +784,7 @@ describe('SessionDrawer', () => {
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {
       target: { value: 'note' },
     })
-    await waitFor(() => expect(screen.getByTitle('Other workspace note')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('Other workspace note')).toBeDefined())
 
     fireEvent.click(screen.getByRole('button', { name: 'Rename session Other workspace note' }))
     const input = screen.getByLabelText('Session name')
@@ -897,8 +902,8 @@ describe('SessionDrawer', () => {
     renderDrawer()
     expect(screen.queryByTitle('Show sessions grouped by workspace')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Beta1' }))
-    expect(screen.getByTitle('Other workspace note')).toBeDefined()
-    expect(screen.queryByTitle('Fix login bug')).toBeNull()
+    expect(screen.getByText('Other workspace note')).toBeDefined()
+    expect(screen.queryByText('Fix login bug')).toBeNull()
     expect(screen.getAllByText('Completed').length).toBeGreaterThan(0)
   })
 
@@ -1044,7 +1049,7 @@ describe('workspace folder picker', () => {
   it('keeps workspace navigation available without a folder picker', () => {
     renderDrawer()
     fireEvent.click(screen.getByRole('button', { name: 'Beta1' }))
-    expect(screen.getByTitle('Other workspace note')).toBeDefined()
+    expect(screen.getByText('Other workspace note')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Add folder to workspace' })).toBeNull()
   })
 })
@@ -1080,7 +1085,7 @@ describe('session archive failures', () => {
     fireEvent.click(archiveButton)
 
     expect((await screen.findByRole('alert')).textContent).toContain(message)
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
     await waitFor(() => expect(archiveButton.hasAttribute('disabled')).toBe(false))
   })
 
@@ -1092,7 +1097,7 @@ describe('session archive failures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Archive session Fix login bug' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain(message)
-    expect(screen.getByTitle('Fix login bug')).toBeDefined()
+    expect(screen.getByText('Fix login bug')).toBeDefined()
   })
 
   it('uses the existing archive error translation when rejection has no message', async () => {
@@ -1155,7 +1160,7 @@ describe('archived rows in the current workspace browser', () => {
       await waitFor(() => expect(onRestore).toHaveBeenCalledWith('old'))
       expect(onArchive).not.toHaveBeenCalled()
       if (filter === 'all') {
-        const normal = screen.getByTitle('Fix login bug').closest('li')
+        const normal = screen.getByText('Fix login bug').closest('li')
         expect(normal?.dataset.archived).toBe('false')
         expect(screen.getByRole('button', { name: 'Archive session Fix login bug' })).toBeDefined()
       }

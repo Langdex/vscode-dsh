@@ -181,7 +181,7 @@ export function SessionRow({
             {archived ? (
               <small className="dsh-session-item__archive-badge">{t('sessions.archived')}</small>
             ) : null}
-            <strong title={title}>{title}</strong>
+            <strong title="">{title}</strong>
             {activity === undefined ? null : (
               <time
                 className="dsh-session-activity"
@@ -197,7 +197,7 @@ export function SessionRow({
             <span>{t('sessions.migrationRequired')}</span>
           ) : null}
           {workspaceName === undefined ? null : (
-            <span className="dsh-session-item__workspace" title={workspaceName}>
+            <span className="dsh-session-item__workspace" title="">
               {workspaceName}
             </span>
           )}
@@ -323,7 +323,7 @@ export function WorkspaceCard({
         <span className="dsh-session-switcher__workspace-icon" aria-hidden="true">
           <Icon name={expanded ? 'folder-open' : 'folder'} />
         </span>
-        <span className="dsh-session-switcher__workspace-name" title={displayName}>
+        <span className="dsh-session-switcher__workspace-name" title="">
           {displayName}
         </span>
         <small className="dsh-session-switcher__workspace-count">{sessionCount}</small>
