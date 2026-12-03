@@ -61,6 +61,8 @@ DSH Coding Agent 是一款社区维护的 VS Code 扩展。你可以在编辑器
   </a>
 </p>
 
+通过 VS Code 编辑器工具修改文件时，会保存整个文件，包括之前未保存的更改；可用撤销还原。
+
 ## 安装扩展
 
 目前请通过 GitHub Releases 安装。扩展暂时从 VS Code 商城下架。

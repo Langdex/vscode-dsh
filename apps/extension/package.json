@@ -434,7 +434,7 @@
           "type": "boolean",
           "default": true,
           "scope": "resource",
-          "description": "Allow agent edits as unsaved, undoable editor changes. Turn off to retain read, language and navigation tools without editing."
+          "description": "%editor.allowEdits.description%"
         },
         "dsh.webUi.browser": {
           "type": "string",

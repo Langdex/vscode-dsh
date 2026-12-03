@@ -51,6 +51,8 @@ Browse and search existing sessions by workspace, then return to a conversation 
 
 <img src="https://raw.githubusercontent.com/mcdottok/vscode-dsh/main/docs/assets/session-list.png" alt="Session search and workspace groups" width="720">
 
+Edits through VS Code save the entire file, including your existing unsaved changes, and support Undo.
+
 ### Choose how to connect
 
 Connect to **DSH Desktop** to continue Desktop sessions, or select **DSH CLI** to let the extension start a local service.

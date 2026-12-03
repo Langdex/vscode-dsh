@@ -61,6 +61,8 @@ Select the timeline icon at the right end of the chat toolbar to browse the whol
   </a>
 </p>
 
+Edits through VS Code save the entire file, including your existing unsaved changes, and support Undo.
+
 ## Install the extension
 
 The extension is temporarily delisted from the VS Code Marketplace. Install it from GitHub Releases.
