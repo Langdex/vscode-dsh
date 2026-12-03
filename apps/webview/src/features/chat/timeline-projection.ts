@@ -415,6 +415,7 @@ function prepareVisibleNodes(
 
 interface PendingAssistantWork {
   readonly id: string
+  messageTime?: number | undefined
   modelLabel?: string
   timing?: AssistantTiming
   usage?: TokenUsage
@@ -446,6 +447,7 @@ function collapseAssistantTurns(
     collapsed.push({
       kind: 'assistant-turn',
       id: `assistant-turn:${pending.id}`,
+      ...(pending.messageTime === undefined ? {} : { messageTime: pending.messageTime }),
       ...(pending.modelLabel === undefined ? {} : { modelLabel: pending.modelLabel }),
       ...(pending.timing === undefined ? {} : { timing: pending.timing }),
       ...(pending.usage === undefined ? {} : { usage: pending.usage }),
@@ -519,7 +521,10 @@ function collapseAssistantTurns(
         if (node.interrupted !== undefined) pending.interrupted = node.interrupted
         pending.reasoning = appendReasoning(pending.reasoning, node.reasoning)
         if (node.reasoning !== undefined) appendReasoningContent(pending.blocks, node.id, node.reasoning)
-        if (hasVisibleOutput) appendMessageContent(pending.blocks, node)
+        if (hasVisibleOutput) {
+          pending.messageTime = node.messageTime
+          appendMessageContent(pending.blocks, node)
+        }
         pending.markdown = joinAssistantMarkdown(pending.markdown, node.markdown)
         pending.streaming = node.streaming
         if (!hasVisibleOutput) continue
@@ -595,6 +600,7 @@ function pendingFromAssistantMessage(
 ): PendingAssistantWork {
   return {
     id: node.id,
+    messageTime: node.messageTime,
     ...(node.modelLabel === undefined ? {} : { modelLabel: node.modelLabel }),
     ...(node.timing === undefined ? {} : { timing: node.timing }),
     ...(node.usage === undefined ? {} : { usage: node.usage }),
@@ -618,6 +624,7 @@ function pendingFromAssistantMessage(
 function pendingFromAssistantTurn(node: AssistantTurnNode): PendingAssistantWork {
   return {
     id: node.id,
+    messageTime: node.messageTime,
     ...(node.modelLabel === undefined ? {} : { modelLabel: node.modelLabel }),
     ...(node.timing === undefined ? {} : { timing: node.timing }),
     ...(node.usage === undefined ? {} : { usage: node.usage }),
@@ -695,6 +702,7 @@ function toAssistantTurn(pending: PendingAssistantWork, id: string): AssistantTu
   return {
     kind: 'assistant-turn',
     id: `assistant-turn:${id}`,
+    ...(pending.messageTime === undefined ? {} : { messageTime: pending.messageTime }),
     ...(pending.modelLabel === undefined ? {} : { modelLabel: pending.modelLabel }),
     ...(pending.timing === undefined ? {} : { timing: pending.timing }),
     ...(pending.usage === undefined ? {} : { usage: pending.usage }),

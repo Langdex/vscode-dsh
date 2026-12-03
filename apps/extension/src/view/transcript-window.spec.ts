@@ -457,6 +457,7 @@ describe('Host transcript windows', () => {
         turn: 1,
         step: 1,
         sequence: 2,
+        time: 95_000,
         ...(finalBody ? { markdown, reasoning } : {}),
       }
       const started = { type: 'turn.started', sessionId, turn: 1, sequence: 1, time: 1_000 } as const
@@ -508,6 +509,7 @@ describe('Host transcript windows', () => {
         streaming: false,
         turnCompleted: true,
         turnDurationMs: 95_000,
+        messageTime: 95_000,
         reasoning: { markdown: reasoning, streaming: false },
       })
       expect(settled.omittedNodeIds).toEqual([])
@@ -518,6 +520,7 @@ describe('Host transcript windows', () => {
       expect(restored.nodes.at(-1)).toMatchObject({
         markdown,
         streaming: false,
+        messageTime: 95_000,
         reasoning: { markdown: reasoning, streaming: false },
       })
       expect(restored.omittedNodeIds).toEqual([])

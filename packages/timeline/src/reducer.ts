@@ -208,6 +208,7 @@ export function reduceTimeline(
             kind: 'user-message',
             id: event.messageId,
             markdown: event.markdown,
+            ...(event.time === undefined ? {} : { messageTime: event.time }),
             ...(event.attachments === undefined ? {} : { attachments: event.attachments }),
             ...(event.images === undefined ? {} : { images: event.images }),
             ...(event.rpcId === undefined ? {} : { rpcId: event.rpcId }),
@@ -226,6 +227,7 @@ export function reduceTimeline(
               kind: 'user-message',
               id: event.messageId,
               markdown: event.markdown,
+              ...(event.time === undefined ? {} : { messageTime: event.time }),
               ...(event.attachments === undefined ? {} : { attachments: event.attachments }),
               ...(event.images === undefined ? {} : { images: event.images }),
               ...(event.rpcId === undefined ? {} : { rpcId: event.rpcId }),
@@ -468,6 +470,7 @@ export function reduceTimeline(
       const timingKeyValue = timingKey(event.turn, event.step)
       const timing = completeTiming(readStepTimings(), event.turn, event.step, event.time)
       commitTiming(timingKeyValue, timing)
+      const messageTime = event.time === undefined ? {} : { messageTime: event.time }
       const index = conversationNodeIndex(nodes, event.messageId, event.turn, event.step, false, nodeLookup)
       nodeChangeStart = Math.min(
         nodeChangeStart ?? (index < 0 ? nodes.length : index),
@@ -481,6 +484,7 @@ export function reduceTimeline(
             markdown: event.markdown ?? '',
             streaming: false,
             sequence: input.sequence,
+            ...messageTime,
             ...(event.turn === undefined ? {} : { turn: event.turn }),
             ...(event.step === undefined ? {} : { step: event.step }),
             ...(turnClosed ? { turnCompleted: false } : {}),
@@ -513,6 +517,7 @@ export function reduceTimeline(
               id: event.messageId,
               streaming: false,
               sequence: input.sequence,
+              ...messageTime,
               ...(event.turn === undefined ? {} : { turn: event.turn }),
               ...(event.step === undefined ? {} : { step: event.step }),
               ...(turnClosed ? { turnCompleted: false } : {}),
@@ -532,6 +537,7 @@ export function reduceTimeline(
               markdown: '',
               streaming: false,
               sequence: input.sequence,
+              ...messageTime,
               ...(event.turn === undefined ? {} : { turn: event.turn }),
               ...(event.step === undefined ? {} : { step: event.step }),
               ...(turnClosed ? { turnCompleted: false } : {}),
@@ -562,6 +568,7 @@ export function reduceTimeline(
             markdown: event.markdown ?? node.markdown,
             streaming: false,
             sequence: input.sequence,
+            ...messageTime,
             ...(event.turn === undefined ? {} : { turn: event.turn }),
             ...(event.step === undefined ? {} : { step: event.step }),
             ...(turnClosed ? { turnCompleted: false } : {}),
@@ -590,6 +597,7 @@ export function reduceTimeline(
             markdown: event.markdown ?? '',
             streaming: false,
             sequence: input.sequence,
+            ...messageTime,
             ...(event.turn === undefined ? {} : { turn: event.turn }),
             ...(event.step === undefined ? {} : { step: event.step }),
             ...(turnClosed ? { turnCompleted: false } : {}),

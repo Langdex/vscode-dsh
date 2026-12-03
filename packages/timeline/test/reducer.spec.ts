@@ -726,6 +726,7 @@ describe('reduceTimeline', () => {
         kind: 'assistant-message',
         id: 'assistant:1:1',
         markdown: 'Hello',
+        messageTime: 4800,
         streaming: false,
         sequence: 3,
         turn: 1,

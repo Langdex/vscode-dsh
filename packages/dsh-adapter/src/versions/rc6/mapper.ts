@@ -405,6 +405,7 @@ export const rc6Mapper = {
         const questionReply = structuredUserQuestionReply(source, message)
         const rpcId = stringOr(envelope.rpcId ?? data.rpcId ?? source?.rpcId, '')
         const userContent = userMessageContent(message)
+        const time = eventTimestamp(envelope.time ?? data.time)
         return {
           type: 'message.user',
           sessionId,
@@ -412,6 +413,7 @@ export const rc6Mapper = {
           // The late-reply body is a machine payload intended for DSH's tool.
           // Only its validated, bounded Q/A projection may reach the Webview.
           markdown: source?.kind === 'user-question-reply' ? '' : userContent.markdown,
+          ...(time === undefined ? {} : { time }),
           ...(userContent.attachments.length === 0 ? {} : { attachments: userContent.attachments }),
           ...(userContent.images.length === 0 ? {} : { images: userContent.images }),
           ...(rpcId === '' ? {} : { rpcId }),

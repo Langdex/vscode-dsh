@@ -43,6 +43,7 @@ export type TimelineNode =
       readonly kind: 'user-message'
       readonly id: string
       readonly markdown: string
+      readonly messageTime?: number
       readonly attachments?: readonly MessageAttachment[]
       readonly images?: readonly MessageImageReference[]
       readonly rpcId?: string
@@ -57,6 +58,7 @@ export type TimelineNode =
       readonly kind: 'assistant-message'
       readonly id: string
       readonly markdown: string
+      readonly messageTime?: number
       readonly streaming: boolean
       /** Durable event sequence of the assistant message. */
       readonly sequence?: number

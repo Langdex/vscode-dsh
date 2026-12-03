@@ -639,6 +639,14 @@ describe('focused conversation interactions', () => {
   it.each(['detailed', 'compact'] as const)(
     'settles the live reply inside the existing %s tail footer',
     async (usageMode) => {
+      const sentAt = new Date(2026, 11, 3, 23, 33)
+      const completedAt = new Date(2026, 11, 3, 23, 34)
+      const prompt: TimelineNode = {
+        kind: 'user-message',
+        id: 'user',
+        markdown: 'Investigate the project',
+        messageTime: sentAt.getTime(),
+      }
       const answer = (streaming: boolean): TimelineNode => ({
         kind: 'assistant-message',
         id: 'answer',
@@ -647,13 +655,19 @@ describe('focused conversation interactions', () => {
         turn: 1,
         step: 1,
         turnCompleted: !streaming,
-        ...(streaming ? {} : { turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } }),
+        ...(streaming
+          ? {}
+          : {
+              messageTime: completedAt.getTime(),
+              turnDurationMs: 3_000,
+              turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+            }),
       })
       const viewFor = (streaming: boolean): ReactElement => (
         <ConversationLayoutProvider initialLayout="focused">
           <Timeline
             sessionId="fixture"
-            nodes={[nodes[0]!, answer(streaming)]}
+            nodes={[prompt, answer(streaming)]}
             streaming={streaming}
             performanceUsage={usageMode}
           />
@@ -662,13 +676,23 @@ describe('focused conversation interactions', () => {
       const view = render(viewFor(true))
       const footer = view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!
       expect(within(footer).getByRole('status')).toBeDefined()
+      expect(screen.getByText('23:33').getAttribute('datetime')).toBe(sentAt.toISOString())
+      expect(within(footer).queryByText('23:34')).toBeNull()
 
       view.rerender(viewFor(false))
       expect(view.container.querySelector('.dsh-timeline__tail-footer')).toBe(footer)
       expect(view.container.querySelector('.dsh-focused-turn__footer[data-open="true"]')).toBeNull()
       expect(within(footer).queryByRole('status')).toBeNull()
       expect(within(footer).queryByText('Token usage') !== null).toBe(usageMode === 'detailed')
+      const duration = screen.getByText('Took 3s')
+      expect(duration.classList.contains('dsh-timeline__turn-duration')).toBe(true)
+      expect(duration.compareDocumentPosition(screen.getByText('The complete result'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(within(footer).queryByText('Took 3s')).toBeNull()
       expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
+      expect(within(footer).getByText('23:34').getAttribute('datetime')).toBe(completedAt.toISOString())
+      expect(screen.getByText('The complete result').closest('[data-tail-answer]')).not.toBeNull()
 
       const actions = footer.querySelector<HTMLElement>('.dsh-timeline__tail-actions')!
       let finishTransition!: () => void

@@ -59,6 +59,7 @@ export interface UserTextFacts {
 export interface AssistantTurnNode {
   readonly kind: 'assistant-turn'
   readonly id: string
+  readonly messageTime?: number
   readonly modelLabel?: string
   readonly usage?: TokenUsage
   readonly turnUsage?: TurnTokenUsage | undefined

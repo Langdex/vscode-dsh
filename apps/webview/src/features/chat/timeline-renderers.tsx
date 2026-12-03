@@ -10,7 +10,7 @@ import type {
 import { MarkdownContent } from './MarkdownContent.js'
 import { MessageImages } from './MessageImages.js'
 import { CodeContextAttachment } from './CodeContextAttachment.js'
-import { MessageActions } from './MessageActions.js'
+import { MessageActions, MessageTimestamp } from './MessageActions.js'
 import { containsUserTextReferences, projectUserText } from './UserText.js'
 import { splitMessageQuotes } from './message-quotes.js'
 import { isInjectedUserTimelineNode } from './timeline-user-text-facts.js'
@@ -342,7 +342,13 @@ export function renderTimelineNode(
               </div>
             )}
           </article>
-          {node.markdown.trim() === '' ? null : <MessageActions text={node.markdown} translate={t} />}
+          {node.markdown.trim() === '' ? (
+            node.messageTime === undefined ? null : (
+              <MessageTimestamp time={node.messageTime} />
+            )
+          ) : (
+            <MessageActions text={node.markdown} messageTime={node.messageTime} translate={t} />
+          )}
         </div>
       )
     }
@@ -554,15 +560,21 @@ export function renderAnswerActions(
   if (node === undefined) return null
   const inProgress = assistantNodeInProgress(node)
   const actionsUnavailable = inProgress || (node.turn !== undefined && node.turnCompleted !== true)
-  if (node.markdown.trim() === '' || actionsUnavailable) return null
+  const hasText = node.markdown.trim() !== ''
+  if (!hasText && (node.images?.length ?? 0) === 0) return null
+  const timestamp =
+    inProgress || node.messageTime === undefined ? null : <MessageTimestamp time={node.messageTime} />
+  if (!hasText || actionsUnavailable) return timestamp
   // A new reply temporarily disables actions on earlier answers. Preserve
   // those rows' heights while the reader is browsing the transcript.
-  if (context.running) return <div className="dsh-message-actions dsh-message-actions--reserved" />
+  if (context.running)
+    return <div className="dsh-message-actions dsh-message-actions--reserved">{timestamp}</div>
   const messageId = node.kind === 'assistant-turn' ? assistantMessageId(node) : node.id
   const branchSequence = node.turnEndSequence ?? node.sequence
   return (
     <MessageActions
       text={node.markdown}
+      messageTime={node.messageTime}
       {...feedbackActionProps(
         messageId,
         context.feedback,

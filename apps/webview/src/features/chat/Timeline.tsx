@@ -1027,6 +1027,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       ref={virtualized.measureElement}
                       data-index={item.index}
                       data-node-id={node.id}
+                      data-tail-answer={node.id === footerRowId ? '' : undefined}
                       className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
                     >
                       <TimelineRow
@@ -1042,6 +1043,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                     key={node.id}
                     data-index={unmeasuredRowStart + offset}
                     data-node-id={node.id}
+                    data-tail-answer={node.id === footerRowId ? '' : undefined}
                     className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
                   >
                     <TimelineRow

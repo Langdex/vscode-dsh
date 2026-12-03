@@ -18,6 +18,7 @@ const FEEDBACK_CATEGORIES = [
 
 export interface MessageActionsProps {
   readonly text: string
+  readonly messageTime?: number | undefined
   readonly onBranch?: (() => void) | undefined
   readonly branchUnavailable?: boolean | undefined
   readonly feedbackRating?: MessageFeedbackRating | undefined
@@ -38,6 +39,22 @@ export interface MessageActionsProps {
     Promise<MessageFeedbackItem | undefined> | MessageFeedbackItem | undefined
   readonly feedbackUnavailable?: boolean | undefined
   readonly translate?: Translate
+}
+
+const messageTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+export function MessageTimestamp({ time }: { readonly time: number }): ReactElement | null {
+  const date = new Date(time)
+  if (Number.isNaN(date.getTime())) return null
+  return (
+    <time className="dsh-message-actions__time" dateTime={date.toISOString()}>
+      {messageTimeFormatter.format(date)}
+    </time>
+  )
 }
 
 /** Copy, feedback, and branch controls shared by transcript rows. */
@@ -259,6 +276,7 @@ export function MessageActions(props: MessageActionsProps): ReactElement {
             <Icon name="fork" />
           </button>
         )}
+        {props.messageTime === undefined ? null : <MessageTimestamp time={props.messageTime} />}
       </div>
       {dialogRating === undefined || typeof document === 'undefined'
         ? null

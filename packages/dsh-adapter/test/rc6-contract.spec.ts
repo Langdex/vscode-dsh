@@ -812,6 +812,7 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     }
     const user = rc6Mapper.event('user/message', {
       sessionId: 's1',
+      time: '2026-12-03T15:33:00.000Z',
       message: {
         id: 'user-73',
         content: [
@@ -838,6 +839,7 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     expect(user).toMatchObject({
       type: 'message.user',
       markdown: '历史用户图片',
+      time: Date.UTC(2026, 11, 3, 15, 33),
       images: [attachment],
     })
     expect(assistant).toMatchObject({

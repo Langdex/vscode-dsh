@@ -250,6 +250,8 @@ type BackendEventPayload =
       readonly sessionId: string
       readonly messageId: string
       readonly markdown: string
+      /** Epoch milliseconds from the durable DSH event. */
+      readonly time?: number
       readonly attachments?: readonly MessageAttachment[]
       readonly images?: readonly MessageImageReference[]
       readonly rpcId?: string
