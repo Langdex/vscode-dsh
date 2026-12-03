@@ -531,15 +531,27 @@
 }
 
 .dsh-focused-turn__footer[data-open='true'] > .dsh-disclosure__inner {
-  overflow-clip-margin: 4px;
+  overflow-clip-margin: 8px;
 }
 
 .dsh-focused-turn__footer > div > :first-child {
   margin-block-start: var(--dsh-space-2);
 }
 
-.dsh-focused-turn__footer .dsh-timeline__turn-usage + .dsh-message-actions {
+.dsh-focused-turn__answer + .dsh-focused-turn__footer > div > :first-child {
   margin-block-start: var(--dsh-space-1);
+}
+
+.dsh-focused-turn__footer > div > .dsh-timeline__turn-usage:first-child {
+  margin-block-start: var(--dsh-timeline-usage-gap);
+}
+
+.dsh-focused-turn__answer + .dsh-focused-turn__footer > div > .dsh-timeline__turn-usage:first-child {
+  margin-block-start: calc(var(--dsh-timeline-usage-gap) - var(--dsh-space-1));
+}
+
+.dsh-focused-turn__footer .dsh-timeline__turn-usage:has(+ .dsh-message-actions) {
+  margin-block-end: var(--dsh-timeline-usage-gap);
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-message-actions__button {

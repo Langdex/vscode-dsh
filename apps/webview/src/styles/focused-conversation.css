@@ -33,6 +33,16 @@
   padding-block: var(--dsh-space-1);
 }
 
+.dsh-timeline[data-conversation-layout='focused']
+  .dsh-timeline__row:has(> .dsh-timeline__message-stack--user) {
+  padding-block: 52px 6px;
+}
+
+.dsh-timeline[data-conversation-layout='focused']
+  .dsh-timeline__row[data-index='0']:has(> .dsh-timeline__message-stack--user) {
+  padding-block-start: var(--dsh-space-1);
+}
+
 /* The canvas already follows the timeline's inset; keep its own tail padding
  * out of the transcript→composer gap. */
 .dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__canvas {

@@ -434,6 +434,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 
 .dsh-timeline:has(.dsh-timeline__tail-footer) {
   --dsh-timeline-footer-row: max(28px, var(--dsh-font-size-xs) * 1.6 + 4px);
+  --dsh-timeline-footer-usage: calc(
+    var(--dsh-font-size-xs) * var(--dsh-line-height-body) + var(--dsh-timeline-usage-gap)
+  );
   --dsh-timeline-footer-height: calc(var(--dsh-timeline-footer-row) + var(--dsh-space-2));
   padding-block-end: 0;
 }
@@ -450,7 +453,7 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   .dsh-timeline__tail-usage[data-open='true'] + .dsh-timeline__tail-actions[data-open='true']
 ) {
   --dsh-timeline-footer-scroll-padding: calc(
-    var(--dsh-timeline-footer-height) + var(--dsh-timeline-footer-row)
+    var(--dsh-timeline-footer-height) + var(--dsh-timeline-footer-usage)
   );
 }
 
@@ -461,6 +464,24 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   margin-inline: auto;
   padding: 0 var(--dsh-space-1) var(--dsh-space-2);
   background: var(--dsh-bg);
+}
+
+.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__tail-footer {
+  padding-inline: 0;
+}
+
+/* The last focused row and its reply card already add a bottom inset. */
+.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__tail-usage[data-open='true'] {
+  margin-block-start: calc(var(--dsh-timeline-usage-gap) - 2 * var(--dsh-space-1));
+}
+
+.dsh-timeline[data-conversation-layout='focused']
+  .dsh-timeline__canvas:has(
+    > .dsh-timeline__row:last-child > .dsh-focused-turn > .dsh-timeline__produced-files
+  )
+  + .dsh-timeline__tail-footer
+  .dsh-timeline__tail-usage[data-open='true'] {
+  margin-block-start: calc(var(--dsh-timeline-usage-gap) - var(--dsh-space-1));
 }
 
 /* The live status and completed actions share one row. The usage disclosure
@@ -491,8 +512,8 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.dsh-timeline__tail-usage .dsh-timeline__turn-usage-toggle {
-  line-height: var(--dsh-timeline-footer-row);
+.dsh-timeline__tail-usage[data-open='true']:has(+ .dsh-timeline__tail-actions[data-open='true']) {
+  margin-block-end: var(--dsh-timeline-usage-gap);
 }
 
 .dsh-timeline__tail-actions .dsh-message-actions {

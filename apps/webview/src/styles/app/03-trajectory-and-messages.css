@@ -356,10 +356,20 @@
   align-items: flex-end;
 }
 
+.dsh-timeline {
+  --dsh-timeline-usage-gap: 6px;
+}
+
 .dsh-timeline__turn-usage {
   max-width: 100%;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-timeline__turn-usage > .dsh-timeline__turn-usage-toggle {
+  margin-inline-start: -4px;
+  font: inherit;
+  line-height: var(--dsh-line-height-body);
 }
 
 .dsh-timeline__retry-summary,

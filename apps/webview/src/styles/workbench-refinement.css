@@ -322,6 +322,17 @@
   height: 14px;
 }
 
+.dsh-app[data-conversation-layout]
+  :is(
+    .dsh-focused-turn__footer,
+    .dsh-timeline__tail-actions,
+    .dsh-timeline__message-stack:not(.dsh-timeline__message-stack--user)
+  )
+  .dsh-message-actions {
+  gap: 2px;
+  margin-inline-start: -6px;
+}
+
 /* Connection details need a real footer inset, even with only one fact row. */
 .dsh-app[data-conversation-layout] .dsh-runtime-status__panel {
   gap: 0;
