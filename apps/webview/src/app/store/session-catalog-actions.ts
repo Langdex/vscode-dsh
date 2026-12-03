@@ -42,14 +42,17 @@ export type SessionCatalogActionMethods = Pick<
 export function createSessionCatalogActions(host: SessionCatalogActionHost): SessionCatalogActionMethods {
   const { client, getState, setState, refresh, open, loadArchivedSessions } = host
   return {
-    searchSessions: async (query) => {
+    searchSessions: async (query, signal) => {
       const trimmed = query.trim()
       if (trimmed === '') return { items: [] }
-      const result = await client.request<unknown>({
-        type: 'session.list',
-        requestId: requestId(),
-        payload: { search: trimmed, archived: false },
-      })
+      const result = await client.request<unknown>(
+        {
+          type: 'session.list',
+          requestId: requestId(),
+          payload: { search: trimmed, archived: false },
+        },
+        signal,
+      )
       const items = strictListValues(result, isSessionSummary)
       const record = object(result)
       if (items === undefined) throw new Error('Malformed session search response.')

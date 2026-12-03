@@ -1049,17 +1049,20 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       if (typeof result?.workspaceId === 'string' && state.pendingSession === undefined)
         await sessionCreationActions.stageSession(result.workspaceId)
     },
-    workspaceBrowser: async (action, workspaceId, sessionId, beforeSequence) => {
-      const result = await client.request<unknown>({
-        type: 'workspace.browser',
-        requestId: requestId(),
-        payload: {
-          action,
-          ...(workspaceId === undefined ? {} : { workspaceId }),
-          ...(sessionId === undefined ? {} : { sessionId }),
-          ...(beforeSequence === undefined ? {} : { beforeSequence }),
+    workspaceBrowser: async (action, workspaceId, sessionId, beforeSequence, signal) => {
+      const result = await client.request<unknown>(
+        {
+          type: 'workspace.browser',
+          requestId: requestId(),
+          payload: {
+            action,
+            ...(workspaceId === undefined ? {} : { workspaceId }),
+            ...(sessionId === undefined ? {} : { sessionId }),
+            ...(beforeSequence === undefined ? {} : { beforeSequence }),
+          },
         },
-      })
+        signal,
+      )
       if ((action === 'pin' || action === 'unpin') && object(result)?.changed === true) await refresh()
       return result
     },

@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { SessionPage, SessionSummary, WorkspaceSummary } from '@dsh-vscode/domain'
-import { SessionDrawer } from './SessionDrawer.js'
+import { SessionDrawer, type SessionDrawerProps } from './SessionDrawer.js'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { SESSION_EDITOR_DRAG_MIME, sessionEditorDragPayload } from '@dsh-vscode/webview-protocol'
 
@@ -458,7 +458,7 @@ describe('SessionDrawer', () => {
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {
       target: { value: 'note' },
     })
-    await waitFor(() => expect(onSearch).toHaveBeenCalledExactlyOnceWith('note'))
+    await waitFor(() => expect(onSearch).toHaveBeenCalledExactlyOnceWith('note', expect.any(AbortSignal)))
 
     fireEvent.click(trigger)
     expect(screen.queryByLabelText('Search sessions by title or content')).toBeNull()
@@ -515,13 +515,30 @@ describe('SessionDrawer', () => {
     expect(screen.queryByTitle('Write docs')).toBeNull()
   })
 
+  it('waits for IME commit and cancels a superseded content search', async () => {
+    const onSearch = vi.fn<SessionDrawerProps['onSearch']>().mockResolvedValue({ items: [] })
+    renderDrawer({ onSearch })
+    const input = screen.getByLabelText('Search sessions by title or content')
+    fireEvent.compositionStart(input)
+    fireEvent.change(input, { target: { value: 'pin' } })
+    expect(onSearch).not.toHaveBeenCalled()
+    fireEvent.compositionEnd(input, { target: { value: '拼' } })
+    expect(onSearch).toHaveBeenCalledTimes(1)
+    const signal = onSearch.mock.calls[0]![1]
+    fireEvent.change(input, { target: { value: '拼音' } })
+    expect(signal.aborted).toBe(true)
+    fireEvent.change(input, { target: { value: '拼音输入' } })
+    await waitFor(() => expect(onSearch).toHaveBeenCalledTimes(2))
+    expect(onSearch.mock.calls[1]?.[0]).toBe('拼音输入')
+  })
+
   it('starts host content search immediately and surfaces other-workspace matches', async () => {
     const onSearch = vi.fn().mockResolvedValue({ items: [sessions[2]] })
     renderDrawer({ onSearch })
     fireEvent.change(screen.getByLabelText('Search sessions by title or content'), {
       target: { value: 'note' },
     })
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note'))
+    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
     await waitFor(() => expect(screen.getByTitle('Other workspace note')).toBeDefined())
     await waitFor(() => expect(screen.getAllByText('Beta').length).toBeGreaterThan(0))
     expect(screen.getByText('Content matches')).toBeDefined()
@@ -535,7 +552,7 @@ describe('SessionDrawer', () => {
       target: { value: 'note' },
     })
     expect(await screen.findByTitle('Other workspace note')).toBeDefined()
-    expect(onSearch).toHaveBeenCalledWith('note')
+    expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal))
     expect(screen.getByText('Content matches')).toBeDefined()
   })
 
@@ -568,7 +585,9 @@ describe('SessionDrawer', () => {
       target: { value: 'a word from its conversation' },
     })
 
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('a word from its conversation'))
+    await waitFor(() =>
+      expect(onSearch).toHaveBeenCalledWith('a word from its conversation', expect.any(AbortSignal)),
+    )
     expect(await screen.findByTitle('Fix login bug')).toBeDefined()
     expect(screen.getByText('Content matches')).toBeDefined()
   })
@@ -580,7 +599,7 @@ describe('SessionDrawer', () => {
       target: { value: 'note' },
     })
 
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note'))
+    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
     expect(await screen.findByText(/Only the first 20 are shown/u)).toBeDefined()
     expect(screen.getByTitle('Other workspace note')).toBeDefined()
   })
@@ -592,7 +611,7 @@ describe('SessionDrawer', () => {
       target: { value: 'note' },
     })
 
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note'))
+    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
     await waitFor(() => expect(screen.getByTitle('Other workspace note')).toBeDefined())
     expect(screen.queryByText(/Only the first 20 are shown/u)).toBeNull()
   })
@@ -629,7 +648,7 @@ describe('SessionDrawer', () => {
     // A refused content search is not "no sessions match": the host never
     // answered. The name filter above still applies, so the notice explains
     // which half of the search produced nothing.
-    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note'))
+    await waitFor(() => expect(onSearch).toHaveBeenCalledWith('note', expect.any(AbortSignal)))
     const notice = await screen.findByRole('status')
     expect(notice.textContent).toContain('Content search is unavailable')
   })

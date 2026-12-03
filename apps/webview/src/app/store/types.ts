@@ -303,7 +303,7 @@ export interface AppActions {
   readDiagnostics(): Promise<DiagnosticsSnapshot | undefined>
   showDiagnostics(): Promise<void>
   refreshSessions(): Promise<void>
-  searchSessions(query: string): Promise<SessionPage>
+  searchSessions(query: string, signal?: AbortSignal): Promise<SessionPage>
   refreshCommands(sessionId?: string): Promise<void>
   openSession(sessionId: string): Promise<void>
   openSkillDocument(sessionId: string, skillId: string): Promise<void>
@@ -341,6 +341,7 @@ export interface AppActions {
     workspaceId?: string,
     sessionId?: string,
     beforeSequence?: number,
+    signal?: AbortSignal,
   ): Promise<unknown>
   stageSession(workspaceId?: string, presetId?: string): Promise<void>
   configurePendingSession(configuration: AgentConfiguration): void

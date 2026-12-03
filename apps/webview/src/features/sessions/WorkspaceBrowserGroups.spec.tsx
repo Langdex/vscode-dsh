@@ -42,6 +42,61 @@ it('requests the hovered workspace path on demand and dismisses it when leaving 
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
+it('loads other workspace titles in bounded batches and cancels on a new query', async () => {
+  const projects = Array.from({ length: 8 }, (_, index) => ({
+    id: 'project-' + index,
+    name: 'Other ' + index,
+  }))
+  const request = vi.fn<AppStore['workspaceBrowser']>((action, workspaceId, _sessionId, _before, signal) => {
+    if (action === 'list') return Promise.resolve({ items: projects })
+    if (action !== 'sessions') return Promise.resolve({})
+    if (workspaceId === 'project-5') {
+      return new Promise((_, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), {
+          once: true,
+        })
+      })
+    }
+    return Promise.resolve({ items: [{ id: workspaceId + '-chat', title: 'Matching conversation' }] })
+  })
+  const controls = (query: string): ReactElement => (
+    <WorkspaceBrowserGroups
+      open
+      request={request}
+      workspaces={[]}
+      query={query}
+      archiveFilter="all"
+      renderHeader={() => null}
+      renderCurrent={() => null}
+      onCreate={() => undefined}
+    />
+  )
+  const searchMore = (): HTMLElement =>
+    screen.getByRole('button', { name: 'Search session titles in more workspaces' })
+  const sessionReads = (): Parameters<AppStore['workspaceBrowser']>[] =>
+    request.mock.calls.filter(([action]) => action === 'sessions')
+  const view = render(controls('matching'))
+  await screen.findByRole('button', { name: 'Search session titles in more workspaces' })
+  expect(sessionReads()).toHaveLength(0)
+
+  fireEvent.click(searchMore())
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: /Matching conversation/u })).toHaveLength(5),
+  )
+  expect(sessionReads().map(([, workspaceId]) => workspaceId)).toEqual(
+    projects.slice(0, 5).map(({ id }) => id),
+  )
+
+  fireEvent.click(searchMore())
+  const signal = sessionReads().at(-1)?.[4]
+  expect(signal?.aborted).toBe(false)
+  view.rerender(controls('conversation'))
+  expect(signal?.aborted).toBe(true)
+  expect(screen.getAllByRole('button', { name: /Matching conversation/u })).toHaveLength(5)
+  await waitFor(() => expect((searchMore() as HTMLButtonElement).disabled).toBe(false))
+  expect(sessionReads()).toHaveLength(6)
+})
+
 it('previews history with the normal chat cards and keeps reading separate from opening the project', async () => {
   let finishSessions!: (value: unknown) => void
   const sessions = new Promise<unknown>((resolve) => {

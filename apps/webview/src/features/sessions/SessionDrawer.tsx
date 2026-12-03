@@ -80,7 +80,7 @@ export interface SessionDrawerProps {
   readonly onMoveWorkspace: (workspaceId: string, beforeWorkspaceId?: string) => Promise<void>
   readonly onMoveSession: (workspaceId: string, sessionId: string, beforeSessionId?: string) => Promise<void>
   readonly browseWorkspaces?: AppStore['workspaceBrowser']
-  readonly onSearch: (query: string) => Promise<SessionPage>
+  readonly onSearch: (query: string, signal: AbortSignal) => Promise<SessionPage>
 }
 
 export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerProps): ReactElement {
@@ -102,6 +102,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const [internalOpen, setInternalOpen] = useState(false)
   const [removingSessionId, setRemovingSessionId] = useState<string>()
   const [searchQuery, setSearchQuery] = useState('')
+  const [composingSearch, setComposingSearch] = useState(false)
   const [sorting, setSorting] = useState<SessionSorting>('updated')
   const [workspaceDisplay, setWorkspaceDisplay] = useState<WorkspaceDisplay>('current')
   const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('hide')
@@ -184,7 +185,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const trimmedSearchQuery = searchQuery.trim()
   const { contentSearch, unavailable: contentSearchUnavailable } = useSessionContentSearch({
     open,
-    query: trimmedSearchQuery,
+    query: composingSearch ? '' : trimmedSearchQuery,
     archiveFilter,
     onSearch,
   })
@@ -671,6 +672,12 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               placeholder={t('sessions.search')}
               aria-label={t('sessions.searchAria')}
               maxLength={SEARCH_QUERY_MAX_CODE_UNITS}
+              onCompositionStart={() => setComposingSearch(true)}
+              onCompositionEnd={(event) => {
+                setSearchQuery(sanitizeSearchQuery(event.currentTarget.value))
+                setComposingSearch(false)
+              }}
+              onBlur={() => setComposingSearch(false)}
               onChange={(event) => setSearchQuery(sanitizeSearchQuery(event.target.value))}
             />
             <SelectMenu
@@ -726,7 +733,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                       workspace.sessionIds?.some((id) => id === props.activeSessionId),
                     )?.id
                   }
-                  query={query}
+                  query={composingSearch ? '' : query}
                   archiveFilter={archiveFilter}
                   onCreate={props.onCreate}
                   renderHeader={renderWorkspaceCard}

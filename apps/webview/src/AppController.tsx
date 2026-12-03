@@ -643,7 +643,9 @@ const useAppControllerImpl = () => {
     (workspaceId: string, sessionId: string, beforeSessionId?: string): Promise<void> =>
       store.moveSession(workspaceId, sessionId, beforeSessionId),
   )
-  const sessionOnSearch = useStableCallback((query: string) => store.searchSessions(query))
+  const sessionOnSearch = useStableCallback((query: string, signal: AbortSignal) =>
+    store.searchSessions(query, signal),
+  )
   const composerOnCaptureEditorContext = useStableCallback((kind: EditorContextKind): Promise<void> =>
     store.captureEditorContext(kind),
   )

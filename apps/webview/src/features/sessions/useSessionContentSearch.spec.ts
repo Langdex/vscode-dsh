@@ -6,16 +6,17 @@ import { useSessionContentSearch } from './useSessionContentSearch.js'
 afterEach(() => vi.useRealTimers())
 
 describe('Session content search dispatch', () => {
-  it('starts immediately and ignores old results, failures and closed searches', async () => {
+  it('starts immediately, coalesces edits, and cancels stale or closed searches', async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(0)
     const reads = new Map<
       string,
-      { resolve: (value: { items: [] }) => void; reject: (reason: Error) => void }
+      { resolve: (value: { items: [] }) => void; reject: (reason: Error) => void; signal: AbortSignal }
     >()
     const onSearch = vi.fn(
-      (query: string) =>
+      (query: string, signal: AbortSignal) =>
         new Promise<{ items: [] }>((resolve, reject) => {
-          reads.set(query, { resolve, reject })
+          reads.set(query, { resolve, reject, signal })
         }),
     )
     const { result, rerender } = renderHook(
@@ -28,9 +29,18 @@ describe('Session content search dispatch', () => {
         }),
       { initialProps: { query: 'old', open: true } },
     )
-    expect(onSearch).toHaveBeenCalledWith('old')
+    expect(onSearch.mock.calls.map(([query]) => query)).toEqual(['old'])
+    rerender({ query: 'intermediate', open: true })
     rerender({ query: 'new', open: true })
-    expect(onSearch).toHaveBeenCalledWith('new')
+    expect(reads.get('old')?.signal.aborted).toBe(true)
+    act(() => {
+      vi.advanceTimersByTime(179)
+    })
+    expect(onSearch).toHaveBeenCalledTimes(1)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(onSearch.mock.calls.map(([query]) => query)).toEqual(['old', 'new'])
     await act(async () => {
       reads.get('new')!.resolve({ items: [] })
       await Promise.resolve()
@@ -43,8 +53,12 @@ describe('Session content search dispatch', () => {
     expect(result.current.unavailable).toBe(false)
     expect(result.current.contentSearch.query).toBe('new')
     rerender({ query: 'closed', open: true })
-    expect(onSearch).toHaveBeenCalledWith('closed')
+    act(() => {
+      vi.advanceTimersByTime(180)
+    })
+    expect(onSearch.mock.calls.map(([query]) => query)).toEqual(['old', 'new', 'closed'])
     rerender({ query: 'closed', open: false })
+    expect(reads.get('closed')?.signal.aborted).toBe(true)
     await act(async () => {
       reads.get('closed')!.resolve({ items: [] })
       await Promise.resolve()

@@ -59,6 +59,14 @@ export function WorkspaceBrowserGroups(props: {
   const { open: browserOpen, request } = props
   const [projects, setProjects] = useState<Project[]>([])
   const [rows, setRows] = useState<Record<string, Row[]>>({})
+  const [searchBatch, setSearchBatch] = useState<AbortController>()
+  const batchRef = useRef<AbortController | undefined>(undefined)
+  useEffect(
+    () => () => {
+      batchRef.current?.abort()
+    },
+    [browserOpen, props.query, request],
+  )
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [currentGroupOverrides, setCurrentGroupOverrides] = useState<Map<string, boolean>>(new Map())
   const [error, setError] = useState<string>()
@@ -158,14 +166,16 @@ export function WorkspaceBrowserGroups(props: {
     return projects.filter((item) => !currentIds.has(item.id))
   }, [projects, props.workspaces])
   const load = useCallback(
-    async (id: string): Promise<void> => {
+    async (id: string, signal?: AbortSignal): Promise<void> => {
       if (loading.current.has(id) || rows[id] !== undefined) return
       const version = epoch.current
       loading.current.add(id)
       setError(undefined)
       try {
-        const value = await request('sessions', id)
-        if (version !== epoch.current) return
+        const value = signal
+          ? await request('sessions', id, undefined, undefined, signal)
+          : await request('sessions', id)
+        if (version !== epoch.current || signal?.aborted) return
         setRows((previous) => ({
           ...previous,
           [id]: items(value)
@@ -177,27 +187,31 @@ export function WorkspaceBrowserGroups(props: {
             })),
         }))
       } catch {
-        if (version === epoch.current) setError(t('sessions.browser.loadFailed'))
+        if (version === epoch.current && !signal?.aborted) setError(t('sessions.browser.loadFailed'))
       } finally {
         if (version === epoch.current) loading.current.delete(id)
       }
     },
     [request, rows, t],
   )
-  useEffect(() => {
-    if (!props.open || !props.query) return
-    let cancelled = false
-    // Search loads only directory rows, never transcripts or active sessions.
-    void (async () => {
-      for (const project of others) {
-        if (cancelled) return
-        await load(project.id)
+  const unreadProjects = others.filter((project) => rows[project.id] === undefined)
+  const searchMoreProjects = async (): Promise<void> => {
+    if (batchRef.current && !batchRef.current.signal.aborted) return
+    const controller = new AbortController()
+    batchRef.current = controller
+    setSearchBatch(controller)
+    try {
+      for (const project of unreadProjects.slice(0, 5)) {
+        if (controller.signal.aborted) break
+        await load(project.id, controller.signal)
       }
-    })()
-    return () => {
-      cancelled = true
+    } finally {
+      if (batchRef.current === controller) {
+        batchRef.current = undefined
+        setSearchBatch(undefined)
+      }
     }
-  }, [props.open, props.query, others, load])
+  }
   const toggle = (set: Set<string>, id: string): Set<string> => {
     const next = new Set(set)
     if (next.has(id)) next.delete(id)
@@ -324,6 +338,16 @@ export function WorkspaceBrowserGroups(props: {
       {others.length === 0 ? null : (
         <p className="dsh-workspace-browser__label">{t('sessions.browser.others')}</p>
       )}
+      {props.query && unreadProjects.length > 0 ? (
+        <button
+          type="button"
+          className="dsh-button dsh-button--ghost"
+          disabled={searchBatch !== undefined && !searchBatch.signal.aborted}
+          onClick={() => void searchMoreProjects()}
+        >
+          {t('sessions.browser.searchMoreProjects')}
+        </button>
+      ) : null}
       {others.map((project, index) => {
         const matches = rows[project.id]?.filter(
           (row) =>
@@ -332,9 +356,9 @@ export function WorkspaceBrowserGroups(props: {
               project.name.toLowerCase().includes(props.query) ||
               row.title.toLowerCase().includes(props.query)),
         )
-        if (props.query && matches?.length === 0 && !project.name.toLowerCase().includes(props.query))
+        if (props.query && (matches?.length ?? 0) === 0 && !project.name.toLowerCase().includes(props.query))
           return null
-        const open = expanded.has(project.id) || props.query !== ''
+        const open = expanded.has(project.id) || (props.query !== '' && matches !== undefined)
         const waitingForRows = matches === undefined && error === undefined
         return (
           <section key={project.id} className="dsh-workspace-browser__group">

@@ -770,6 +770,7 @@
   "sessions.searchAria": "按标题或内容搜索会话",
   "sessions.temporary": "新建会话将创建一个临时工作区。",
   "sessions.empty": "此工作区中没有会话。",
+  "sessions.browser.searchMoreProjects": "在更多工作区查找会话标题",
   "sessions.noMatch": "没有符合搜索条件的会话。",
   "sessions.searchUnavailable": "内容搜索暂不可用，仅显示名称匹配。",
   "sessions.searchMore": "内容匹配项超过 20 个，目前仅显示前 20 个。请缩小搜索范围以查找其他会话。",

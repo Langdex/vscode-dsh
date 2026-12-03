@@ -774,6 +774,7 @@
   "sessions.searchAria": "Search sessions by title or content",
   "sessions.temporary": "New Session will create a temporary workspace.",
   "sessions.empty": "No sessions in this workspace.",
+  "sessions.browser.searchMoreProjects": "Search session titles in more workspaces",
   "sessions.noMatch": "No sessions match this search.",
   "sessions.searchUnavailable": "Content search is unavailable; showing name matches.",
   "sessions.searchMore": "More than 20 content matches were found. Only the first 20 are shown; refine your search to find other sessions.",
