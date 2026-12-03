@@ -385,6 +385,7 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-tool-web-preview {
+  --dsh-tool-web-link-font-size: var(--dsh-font-size-md);
   padding: 12px 14px;
 }
 
@@ -404,10 +405,7 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-tool-web-preview__link {
-  font-size: var(--dsh-font-size-md);
   font-weight: 500;
-  line-height: 1.45;
-  vertical-align: top;
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-tool-web-preview__sources:focus-visible {

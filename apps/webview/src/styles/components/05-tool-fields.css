@@ -51,6 +51,7 @@
 }
 
 .dsh-tool-web-preview {
+  --dsh-tool-web-link-font-size: var(--dsh-font-size-xs);
   min-width: 0;
   padding: var(--dsh-space-3);
   overflow: hidden;
@@ -84,6 +85,8 @@
 
 .dsh-tool-web-preview__source {
   min-width: 0;
+  font-size: var(--dsh-tool-web-link-font-size);
+  line-height: 1.45;
 }
 
 .dsh-tool-web-preview__link {
@@ -94,11 +97,16 @@
   color: var(--dsh-link);
   background: transparent;
   font: inherit;
-  font-size: var(--dsh-font-size-xs);
+  font-size: var(--dsh-tool-web-link-font-size);
   font-weight: 600;
   line-height: 1.45;
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.dsh-tool-web-preview__source > .dsh-tool-web-preview__link {
+  display: block;
+  min-height: 0;
 }
 
 .dsh-tool-web-preview__link--interactive {
