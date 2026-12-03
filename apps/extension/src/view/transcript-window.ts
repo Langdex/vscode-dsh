@@ -792,15 +792,23 @@ export class TranscriptWindowService {
     sequence: number,
     fromSequence = sequence,
   ): void {
-    const unchanged = new Set(previous)
-    for (const node of resident.timeline.nodes)
-      if (!unchanged.has(node)) {
-        const old = resident.sources.get(node.id)
-        resident.sources.set(node.id, {
-          from: Math.min(old?.from ?? fromSequence, fromSequence),
-          to: sequence,
-        })
-      }
+    const { nodes } = resident.timeline
+    if (nodes === previous) return
+    let start = 0
+    while (start < previous.length && nodes[start] === previous[start]) start++
+    if (start === nodes.length) return
+    // Appending leaves every existing source intact. When existing rows move,
+    // use identity to keep their locations even though their indexes changed.
+    const previousNodes = start === previous.length ? undefined : new Set(previous)
+    for (let index = start; index < nodes.length; index++) {
+      const node = nodes[index]!
+      if (previousNodes?.has(node)) continue
+      const old = resident.sources.get(node.id)
+      resident.sources.set(node.id, {
+        from: Math.min(old?.from ?? fromSequence, fromSequence),
+        to: sequence,
+      })
+    }
   }
 
   private rememberIdentity(event: BackendEvent, sequence: number): void {
@@ -891,7 +899,7 @@ export class TranscriptWindowService {
     if (resident.facts.length > 256) resident.facts.shift()
   }
 
-  private bound(resident: Resident, preferOlder = false): void {
+  private bound(resident: Resident): void {
     const hardChars = TRANSCRIPT_MAX_CHARS - 128 * 1024
     const softChars = resident.expanded === true ? hardChars : 384 * 1024
     const softNodes = resident.expanded === true ? TRANSCRIPT_MAX_NODES - 32 : 224
@@ -901,17 +909,26 @@ export class TranscriptWindowService {
     let remainingValues = MAX_PROTOCOL_NODES - 16_384
     const nodes: TimelineNode[] = []
     const source = resident.timeline.nodes
-    const candidates = source.filter((node) => !resident.contextIds.has(node.id))
-    const bodies = candidates.filter(isMessageBody)
-    const wantedUsers = Math.min(2, bodies.filter((node) => node.kind === 'user-message').length)
-    const wantsAssistant = bodies.some((node) => node.kind === 'assistant-message')
-    const wantsAnswer = bodies.some((node) => node.kind === 'assistant-message' && node.turnCompleted)
-    const wantedBodies = Math.min(2, bodies.length)
+    let wantedBodies = 0
+    let wantedUsers = 0
+    let wantsAssistant = false
+    let wantsAnswer = false
+    for (const node of source) {
+      if (resident.contextIds.has(node.id) || !isMessageBody(node)) continue
+      wantedBodies = Math.min(2, wantedBodies + 1)
+      if (node.kind === 'user-message') wantedUsers = Math.min(2, wantedUsers + 1)
+      else if (node.kind === 'assistant-message') {
+        wantsAssistant = true
+        wantsAnswer ||= node.turnCompleted === true
+      }
+      if (wantedUsers === 2 && wantsAnswer) break
+    }
     let keptBodies = 0
     let keptUsers = 0
     let keptAssistant = false
     let keptAnswer = false
-    if (preferOlder) candidates.reverse()
+    const kept = new Set<string>()
+    let needsParents = false
     const projectNode = (
       original: TimelineNode,
     ): { value: TimelineNode; omitted: boolean; size: number; values: number } => {
@@ -933,8 +950,9 @@ export class TranscriptWindowService {
       }
       return clipped
     }
-    for (let index = candidates.length - 1; index >= 0 && nodes.length < TRANSCRIPT_MAX_NODES - 32; index--) {
-      const original = candidates[index]!
+    for (let index = source.length - 1; index >= 0 && nodes.length < TRANSCRIPT_MAX_NODES - 32; index--) {
+      const original = source[index]!
+      if (resident.contextIds.has(original.id)) continue
       const clipped = projectNode(original)
       const node = clipped.value
       const size = clipped.size
@@ -947,7 +965,9 @@ export class TranscriptWindowService {
       if (size > remaining || clipped.values > remainingValues) break
       remaining -= size
       remainingValues -= clipped.values
-      nodes.unshift(node)
+      nodes.push(node)
+      kept.add(node.id)
+      needsParents ||= node.kind === 'tool' && node.tool.parentCallId !== undefined
       if (isMessageBody(node)) {
         keptBodies++
         if (node.kind === 'user-message') keptUsers++
@@ -958,38 +978,51 @@ export class TranscriptWindowService {
         resident.omitted.add(node.id)
       else resident.omitted.delete(node.id)
     }
-    // Context parents preserve supplied call identities and pairing, while
-    // the actual page boundary follows the contiguous display rows below.
-    const byId = new Map(source.map((node) => [node.id, node]))
-    const positionsById = new Map(source.map((node, index) => [node.id, index]))
-    const normalIds = new Set(nodes.map((node) => node.id))
+    nodes.reverse()
     const contextIds = new Set<string>()
-    let contextChars = 64 * 1024
-    for (const node of [...nodes]) {
-      let parentId = node.kind === 'tool' ? node.tool.parentCallId : undefined
+    if (needsParents) {
+      // Only nested calls need an index and an order repair for restored parents.
+      const positionsById = new Map<string, number>()
+      for (const [index, node] of source.entries()) positionsById.set(node.id, index)
+      let contextChars = 64 * 1024
+      const normalNodeCount = nodes.length
+      // Parent links are fixed for this window and the remaining budget only
+      // shrinks, so siblings can reuse the result of an earlier parent walk.
       const visited = new Set<string>()
-      while (parentId !== undefined && !visited.has(parentId)) {
-        visited.add(parentId)
-        const parent = byId.get(parentId)
-        if (parent?.kind !== 'tool') break
-        if (!normalIds.has(parentId) && !contextIds.has(parentId)) {
-          const clipped = projectNode(parent)
-          if (contextIds.size >= 32 || clipped.size > contextChars || clipped.values > remainingValues) break
-          contextChars -= clipped.size
-          remainingValues -= clipped.values
-          contextIds.add(parentId)
-          nodes.push(clipped.value)
-          if (clipped.omitted) resident.omitted.add(parentId)
+      for (let index = 0; index < normalNodeCount; index++) {
+        const node = nodes[index]!
+        if (node.kind !== 'tool' || node.tool.parentCallId === undefined) continue
+        let parentId: string | undefined = node.tool.parentCallId
+        while (parentId !== undefined && !visited.has(parentId)) {
+          visited.add(parentId)
+          const position = positionsById.get(parentId)
+          const parent = position === undefined ? undefined : source[position]
+          if (parent?.kind !== 'tool') break
+          if (!kept.has(parentId)) {
+            const clipped = projectNode(parent)
+            if (contextIds.size >= 32 || clipped.size > contextChars || clipped.values > remainingValues)
+              break
+            contextChars -= clipped.size
+            remainingValues -= clipped.values
+            contextIds.add(parentId)
+            kept.add(parentId)
+            nodes.push(clipped.value)
+            if (clipped.omitted) resident.omitted.add(parentId)
+          }
+          parentId = parent.tool.parentCallId
         }
-        parentId = parent.tool.parentCallId
       }
+      if (contextIds.size > 0)
+        nodes.sort((left, right) => (positionsById.get(left.id) ?? 0) - (positionsById.get(right.id) ?? 0))
     }
-    nodes.sort((left, right) => (positionsById.get(left.id) ?? 0) - (positionsById.get(right.id) ?? 0))
     resident.contextIds = contextIds
-    const kept = new Set(nodes.map((node) => node.id))
-    for (const id of resident.omitted) if (!kept.has(id)) resident.omitted.delete(id)
-    for (const id of resident.sources.keys()) if (!kept.has(id)) resident.sources.delete(id)
     const evicted = source.length > nodes.length
+    let before: number | undefined
+    for (const id of resident.omitted) if (!kept.has(id)) resident.omitted.delete(id)
+    for (const [id, location] of resident.sources) {
+      if (!kept.has(id)) resident.sources.delete(id)
+      else if (evicted && !contextIds.has(id)) before = Math.min(before ?? location.from, location.from)
+    }
     // All bookkeeping is bounded too; a partial turn never claims exact aggregate usage.
     const tracking = Object.entries(resident.timeline.turnUsageTracking ?? {})
       .slice(-8)
@@ -1008,13 +1041,10 @@ export class TranscriptWindowService {
       turnUsageTracking: Object.fromEntries(tracking),
       commandModes: Object.fromEntries(Object.entries(resident.timeline.commandModes ?? {}).slice(-64)),
     }
-    if (evicted && !preferOlder) {
+    if (evicted) {
       resident.hasMore = true
-      // Evicted rows stay in DSH. Their raw boundary, not a display index, enables rereading.
-      const positions = [...resident.sources]
-        .filter(([id]) => !contextIds.has(id))
-        .map(([, source]) => source.from)
-      if (positions.length > 0) resident.before = Math.min(...positions)
+      // Evicted rows stay in DSH. Their raw boundary enables rereading.
+      if (before !== undefined) resident.before = before
     }
   }
 

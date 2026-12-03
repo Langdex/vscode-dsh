@@ -1042,7 +1042,7 @@ describe('Host transcript windows', () => {
     expect(reopen().nodes.some((node) => node.id.startsWith('gap:'))).toBe(false)
     f.service.dispose()
   })
-  it('keeps a bounded parent closure for a long PTC turn without using its context row as the older-page cursor', () => {
+  it('keeps an updated PTC parent without using its context row as the older-page cursor', async () => {
     const client = fixture()
     const parent: BackendEvent = {
       type: 'tool.updated',
@@ -1075,11 +1075,28 @@ describe('Host transcript windows', () => {
         },
       }),
     )
-    const window = client.open([row(1, parent), ...children])
-    expect(window.nodes.length).toBeLessThanOrEqual(256)
-    expect(window.nodes.some((node) => node.kind === 'tool' && node.id === 'parent')).toBe(true)
-    expect(window.beforeSequence).toBeGreaterThan(1)
-    client.service.dispose()
+    const result = row(1002, {
+      ...parent,
+      sequence: 1002,
+      tool: { ...parent.tool, status: 'completed', outputSummary: 'Parent result after all children' },
+    })
+    client.read.mockResolvedValueOnce({ events: [row(1, parent), result], hasMore: false })
+    const window = client.open([row(1, parent), ...children, result])
+    try {
+      expect(window.nodes[0]).toMatchObject({ kind: 'tool', id: 'parent', tool: { status: 'completed' } })
+      expect(window.nodes.slice(1).map((node) => node.id)).toEqual(
+        children.slice(-224).map(({ event }) => (event.type === 'tool.updated' ? event.tool.id : undefined)),
+      )
+      expect(window.beforeSequence).toBe(children.at(-224)?.sequence)
+      expect(window.hasMore).toBe(true)
+      const signal = new AbortController().signal
+      await expect(client.service.content(sessionId, 'parent', window.revision, signal)).resolves.toContain(
+        'Parent result after all children',
+      )
+      expect(client.read).toHaveBeenCalledExactlyOnceWith(sessionId, result.sequence + 1, signal, false)
+    } finally {
+      client.service.dispose()
+    }
   })
   it('uses authoritative workingDirectory to qualify relative file models inside the authorized roots', () => {
     const root = path.resolve('synthetic-transcript-root')
