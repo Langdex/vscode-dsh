@@ -362,6 +362,7 @@
   font-size: var(--dsh-font-size-2xs);
 }
 
+.dsh-timeline__retry-summary,
 .dsh-timeline__turn-usage-toggle {
   display: flex;
   align-items: center;
@@ -376,11 +377,13 @@
   text-align: start;
 }
 
+button.dsh-timeline__retry-summary:hover:not(:disabled),
 .dsh-timeline__turn-usage-toggle:hover:not(:disabled) {
   background: transparent;
   color: var(--dsh-text);
 }
 
+.dsh-timeline__retry-summary:focus-visible,
 .dsh-timeline__turn-usage-toggle:focus-visible {
   outline: 2px solid var(--dsh-focus-ring);
   outline-offset: 2px;

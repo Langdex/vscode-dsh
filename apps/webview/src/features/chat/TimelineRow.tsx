@@ -76,6 +76,7 @@ function expandedDetailsEqualForNode(
   const check = (key: string): boolean => previous.has(key) === next.has(key)
   switch (node.kind) {
     case 'compaction':
+    case 'retry':
     case 'tool':
       return check(node.id)
     case 'turn-terminal':

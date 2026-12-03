@@ -1,26 +1,12 @@
-/* Aggregated model-retry status row (silent, shimmer, non-blocking). */
 .dsh-timeline__retry {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0;
-  padding: 4px 10px;
-  font-size: var(--dsh-font-size-xs);
+  font-size: var(--dsh-font-size-sm);
+  line-height: var(--dsh-line-height-body);
   color: var(--dsh-muted, inherit);
-  background: color-mix(
-    in srgb,
-    var(--dsh-widget-bg, color-mix(in srgb, var(--dsh-muted) 8%, transparent)) 60%,
-    transparent
-  );
-  border-radius: var(--dsh-radius-md, 6px);
-}
-
-.dsh-timeline__retry--terminal {
-  color: var(--dsh-danger, inherit);
+  overflow-wrap: anywhere;
 }
 
 .dsh-timeline__retry-shimmer {
-  width: 28px;
+  flex: 0 0 16px;
   height: 3px;
   border-radius: 2px;
   background: linear-gradient(
@@ -32,6 +18,11 @@
   background-size: 200% 100%;
   animation: dsh-retry-shimmer var(--dsh-motion-duration-loop-shimmer) var(--dsh-motion-ease-standard)
     var(--dsh-motion-loop-iterations, infinite);
+}
+
+.dsh-timeline__retry-detail {
+  padding: var(--dsh-space-1) 0 var(--dsh-space-1) var(--dsh-space-3);
+  white-space: pre-wrap;
 }
 
 .dsh-composer--dragging {

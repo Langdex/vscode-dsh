@@ -1489,6 +1489,56 @@ describe('Timeline', () => {
   })
 
   it.each(['classic', 'focused'] as const)(
+    'shows one retry row before live activity and keeps its details with the failed turn in the %s layout',
+    (layout) => {
+      const prompt: TimelineNode = { kind: 'user-message', id: 'prompt', markdown: 'Try the model' }
+      const retry: TimelineNode = {
+        kind: 'retry',
+        id: 'retry:one',
+        turn: 1,
+        step: 1,
+        attempt: 4,
+        maxRetries: 5,
+        state: 'scheduled',
+        delayMs: 8_617,
+        message: 'fetch failed',
+      }
+      const view = (nodes: readonly TimelineNode[], running: boolean): ReactElement => (
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline sessionId="session-1" nodes={nodes} streaming={false} running={running} activeTurn={1} />
+        </ConversationLayoutProvider>
+      )
+      const { rerender } = render(view([prompt, retry], true))
+      const scheduled = screen.getByRole('button', {
+        name: 'Waiting to retry model request (4/5)',
+        expanded: false,
+      })
+      expect(scheduled.compareDocumentPosition(screen.getByText(/^Responding/))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      fireEvent.click(scheduled)
+      expect(screen.getByText('Retry delay 8617 ms')).toBeDefined()
+      expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
+
+      const started = { ...retry, attempt: 5, state: 'started' } as const
+      const failure: TimelineNode = {
+        kind: 'turn-terminal',
+        id: 'turn-terminal:1',
+        sequence: 3,
+        turn: 1,
+        reason: 'error',
+      }
+      rerender(view([prompt, started, failure], false))
+      expect(screen.queryByRole('button', { name: /Waiting to retry/ })).toBeNull()
+      const settled = screen.getByRole('button', { name: 'Retried model request (5/5)', expanded: true })
+      expect(settled.compareDocumentPosition(screen.getByText('Turn failed'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
+    },
+  )
+
+  it.each(['classic', 'focused'] as const)(
     'shows collapsible terminal failures in turn order in the %s layout',
     (layout) => {
       const failureMessage = `Provider unavailable: ${'diagnostic detail '.repeat(25)}end of message`

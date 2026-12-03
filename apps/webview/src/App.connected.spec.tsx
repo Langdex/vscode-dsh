@@ -1545,6 +1545,30 @@ describe('App connected rendering', () => {
     expect(screen.getByRole('button', { name: 'Show notifications (1)' })).toBeDefined()
   })
 
+  it('keeps retry, inline failures and a user stop out of the notification bell', () => {
+    const state = connectedState(true)
+    const nodes = [
+      { kind: 'retry', id: 'retry:one', turn: 1, step: 1, attempt: 4, state: 'started' },
+      { kind: 'turn-terminal', id: 'turn-terminal:1', sequence: 2, turn: 1, reason: 'error' },
+      { kind: 'turn-terminal', id: 'turn-terminal:2', sequence: 3, turn: 2, reason: 'aborted' },
+      { kind: 'turn-terminal', id: 'turn-terminal:3', sequence: 4, turn: 3, reason: 'max-tokens' },
+      { kind: 'notice', id: 'compact', commandName: 'compact', level: 'error', text: 'Compaction failed' },
+      { kind: 'notice', id: 'connection:5', level: 'error', text: 'Connection dropped' },
+      { kind: 'notice', id: 'recovery', level: 'warning', text: 'Some session events are unavailable' },
+    ] satisfies AppState['timeline']['nodes']
+    const view = renderWithMutableState({ ...state, timeline: { ...state.timeline, nodes } })
+    expect(screen.queryByRole('button', { name: /^Show notifications/ })).toBeNull()
+
+    view.updateState({
+      ...state,
+      timeline: { ...state.timeline, nodes },
+      liveNotificationIds: nodes.map(({ id }) => id),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Show notifications (1)' }))
+    const notices = within(screen.getByRole('dialog', { name: 'Notifications' }))
+    expect(notices.getByText('Some session events are unavailable')).toBeDefined()
+  })
+
   it('shows the VSIX release date and download action inside the notification bell', () => {
     const publishedAt = '2026-11-13T08:00:00Z'
     const downloadUrl =

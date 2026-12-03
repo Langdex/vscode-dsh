@@ -166,24 +166,12 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
       }))
   const retained = new Set(sameSession && !progressed ? (state.liveNotificationIds ?? []) : [])
   for (const node of arrived) {
-    if (
-      (node.kind === 'notice' && node.level !== 'info') ||
-      node.kind === 'turn-terminal' ||
-      (node.kind === 'retry' && node.state !== 'cancelled')
-    )
-      retained.add(node.id)
+    if (isSessionBellNotice(node)) retained.add(node.id)
   }
   const liveNotificationIds = window.nodes
     .filter((node) => {
-      if (!retained.has(node.id)) return false
-      if (node.kind === 'retry' && (node.state === 'cancelled' || progressed)) return false
-      if (
-        (node.kind === 'retry' || node.kind === 'turn-terminal') &&
-        window.activeTurn !== undefined &&
-        window.activeTurn > node.turn
-      )
-        return false
-      return true
+      if (!retained.has(node.id) || !isSessionBellNotice(node)) return false
+      return node.kind === 'notice' || window.activeTurn === undefined || window.activeTurn <= node.turn
     })
     .map((node) => node.id)
     .slice(-100)
@@ -199,9 +187,21 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
   })
 }
 
+/** The bell carries live session problems without a dedicated surface. */
+export function isSessionBellNotice(
+  node: TimelineNode,
+): node is Extract<TimelineNode, { readonly kind: 'notice' | 'turn-terminal' }> {
+  if (node.kind === 'notice')
+    return node.level !== 'info' && node.commandName !== 'compact' && !node.id.startsWith('connection:')
+  return (
+    node.kind === 'turn-terminal' &&
+    (node.reason === 'blocked' || node.reason === 'interrupted' || node.reason === 'unknown')
+  )
+}
+
 function retainDeliveredNode(node: TimelineNode): boolean {
   if (node.kind === 'notice') return node.commandName === 'compact'
-  if (node.kind === 'retry' || node.kind === 'turn-terminal' || node.kind === 'event') return false
+  if (node.kind === 'turn-terminal' || node.kind === 'event') return false
   if (node.kind === 'tool') return node.tool.preparation === undefined
   if (node.kind === 'assistant-message') return !node.streaming && node.reasoning?.streaming !== true
   if (node.kind === 'reasoning') return !node.streaming

@@ -147,26 +147,12 @@ export function renderTimelineNode(
       )
     case 'retry':
       return (
-        <p
-          className={`dsh-timeline__retry${
-            node.state === 'cancelled' ? ' dsh-timeline__retry--terminal' : ''
-          }`}
-          role="status"
-        >
-          {node.state === 'scheduled' ? (
-            <span className="dsh-timeline__retry-shimmer" aria-hidden="true" />
-          ) : null}
-          <span>
-            {node.state === 'cancelled'
-              ? t('timeline.retryCancelled', { attempt: node.attempt })
-              : node.state === 'started'
-                ? t('timeline.retryStarted', { attempt: node.attempt })
-                : node.attempt > 1
-                  ? t('timeline.retryingAttempt', { attempt: node.attempt })
-                  : t('timeline.retryConnectionLost')}
-            {node.message === undefined ? '' : ` — ${node.message}`}
-          </span>
-        </p>
+        <RetryDisclosure
+          node={node}
+          translate={t}
+          open={expanded.has(node.id)}
+          onOpenChange={reasoningExpandedChange(setExpanded, node.id)}
+        />
       )
     case 'workflow':
       return (
@@ -829,6 +815,65 @@ export function renderAnswerUsage(
       open={context.expandedDetails.has(expandedId)}
       onOpenChange={reasoningExpandedChange(context.setExpandedDetails, expandedId)}
     />
+  )
+}
+
+function RetryDisclosure(props: {
+  readonly node: Extract<TimelineNode, { readonly kind: 'retry' }>
+  readonly translate: Translate
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+}): ReactElement {
+  const { node, translate: t, open, onOpenChange } = props
+  const contentId = useId()
+  const attempt = node.maxRetries === undefined ? node.attempt : `${node.attempt}/${node.maxRetries}`
+  const title = t(
+    node.state === 'scheduled'
+      ? 'timeline.retryingAttempt'
+      : node.state === 'started'
+        ? 'timeline.retryStarted'
+        : 'timeline.retryCancelled',
+    { attempt },
+  )
+  const label = (
+    <>
+      <Icon name="refresh" />
+      <span>{title}</span>
+      {node.state === 'scheduled' ? (
+        <span className="dsh-timeline__retry-shimmer" aria-hidden="true" />
+      ) : null}
+    </>
+  )
+  return (
+    <div className="dsh-timeline__retry">
+      <div role="status">
+        {node.delayMs === undefined && node.message === undefined ? (
+          <span className="dsh-timeline__retry-summary">{label}</span>
+        ) : (
+          <button
+            type="button"
+            className="dsh-timeline__retry-summary"
+            aria-expanded={open}
+            aria-controls={contentId}
+            onClick={(event) => {
+              preserveDisclosurePosition(event.currentTarget)
+              onOpenChange(!open)
+            }}
+          >
+            {label}
+            <DisclosureChevron expanded={open} />
+          </button>
+        )}
+      </div>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__retry-detail">
+          {node.delayMs === undefined ? null : <div>{t('timeline.retryDelay', { delay: node.delayMs })}</div>}
+          {node.message === undefined ? null : (
+            <div>{t('timeline.retryReason', { reason: node.message })}</div>
+          )}
+        </div>
+      </AnimatedDisclosure>
+    </div>
   )
 }
 

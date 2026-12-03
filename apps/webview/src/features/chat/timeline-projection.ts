@@ -120,8 +120,8 @@ export function createTimelineFactsProjector(): (
 }
 
 /**
- * Keep compaction results and turn failures in the transcript. Other notices
- * and retries reach the reader through the toolbar.
+ * Keep retries, compaction results and turn failures in the transcript.
+ * Other session notices reach the reader through the toolbar.
  */
 export function isHiddenTranscriptNode(
   node: DisplayTimelineNode | { readonly kind: 'focused-turn' },
@@ -136,8 +136,6 @@ export function isHiddenTranscriptNode(
         node.compaction.replacedCount === undefined &&
         node.compaction.estimatedTokens === undefined
       )
-    case 'retry':
-      return true
     case 'turn-terminal':
       return node.reason !== 'error' && node.reason !== 'max-tokens'
     default:
@@ -209,6 +207,7 @@ function nodeSignature(node: DisplayTimelineNode): string {
   if (node.kind === 'reasoning') return `${node.id}:${node.markdown.length}:${node.streaming}`
   if (node.kind === 'tool') return toolNodeSignature(node)
   if (node.kind === 'event-group') return `${node.id}:${node.events.length}`
+  if (node.kind === 'retry') return `${node.id}:${node.state}:${node.attempt}`
   if (node.kind === 'user-message')
     return `${node.id}:${node.questionReply?.callId ?? ''}:${node.questionReply?.questions.length ?? 0}:${node.markdown.length}`
   return node.id

@@ -17,7 +17,7 @@ import { SubagentDrawer } from './features/subagents/SubagentDrawer.js'
 import { ExportDialog } from './features/export/ExportDialog.js'
 import { GoalsTasksStrip } from './features/goals/GoalsTasksStrip.js'
 import { Timeline } from './features/chat/Timeline.js'
-import { turnFailureLabel, turnTerminalLabel } from './features/chat/timeline-labels.js'
+import { turnTerminalLabel } from './features/chat/timeline-labels.js'
 import { TrajectoryView } from './features/trajectory/TrajectoryView.js'
 import { QueuePanel } from './features/input/QueuePanel.js'
 import { ApprovalCard } from './features/interactions/ApprovalCard.js'
@@ -32,6 +32,7 @@ import { useConversationLayout } from './app/ConversationLayoutProvider.js'
 import { addDraftQuote, sessionDraftKey } from './app/draft-store.js'
 import { readTimelineNavigationOpen, rememberTimelineNavigationOpen } from './app/ui-preferences.js'
 import { subagentComposerDetails } from './app/store/subagent.js'
+import { isSessionBellNotice } from './app/store/transcript-state.js'
 
 const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
@@ -298,40 +299,18 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const sessionNotices = new Map<string, AppNotice>()
   const liveNotificationIds = new Set(state.liveNotificationIds ?? [])
   for (const node of state.timeline.nodes) {
-    if (!liveNotificationIds.has(node.id)) continue
-    let title: string
-    let message: string | undefined
-    let tone: AppNotice['tone']
-    if (node.kind === 'notice') {
-      if (node.level === 'info') continue
-      if (node.id.startsWith('connection:') && backend.kind === 'connected') continue
-      title = node.text
-      tone = node.level === 'error' ? 'danger' : node.level
-    } else if (node.kind === 'turn-terminal') {
-      const failureLabel = turnFailureLabel(node.failure?.code, t)
-      title = turnTerminalLabel(node.reason, t, failureLabel)
-      if (failureLabel === undefined) message = node.failure?.message
-      tone = node.reason === 'error' ? 'danger' : 'warning'
-    } else if (node.kind === 'retry') {
-      title =
-        node.state === 'cancelled'
-          ? t('timeline.retryCancelled', { attempt: node.attempt })
-          : node.state === 'started'
-            ? t('timeline.retryStarted', { attempt: node.attempt })
-            : t('timeline.retryingAttempt', { attempt: node.attempt })
-      message = node.message
-      tone = 'warning'
-    } else continue
-    const id = `${active?.id ?? 'session'}:${node.id}:${title}:${message ?? ''}`
+    if (!liveNotificationIds.has(node.id) || !isSessionBellNotice(node)) continue
+    const title = node.kind === 'notice' ? node.text : turnTerminalLabel(node.reason, t)
+    const tone = node.kind === 'notice' && node.level === 'error' ? 'danger' : 'warning'
+    const id = `${active?.id ?? 'session'}:${node.id}:${title}`
     const notice: AppNotice = {
       id,
       title,
       tone,
-      ...(message === undefined ? {} : { message }),
       dismissLabel: t('app.dismissError'),
       onDismiss: () => setDismissedTimelineNotices((current) => new Set([...current, id].slice(-500))),
     }
-    const key = `${tone}:${title}:${message ?? ''}`
+    const key = `${tone}:${title}`
     sessionNotices.delete(key)
     sessionNotices.set(key, notice)
     if (sessionNotices.size > 30) sessionNotices.delete(sessionNotices.keys().next().value!)

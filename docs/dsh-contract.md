@@ -173,6 +173,8 @@ Host 首屏转录窗口按实际正文保留上下文：普通软预算不足以
 
 转录批次以 `delivery` 区分实时尾部 `live`、旧消息追加 `prepend` 与明确重置 `replace`。传输及实时补丁基线保持有界，Webview 的虚拟列表连续保留同一会话已加载的展示节点；加载旧消息只在顶部追加，不替换已加载正文，不切换到独立历史页。Host 仅为已交付旧节点保留来源范围和工作目录元数据，完整内容仍按权限检查后重新读取。历史请求携带 Webview 已安装的 `beforeSequence`，应答丢失可按同一游标重试；迟到历史批次不得回滚较新的实时正文及修订号，切换会话或连接后丢弃旧请求结果。不得将单批节点数、字节数或字段计数上限当作整个会话的显示数量上限。
 
+[模型重试事件](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-chat/src/client/conversation-nodes/retry.ts)按 `retryId` 更新同一条对话记录。显示实际重试次数和可选上限，可展开查看退避延迟及脱敏失败说明。所属步骤或回合关闭时，尚未开始的重试显示为已取消。通知展示范围见[铃铛通知](ui.md#铃铛通知)。
+
 打开右侧时间线时，Host 从最早已加载正文的游标向前独立读取索引。响应仅包含可见提问的身份、序号和有长度限制的文本摘要。索引读取不发布正文窗口，也不更新当前会话的附件策略。点击尚未加载的提问时以消息身份锁定目标并暂存有界的历史页。目标正文到齐后，Webview 一次追加连续历史并定位目标，期间到达的实时正文仍保留。
 
 轮次失败从 `turn/end` 的 `reason.error` 读取。界面按[内置 LLM 错误码](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm/src/error.ts#L15-L71)显示本地化原因，也支持历史 `TOOL_ACTIVATION_FAILED` 和上游新增的 `INVALID_TOOL_ARGUMENTS`。未单独列出的 `HTTP_<status>` 显示状态码，插件自定义错误使用通用失败标题和可展开的脱敏说明。适配器对 402 响应识别明确的余额不足原因，保留 DeepSeek 账号额度与通用付款要求的区别。失败说明含有 402 JSON 时，展开详情保留允许显示的响应字段。[DeepSeek Messages 的错误转换](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm-deepseek/src/transport.ts#L23-L45)只传递结构化失败字段，展开详情会据此显示说明、上游错误码以及实际提供的状态码和重试间隔。原始响应及请求标识留在 Host。

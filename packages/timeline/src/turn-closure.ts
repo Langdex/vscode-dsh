@@ -26,6 +26,8 @@ export function closeTurn(
           ...(node.sequence === undefined ? { sequence } : {}),
           ...(node.reasoning === undefined ? {} : { reasoning: { ...node.reasoning, streaming: false } }),
         }
+    } else if (node?.kind === 'retry' && node.turn === turn && node.state === 'scheduled') {
+      nodes[index] = { ...node, state: 'cancelled' }
     } else if (
       node?.kind === 'tool' &&
       node.tool.turn === turn &&

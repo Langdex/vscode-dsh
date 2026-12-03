@@ -2216,7 +2216,7 @@ describe('reduceTimeline', () => {
       sequence: 5,
       event: { type: 'step.ended', sessionId: 'session-1', turn: 1, step: 2 },
     })
-    expect(cancelled.nodes).toContainEqual({
+    const cancelledRetry = {
       kind: 'retry',
       id: 'retry:retry-2',
       sequence: 4,
@@ -2225,7 +2225,14 @@ describe('reduceTimeline', () => {
       attempt: 1,
       state: 'cancelled',
       message: 'transport failed',
+    }
+    expect(cancelled.nodes).toContainEqual(cancelledRetry)
+
+    const closedWithoutStepEnd = reduceTimeline(scheduled, {
+      sequence: 5,
+      event: { type: 'turn.ended', sessionId: 'session-1', turn: 1, reason: 'aborted' },
     })
+    expect(closedWithoutStepEnd.nodes).toContainEqual(cancelledRetry)
   })
 
   it('merges compaction phases while keeping earlier accounting fields', () => {
