@@ -9,7 +9,7 @@ import type {
   ModelDescriptor,
   ModelProvider,
 } from '@dsh-vscode/domain'
-import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
+import type { AccountProfileDetailsSnapshotDto, WebviewRequest } from '@dsh-vscode/webview-protocol'
 import type { ProtocolClient } from '../../app/protocol-client.js'
 import { createAppStore, type DshSettingsSnapshot } from '../../app/store.js'
 import { I18nProvider } from '../../i18n.js'
@@ -375,32 +375,19 @@ describe('SettingsDrawer', () => {
     await waitFor(() => expect(onOpenKeyboardShortcuts).toHaveBeenCalledOnce())
   })
 
-  it('mounts account controls only when the selected Host advertises the capability', async () => {
-    renderDrawer()
-    expect(screen.queryByRole('heading', { name: 'DSH account' })).toBeNull()
-    cleanup()
-
-    renderDrawer({ accountLifecycleAvailable: true })
-    expect(await screen.findByRole('heading', { name: 'DSH account' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'Account details' })).toBeDefined()
-  })
-
-  it('routes account refresh and official page buttons to their Host actions', async () => {
+  it('keeps account controls and balance requests out of General settings when signed in', async () => {
     const onLoadAccountDetails = vi.fn().mockResolvedValue(undefined)
-    const onOpenAccountPage = vi.fn()
-    renderDrawer(
-      {
-        accountLifecycleAvailable: true,
-        accountLifecycle: { status: 'credential-stored', attempt: null },
-        onLoadAccountDetails,
-        onOpenAccountPage,
-      },
-      true,
-    )
+    renderDrawer({
+      accountLifecycleAvailable: true,
+      accountLifecycle: { status: 'credential-stored', attempt: null },
+      onLoadAccountDetails,
+    })
 
-    await waitFor(() => expect(onLoadAccountDetails).toHaveBeenCalledOnce())
-    fireEvent.click(screen.getByRole('button', { name: 'View usage' }))
-    expect(onOpenAccountPage).toHaveBeenCalledWith('usage')
+    await screen.findByRole('button', { name: 'Open keyboard shortcuts' })
+    const general = within(screen.getByRole('tabpanel', { name: 'General' }))
+    expect(general.queryByRole('heading', { name: 'DSH account' })).toBeNull()
+    expect(general.queryByRole('heading', { name: 'Account details' })).toBeNull()
+    expect(onLoadAccountDetails).not.toHaveBeenCalled()
   })
 
   it('localizes general and model settings when Chinese is selected', async () => {
@@ -1447,7 +1434,7 @@ describe('SettingsDrawer', () => {
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2)
   })
 
-  it('shows the signed-in DeepSeek Account as read-only and marks the configured API provider', async () => {
+  it('reads and refreshes the signed-in DeepSeek Account balances beside its read-only status', async () => {
     const accountProvider: ModelProvider = {
       id: 'deepseek-account',
       name: 'DeepSeek Account',
@@ -1485,25 +1472,57 @@ describe('SettingsDrawer', () => {
         'llm-deepseek': { models: [{ id: 'deepseek-chat' }] },
       },
     }
-    const view = renderDrawer({
+    const onLoadDshSettings = vi.fn().mockResolvedValue(snapshot)
+    const onRefreshCatalog = vi.fn().mockResolvedValue(undefined)
+    const onLoadAccountDetails = vi.fn().mockResolvedValue(undefined)
+    const availableProviders = {
       providers: [officialProvider, accountProvider],
+      onLoadDshSettings,
+      onRefreshCatalog,
+      onLoadAccountDetails,
+    }
+    const signedIn = {
+      ...availableProviders,
+      models: [officialModel, accountModel],
+      accountLifecycleAvailable: true,
+      accountLifecycle: { status: 'credential-stored', attempt: null },
+    } as const
+    const accountProfileDetails: AccountProfileDetailsSnapshotDto = {
+      accountScopeRevision: 1,
+      profile: { status: 'failed' },
+      balance: {
+        status: 'ready',
+        value: {
+          wallets: [
+            { currency: 'CNY', balance: '0E-16' },
+            { currency: 'USD', balance: '2.75' },
+          ],
+          bonusWallets: [
+            { currency: 'CNY', balance: '6.00' },
+            { currency: 'USD', balance: '0.00' },
+          ],
+        },
+      },
+      bonus: { status: 'unavailable' },
+    }
+    const view = renderDrawer({
+      ...availableProviders,
       models: [officialModel],
-      onLoadDshSettings: vi.fn().mockResolvedValue(snapshot),
     })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
     await waitFor(() => expect(screen.getByText('DeepSeek')).toBeDefined())
     expect(screen.queryByText('DeepSeek Account')).toBeNull()
+    expect(onLoadAccountDetails).not.toHaveBeenCalled()
 
-    view.rerender(
-      drawerElement({
-        providers: [officialProvider, accountProvider],
-        models: [officialModel, accountModel],
-        onLoadDshSettings: vi.fn().mockResolvedValue(snapshot),
-      }),
-    )
+    view.rerender(drawerElement({ ...signedIn, accountLifecycleAvailable: false }))
+    expect(screen.getByText('Balance unavailable')).toBeDefined()
+    expect(onLoadAccountDetails).not.toHaveBeenCalled()
 
-    await waitFor(() => expect(screen.getByText('DeepSeek Account')).toBeDefined())
+    view.rerender(drawerElement({ ...signedIn, accountProfileLoading: true }))
+    await waitFor(() => expect(onLoadAccountDetails).toHaveBeenCalledTimes(1))
+    expect(screen.getByText('Loading balance…')).toBeDefined()
+    view.rerender(drawerElement({ ...signedIn, accountProfileDetails }))
     const rows = [...view.container.querySelectorAll('.dsh-settings__providers > li')]
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain('DeepSeek Account')
@@ -1512,20 +1531,33 @@ describe('SettingsDrawer', () => {
     expect(accountRow.getByText('Signed in')).toBeDefined()
     expect(accountRow.queryByRole('button')).toBeNull()
     expect(accountRow.queryByText('Missing')).toBeNull()
+    const balanceDisplay = within(accountRow.getByRole('status'))
+    expect(balanceDisplay.getByText('¥0.00 / $2.75')).toBeDefined()
+    expect(balanceDisplay.getByText('¥6.00')).toBeDefined()
+    expect(balanceDisplay.queryByText('$0.00')).toBeNull()
     const officialRow = within(screen.getByText('DeepSeek').closest('li')!)
     expect(officialRow.getByRole('button', { name: 'Edit' })).toBeDefined()
     expect(officialRow.getByRole('img', { name: 'Configured' })).toBeDefined()
     expect(officialRow.getByText('Configured')).toBeDefined()
+    expect(officialRow.queryByRole('status')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh providers, models, and account balance' }))
+    expect(onLoadAccountDetails).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(onRefreshCatalog).toHaveBeenCalledOnce())
+
+    view.rerender(drawerElement({ ...signedIn, accountProfileDetails, accountProfileRequestFailed: true }))
+    expect(accountRow.getByRole('status').textContent).toBe('Balance unavailable')
+    expect(accountRow.queryByText('¥6.00')).toBeNull()
 
     view.rerender(
       drawerElement({
-        providers: [officialProvider, accountProvider],
-        models: [officialModel, accountModel],
+        ...signedIn,
+        accountProfileDetails,
         accountLifecycle: { status: 'signed-out', attempt: null },
-        onLoadDshSettings: vi.fn().mockResolvedValue(snapshot),
       }),
     )
     expect(screen.queryByText('DeepSeek Account')).toBeNull()
+    expect(onLoadAccountDetails).toHaveBeenCalledTimes(2)
   })
 
   it('switches between catalog and custom forms in the shared add panel', async () => {

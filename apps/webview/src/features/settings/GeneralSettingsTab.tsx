@@ -4,9 +4,6 @@ import { SettingCard, SettingRow } from '../../components/common/SettingCard.js'
 import { Icon } from '../../ui/Icon.js'
 import { THEME_PREFERENCE_OPTIONS } from '../../app/ui-preferences.js'
 import { formatSettingValue } from './settings-values.js'
-import { AccountLifecycle } from '../account/AccountLifecycle.js'
-import { AccountProfile } from '../account/AccountProfile.js'
-import { accountLifecycleLabels, accountProfileLabels } from './account-labels.js'
 import {
   GeneralSettingRow,
   hasPreferencesContent,
@@ -31,10 +28,6 @@ export interface GeneralSettingsTabProps {
   readonly savingAutoCheckUpdates: boolean
   readonly autoCheckUpdatesError: boolean
   readonly changeAutoCheckUpdates: (enabled: boolean) => void
-  readonly refreshAccountDetails: () => void
-  readonly acknowledgeAccountBonus: (orderId: string) => Promise<boolean>
-  readonly openAccountUsage: () => void
-  readonly openAccountTopUp: () => void
   readonly connectionChoice: 'auto' | 'custom' | 'unchanged'
   readonly setConnectionChoice: Dispatch<SetStateAction<'auto' | 'custom' | 'unchanged'>>
   readonly connectionEndpoint: string
@@ -76,11 +69,6 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     autoCheckUpdatesError,
     changeAutoCheckUpdates,
 
-    refreshAccountDetails,
-    acknowledgeAccountBonus,
-    openAccountUsage,
-    openAccountTopUp,
-
     dshState,
     dshSettingsSnapshotFresh,
     retryDshSettings,
@@ -102,36 +90,6 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
       aria-labelledby="dsh-settings-tab-general"
       aria-label={t('settings.generalAria')}
     >
-      {props.accountLifecycleAvailable === true ? (
-        <>
-          <AccountLifecycle
-            snapshot={props.accountLifecycleLoading === true ? null : (props.accountLifecycle ?? null)}
-            {...(props.accountLifecycleImpact === undefined ? {} : { impact: props.accountLifecycleImpact })}
-            sessionExpired={props.accountSessionExpired === true}
-            {...(props.accountLifecycleError === undefined ? {} : { hostError: props.accountLifecycleError })}
-            requestFailed={props.accountLifecycleRequestFailed === true}
-            busy={props.accountLifecycleBusy === true || props.accountLifecycleLoading === true}
-            labels={accountLifecycleLabels(t)}
-            onSignIn={() => void props.onStartAccountSignIn?.()}
-            onCancelSignIn={(attemptId) => void props.onCancelAccountSignIn?.(attemptId)}
-            onCheckSignOutImpact={() => void props.onCheckAccountSignOutImpact?.()}
-            onSignOut={() => void props.onSignOutAccount?.()}
-            onRetry={() => void props.onLoadAccountLifecycle?.()}
-          />
-          <AccountProfile
-            snapshot={props.accountProfileDetails ?? null}
-            signedIn={props.accountLifecycle?.status === 'credential-stored'}
-            busy={props.accountProfileLoading === true}
-            requestFailed={props.accountProfileRequestFailed === true}
-            labels={accountProfileLabels(t)}
-            locale={props.locale}
-            onRefresh={refreshAccountDetails}
-            onAcknowledgeBonus={acknowledgeAccountBonus}
-            onOpenUsage={openAccountUsage}
-            onOpenTopUp={openAccountTopUp}
-          />
-        </>
-      ) : null}
       <SettingCard ariaLabel={t('settings.extensionVersion')}>
         <SettingRow
           title={t('settings.extensionVersion')}

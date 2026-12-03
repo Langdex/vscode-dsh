@@ -27,6 +27,7 @@ class AccountStoreClient {
   public readonly accountRequests: FeatureRequest[] = []
   private readonly hostListeners = new Set<(message: HostMessage) => void>()
   private readonly featureListeners = new Set<(message: FeatureHostEvent) => void>()
+  private localSeq = 0
 
   public request<T>(_request: never): Promise<T> {
     return Promise.resolve(undefined as T)
@@ -86,7 +87,7 @@ class AccountStoreClient {
         backendInstanceId: 'backend-instance',
         connectionGeneration: generation,
         stream: 'host',
-        localSeq: 1,
+        localSeq: ++this.localSeq,
       },
       snapshot: snapshotValue,
     }
@@ -101,7 +102,7 @@ class AccountStoreClient {
         backendInstanceId: 'backend-instance',
         connectionGeneration: 1,
         stream: 'host',
-        localSeq: 2,
+        localSeq: ++this.localSeq,
       },
     }
     for (const listener of this.featureListeners) listener(message)
@@ -173,6 +174,27 @@ describe('account lifecycle store', () => {
     client.expire()
     expect(store.getState().accountProfileDetails).toBeNull()
     expect(store.getState().accountProfileLoading).toBe(false)
+    store.dispose()
+  })
+
+  it('drops the current balance and reloads it when DSH replaces the grant while still signed in', async () => {
+    const client = new AccountStoreClient()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    const signedIn = { status: 'credential-stored', attempt: null } as const
+    client.connected(1, true)
+    client.update(signedIn)
+    await store.loadAccountDetails()
+    expect(store.getState().accountProfileDetails).toEqual(accountDetails)
+
+    client.update({ ...signedIn, credentialsChanged: true })
+    expect(store.getState().accountProfileDetails).toBeNull()
+    expect(store.getState().accountProfileLoading).toBe(true)
+    expect(client.accountRequests.map((request) => request.type)).toEqual([
+      'account.details.read',
+      'account.details.read',
+    ])
+    await Promise.resolve()
+    expect(store.getState().accountProfileDetails).toEqual(accountDetails)
     store.dispose()
   })
 

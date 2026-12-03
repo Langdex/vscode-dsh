@@ -113,6 +113,8 @@ npm install --global @deepseek-ai/dsh
 3. Run `node --version` in the SSH window's integrated terminal. Install Node.js on the host if needed, then install the DSH CLI using the npm command above. Run `dsh --version` to verify the CLI is available.
 4. In the DSH panel, select **DSH CLI** and choose **Start and connect**. If the extension cannot find the CLI, run `command -v dsh` in the SSH window's terminal. If it returns an executable path, enter it as `dsh.runtime.executablePath` under **Remote [SSH: hostname]** in VS Code Settings. Choose **Recheck DSH** and retry the connection.
 
+In **Settings → Models**, the signed-in **DeepSeek Account** row shows your current balance and any available bonus balance. Use the refresh button at the top right to check again.
+
 ### Configure a custom provider
 
 Under **Settings → Models → Add provider → Custom provider**, enter the API key in the form. Fetching models and saving the provider use the same field. Leave it blank if you use an environment variable or provider-native authentication.

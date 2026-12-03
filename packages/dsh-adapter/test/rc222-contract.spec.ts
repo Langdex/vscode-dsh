@@ -13,6 +13,7 @@ import {
 import { alpha213SessionProfile } from '../src/versions/alpha213/session-wire.js'
 import { Rc221VersionAdapter } from '../src/versions/rc221/adapter.js'
 import { Rc222VersionAdapter } from '../src/versions/rc222/adapter.js'
+import { Rc222AccountLifecycleRepository } from '../src/versions/rc222/account-repository.js'
 import { mapTeamModeEvent, mapTeamModeValues } from '../src/versions/rc222/agent-team.js'
 import { rc222SessionProfile } from '../src/versions/rc222/session-wire.js'
 import {
@@ -62,6 +63,47 @@ interface DiffableSnapshot extends Record<string, unknown> {
 }
 
 describe('DSH 0.2.2-rc.2', () => {
+  it('projects the new account watch frames and reads wallets without calling the retired bonus endpoints', async () => {
+    const state = {
+      status: 'credential-stored',
+      attempt: null,
+      links: {
+        usageUrl: 'https://platform.deepseek.com/usage',
+        topUpUrl: 'https://platform.deepseek.com/top_up',
+      },
+    }
+    const wallets = {
+      status: 'ready',
+      value: [{ currency: 'CNY', balance: '12.34' }],
+      bonusWallets: [{ currency: 'CNY', balance: '6.00' }],
+    }
+    const remoteRequest = vi.fn().mockResolvedValue({ ok: true, value: wallets })
+    const openRemoteStream = vi.fn(async function* (): AsyncIterable<unknown> {
+      await Promise.resolve()
+      yield { type: 'snapshot', state }
+      yield { type: 'credentials-changed', state }
+      yield { type: 'credentials-changed', state: { ...state, status: 'signed-out' } }
+      yield { type: 'unexpected', state }
+    })
+    const account = new Rc222AccountLifecycleRepository({ remoteRequest, openRemoteStream })
+    const signal = new AbortController().signal
+    const stream = account.watch(signal)[Symbol.asyncIterator]()
+    const signedIn = { status: 'credential-stored', attempt: null }
+    await expect(stream.next()).resolves.toMatchObject({ value: signedIn })
+    await expect(stream.next()).resolves.toMatchObject({ value: { ...signedIn, credentialsChanged: true } })
+    await expect(stream.next()).resolves.toMatchObject({
+      value: { ...signedIn, status: 'signed-out', credentialsChanged: true },
+    })
+    await expect(stream.next()).rejects.toMatchObject({ code: 'PROTOCOL_ERROR' })
+    expect(openRemoteStream).toHaveBeenCalledExactlyOnceWith('account/watch', {}, signal)
+
+    const client = { version: '0.1.91', locale: 'zh', timezoneOffsetSeconds: 28_800 }
+    await expect(account.getUnnotifiedBonuses()).resolves.toBeNull()
+    await expect(account.ackBonusNotified()).resolves.toBe(false)
+    await expect(account.getBalance(client, signal)).resolves.toEqual(wallets)
+    expect(remoteRequest).toHaveBeenCalledExactlyOnceWith('account/getBalance', { client }, signal)
+  })
+
   it.each([
     ['0.2.2-rc.1', Rc221VersionAdapter, undefined],
     ['0.2.2-rc.2', Rc222VersionAdapter, true],
@@ -110,6 +152,7 @@ describe('DSH 0.2.2-rc.2', () => {
     }
     const backend = await new Rc222VersionAdapter(transportOptions(fetch)).createBackend(connected)
     try {
+      expect(backend.account).toBeInstanceOf(Rc222AccountLifecycleRepository)
       await expect(backend.sessions.setAgentTeamMode?.('s1', false)).resolves.toEqual({
         enabled: false,
         sequence: 8,

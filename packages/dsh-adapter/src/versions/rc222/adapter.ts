@@ -1,4 +1,5 @@
 import type {
+  AccountLifecycleRepository,
   BackendEndpoint,
   BackendEvent,
   ConnectedBackend,
@@ -14,6 +15,7 @@ import { Rc221PluginBundleRepository } from '../rc221/plugin-manager-repository.
 import type { PluginManagerWireProfile } from '../rc172/plugin-manager-repository.js'
 import { Rc222SessionRepository, mapTeamModeEvent, mapTeamModeValues } from './agent-team.js'
 import { rc222SessionProfile } from './session-wire.js'
+import { Rc222AccountLifecycleRepository } from './account-repository.js'
 
 /** dsh-v0.2.2-rc.2 / ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c. */
 export class Rc222VersionAdapter extends Rc221VersionAdapter {
@@ -40,6 +42,12 @@ export class Rc222VersionAdapter extends Rc221VersionAdapter {
 
   protected override createPluginBundleRepository(transport: AlphaLoopbackApiClient): PluginBundleRepository {
     return new Rc222PluginBundleRepository(transport)
+  }
+
+  protected override createAccountLifecycleRepository(
+    transport: AlphaLoopbackApiClient,
+  ): AccountLifecycleRepository {
+    return new Rc222AccountLifecycleRepository(transport)
   }
 
   protected override createSessionRepository(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import type { ExtensionSettingsSummary, ModelDescriptor } from '@dsh-vscode/domain'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
@@ -56,16 +56,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const removalPromptId = useId()
   const riskTitleId = useId()
   const riskPromptId = useId()
-  const { onLoadAccountDetails, onAcknowledgeAccountBonus, onOpenAccountPage } = props
-  const refreshAccountDetails = useCallback((): void => {
-    void onLoadAccountDetails?.()
-  }, [onLoadAccountDetails])
-  const acknowledgeAccountBonus = useCallback(
-    (orderId: string): Promise<boolean> => onAcknowledgeAccountBonus?.(orderId) ?? Promise.resolve(false),
-    [onAcknowledgeAccountBonus],
-  )
-  const openAccountUsage = useCallback((): void => onOpenAccountPage?.('usage'), [onOpenAccountPage])
-  const openAccountTopUp = useCallback((): void => onOpenAccountPage?.('top-up'), [onOpenAccountPage])
   const {
     open,
     dshUpdate,
@@ -599,10 +589,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     savingAutoCheckUpdates,
     autoCheckUpdatesError,
     changeAutoCheckUpdates,
-    refreshAccountDetails,
-    acknowledgeAccountBonus,
-    openAccountUsage,
-    openAccountTopUp,
     connectionChoice,
     setConnectionChoice,
     connectionEndpoint,

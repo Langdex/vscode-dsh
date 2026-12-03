@@ -297,7 +297,8 @@ export class AccountLifecycleHost {
   }
 
   private observeSnapshot(snapshot: AccountLifecycleSnapshot): void {
-    if (snapshot.status !== 'credential-stored') this.clearBonusScope()
+    if (snapshot.credentialsChanged === true || snapshot.status !== 'credential-stored')
+      this.clearBonusScope()
     const previous = this.previousSnapshot
     if (
       previous !== undefined &&

@@ -16,10 +16,8 @@ import type {
 } from '@dsh-vscode/domain'
 import type {
   FeatureRequest,
-  AccountLifecycleErrorCodeDto,
   AccountProfileDetailsSnapshotDto,
   AccountLifecycleSnapshotDto,
-  AccountSignOutImpactDto,
 } from '@dsh-vscode/webview-protocol'
 import type { DshSettingsSnapshot } from '../../app/store.js'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
@@ -95,20 +93,8 @@ export interface SettingsDrawerProps {
   readonly accountLifecycleAvailable?: boolean
   readonly accountLifecycle?: AccountLifecycleSnapshotDto | null
   readonly accountLifecycleLoading?: boolean
-  readonly accountLifecycleBusy?: boolean
-  readonly accountLifecycleImpact?: AccountSignOutImpactDto
-  readonly accountSessionExpired?: boolean
-  readonly accountLifecycleError?: AccountLifecycleErrorCodeDto
-  readonly accountLifecycleRequestFailed?: boolean
   readonly accountProfileDetails?: AccountProfileDetailsSnapshotDto | null
   readonly accountProfileLoading?: boolean
   readonly accountProfileRequestFailed?: boolean
-  readonly onLoadAccountLifecycle?: () => Promise<void>
   readonly onLoadAccountDetails?: () => Promise<void>
-  readonly onAcknowledgeAccountBonus?: (orderId: string) => Promise<boolean>
-  readonly onOpenAccountPage?: (page: 'usage' | 'top-up') => void
-  readonly onStartAccountSignIn?: () => Promise<void>
-  readonly onCancelAccountSignIn?: (attemptId: string) => Promise<void>
-  readonly onCheckAccountSignOutImpact?: () => Promise<void>
-  readonly onSignOutAccount?: () => Promise<void>
 }

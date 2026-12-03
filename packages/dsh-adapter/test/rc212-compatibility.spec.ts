@@ -105,6 +105,7 @@ describe('rc.2 protocol family compatibility', () => {
       compatibilityMode: mode,
       featureProfile: { source: mode === 'exact' ? 'pinned-adapter' : 'compatibility-fallback' },
     })
+    expect(result?.capabilities.features.has('account-lifecycle')).toBe(true)
     if (mode === 'exact') expect(result?.capabilities.compatibilityWarning).toBeUndefined()
     expect(fixture.methods).toEqual(['session.list', 'workspace.list'])
     expect(fixture.closeCalls).toBe(1)

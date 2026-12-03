@@ -229,6 +229,10 @@ Plugin 安装前的二次 inspect、registry、Host 确认或 Adapter 本地验�
 
 账号授权 URL 只由 Host 打开，DSH loopback callback 与 `watch`/`watchExpiry` 的订阅由 Host 持有并释放；用户可取消授权 attempt。任务影响未知时由 Host 确认，成功登录边沿才调用目标入口声明的默认模型初始化。资料、钱包和 bonus 只经安全 DTO 投影；过期以 Host 时钟判断，连接身份变化清空 Webview 账号快照，Host 的 account-scope revision 隔离旧账号卡与迟到 ACK。旧 signed-out 详情读取不能清除新账号确认状态；usage/top-up 页面仅由 Host 打开。以上需独立验证真实 DSH OAuth 和 VS Code 交互，自动契约测试不等于现场通过。
 
+DSH `0.2.2-rc.5` 的 [`account/getBalance` Remote 方法](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/credentials/deepseek-account/src/index.ts#L241-L249) 使用 DSH 已保存的账号授权。[钱包投影](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/credentials/deepseek-account/src/details.ts#L48-L59) 将充值钱包返回在 `value`，奖励钱包返回在 `bonusWallets`。模型页复用现有账号详情投影，在 `deepseek-account` 行分开显示两种余额，并保留币种。
+
+Session V4 版本探测从支持账号的适配器发布 `account-lifecycle` 能力。自 [DSH `0.2.2-rc.2`](https://github.com/deepseek-ai/deepseek-harness/blob/ddac96760b6edf8fa0fe17cbdcf0b512f4c12b2c/packages/credentials/deepseek-account/src/index.ts) 起，`account/watch` 返回带 `type` 和 `state` 的更新。凭据变更时扩展作废旧的余额快照和在途结果，再读取已打开的账号详情。该版本移除了旧的奖励通知读取与确认方法，扩展在此版本家族将旧通知入口视作不可用，奖励钱包仍从 `getBalance` 读取。
+
 ### 已发送编辑器选区与文本附件预览
 
 扩展发送的文本附件沿用自身的 `Attached file: …` / `End of attached file: …` 成对包裹，不改变上游接口。新选区在正文内使用 `DSH editor selection v1` 元数据保存完整工作区相对路径及起止行列，不保存绝对路径或运行时身份；Adapter 校验路径和范围后恢复正文及导航链接。名称附带从 1 开始的行号范围，末尾位于下一行行首时不计入该行。普通消息不解析为附件，不从同名文件猜测来源。

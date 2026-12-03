@@ -18,6 +18,7 @@ import { Icon } from '../../ui/Icon.js'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
+import { formatWallet, isPositiveWallet } from '../account/wallet-display.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
 import { ProviderSettingsEditor } from './ProviderSettingsEditor.js'
@@ -57,6 +58,55 @@ interface ModelsSettingsTabProps {
   ) => Promise<CustomProviderCreateResult>
 }
 
+function AccountProviderBalance({
+  props,
+  t,
+  canReadBalance,
+}: {
+  readonly props: SettingsDrawerProps
+  readonly t: Translate
+  readonly canReadBalance: boolean
+}): ReactElement {
+  const balance = props.accountProfileDetails?.balance
+  const loading = props.accountLifecycleLoading === true || props.accountProfileLoading === true
+  const value =
+    canReadBalance && !props.accountProfileRequestFailed && balance?.status === 'ready'
+      ? balance.value
+      : undefined
+  const walletText = value?.wallets
+    .map(({ balance, currency }) => formatWallet(balance, currency, props.locale))
+    .join(' / ')
+  const bonusText = value?.bonusWallets
+    .filter(isPositiveWallet)
+    .map(({ balance, currency }) => formatWallet(balance, currency, props.locale))
+    .join(' / ')
+
+  return (
+    <span className="dsh-settings__provider-balance" role="status">
+      {loading ? (
+        t('settings.accountBalanceLoading')
+      ) : value === undefined ? (
+        t('settings.accountBalanceUnavailable')
+      ) : (
+        <>
+          {walletText ? (
+            <span>
+              {t('account.profile.balance')} <strong>{walletText}</strong>
+            </span>
+          ) : (
+            t('account.profile.noBalance')
+          )}
+          {bonusText ? (
+            <span>
+              {t('account.profile.bonusBalance')} <strong>{bonusText}</strong>
+            </span>
+          ) : null}
+        </>
+      )}
+    </span>
+  )
+}
+
 export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
   const {
     props,
@@ -83,6 +133,18 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
     customProviderTemplate,
     saveCustomProvider,
   } = input
+
+  const { onLoadAccountDetails } = props
+  const canReadAccountBalance =
+    props.accountLifecycleAvailable === true &&
+    props.accountLifecycle?.status === 'credential-stored' &&
+    orderedProviderRows.some(isDeepSeekAccountProvider)
+  useEffect(() => {
+    if (canReadAccountBalance) void onLoadAccountDetails?.()
+  }, [canReadAccountBalance, onLoadAccountDetails])
+  const refreshLabel = t(
+    canReadAccountBalance ? 'settings.refreshCatalogAndBalance' : 'settings.refreshCatalog',
+  )
 
   const [replacement, setReplacement] = useState<{ providerId: string; fieldKey: string }>()
   const replacementProvider = orderedProviderRows.find((provider) => provider.id === replacement?.providerId)
@@ -140,13 +202,14 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         <button
           className="dsh-icon-button"
           type="button"
-          aria-label={t('settings.refreshCatalog')}
-          title={t('settings.refreshCatalog')}
+          aria-label={refreshLabel}
+          title={refreshLabel}
           disabled={busyField !== undefined}
           onClick={() => {
             if (busyField !== undefined) return
             setSaveError(undefined)
             setBusyField('refresh')
+            if (canReadAccountBalance && props.accountProfileLoading !== true) void onLoadAccountDetails?.()
             void props
               .onRefreshCatalog()
               .catch((reason: unknown) =>
@@ -208,6 +271,9 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
                           aria-label={t('settings.configured')}
                           title={t('settings.configured')}
                         />
+                      ) : null}
+                      {isAccount ? (
+                        <AccountProviderBalance props={props} t={t} canReadBalance={canReadAccountBalance} />
                       ) : null}
                     </span>
                     <span className="dsh-settings__provider-meta">

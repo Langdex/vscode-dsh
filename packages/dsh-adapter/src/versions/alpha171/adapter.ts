@@ -77,6 +77,7 @@ export class Alpha171VersionAdapter extends Alpha162VersionAdapter {
           'references',
           'feedback',
           'jobs',
+          ...(this.supportsAccountLifecycle ? ['account-lifecycle'] : []),
           ...(this.supportsAgentTeams ? ['agent-teams'] : []),
           ...(this.supportsUserQuestions ? ['user-questions'] : []),
         ]),

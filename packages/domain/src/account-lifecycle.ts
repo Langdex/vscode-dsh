@@ -24,6 +24,8 @@ export interface AccountSignInAttempt {
 export interface AccountLifecycleSnapshot {
   readonly status: 'signed-out' | 'credential-stored'
   readonly attempt: AccountSignInAttempt | null
+  /** Set on watch updates when credentials were written or removed. */
+  readonly credentialsChanged?: true
 }
 
 /** Host-derived request metadata accepted by DSH RC2 account operations. */

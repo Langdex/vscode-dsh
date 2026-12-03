@@ -426,6 +426,26 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   font-size: var(--dsh-font-size-xs);
 }
 
+#dsh-settings-panel-models .dsh-settings__provider-name-row:has(.dsh-settings__provider-balance) {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-balance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-balance strong {
+  color: var(--dsh-text);
+  font-variant-numeric: tabular-nums;
+}
+
 #dsh-settings-panel-models .dsh-settings__provider-status-dot {
   flex: none;
   width: 6px;

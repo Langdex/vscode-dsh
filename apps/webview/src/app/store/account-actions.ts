@@ -73,14 +73,20 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     return parsed
   }
   const commitAccountSnapshot = (snapshot: AccountLifecycleSnapshotDto): void => {
+    const credentialsChanged = snapshot.credentialsChanged === true
     const clearDetails =
-      snapshot.status !== 'credential-stored' || readState().accountLifecycle?.status !== snapshot.status
+      credentialsChanged ||
+      snapshot.status !== 'credential-stored' ||
+      readState().accountLifecycle?.status !== snapshot.status
     if (clearDetails) accountDetailsEpoch += 1
     setState((current) => ({
       ...current,
       accountLifecycle: snapshot,
       accountLifecycleError: undefined,
       accountLifecycleRequestFailed: false,
+      ...(credentialsChanged && snapshot.status === 'credential-stored'
+        ? { accountSessionExpired: false }
+        : {}),
       ...(clearDetails
         ? { accountProfileDetails: null, accountProfileLoading: false, accountProfileRequestFailed: false }
         : {}),
@@ -130,23 +136,16 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     )
       return false
     if (message.name === 'account.lifecycle.updated') {
-      const clearDetails =
-        message.snapshot.status !== 'credential-stored' ||
-        readState().accountLifecycle?.status !== message.snapshot.status
-      if (clearDetails) accountDetailsEpoch += 1
-      setState((current) => ({
-        ...current,
-        accountLifecycle: message.snapshot,
-        accountLifecycleError: undefined,
-        accountLifecycleRequestFailed: false,
-        ...(clearDetails
-          ? {
-              accountProfileDetails: null,
-              accountProfileLoading: false,
-              accountProfileRequestFailed: false,
-            }
-          : {}),
-      }))
+      const current = readState()
+      const refreshDetails =
+        message.snapshot.credentialsChanged === true &&
+        message.snapshot.status === 'credential-stored' &&
+        current.accountLifecycle?.status === 'credential-stored' &&
+        (current.accountProfileDetails !== null ||
+          current.accountProfileLoading ||
+          current.accountProfileRequestFailed)
+      commitAccountSnapshot(message.snapshot)
+      if (refreshDetails) void methods.loadAccountDetails()
     }
     if (message.name === 'account.session-expired') {
       accountDetailsEpoch += 1

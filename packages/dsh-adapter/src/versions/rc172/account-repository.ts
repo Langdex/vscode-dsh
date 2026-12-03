@@ -90,8 +90,12 @@ export class Rc172AccountLifecycleRepository implements AccountLifecycleReposito
   public async *watch(signal: AbortSignal): AsyncIterable<AccountLifecycleSnapshot> {
     for await (const raw of this.transport.openRemoteStream('account/watch', {}, signal)) {
       if (signal.aborted) return
-      yield this.readState(raw, 'account/watch')
+      yield this.readWatchState(raw)
     }
+  }
+
+  protected readWatchState(raw: unknown): AccountLifecycleSnapshot {
+    return this.readState(raw, 'account/watch')
   }
 
   public async *watchExpiry(signal: AbortSignal): AsyncIterable<'session-expired'> {

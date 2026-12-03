@@ -34,11 +34,6 @@ interface AppSettingsDrawerProps {
     | 'accountLifecycleAvailable'
     | 'accountLifecycle'
     | 'accountLifecycleLoading'
-    | 'accountLifecycleBusy'
-    | 'accountLifecycleImpact'
-    | 'accountSessionExpired'
-    | 'accountLifecycleError'
-    | 'accountLifecycleRequestFailed'
     | 'accountProfileDetails'
     | 'accountProfileLoading'
     | 'accountProfileRequestFailed'
@@ -58,8 +53,6 @@ interface AppSettingsDrawerProps {
   readonly setError: (message: string | undefined) => void
   readonly t: ReturnType<typeof useI18n>['t']
   readonly loadAccountDetailsFromSettings: NonNullable<DrawerProps['onLoadAccountDetails']>
-  readonly acknowledgeAccountBonusFromSettings: NonNullable<DrawerProps['onAcknowledgeAccountBonus']>
-  readonly openAccountPageFromSettings: NonNullable<DrawerProps['onOpenAccountPage']>
 }
 
 export function AppSettingsDrawer({
@@ -81,8 +74,6 @@ export function AppSettingsDrawer({
   setError,
   t,
   loadAccountDetailsFromSettings,
-  acknowledgeAccountBonusFromSettings,
-  openAccountPageFromSettings,
 }: AppSettingsDrawerProps): ReactElement | null {
   const {
     Component: LoadedSettingsDrawer,
@@ -177,26 +168,10 @@ export function AppSettingsDrawer({
       accountLifecycleAvailable={state.accountLifecycleAvailable}
       accountLifecycle={state.accountLifecycle}
       accountLifecycleLoading={state.accountLifecycleLoading}
-      accountLifecycleBusy={state.accountLifecycleBusy}
-      {...(state.accountLifecycleImpact === undefined
-        ? {}
-        : { accountLifecycleImpact: state.accountLifecycleImpact })}
-      accountSessionExpired={state.accountSessionExpired}
-      {...(state.accountLifecycleError === undefined
-        ? {}
-        : { accountLifecycleError: state.accountLifecycleError })}
-      accountLifecycleRequestFailed={state.accountLifecycleRequestFailed}
       accountProfileDetails={state.accountProfileDetails}
       accountProfileLoading={state.accountProfileLoading}
       accountProfileRequestFailed={state.accountProfileRequestFailed}
-      onLoadAccountLifecycle={() => store.loadAccountLifecycle()}
-      onStartAccountSignIn={() => store.startAccountSignIn()}
-      onCancelAccountSignIn={(attemptId) => store.cancelAccountSignIn(attemptId)}
-      onCheckAccountSignOutImpact={() => store.checkAccountSignOutImpact()}
-      onSignOutAccount={() => store.signOutAccount()}
       onLoadAccountDetails={loadAccountDetailsFromSettings}
-      onAcknowledgeAccountBonus={acknowledgeAccountBonusFromSettings}
-      onOpenAccountPage={openAccountPageFromSettings}
     />
   )
 }

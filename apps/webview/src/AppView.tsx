@@ -37,7 +37,6 @@ const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
   const layoutPreference = useConversationLayout()
   const {
-    acknowledgeAccountBonusFromSettings,
     active,
     activeRunning,
     activeSubagent,
@@ -98,7 +97,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     mutateDshSettingsFromDrawer,
     newSessionPresetSelectionEnabled,
     onConversationTabKeyDown,
-    openAccountPageFromSettings,
     pendingPermissions,
     pendingQuestions,
     questionWaitFor,
@@ -390,8 +388,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           setError={setError}
           t={t}
           loadAccountDetailsFromSettings={loadAccountDetailsFromSettings}
-          acknowledgeAccountBonusFromSettings={acknowledgeAccountBonusFromSettings}
-          openAccountPageFromSettings={openAccountPageFromSettings}
         />
         <ScheduleDrawer
           open={state.drawer === 'schedules'}

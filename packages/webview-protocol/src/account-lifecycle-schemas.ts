@@ -4,6 +4,7 @@ import { z } from 'zod'
 export const accountLifecycleSnapshotSchema = z
   .object({
     status: z.enum(['signed-out', 'credential-stored']),
+    credentialsChanged: z.literal(true).optional(),
     attempt: z
       .object({
         id: z.string().uuid(),

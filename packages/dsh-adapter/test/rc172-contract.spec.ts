@@ -133,6 +133,7 @@ describe('DSH 0.1.7-rc.2 exact adapter contract', () => {
     expect(fixture.closeCalls).toBe(1)
 
     if (connected === undefined) throw new Error('the exact rc172 probe declined its fixture')
+    expect(connected.capabilities.features.has('account-lifecycle')).toBe(true)
     const backend = await new VersionedBackendFactory([rc172, rc171]).connect(connected)
     expect(backend.plugins).toBeInstanceOf(Alpha171PluginRepository)
     expect(backend.sessions).toBeInstanceOf(Rc172SessionRepository)
@@ -146,6 +147,7 @@ describe('DSH 0.1.7-rc.2 exact adapter contract', () => {
     const rc171Fixture = new Rc171ProbeFixtureAdapter(adapterOptions, olderFixture)
     const olderConnected = await new VersionedBackendProbe([rc171Fixture]).probe(candidate('0.1.7-rc.1'))
     if (olderConnected === undefined) throw new Error('the exact rc171 probe declined its fixture')
+    expect(olderConnected.capabilities.features.has('account-lifecycle')).toBe(false)
     const olderBackend = await new VersionedBackendFactory([rc171Fixture]).connect(olderConnected)
     expect(olderBackend.sessions.initializeDefaultModel).toBeUndefined()
     await olderBackend.close()

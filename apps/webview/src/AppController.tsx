@@ -858,13 +858,7 @@ const useAppControllerImpl = () => {
     setError,
     t,
   })
-  const openAccountPageFromSettings = useStableCallback((page: 'usage' | 'top-up'): void => {
-    void store.openAccountPage(page).catch(() => setError(t('account.profile.failed')))
-  })
   const loadAccountDetailsFromSettings = useStableCallback((): Promise<void> => store.loadAccountDetails())
-  const acknowledgeAccountBonusFromSettings = useStableCallback((orderId: string): Promise<boolean> =>
-    store.acknowledgeAccountBonus(orderId),
-  )
   const toggleExport = useCallback((): void => {
     if (visibleExportSessionId !== undefined) {
       setExportOpen(false)
@@ -916,7 +910,6 @@ const useAppControllerImpl = () => {
     ],
   )
   return {
-    acknowledgeAccountBonusFromSettings,
     active,
     activeRunning,
     activeSubagent,
@@ -982,7 +975,6 @@ const useAppControllerImpl = () => {
     mutateDshSettingsFromDrawer,
     newSessionPresetSelectionEnabled,
     onConversationTabKeyDown,
-    openAccountPageFromSettings,
     pendingPermissions,
     pendingQuestions,
     questionWaitFor,
