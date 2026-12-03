@@ -419,6 +419,7 @@ interface PendingAssistantWork {
   timing?: AssistantTiming
   usage?: TokenUsage
   turnUsage?: TurnTokenUsage | undefined
+  turnDurationMs?: number
   images?: readonly MessageImageReference[]
   reasoning?: Pick<ReasoningBlock, 'markdown' | 'streaming'> | undefined
   readonly tools: ToolTimelineNode[]
@@ -449,6 +450,7 @@ function collapseAssistantTurns(
       ...(pending.timing === undefined ? {} : { timing: pending.timing }),
       ...(pending.usage === undefined ? {} : { usage: pending.usage }),
       ...(pending.turnUsage === undefined ? {} : { turnUsage: pending.turnUsage }),
+      ...(pending.turnDurationMs === undefined ? {} : { turnDurationMs: pending.turnDurationMs }),
       ...(pending.images === undefined ? {} : { images: pending.images }),
       ...(pending.reasoning === undefined ? {} : { reasoning: pending.reasoning }),
       tools: pending.tools,
@@ -492,28 +494,11 @@ function collapseAssistantTurns(
           pending = pendingFromAssistantMessage(previous)
         } else if (previous?.kind === 'assistant-turn' && canJoinPrevious(previous, node)) {
           collapsed.pop()
-          pending = {
-            id: previous.id,
-            ...(previous.modelLabel === undefined ? {} : { modelLabel: previous.modelLabel }),
-            ...(previous.timing === undefined ? {} : { timing: previous.timing }),
-            ...(previous.usage === undefined ? {} : { usage: previous.usage }),
-            ...(previous.turnUsage === undefined ? {} : { turnUsage: previous.turnUsage }),
-            ...(previous.images === undefined ? {} : { images: previous.images }),
-            ...(previous.reasoning === undefined ? {} : { reasoning: previous.reasoning }),
-            tools: [...previous.tools],
-            blocks: [...assistantBlocks(previous)],
-            markdown: previous.markdown,
-            streaming: previous.streaming,
-            ...(previous.sequence === undefined ? {} : { sequence: previous.sequence }),
-            ...(previous.turn === undefined ? {} : { turn: previous.turn }),
-            ...(previous.step === undefined ? {} : { step: previous.step }),
-            ...(previous.turnCompleted === undefined ? {} : { turnCompleted: previous.turnCompleted }),
-            ...(previous.turnEndSequence === undefined ? {} : { turnEndSequence: previous.turnEndSequence }),
-            ...(previous.interrupted === undefined ? {} : { interrupted: previous.interrupted }),
-          }
+          pending = pendingFromAssistantTurn(previous)
         } else pending = { id: node.id, tools: [], blocks: [], markdown: '', streaming: false }
       }
       pending.tools.push(node)
+      if (node.turnDurationMs !== undefined) pending.turnDurationMs = node.turnDurationMs
       pending.blocks.push({ kind: 'tool', node })
       continue
     }
@@ -530,6 +515,7 @@ function collapseAssistantTurns(
         if (node.turnCompleted !== undefined) pending.turnCompleted = node.turnCompleted
         pending.turnEndSequence = node.turnEndSequence
         pending.turnUsage = node.turnUsage
+        if (node.turnDurationMs !== undefined) pending.turnDurationMs = node.turnDurationMs
         if (node.interrupted !== undefined) pending.interrupted = node.interrupted
         pending.reasoning = appendReasoning(pending.reasoning, node.reasoning)
         if (node.reasoning !== undefined) appendReasoningContent(pending.blocks, node.id, node.reasoning)
@@ -613,6 +599,7 @@ function pendingFromAssistantMessage(
     ...(node.timing === undefined ? {} : { timing: node.timing }),
     ...(node.usage === undefined ? {} : { usage: node.usage }),
     ...(node.turnUsage === undefined ? {} : { turnUsage: node.turnUsage }),
+    ...(node.turnDurationMs === undefined ? {} : { turnDurationMs: node.turnDurationMs }),
     ...(node.images === undefined ? {} : { images: node.images }),
     ...(node.reasoning === undefined ? {} : { reasoning: node.reasoning }),
     tools: [],
@@ -635,6 +622,7 @@ function pendingFromAssistantTurn(node: AssistantTurnNode): PendingAssistantWork
     ...(node.timing === undefined ? {} : { timing: node.timing }),
     ...(node.usage === undefined ? {} : { usage: node.usage }),
     ...(node.turnUsage === undefined ? {} : { turnUsage: node.turnUsage }),
+    ...(node.turnDurationMs === undefined ? {} : { turnDurationMs: node.turnDurationMs }),
     ...(node.images === undefined ? {} : { images: node.images }),
     ...(node.reasoning === undefined ? {} : { reasoning: node.reasoning }),
     tools: [...node.tools],
@@ -711,6 +699,7 @@ function toAssistantTurn(pending: PendingAssistantWork, id: string): AssistantTu
     ...(pending.timing === undefined ? {} : { timing: pending.timing }),
     ...(pending.usage === undefined ? {} : { usage: pending.usage }),
     ...(pending.turnUsage === undefined ? {} : { turnUsage: pending.turnUsage }),
+    ...(pending.turnDurationMs === undefined ? {} : { turnDurationMs: pending.turnDurationMs }),
     ...(pending.images === undefined ? {} : { images: pending.images }),
     ...(pending.reasoning === undefined ? {} : { reasoning: pending.reasoning }),
     tools: pending.tools,

@@ -8,6 +8,7 @@ import {
 } from './timeline-shared.js'
 import { renderTimelineNode } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
+import { turnDurationLabel } from './timeline-labels.js'
 import type { PresentedTimelineNode } from './focused-timeline-projection.js'
 
 export const TimelineRow = memo(
@@ -16,10 +17,25 @@ export const TimelineRow = memo(
     readonly context: TimelineNodeRenderContext
     readonly footerInTail: boolean
   }): ReactElement {
-    return props.node.kind === 'focused-turn' ? (
-      <FocusedTurn node={props.node} context={props.context} footerInTail={props.footerInTail} />
-    ) : (
-      renderTimelineNode(props.node, props.context, props.footerInTail)
+    const { node, context, footerInTail } = props
+    const content =
+      node.kind === 'focused-turn' ? (
+        <FocusedTurn node={node} context={context} footerInTail={footerInTail} />
+      ) : (
+        renderTimelineNode(node, context, footerInTail)
+      )
+    const durationMs =
+      node.kind === 'focused-turn'
+        ? node.nodes.find((member) => member.turnDurationMs !== undefined)?.turnDurationMs
+        : 'turnDurationMs' in node
+          ? node.turnDurationMs
+          : undefined
+    if (durationMs === undefined) return content
+    return (
+      <div>
+        <div className="dsh-timeline__turn-duration">{turnDurationLabel(durationMs, context.t)}</div>
+        {content}
+      </div>
     )
   },
   (previous, next) =>

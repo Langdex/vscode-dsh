@@ -459,9 +459,17 @@ describe('Host transcript windows', () => {
         sequence: 2,
         ...(finalBody ? { markdown, reasoning } : {}),
       }
-      const ended = { type: 'turn.ended', sessionId, turn: 1, reason: 'completed', sequence: 3 } as const
+      const started = { type: 'turn.started', sessionId, turn: 1, sequence: 1, time: 1_000 } as const
+      const ended = {
+        type: 'turn.ended',
+        sessionId,
+        turn: 1,
+        reason: 'completed',
+        sequence: 3,
+        time: 96_000,
+      } as const
       client.open()
-      client.service.accept({ type: 'turn.started', sessionId, turn: 1, sequence: 1 })
+      client.service.accept(started)
       client.service.accept({
         type: 'reasoning.delta',
         sessionId,
@@ -499,10 +507,14 @@ describe('Host transcript windows', () => {
         markdown,
         streaming: false,
         turnCompleted: true,
+        turnDurationMs: 95_000,
         reasoning: { markdown: reasoning, streaming: false },
       })
       expect(settled.omittedNodeIds).toEqual([])
-      const restored = client.open([row(2, { ...completed, markdown, reasoning }), row(3, ended)])
+      const restored = transcriptWindowSchema.parse(
+        client.open([row(1, started), row(2, { ...completed, markdown, reasoning }), row(3, ended)]),
+      )
+      expect(restored.nodes.at(-1)).toHaveProperty('turnDurationMs', 95_000)
       expect(restored.nodes.at(-1)).toMatchObject({
         markdown,
         streaming: false,

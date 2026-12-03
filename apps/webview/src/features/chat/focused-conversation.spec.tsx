@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TimelineNode } from '@dsh-vscode/timeline'
+import type { BackendEvent } from '@dsh-vscode/domain'
+import { reduceTimelineBatch, type TimelineNode } from '@dsh-vscode/timeline'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { ConversationLayoutControl } from '../../app/ConversationLayoutControl.js'
 import { I18nProvider } from '../../i18n.js'
@@ -76,6 +77,116 @@ afterEach(() => {
 })
 
 describe('focused conversation interactions', () => {
+  it('shows settled duration above the work summary and above replies without process details', () => {
+    const closed: readonly TimelineNode[] = [
+      {
+        kind: 'assistant-message',
+        id: 'worked',
+        turn: 1,
+        markdown: 'Answer after reasoning',
+        streaming: false,
+        turnCompleted: true,
+        turnDurationMs: 95_000,
+        reasoning: { markdown: 'Checking the details', streaming: false },
+      },
+      {
+        kind: 'assistant-message',
+        id: 'plain',
+        turn: 2,
+        markdown: 'Plain answer',
+        streaming: false,
+        turnCompleted: true,
+        turnDurationMs: 2_000,
+      },
+    ]
+    render(session('standard', closed))
+    const duration = screen.getByText('Took 1m 35s')
+    const summary = within(duration.nextElementSibling as HTMLElement).getByRole('button', {
+      name: /analysis/iu,
+    })
+    expect(summary.textContent).not.toContain('Took')
+    fireEvent.click(summary)
+    expect(screen.getByText('Checking the details')).toBeDefined()
+    expect(screen.getByText('Took 2s').nextElementSibling?.textContent).toContain('Plain answer')
+  })
+
+  it.each(['focused', 'classic'] as const)(
+    'keeps one timer ahead of the first work row across separate team cards in %s layout',
+    (layout) => {
+      const sessionId = 'fixture'
+      const events: BackendEvent[] = [
+        { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Review the project' },
+        { type: 'turn.started', sessionId, turn: 1, time: 1_000 },
+        { type: 'tool.updated', sessionId, tool: nodes.find((node) => node.kind === 'tool')!.tool },
+        {
+          type: 'team.updated',
+          sessionId,
+          activity: {
+            kind: 'task',
+            id: 'review',
+            teamId: 'team',
+            taskId: 'review',
+            subject: 'Review the changes',
+            status: 'completed',
+            blockedByCount: 0,
+            writeScopeCount: 0,
+          },
+        },
+        {
+          type: 'message.completed',
+          sessionId,
+          turn: 1,
+          step: 2,
+          messageId: 'result',
+          markdown: 'The review is ready',
+        },
+        { type: 'turn.ended', sessionId, turn: 1, reason: 'completed', time: 435_000 },
+        { type: 'turn.started', sessionId, turn: 2, time: 500_000 },
+        {
+          type: 'turn.ended',
+          sessionId,
+          turn: 2,
+          reason: 'error',
+          failure: { code: 'INSUFFICIENT_BALANCE', message: 'Insufficient balance' },
+          time: 500_200,
+        },
+        { type: 'turn.started', sessionId, turn: 3, time: 600_000 },
+        {
+          type: 'turn.ended',
+          sessionId,
+          turn: 3,
+          reason: 'error',
+          failure: { message: 'Connection timed out' },
+          time: 603_000,
+        },
+      ]
+      const initial = { sessionId, nodes: [], lastSequence: -1 }
+      const inputs = events.map((event, index) => ({ event, sequence: index + 1 }))
+      const running = reduceTimelineBatch(initial, inputs.slice(0, 5))
+      const settled = reduceTimelineBatch(running, inputs.slice(5, 6))
+      const content = (source: readonly TimelineNode[], streaming: boolean): ReactElement => (
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline sessionId={sessionId} nodes={source} streaming={streaming} />
+        </ConversationLayoutProvider>
+      )
+      const view = render(content(running.nodes, true))
+      expect(screen.queryByText(/^Took /u)).toBeNull()
+      view.rerender(content(settled.nodes, false))
+      const duration = screen.getByText('Took 7m 14s')
+      const firstWorkRow = duration.closest('.dsh-timeline__row')
+      expect(firstWorkRow?.previousElementSibling?.textContent).toContain('Review the project')
+      expect(firstWorkRow?.nextElementSibling?.textContent).toContain('Review the changes')
+      expect(duration.closest('button')).toBeNull()
+      expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
+
+      const restored = reduceTimelineBatch(initial, inputs)
+      view.rerender(content(restored.nodes, false))
+      expect(screen.getByText('Turn failed: Insufficient balance')).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Turn failed', expanded: false })).toBeDefined()
+      expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
+    },
+  )
+
   it('updates the virtual canvas when the live work log folds before a resize notification', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
       this: HTMLElement,

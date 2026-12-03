@@ -618,6 +618,7 @@
   "timeline.loadingOlder": "Loading earlier…",
   "timeline.activity.responding": "Responding",
   "timeline.activity.elapsed": ", {duration} elapsed…",
+  "timeline.turnDuration": "Took {duration}",
   "timeline.activity.deepDiving": "Deep diving…",
   "timeline.activity.thinking": "Thinking…",
   "timeline.activity.checking": "Checking…",

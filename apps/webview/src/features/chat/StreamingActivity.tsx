@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { Translate } from '../../i18n.js'
 import { motionScale, subscribeToMotion } from '../../app/motion.js'
+import { formatElapsedDuration } from './timeline-labels.js'
 import whaleMotions from './whale-motions.json'
 
 const { stem, poses, clips } = whaleMotions
@@ -108,7 +109,6 @@ export function StreamingActivity(props: {
     setActivity({ startedAt: props.startedAt ?? mountedAt, usingTool: props.usingTool === true })
   }
   const [now, setNow] = useState(() => Date.now())
-  const seconds = Math.max(0, Math.floor((now - startedAt) / 1_000))
   useEffect(() => {
     if (!active) return
     let timer: ReturnType<typeof setInterval> | undefined
@@ -133,15 +133,7 @@ export function StreamingActivity(props: {
   }, [active, startedAt])
 
   const { translate: t } = props
-  const duration =
-    seconds >= 3_600
-      ? t('duration.hoursMinutes', {
-          hours: Math.floor(seconds / 3_600),
-          minutes: Math.floor(seconds / 60) % 60,
-        })
-      : seconds >= 60
-        ? t('duration.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
-        : t('duration.seconds', { seconds })
+  const duration = formatElapsedDuration(now - startedAt, t)
   return (
     <span
       className="dsh-timeline__streaming-status"

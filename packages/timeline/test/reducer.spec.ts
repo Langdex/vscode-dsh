@@ -33,6 +33,64 @@ describe('reduceTimeline', () => {
     })
     expect(next.activeTurnStartedAt).toBeUndefined()
   })
+  it('places one duration on the first visible reply only when both times belong to that turn', () => {
+    const inputs: Parameters<typeof reduceTimeline>[1][] = [
+      { sequence: 1, event: { type: 'turn.started', sessionId: 'session-1', turn: 1, time: 1_000 } },
+      {
+        sequence: 2,
+        event: {
+          type: 'message.completed',
+          sessionId: 'session-1',
+          turn: 1,
+          step: 1,
+          messageId: 'progress',
+          markdown: 'Progress',
+        },
+      },
+      {
+        sequence: 3,
+        event: {
+          type: 'message.completed',
+          sessionId: 'session-1',
+          turn: 1,
+          step: 2,
+          messageId: 'answer',
+          markdown: 'Answer',
+        },
+      },
+    ]
+    const ended = {
+      type: 'turn.ended',
+      sessionId: 'session-1',
+      turn: 1,
+      reason: 'completed',
+      time: 96_000,
+    } as const
+    const running = reduceTimelineBatch(initial, inputs)
+    expect(running.nodes.at(-1)).not.toHaveProperty('turnDurationMs')
+    const settled = reduceTimeline(running, { sequence: 4, event: ended })
+    expect(settled.nodes[0]).toHaveProperty('turnDurationMs', 95_000)
+    expect(settled.nodes[1]).not.toHaveProperty('turnDurationMs')
+    expect(
+      reduceTimelineBatch(initial, [...inputs.slice(1), { sequence: 4, event: ended }]).nodes[0],
+    ).not.toHaveProperty('turnDurationMs')
+    expect(
+      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 900 } }).nodes[0],
+    ).not.toHaveProperty('turnDurationMs')
+    expect(
+      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 1_999 } }).nodes[0],
+    ).not.toHaveProperty('turnDurationMs')
+    expect(
+      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 2_000 } }).nodes[0],
+    ).toHaveProperty('turnDurationMs', 1_000)
+
+    const resumed = reduceTimeline(settled, {
+      sequence: 5,
+      event: { type: 'turn.started', sessionId: 'session-1', turn: 1, time: 100_000 },
+    })
+    expect(resumed.nodes[0]).not.toHaveProperty('turnDurationMs')
+  })
+
   it('matches sequential reduction while replaying a history batch', () => {
     const inputs = [
       {

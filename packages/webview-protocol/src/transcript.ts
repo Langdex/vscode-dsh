@@ -269,6 +269,7 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       turn: count.optional(),
       step: count.optional(),
       turnCompleted: z.boolean().optional(),
+      turnDurationMs: count.optional(),
       turnUsage: usage.extend({ totalTokens: count }).optional(),
       modelLabel: opt,
       usage: usage.optional(),
@@ -289,7 +290,15 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('reasoning'), ...base, markdown: text, streaming: z.boolean(), ...transient })
     .strict(),
-  z.object({ kind: z.literal('tool'), ...base, tool, sequence: count.optional() }).strict(),
+  z
+    .object({
+      kind: z.literal('tool'),
+      ...base,
+      tool,
+      sequence: count.optional(),
+      turnDurationMs: count.optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('deliverables'),

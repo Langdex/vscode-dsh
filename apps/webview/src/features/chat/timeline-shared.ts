@@ -76,6 +76,7 @@ export interface AssistantTurnNode {
   readonly turn?: number
   readonly step?: number
   readonly turnCompleted?: boolean
+  readonly turnDurationMs?: number
   readonly interrupted?: true
   /** Ordered content blocks keep tools inside the answer they belong to. */
   readonly blocks: readonly AssistantContentBlock[]

@@ -15,6 +15,7 @@ export function closeTurn(
   failure: Extract<BackendEvent, { readonly type: 'turn.ended' }>['failure'],
   sequence: number,
   turnUsage: TurnTokenUsage | undefined,
+  turnDurationMs: number | undefined,
 ): void {
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index]
@@ -43,24 +44,33 @@ export function closeTurn(
     }
   }
 
-  // The Host can close an inherited turn while building a fork seed.
-  if (reason !== 'completed' && reason !== 'forked') {
-    upsert(nodes, {
-      kind: 'turn-terminal',
-      id: `turn-terminal:${turn}`,
-      turn,
-      sequence,
-      reason,
-      ...(failure === undefined ? {} : { failure }),
-    })
-    if (reason === 'error' && failure !== undefined) dropNoticesMatchingFailure(nodes, failure)
-  }
-
   let closingIndex = -1
+  let durationPlaced = false
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index]
-    if (node?.kind === 'assistant-message' && node.turn === turn && node.markdown.trim() !== '')
-      closingIndex = index
+    if (node?.kind === 'assistant-message' && node.turn === turn) {
+      const hasReplyText = node.markdown.trim() !== ''
+      if (hasReplyText) closingIndex = index
+      // Introduce the whole turn at the first visible work or reply. A terminal
+      // error on its own is not work and never carries the timer.
+      if (
+        !durationPlaced &&
+        turnDurationMs !== undefined &&
+        (hasReplyText || (node.images?.length ?? 0) > 0 || (node.reasoning?.markdown.trim() ?? '') !== '')
+      ) {
+        nodes[index] = { ...node, turnDurationMs }
+        durationPlaced = true
+      }
+    } else if (
+      !durationPlaced &&
+      turnDurationMs !== undefined &&
+      node?.kind === 'tool' &&
+      node.tool.turn === turn &&
+      node.tool.preparation === undefined
+    ) {
+      nodes[index] = { ...node, turnDurationMs }
+      durationPlaced = true
+    }
   }
 
   const blockedByTerminalReason = reason === 'error' || reason === 'unknown'
@@ -96,6 +106,19 @@ export function closeTurn(
       turnUsage: index === closingIndex ? turnUsage : undefined,
     }
   }
+
+  // The Host can close an inherited turn while building a fork seed.
+  if (reason !== 'completed' && reason !== 'forked') {
+    upsert(nodes, {
+      kind: 'turn-terminal',
+      id: `turn-terminal:${turn}`,
+      turn,
+      sequence,
+      reason,
+      ...(failure === undefined ? {} : { failure }),
+    })
+    if (reason === 'error' && failure !== undefined) dropNoticesMatchingFailure(nodes, failure)
+  }
 }
 
 export function closeLateTool(
@@ -112,11 +135,23 @@ export function closeLateTool(
 }
 
 /** A post-turn transcript event invalidates the completed-turn action tail. */
-export function invalidateTurnTail(nodes: TimelineNode[], turn: number): void {
+export function invalidateTurnTail(nodes: TimelineNode[], turn: number, reopening = false): void {
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index]
-    if (node?.kind === 'assistant-message' && node.turn === turn)
-      nodes[index] = { ...node, turnCompleted: false, turnEndSequence: undefined, turnUsage: undefined }
+    if (node?.kind === 'assistant-message' && node.turn === turn) {
+      const next = { ...node, turnCompleted: false, turnEndSequence: undefined, turnUsage: undefined }
+      if (reopening) delete next.turnDurationMs
+      nodes[index] = next
+    } else if (
+      reopening &&
+      node?.kind === 'tool' &&
+      node.tool.turn === turn &&
+      node.turnDurationMs !== undefined
+    ) {
+      const next = { ...node }
+      delete next.turnDurationMs
+      nodes[index] = next
+    }
   }
 }
 

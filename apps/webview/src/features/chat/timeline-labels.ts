@@ -133,6 +133,22 @@ export function assistantMetricsLabel(
   return parts.length === 0 ? undefined : parts.join(' · ')
 }
 
+export function formatElapsedDuration(milliseconds: number, t: Translate): string {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1_000)
+  if (seconds >= 3_600)
+    return t('duration.hoursMinutes', {
+      hours: Math.floor(seconds / 3_600),
+      minutes: Math.floor(seconds / 60) % 60,
+    })
+  if (seconds >= 60)
+    return t('duration.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
+  return t('duration.seconds', { seconds })
+}
+
+export function turnDurationLabel(milliseconds: number, t: Translate): string {
+  return t('timeline.turnDuration', { duration: formatElapsedDuration(milliseconds, t) })
+}
+
 export function formatMetricDuration(milliseconds: number): string {
   if (milliseconds < 1_000) return `${Math.round(milliseconds)}ms`
   return `${Math.round((milliseconds / 1_000) * 10) / 10}s`

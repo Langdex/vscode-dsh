@@ -151,13 +151,25 @@ export function reduceTimeline(
       {
         const wasClosed = hasClosedTurn(event.turn)
         if (wasClosed) reopenTurn(event.turn)
-        invalidateTurnTail(nodes, event.turn)
+        invalidateTurnTail(nodes, event.turn, wasClosed)
         trackTurnStart(event.turn, wasClosed)
       }
       turnTracking.activeTurn = event.turn
       if (event.time !== undefined) turnTracking.activeTurnStartedAt = event.time
       break
-    case 'turn.ended':
+    case 'turn.ended': {
+      const startedAt = turnTracking.activeTurn === event.turn ? turnTracking.activeTurnStartedAt : undefined
+      const endedAt = event.time
+      const turnDurationMs =
+        event.reason !== 'forked' &&
+        startedAt !== undefined &&
+        endedAt !== undefined &&
+        Number.isSafeInteger(startedAt) &&
+        Number.isSafeInteger(endedAt) &&
+        startedAt >= 0 &&
+        endedAt - startedAt >= 1_000
+          ? endedAt - startedAt
+          : undefined
       closeTurn(
         nodes,
         event.turn,
@@ -167,12 +179,14 @@ export function reduceTimeline(
         event.reason === 'completed' || event.reason === 'forked'
           ? completeTurnUsage(readTurnUsage(event.turn))
           : undefined,
+        turnDurationMs,
       )
       forgetTurnUsage(event.turn)
       if (turnTracking.activeTurn === event.turn) turnTracking.activeTurn = undefined
       if (!hasClosedTurn(event.turn)) recordClosedTurn(event.turn)
       deleteStepTimingsForTurn(event.turn)
       break
+    }
     case 'message.user':
       {
         const optimisticIndex =
@@ -706,8 +720,7 @@ export function reduceTimeline(
       const existing = existingIndex < 0 ? undefined : nodes[existingIndex]
       if (existing?.kind === 'tool') {
         nodes[existingIndex] = {
-          kind: 'tool',
-          id: event.tool.id,
+          ...existing,
           sequence: input.sequence,
           tool: mergeTool(existing.tool, tool),
         }

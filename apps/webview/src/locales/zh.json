@@ -614,6 +614,7 @@
   "timeline.loadingOlder": "正在加载更早消息…",
   "timeline.activity.responding": "深度求索中",
   "timeline.activity.elapsed": "，用时 {duration}…",
+  "timeline.turnDuration": "用时 {duration}",
   "timeline.activity.deepDiving": "深度探索中…",
   "timeline.activity.thinking": "思考中…",
   "timeline.activity.checking": "检查中…",

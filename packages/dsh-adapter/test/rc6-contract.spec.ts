@@ -324,6 +324,26 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
         data: { turn: 1 },
       }),
     ).toEqual({ type: 'turn.started', sessionId: 's1', turn: 1 })
+    const closing = { type: 'turn/end', seq: 2, data: { turn: 1, reason: { kind: 'completed' } } }
+    const mappedClosing = { type: 'turn.ended', sessionId: 's1', turn: 1, reason: 'completed' }
+    expect(rc6Mapper.event('turn/end', { ...closing, sessionId: 's1', time: 96_000 })).toEqual({
+      ...mappedClosing,
+      time: 96_000,
+    })
+    expect(
+      rc6Mapper
+        .history(
+          {
+            events: [{ event: { ...closing, time: 96_000 } }, { event: { ...closing, seq: 3 } }],
+            hasMore: false,
+          },
+          's1',
+        )
+        .events.map(({ event }) => event),
+    ).toEqual([
+      { ...mappedClosing, sequence: 2, time: 96_000 },
+      { ...mappedClosing, sequence: 3 },
+    ])
     expect(
       rc6Mapper.event('turn/end', {
         sessionId: 's1',

@@ -347,6 +347,13 @@
   overflow-y: auto;
 }
 
+.dsh-timeline__turn-duration {
+  margin-block-end: var(--dsh-space-2);
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  line-height: var(--dsh-line-height-body);
+}
+
 .dsh-timeline__canvas,
 .dsh-timeline__row {
   min-width: 0;

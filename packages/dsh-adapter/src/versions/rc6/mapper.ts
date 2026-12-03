@@ -239,16 +239,16 @@ export const rc6Mapper = {
             name,
             payload: safePayload(value),
           }
-        if (name === 'turn/start') {
-          const time = eventTimestamp(envelope.time ?? data.time)
+        const time = eventTimestamp(envelope.time ?? data.time)
+        if (name === 'turn/start')
           return { type: 'turn.started', sessionId, turn, ...(time === undefined ? {} : { time }) }
-        }
         const failure = turnEndFailure(data.reason)
         return {
           type: 'turn.ended',
           sessionId,
           turn,
           reason: turnEndReason(data.reason),
+          ...(time === undefined ? {} : { time }),
           ...(failure === undefined ? {} : { failure }),
         }
       }
@@ -941,7 +941,9 @@ function mapHistoryEntry(value: unknown, index: number, sessionId: string): Sess
     const mapped = rc6Mapper.event(type, {
       ...(rawEvent ?? {}),
       sessionId,
-      ...(type === 'turn/start' ? { time } : {}),
+      ...((type === 'turn/start' || type === 'turn/end') && parsedTime !== undefined
+        ? { time: parsedTime }
+        : {}),
       ...(historyEntry?.event === undefined || historyEntry.view === undefined
         ? {}
         : { view: historyEntry.view }),

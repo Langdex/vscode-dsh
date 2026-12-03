@@ -67,6 +67,8 @@ export type TimelineNode =
       readonly step?: number
       /** Set only after the durable turn/end boundary closes this turn. */
       readonly turnCompleted?: boolean
+      /** Wall-clock time between the matching durable turn boundaries. */
+      readonly turnDurationMs?: number
       /** Exact aggregate, present only when the loaded Turn has complete usage. */
       readonly turnUsage?: TurnTokenUsage | undefined
       readonly modelLabel?: string
@@ -98,7 +100,13 @@ export type TimelineNode =
       /** Durable DSH cursor immediately before this live attempt started. */
       readonly liveStartedAfterSequence?: number
     }
-  | { readonly kind: 'tool'; readonly id: string; readonly tool: ToolCallView; readonly sequence?: number }
+  | {
+      readonly kind: 'tool'
+      readonly id: string
+      readonly tool: ToolCallView
+      readonly sequence?: number
+      readonly turnDurationMs?: number
+    }
   | {
       /** Explicit files declared by DSH's durable `present` tool. */
       readonly kind: 'deliverables'

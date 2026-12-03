@@ -227,6 +227,8 @@ type BackendEventPayload =
       readonly type: 'turn.ended'
       readonly sessionId: string
       readonly turn: number
+      /** Epoch milliseconds from the durable DSH event. */
+      readonly time?: number
       readonly reason: TurnEndReasonKind
       readonly failure?: TurnEndFailure
     }
