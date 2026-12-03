@@ -1,6 +1,6 @@
 import type { SessionSummary, WorkspaceSummary } from '@dsh-vscode/domain'
 
-import type { Translate } from '../../i18n.js'
+import type { Locale, Translate } from '../../i18n.js'
 import { displaySessionTitle } from './session-title.js'
 
 export type SessionSorting = 'manual' | 'updated'
@@ -93,7 +93,24 @@ export function pinCurrentBlank(
   return [active, ...sessions.slice(0, index), ...sessions.slice(index + 1)]
 }
 
-export function sessionStatusIcon(status: SessionSummary['status']): 'alert' | 'check' | 'clock' | 'play' {
+const activityFormatters: Partial<Record<Locale, Intl.DateTimeFormat>> = {}
+
+export function formatSessionActivity(value: string | undefined, locale: Locale): string | undefined {
+  if (value === undefined) return undefined
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return undefined
+  const formatter = (activityFormatters[locale] ??= new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }))
+  return formatter.format(timestamp)
+}
+
+export function sessionStatusIcon(status: SessionSummary['status']): 'alert' | 'check' | 'play' | undefined {
   switch (status) {
     case 'running':
       return 'play'
@@ -103,7 +120,7 @@ export function sessionStatusIcon(status: SessionSummary['status']): 'alert' | '
     case 'awaiting-input':
       return 'alert'
     case 'idle':
-      return 'clock'
+      return undefined
   }
 }
 

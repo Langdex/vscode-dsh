@@ -20,6 +20,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { ModalDialog } from '../../components/common/ModalDialog.js'
+import { formatSessionActivity } from './session-drawer-model.js'
 
 type Request = AppStore['workspaceBrowser']
 type Project = {
@@ -31,7 +32,7 @@ type Project = {
   isChildFolder: boolean
   folderName?: string
 }
-type Row = { id: string; title: string; archived: boolean }
+type Row = { id: string; title: string; archived: boolean; updatedAt?: string }
 type Message = { id: string; role: string; text: string }
 type PathHintTarget = { id: string; anchor: HTMLElement }
 function record(value: unknown): Record<string, unknown> {
@@ -54,7 +55,7 @@ export function WorkspaceBrowserGroups(props: {
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
   onCreate: (workspaceId: string) => void
 }): ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const disclosureId = useId()
   const { open: browserOpen, request } = props
   const [projects, setProjects] = useState<Project[]>([])
@@ -184,6 +185,7 @@ export function WorkspaceBrowserGroups(props: {
               id: String(row.id),
               title: String(row.title),
               archived: row.archived === true,
+              ...(typeof row.updatedAt === 'string' ? { updatedAt: row.updatedAt } : {}),
             })),
         }))
       } catch {
@@ -424,19 +426,41 @@ export function WorkspaceBrowserGroups(props: {
                 ) : matches.length === 0 ? (
                   <p>{t('sessions.empty')}</p>
                 ) : (
-                  matches.map((session) => (
-                    <button
-                      className="dsh-workspace-browser__row"
-                      data-archived={session.archived}
-                      key={session.id}
-                      type="button"
-                      onClick={() => setPreview({ project, session })}
-                    >
-                      <Icon name={session.archived ? 'archive' : 'clock'} />
-                      <span>{session.title}</span>
-                      <small>{t(session.archived ? 'sessions.archived' : 'sessions.browser.preview')}</small>
-                    </button>
-                  ))
+                  matches.map((session) => {
+                    const activity = formatSessionActivity(session.updatedAt, locale)
+                    const activityLabel =
+                      activity === undefined ? undefined : t('sessions.lastActivity', { time: activity })
+                    return (
+                      <button
+                        className="dsh-workspace-browser__row"
+                        data-archived={session.archived}
+                        key={session.id}
+                        type="button"
+                        aria-description={activityLabel}
+                        onClick={() => setPreview({ project, session })}
+                      >
+                        {session.archived ? (
+                          <Icon name="archive" />
+                        ) : (
+                          <span className="dsh-workspace-browser__icon-placeholder" aria-hidden="true" />
+                        )}
+                        <span>{session.title}</span>
+                        {activity === undefined ? null : (
+                          <time
+                            className="dsh-session-activity"
+                            dateTime={session.updatedAt}
+                            title={activityLabel}
+                            aria-hidden="true"
+                          >
+                            {activity}
+                          </time>
+                        )}
+                        <small>
+                          {t(session.archived ? 'sessions.archived' : 'sessions.browser.preview')}
+                        </small>
+                      </button>
+                    )
+                  })
                 )}
               </div>
             </AnimatedDisclosure>

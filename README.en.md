@@ -51,7 +51,7 @@ Select code in the editor, attach it to your message, and ask about it in the DS
 
 ### Find and resume sessions
 
-Browse and search existing sessions by workspace, then return to a conversation to continue working on your project.
+Browse and search existing sessions by workspace, then return to a conversation to continue working on your project. Hover over a session or focus it with the keyboard to see when it was last active.
 
 Select the timeline icon at the right end of the chat toolbar to browse the whole conversation. Select a marker to load the corresponding messages if needed and jump to that turn. The timeline remembers whether it was open when you reload the window.
 

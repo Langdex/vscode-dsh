@@ -139,8 +139,14 @@ it('previews history with the normal chat cards and keeps reading separate from 
   const panel = document.getElementById(project.getAttribute('aria-controls') ?? '')
   expect(screen.getByRole('status')).toBeDefined()
   expect(panel?.dataset.open).toBe('false')
-  act(() => finishSessions({ items: [{ id: 'conversation', title: 'Review changes', archived: false }] }))
-  await screen.findByRole('button', { name: /Review changes/ })
+  const updatedAt = '2026-01-05T12:34:00.000Z'
+  act(() =>
+    finishSessions({ items: [{ id: 'conversation', title: 'Review changes', archived: false, updatedAt }] }),
+  )
+  const row = await screen.findByRole('button', { name: /Review changes/ })
+  expect(row.querySelector('time')?.dateTime).toBe(updatedAt)
+  expect(row.getAttribute('aria-description')).toMatch(/^Last active /u)
+  expect(row.querySelector('svg')).toBeNull()
   fireEvent.click(project)
   expect(panel?.hasAttribute('inert')).toBe(true)
   expect(screen.queryByRole('button', { name: /Review changes/ })).toBeNull()

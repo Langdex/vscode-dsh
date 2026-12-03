@@ -599,10 +599,8 @@
 .dsh-session-switcher__list .dsh-session-item__copy strong {
   display: block;
   min-width: 0;
-  overflow-wrap: anywhere;
   font-size: inherit;
   font-weight: 600;
-  white-space: normal;
 }
 
 .dsh-session-switcher__list .dsh-session-item__status {
@@ -671,16 +669,40 @@
 
 .dsh-session-switcher__list .dsh-session-item__heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-width: 0;
-  gap: var(--dsh-space-2);
+  column-gap: var(--dsh-space-2);
 }
 
-.dsh-session-switcher__list > li[data-archived='true'] .dsh-session-item__heading strong {
-  flex: 1;
+.dsh-session-switcher__list .dsh-session-item__heading strong {
+  flex: 1 0 3ch;
+  max-inline-size: 100%;
+}
+
+.dsh-session-activity {
+  display: none;
+  flex: 0 0 auto;
+  min-inline-size: 0;
+  max-inline-size: 65%;
+  margin-inline-start: auto;
   overflow: hidden;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dsh-session-item__heading > .dsh-session-activity {
+  max-inline-size: 100%;
+  text-align: end;
+  white-space: normal;
+}
+
+.dsh-session-switcher__list > li:is(:hover, :focus-within) .dsh-session-activity,
+.dsh-workspace-browser__row:is(:hover, :focus-visible) .dsh-session-activity {
+  display: block;
 }
 
 .dsh-session-item__icon--archived,

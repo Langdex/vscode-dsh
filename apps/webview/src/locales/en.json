@@ -755,6 +755,7 @@
   "sessions.deleteTitle": "Delete session",
   "sessions.deleteConfirm": "Permanently delete “{title}”? The conversation is removed from DSH and cannot be recovered.",
   "sessions.deleteFailed": "Unable to delete.",
+  "sessions.lastActivity": "Last active {time}",
   "sessions.sortUpdated": "Sort sessions by last updated",
   "sessions.sortManual": "Sort sessions by manual order",
   "sessions.sortUpdatedTitle": "Sort: manual. Switch to last updated.",

@@ -1079,7 +1079,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   white-space: nowrap;
   font-weight: 400;
 }
-.dsh-workspace-browser :is(.dsh-workspace-browser__heading, .dsh-workspace-browser__row) .dsh-icon {
+.dsh-workspace-browser :is(.dsh-workspace-browser__heading, .dsh-workspace-browser__row) .dsh-icon,
+.dsh-workspace-browser__row .dsh-workspace-browser__icon-placeholder {
   flex: 0 0 13px;
   width: 13px;
   height: 13px;

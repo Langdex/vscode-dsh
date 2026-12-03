@@ -751,6 +751,7 @@
   "sessions.deleteTitle": "删除会话",
   "sessions.deleteConfirm": "永久删除“{title}”吗？该对话将从 DSH 中移除，无法恢复。",
   "sessions.deleteFailed": "无法删除。",
+  "sessions.lastActivity": "上次活跃于 {time}",
   "sessions.sortUpdated": "按最近更新时间排列会话",
   "sessions.sortManual": "按手动顺序排列会话",
   "sessions.sortUpdatedTitle": "当前为手动排序；切换为最近更新。",

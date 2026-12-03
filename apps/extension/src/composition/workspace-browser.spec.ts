@@ -120,10 +120,10 @@ describe('workspace browser Host boundary', () => {
     })
     expect(f.backend.sessions.list).not.toHaveBeenCalled()
     f.backend.sessions.list.mockResolvedValueOnce({
-      items: [{ id: 's2', title: 'Other task', blank: false }],
+      items: [{ id: 's2', title: 'Other task', blank: false, updatedAt: '2026-01-05T12:34:00.000Z' }],
     })
     expect(await f.request({ action: 'sessions', workspaceId: 'w2' })).toMatchObject({
-      items: [{ id: 's2', title: 'Other task', archived: true }],
+      items: [{ id: 's2', title: 'Other task', archived: true, updatedAt: '2026-01-05T12:34:00.000Z' }],
     })
     const snapshotOptions: unknown = f.backend.sessions.list.mock.calls[0]?.[2]
     expect(f.backend.sessions.list).toHaveBeenCalledWith(

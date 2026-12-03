@@ -503,7 +503,27 @@ describe('SessionDrawer', () => {
     })
     const mark = screen.getByRole('img', { name: 'Completed' })
     expect(mark.closest('button')?.dataset.sessionStatus).toBe('completed-unread')
-    expect(screen.getAllByRole('img', { name: 'Idle' })).toHaveLength(2)
+    expect(screen.queryByRole('img', { name: 'Idle' })).toBeNull()
+  })
+
+  it('distinguishes sessions with the same title by their own last activity', () => {
+    const first = '2026-01-03T12:34:00.000Z'
+    const second = '2026-01-05T12:34:00.000Z'
+    renderDrawer({
+      sessions: [
+        session({ id: 's1', title: 'Repeated title', updatedAt: first, status: 'idle' }),
+        session({ id: 's2', title: 'Repeated title', updatedAt: second, status: 'idle' }),
+        session({ id: 's3', title: 'No valid date', workspaceId: 'w1', updatedAt: '' }),
+      ],
+    })
+    const rows = screen
+      .getAllByRole('button', { name: /Repeated title/u })
+      .filter((button) => button.classList.contains('dsh-session-item__button'))
+    expect(rows.map((row) => row.querySelector('time')?.dateTime).sort()).toEqual([first, second])
+    const activityLabels = rows.map((row) => row.getAttribute('aria-description'))
+    expect(new Set(activityLabels).size).toBe(2)
+    expect(activityLabels.every((label) => label?.startsWith('Last active '))).toBe(true)
+    expect(screen.getByTitle('No valid date').closest('button')?.querySelector('time')).toBeNull()
   })
 
   it('filters the current workspace instantly by title substring', () => {

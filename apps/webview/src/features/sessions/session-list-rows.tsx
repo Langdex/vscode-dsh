@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import {
   ORDER_DRAG_MIME,
+  formatSessionActivity,
   readOrderDrag,
   sessionStatusIcon,
   sessionStatusTone,
@@ -63,8 +64,10 @@ export function SessionRow({
   onRename,
   onMove,
 }: SessionRowProps): ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const title = displaySessionTitle(session.title, t)
+  const activity = formatSessionActivity(session.updatedAt, locale)
+  const activityLabel = activity === undefined ? undefined : t('sessions.lastActivity', { time: activity })
   const waiting = permissions?.some((request) => request.sessionId === session.id)
     ? 'approval'
     : questions?.some(
@@ -92,6 +95,7 @@ export function SessionRow({
       : status === 'completed-unread'
         ? 'blue'
         : sessionStatusTone(session.status)
+  const icon = archived ? 'archive' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'
   const canReorder = !archived && sorting === 'manual' && reorderWorkspaceId !== undefined
   const canOpenInEditor = !archived && onOpenInEditor !== undefined
   const dragHint = canOpenInEditor
@@ -151,32 +155,43 @@ export function SessionRow({
         data-session-status={status}
         type="button"
         aria-current={active ? 'page' : undefined}
+        aria-description={activityLabel}
         disabled={disabled || archived}
         title={archived ? t('sessions.restoreBeforeOpen') : undefined}
         onClick={() => onOpen(session)}
       >
-        <span
-          className={`dsh-session-item__icon dsh-session-item__icon--${waiting !== undefined && !archived ? 'awaiting-input' : status}`}
-          role="img"
-          aria-label={statusLabel}
-          title={statusLabel}
-        >
-          {status === 'completed-unread' ? (
-            <span className="dsh-session-item__status-dot" aria-hidden="true" />
-          ) : (
-            <Icon
-              name={
-                archived ? 'archive' : waiting === undefined ? sessionStatusIcon(session.status) : 'alert'
-              }
-            />
-          )}
-        </span>
+        {status === 'idle' ? (
+          <span className="dsh-session-item__icon" aria-hidden="true" />
+        ) : (
+          <span
+            className={`dsh-session-item__icon dsh-session-item__icon--${waiting !== undefined && !archived ? 'awaiting-input' : status}`}
+            role="img"
+            aria-label={statusLabel}
+            title={statusLabel}
+          >
+            {status === 'completed-unread' ? (
+              <span className="dsh-session-item__status-dot" aria-hidden="true" />
+            ) : icon === undefined ? null : (
+              <Icon name={icon} />
+            )}
+          </span>
+        )}
         <span className="dsh-session-item__copy">
           <span className="dsh-session-item__heading">
             {archived ? (
               <small className="dsh-session-item__archive-badge">{t('sessions.archived')}</small>
             ) : null}
             <strong title={title}>{title}</strong>
+            {activity === undefined ? null : (
+              <time
+                className="dsh-session-activity"
+                dateTime={session.updatedAt}
+                title={activityLabel}
+                aria-hidden="true"
+              >
+                {activity}
+              </time>
+            )}
           </span>
           {session.formatStatus === 'migration-required' ? (
             <span>{t('sessions.migrationRequired')}</span>

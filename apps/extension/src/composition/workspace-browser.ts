@@ -136,6 +136,7 @@ export async function workspaceBrowser(
           id: item.id,
           title: item.title,
           status: item.status,
+          updatedAt: item.updatedAt,
           archived: archived.has(item.id),
         })),
     }
