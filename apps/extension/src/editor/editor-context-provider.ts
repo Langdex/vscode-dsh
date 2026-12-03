@@ -76,6 +76,9 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
   private readonly store: EditorContextStore
   private readonly contextStoreGeneration = 1
   private lifecycleGeneration = 0
+  private symbolIndex:
+    | { document: vscode.TextDocument; version: number; symbols: Promise<readonly SymbolCandidate[]> }
+    | undefined
 
   public constructor(options: EditorContextProviderOptions = {}) {
     this.ownerId = options.ownerId ?? DSH_CHAT_VIEW_OWNER_ID
@@ -168,7 +171,7 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
       if (canFit(diagnosticBytes)) availableKinds.push('diagnostic')
     }
 
-    const symbol = await this.findSymbolAtCursor(editor, signal)
+    const symbol = await this.findSymbolAtCursor(editor, signal, true)
     if (symbol !== undefined) {
       const symbolText = editor.document.getText(symbol.range)
       const symbolBytes = Buffer.byteLength(symbolText, 'utf8')
@@ -209,6 +212,7 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
   }
 
   public dispose(): void {
+    this.symbolIndex = undefined
     this.lifecycleGeneration += 1
     this.store.clear()
   }
@@ -392,20 +396,43 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
   private async findSymbolAtCursor(
     editor: vscode.TextEditor,
     signal?: AbortSignal,
+    reuse = false,
   ): Promise<EditorSymbol | undefined> {
     throwIfAborted(signal)
-    let result: unknown
+    const { document } = editor
+    let index = this.symbolIndex
+    let symbols: readonly SymbolCandidate[] | undefined
     try {
-      result = await this.commands.executeCommand<unknown>(
-        'vscode.executeDocumentSymbolProvider',
-        editor.document.uri,
-      )
+      if (!reuse || index?.document !== document || index.version !== document.version) {
+        index = {
+          document,
+          version: document.version,
+          symbols: Promise.resolve(
+            this.commands.executeCommand<unknown>('vscode.executeDocumentSymbolProvider', document.uri),
+          ).then((value) => {
+            const candidates: SymbolCandidate[] = []
+            collectSymbolCandidates(value, 0, candidates)
+            return candidates.sort(compareSymbolCandidates)
+          }),
+        }
+        this.symbolIndex = index
+      }
+      symbols = await index.symbols
     } catch {
-      throwIfAborted(signal)
       return undefined
+    } finally {
+      // Providers can still be activating. Retry absent or failed indexes.
+      if (this.symbolIndex === index && !symbols?.length) this.symbolIndex = undefined
+      throwIfAborted(signal)
     }
-    throwIfAborted(signal)
-    return findSymbolAtPosition(result, editor.document, editor.selection.active)
+    const position = editor.selection.active
+    if (index.version !== document.version || !validDocumentPosition(document, position)) return undefined
+    return symbols.find(
+      (candidate) =>
+        rangeContains(candidate.range, position) &&
+        isDocumentRangeValid(document, candidate.range) &&
+        (candidate.locationUri === undefined || sameUri(candidate.locationUri, document.uri)),
+    )
   }
 
   private assertOwner(owner: EditorContextOwner): void {
@@ -448,24 +475,6 @@ function captureRangeForDocument(
   )
     throw contextStale()
   return captured
-}
-
-function findSymbolAtPosition(
-  value: unknown,
-  document: vscode.TextDocument,
-  position: vscode.Position,
-): EditorSymbol | undefined {
-  if (!validDocumentPosition(document, position)) return undefined
-  const candidates: SymbolCandidate[] = []
-  collectSymbolCandidates(value, 0, candidates)
-  return candidates
-    .filter(
-      (candidate) =>
-        isDocumentRangeValid(document, candidate.range) &&
-        (candidate.locationUri === undefined || sameUri(candidate.locationUri, document.uri)) &&
-        rangeContains(candidate.range, position),
-    )
-    .sort(compareSymbolCandidates)[0]
 }
 
 function collectSymbolCandidates(value: unknown, depth: number, result: SymbolCandidate[]): void {

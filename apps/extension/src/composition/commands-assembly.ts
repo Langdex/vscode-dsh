@@ -69,7 +69,7 @@ export interface CommandsAssemblyDependencies {
   readonly publishState: PublishConnectionState
   readonly postEvent: (name: string, payload: unknown) => Promise<boolean>
   readonly postFeatureEvent: PostFeatureEvent
-  readonly postEditorContextAvailabilityEvent: () => Promise<void>
+  readonly postEditorContextAvailabilityEvent: (coalesce?: boolean) => Promise<void>
   readonly editorContextUseCases: EditorContextUseCases
   readonly featureContextOwner: (workspaceFolderIdValue?: string) => EditorContextOwner
   readonly editorContextProvider: EditorContextProvider
@@ -213,13 +213,11 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
     }),
     vscode.window.onDidChangeActiveTextEditor(() => {
       automaticSelection.schedule()
-      void postEditorContextAvailabilityEvent()
+      void postEditorContextAvailabilityEvent(true)
     }),
     vscode.window.onDidChangeTextEditorSelection((event) => {
-      if (
-        event.textEditor === vscode.window.activeTextEditor &&
-        event.selections.every((selection) => selection.isEmpty)
-      ) {
+      if (event.textEditor !== vscode.window.activeTextEditor) return
+      if (event.selections.every((selection) => selection.isEmpty)) {
         automaticSelection.reset()
         if (vscode.workspace.isTrusted && provider.visible && provider.isReady) {
           void Promise.resolve()
@@ -231,10 +229,11 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
             .catch(() => undefined)
         }
       } else automaticSelection.schedule()
-      void postEditorContextAvailabilityEvent()
+      void postEditorContextAvailabilityEvent(true)
     }),
-    vscode.languages.onDidChangeDiagnostics(() => {
-      void postEditorContextAvailabilityEvent()
+    vscode.languages.onDidChangeDiagnostics(({ uris }) => {
+      const activeUri = vscode.window.activeTextEditor?.document.uri.toString()
+      if (uris.some((uri) => uri.toString() === activeUri)) void postEditorContextAvailabilityEvent(true)
     }),
   ]
   const revealThenPost = (name: string, payload: unknown): Promise<boolean> =>

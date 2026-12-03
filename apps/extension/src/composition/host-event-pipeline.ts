@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import * as vscode from 'vscode'
 import type {
   AccountLifecycleSnapshot,
@@ -91,7 +92,7 @@ export interface HostEventPipeline {
   readonly publishAccountSnapshot: (snapshot: AccountLifecycleSnapshot) => void
   readonly publishAccountSessionExpired: () => void
   readonly publishAccountError: PublishAccountError
-  readonly postEditorContextAvailabilityEvent: () => Promise<void>
+  readonly postEditorContextAvailabilityEvent: (coalesce?: boolean) => Promise<void>
   readonly postEvent: (name: string, payload: unknown) => Promise<boolean>
   /** Surface-directed variant: the payload is state of that surface, not a broadcast. */
   readonly postEventTo: PostSurfaceEvent
@@ -218,14 +219,23 @@ export function createHostEventPipeline(deps: HostEventPipelineDependencies): Ho
       code,
     }))
   }
-  const postEditorContextAvailabilityEvent = async (): Promise<void> => {
+  let availabilityRead: AbortController | undefined
+  const postEditorContextAvailabilityEvent = async (coalesce = false): Promise<void> => {
+    availabilityRead?.abort()
+    const controller = new AbortController()
+    availabilityRead = controller
+    const { signal } = controller
     try {
-      const availability = await editorContextUseCases.availability(featureOwner())
+      if (coalesce) await delay(100, undefined, { signal })
+      const availability = await editorContextUseCases.availability(featureOwner(), signal)
+      if (signal.aborted) return
       await updateEditorContextAvailabilityKeys(vscode.commands, availability.availableKinds)
+      if (signal.aborted) return
       await postFeatureEvent('editor.context.availability.changed', {
         availableKinds: featureContextKinds(availability),
       })
     } catch {
+      if (signal.aborted) return
       await updateEditorContextAvailabilityKeys(vscode.commands, []).catch(() => undefined)
       // Capability refresh is best effort; the next feature list remains the
       // authoritative recovery path when the view or backend is reconnecting.
@@ -383,7 +393,10 @@ export function createHostEventPipeline(deps: HostEventPipelineDependencies): Ho
     return featureLocalSequence
   }
   return {
-    dispose: () => eventPostQueue.dispose(),
+    dispose: () => {
+      availabilityRead?.abort()
+      eventPostQueue.dispose()
+    },
     postFeatureEvent,
     publishAccountSnapshot,
     publishAccountSessionExpired,

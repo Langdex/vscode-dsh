@@ -239,6 +239,19 @@ describe('EditorContextProvider', () => {
     )
   })
 
+  it('reuses the document symbol index for availability until the buffer changes', async () => {
+    const h = createHarness([{ name: 'greet', range: range(0, 0, 2, 1), children: [] }])
+    await h.provider.availability(h.owner)
+    h.setSelection(range(1, 0, 1, 4))
+    await h.provider.availability(h.owner)
+    expect(h.executeCommand).toHaveBeenCalledTimes(1)
+    h.setDocument(source, h.document.version + 1)
+    await h.provider.availability(h.owner)
+    expect(h.executeCommand).toHaveBeenCalledTimes(2)
+    await h.provider.capture({ kind: 'symbol' }, h.owner)
+    expect(h.executeCommand).toHaveBeenCalledTimes(3)
+  })
+
   it('accepts SymbolInformation-shaped provider results for the active document', async () => {
     const harness = createHarness([
       {
