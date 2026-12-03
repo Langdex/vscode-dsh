@@ -21,6 +21,35 @@ export interface FocusedTurnNode {
 }
 export type PresentedTimelineNode = DisplayTimelineNode | FocusedTurnNode
 
+export function timelineRowDuration(node: PresentedTimelineNode): number | undefined {
+  if (node.kind === 'focused-turn')
+    return node.nodes.find((member) => member.turnDurationMs !== undefined)?.turnDurationMs
+  return 'turnDurationMs' in node ? node.turnDurationMs : undefined
+}
+
+export function interruptedTimelineRows(nodes: readonly PresentedTimelineNode[]): ReadonlySet<string> {
+  const durationRows = new Map<number, string>()
+  const firstInterruptedRows = new Map<number | string, string>()
+  for (const node of nodes) {
+    let turn = node.kind === 'focused-turn' ? node.turn : workTurn(node)
+    // Classic layout can group tools before a reply gives the group a turn number.
+    if (turn === undefined && node.kind === 'assistant-turn')
+      turn = node.tools.find((tool) => tool.turnDurationMs !== undefined)?.tool.turn
+    if (turn !== undefined && !durationRows.has(turn) && timelineRowDuration(node) !== undefined)
+      durationRows.set(turn, node.id)
+    const interrupted =
+      node.kind === 'focused-turn'
+        ? node.nodes.some((member) => assistantSurface(member) && member.interrupted === true)
+        : assistantSurface(node) && node.interrupted === true
+    const turnKey = turn ?? node.id
+    if (interrupted && !firstInterruptedRows.has(turnKey)) firstInterruptedRows.set(turnKey, node.id)
+  }
+  const rows = new Set<string>()
+  for (const [turnKey, rowId] of firstInterruptedRows)
+    rows.add(typeof turnKey === 'number' ? (durationRows.get(turnKey) ?? rowId) : rowId)
+  return rows
+}
+
 export interface FocusedProcessSummary {
   readonly toolCount: number
   readonly commandCount: number

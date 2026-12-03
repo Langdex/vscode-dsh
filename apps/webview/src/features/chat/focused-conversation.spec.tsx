@@ -111,7 +111,7 @@ describe('focused conversation interactions', () => {
   })
 
   it.each(['focused', 'classic'] as const)(
-    'keeps one timer ahead of the first work row across separate team cards in %s layout',
+    'shows interruption beside the timer even when team cards split the turn in %s layout',
     (layout) => {
       const sessionId = 'fixture'
       const events: BackendEvent[] = [
@@ -139,8 +139,9 @@ describe('focused conversation interactions', () => {
           step: 2,
           messageId: 'result',
           markdown: 'The review is ready',
+          interrupted: true,
         },
-        { type: 'turn.ended', sessionId, turn: 1, reason: 'completed', time: 435_000 },
+        { type: 'turn.ended', sessionId, turn: 1, reason: 'interrupted', time: 435_000 },
         { type: 'turn.started', sessionId, turn: 2, time: 500_000 },
         {
           type: 'turn.ended',
@@ -173,6 +174,8 @@ describe('focused conversation interactions', () => {
       expect(screen.queryByText(/^Took /u)).toBeNull()
       view.rerender(content(settled.nodes, false))
       const duration = screen.getByText('Took 7m 14s')
+      expect(duration.textContent).toBe('Took 7m 14s · Stopped')
+      expect(screen.getAllByText('Stopped')).toHaveLength(1)
       const firstWorkRow = duration.closest('.dsh-timeline__row')
       expect(firstWorkRow?.previousElementSibling?.textContent).toContain('Review the project')
       expect(firstWorkRow?.nextElementSibling?.textContent).toContain('Review the changes')
@@ -184,6 +187,7 @@ describe('focused conversation interactions', () => {
       expect(screen.getByText('Turn failed: Insufficient balance')).toBeDefined()
       expect(screen.getByRole('button', { name: 'Turn failed', expanded: false })).toBeDefined()
       expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
+      expect(screen.getByText('Took 7m 14s').textContent).toBe('Took 7m 14s · Stopped')
     },
   )
 

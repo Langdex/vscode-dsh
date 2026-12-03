@@ -1522,7 +1522,7 @@
   "message.feedbackCategory.other": "Other",
   "message.feedbackRecorded": "Thanks for your feedback",
   "timeline.thinking": "Thinking",
-  "timeline.interrupted": "Interrupted",
+  "timeline.interrupted": "Stopped",
   "timeline.inProgress": "In progress",
   "timeline.showReasoning": "Show reasoning",
   "timeline.hideReasoning": "Hide reasoning",

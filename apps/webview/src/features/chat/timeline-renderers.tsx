@@ -520,9 +520,6 @@ function renderAssistantTurn(
         <header className="dsh-timeline__card-header">
           {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
           {detailLabel === undefined ? null : <span className="dsh-timeline__card-meta">{detailLabel}</span>}
-          {node.interrupted === true ? (
-            <span className="dsh-timeline__card-meta">{t('timeline.interrupted')}</span>
-          ) : null}
           {focused || metricsLabel === undefined ? null : (
             <span className="dsh-timeline__assistant-metrics" title={metricsLabel}>
               {metricsLabel}
@@ -620,9 +617,6 @@ function renderAssistantMessage(
         <header className="dsh-timeline__card-header">
           {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
           {detailLabel === undefined ? null : <span className="dsh-timeline__card-meta">{detailLabel}</span>}
-          {node.interrupted === true ? (
-            <span className="dsh-timeline__card-meta">{t('timeline.interrupted')}</span>
-          ) : null}
           {focused || metricsLabel === undefined ? null : (
             <span className="dsh-timeline__assistant-metrics" title={metricsLabel}>
               {metricsLabel}

@@ -9,31 +9,31 @@ import {
 import { renderTimelineNode } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
 import { turnDurationLabel } from './timeline-labels.js'
-import type { PresentedTimelineNode } from './focused-timeline-projection.js'
+import { timelineRowDuration, type PresentedTimelineNode } from './focused-timeline-projection.js'
 
 export const TimelineRow = memo(
   function TimelineRow(props: {
     readonly node: PresentedTimelineNode
     readonly context: TimelineNodeRenderContext
     readonly footerInTail: boolean
+    readonly interrupted: boolean
   }): ReactElement {
-    const { node, context, footerInTail } = props
+    const { node, context, footerInTail, interrupted } = props
     const content =
       node.kind === 'focused-turn' ? (
         <FocusedTurn node={node} context={context} footerInTail={footerInTail} />
       ) : (
         renderTimelineNode(node, context, footerInTail)
       )
-    const durationMs =
-      node.kind === 'focused-turn'
-        ? node.nodes.find((member) => member.turnDurationMs !== undefined)?.turnDurationMs
-        : 'turnDurationMs' in node
-          ? node.turnDurationMs
-          : undefined
-    if (durationMs === undefined) return content
+    const durationMs = timelineRowDuration(node)
+    if (durationMs === undefined && !interrupted) return content
     return (
       <div>
-        <div className="dsh-timeline__turn-duration">{turnDurationLabel(durationMs, context.t)}</div>
+        <div className="dsh-timeline__turn-duration">
+          {durationMs === undefined ? null : turnDurationLabel(durationMs, context.t)}
+          {durationMs !== undefined && interrupted ? <span aria-hidden="true"> · </span> : null}
+          {interrupted ? <span>{context.t('timeline.interrupted')}</span> : null}
+        </div>
         {content}
       </div>
     )
@@ -41,6 +41,7 @@ export const TimelineRow = memo(
   (previous, next) =>
     previous.node === next.node &&
     previous.footerInTail === next.footerInTail &&
+    previous.interrupted === next.interrupted &&
     timelineRowContextEqual(previous.node, previous.context, next.context),
 )
 

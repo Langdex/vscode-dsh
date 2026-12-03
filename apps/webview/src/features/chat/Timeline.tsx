@@ -43,6 +43,7 @@ import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
   createFocusedTimelineProjector,
+  interruptedTimelineRows,
   presentedSourceNodeIds,
   type PresentedTimelineNode,
 } from './focused-timeline-projection.js'
@@ -195,6 +196,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   // The Webview's own "Copy" copies nothing without a selection; this fills it
   // with the addressed row's Markdown instead of an empty clipboard.
   const copyFallbackAnnounced = useTranscriptCopyFallback(displayNodes)
+  const interruptedRows = useMemo(() => interruptedTimelineRows(displayNodes), [displayNodes])
   const running = props.running ?? props.streaming
   const hasMoreHistory = props.hasMoreHistory
   const loadingOlderHistory = props.loadingOlderHistory
@@ -1034,6 +1036,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                         node={node}
                         context={nodeRenderContext}
                         footerInTail={node.id === footerRowId}
+                        interrupted={interruptedRows.has(node.id)}
                       />
                     </div>
                   )
@@ -1050,6 +1053,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       node={node}
                       context={nodeRenderContext}
                       footerInTail={node.id === footerRowId}
+                      interrupted={interruptedRows.has(node.id)}
                     />
                   </div>
                 ))}

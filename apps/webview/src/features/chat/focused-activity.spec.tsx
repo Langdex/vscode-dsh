@@ -128,7 +128,9 @@ describe('quiet process summaries', () => {
     // An interrupted turn is settled history: it folds like any other turn.
     expect(screen.getByRole('button', { name: 'Work details' }).getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByText('Analysis complete')).toBeNull()
-    expect(screen.getAllByText('Interrupted').length).toBeGreaterThan(0)
+    const stopped = screen.getByText('Stopped')
+    expect(stopped.parentElement?.classList.contains('dsh-timeline__turn-duration')).toBe(true)
+    expect(stopped.parentElement?.textContent).toBe('Stopped')
     fireEvent.click(screen.getByRole('button', { name: 'Work details' }))
     expect(screen.getByRole('button', { name: 'Work details' }).getAttribute('aria-expanded')).toBe('true')
   })
