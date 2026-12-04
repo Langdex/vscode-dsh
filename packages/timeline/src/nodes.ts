@@ -50,6 +50,7 @@ export type TimelineNode =
       readonly source?: string
       readonly sourceForm?: string
       readonly sourceSummary?: string
+      readonly contextInjection?: { readonly labels: readonly string[]; readonly turn?: number }
       readonly questionReply?: UserQuestionReplyView
       /** Labels from a hidden structured DSH session-reference message. */
       readonly sessionReferenceLabels?: readonly string[]

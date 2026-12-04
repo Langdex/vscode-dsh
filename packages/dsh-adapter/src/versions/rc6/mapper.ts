@@ -1,6 +1,6 @@
 import type { BackendEvent, CompactionView, SessionDetail, SessionHistoryEvent } from '@dsh-vscode/domain'
 
-import { safePayload } from '../../redaction.js'
+import { redactMultilineText, safePayload } from '../../redaction.js'
 import {
   recordOrUndefined as objectOrUndefined,
   validProjectionBlock,
@@ -42,6 +42,7 @@ import {
   assistantMessageId,
   assistantModelLabel,
   contentText,
+  contextInjectionLabels,
   messageImages,
   messageText,
   paymentFailure,
@@ -398,6 +399,19 @@ export const rc6Mapper = {
       case 'user/message': {
         const message = objectOrUndefined(data.message) ?? data
         const source = objectOrUndefined(message.source)
+        const injectionLabels = contextInjectionLabels(source)
+        if (injectionLabels !== undefined) {
+          const limit = 16_384
+          const preview = redactMultilineText(messageText(message), limit + 1).trim()
+          return {
+            type: 'message.user',
+            sessionId,
+            messageId: stringOr(message.id, 'context:' + eventSequenceLabel(envelope.seq)),
+            markdown: preview.length > limit ? preview.slice(0, limit) + '\n…' : preview,
+            source: stringOr(source?.kind, ''),
+            contextInjectionLabels: injectionLabels,
+          }
+        }
         const sourceLabel = stringOr(source?.kind ?? source?.type ?? message.source, '')
         const sourceForm = stringOr(source?.form, '')
         const sourceSummary = stringOr(source?.summary, '')

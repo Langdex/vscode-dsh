@@ -162,10 +162,12 @@ function trajectoryRecordForNode(node: TimelineNode): TrajectoryRecordData | und
         : {
             id: `context\u0000${node.id}`,
             kind: 'context',
-            text: singleLine(node.markdown),
+            text: node.contextInjection?.labels.join(', ') ?? singleLine(node.markdown),
             opensTurn: false,
             timeSeconds: null,
-            inputDetail: node.markdown,
+            ...(node.markdown === '' && node.contextInjection !== undefined
+              ? {}
+              : { inputDetail: node.markdown }),
             isError: false,
             streaming: false,
             ...(node.source === undefined ? {} : { modelLabel: node.source }),

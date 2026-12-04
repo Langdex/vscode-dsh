@@ -27,6 +27,7 @@ import {
   assistantBlocksFromAggregates,
   assistantMessageId,
   type AssistantTurnNode,
+  type ContextInjectionGroupNode,
   type DisplayTimelineNode,
   type ExpandedDetailsSetter,
   type FeedbackPrepare,
@@ -67,6 +68,16 @@ export function renderTimelineNode(
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const focused = context.conversationLayout === 'focused'
   switch (node.kind) {
+    case 'context-injection-group':
+      return (
+        <ContextInjectionDisclosure
+          node={node}
+          t={t}
+          onOpenLink={onOpenLink}
+          open={expanded.has(node.id)}
+          onOpenChange={reasoningExpandedChange(setExpanded, node.id)}
+        />
+      )
     case 'tool':
       if (focused)
         return (
@@ -979,6 +990,86 @@ function CompactionDisclosure({
         </div>
       </AnimatedDisclosure>
     </div>
+  )
+}
+
+function ContextInjectionDisclosure({
+  node,
+  t,
+  onOpenLink,
+  open,
+  onOpenChange,
+}: {
+  readonly node: ContextInjectionGroupNode
+  readonly t: Translate
+  readonly onOpenLink: TimelineNodeRenderContext['requestOpenLink'] | undefined
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+}): ReactElement {
+  const contentId = useId()
+  return (
+    <div className="dsh-timeline__context-injection">
+      <button
+        type="button"
+        className="dsh-timeline__turn-usage-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          onOpenChange(!open)
+        }}
+      >
+        <DisclosureChevron expanded={open} />
+        {t('timeline.contextInjected')}
+      </button>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <ul className="dsh-timeline__context-injection-list">
+          {node.entries.map((entry) => (
+            <ContextInjectionEntry key={entry.id} entry={entry} t={t} onOpenLink={onOpenLink} />
+          ))}
+        </ul>
+      </AnimatedDisclosure>
+    </div>
+  )
+}
+
+function ContextInjectionEntry({
+  entry,
+  t,
+  onOpenLink,
+}: {
+  readonly entry: ContextInjectionGroupNode['entries'][number]
+  readonly t: Translate
+  readonly onOpenLink: TimelineNodeRenderContext['requestOpenLink'] | undefined
+}): ReactElement {
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  const title = t('timeline.contextInjectionEntry', { label: entry.labels.join(', ') })
+  return (
+    <li>
+      <button
+        type="button"
+        className="dsh-timeline__turn-usage-toggle dsh-timeline__context-injection-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          setOpen((current) => !current)
+        }}
+      >
+        <DisclosureChevron expanded={open} />
+        <span>{title}</span>
+      </button>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__context-injection-body" role="region" aria-label={title} tabIndex={0}>
+          {entry.preview === '' ? (
+            <p>{t('timeline.contextInjectionEmpty')}</p>
+          ) : (
+            <MarkdownContent markdown={entry.preview} onOpenLink={onOpenLink} />
+          )}
+        </div>
+      </AnimatedDisclosure>
+    </li>
   )
 }
 

@@ -3,6 +3,7 @@ import { assistantMessageId, type DisplayTimelineNode } from './timeline-shared.
 /** Resolve grouped display rows using source identities, never by message text. */
 export function timelineSourceNodeIds(node: DisplayTimelineNode): readonly string[] {
   if (node.kind === 'event-group') return node.events.map((event) => event.id)
+  if (node.kind === 'context-injection-group') return node.entries.map((entry) => entry.id)
   if (node.kind !== 'assistant-turn') return [node.id]
   const messageId = assistantMessageId(node)
   return [

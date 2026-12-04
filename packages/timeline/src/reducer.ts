@@ -195,6 +195,25 @@ export function reduceTimeline(
     }
     case 'message.user':
       {
+        if (event.contextInjectionLabels !== undefined) {
+          const turn = turnTracking.activeTurn
+          const index = upsert(
+            nodes,
+            {
+              kind: 'user-message',
+              id: event.messageId,
+              markdown: event.markdown,
+              ...(event.source === undefined ? {} : { source: event.source }),
+              contextInjection: {
+                labels: event.contextInjectionLabels,
+                ...(turn === undefined ? {} : { turn }),
+              },
+            },
+            nodeLookup,
+          )
+          nodeChangeStart = Math.min(nodeChangeStart ?? index, index)
+          break
+        }
         const optimisticIndex =
           nodeLookup?.optimisticUser(event) ??
           nodes.findIndex(

@@ -12,6 +12,7 @@ import {
   type AssistantContentBlock,
   type AssistantTurnNode,
   type DisplayTimelineNode,
+  type ContextInjectionGroupNode,
   type DshEventGroupNode,
   type DshEventNode,
   type ReasoningBlock,
@@ -176,6 +177,8 @@ function displayNodeTextSize(node: DisplayTimelineNode): number {
       return node.reason === 'error' ? (node.failure?.message.length ?? 0) : 0
     case 'event-group':
       return node.textSize
+    case 'context-injection-group':
+      return node.entries.reduce((total, entry) => total + entry.preview.length, 0)
     default:
       return 0
   }
@@ -215,6 +218,7 @@ function nodeSignature(node: DisplayTimelineNode): string {
   if (node.kind === 'reasoning') return `${node.id}:${node.markdown.length}:${node.streaming}`
   if (node.kind === 'tool') return toolNodeSignature(node)
   if (node.kind === 'event-group') return `${node.id}:${node.events.length}`
+  if (node.kind === 'context-injection-group') return node.id + ':' + node.entries.length
   if (node.kind === 'retry') return `${node.id}:${node.state}:${node.attempt}`
   if (node.kind === 'user-message')
     return `${node.id}:${node.questionReply?.callId ?? ''}:${node.questionReply?.questions.length ?? 0}:${node.markdown.length}`
@@ -382,7 +386,7 @@ function latestDisplayBoundary(nodes: readonly TimelineNode[], start: number): n
 function isDisplayBoundary(node: TimelineNode): boolean {
   if (node.kind === 'event' || isAssistantWorkNode(node)) return false
   if (node.kind !== 'user-message') return true
-  return !isInjectedUserTimelineNode(node)
+  return node.contextInjection === undefined && !isInjectedUserTimelineNode(node)
 }
 
 function prepareVisibleNodes(
@@ -392,8 +396,28 @@ function prepareVisibleNodes(
   const display: DisplayTimelineNode[] = []
   let activeEventGroup: (DshEventGroupNode & { events: DshEventNode[]; textSize: number }) | undefined
 
+  let activeContextGroup:
+    (ContextInjectionGroupNode & { entries: ContextInjectionGroupNode['entries'][number][] }) | undefined
   for (const node of nodes) {
-    if (node.kind === 'user-message' && isInjectedUserTimelineNode(node)) continue
+    if (node.kind === 'user-message') {
+      const context = node.contextInjection
+      if (context !== undefined) {
+        activeEventGroup = undefined
+        if (activeContextGroup === undefined || activeContextGroup.turn !== context.turn) {
+          activeContextGroup = {
+            kind: 'context-injection-group',
+            id: 'context-injection-group:' + node.id,
+            ...(context.turn === undefined ? {} : { turn: context.turn }),
+            entries: [],
+          }
+          display.push(activeContextGroup)
+        }
+        activeContextGroup.entries.push({ id: node.id, labels: context.labels, preview: node.markdown })
+        continue
+      }
+      if (isInjectedUserTimelineNode(node)) continue
+    }
+    activeContextGroup = undefined
     if (node.kind !== 'event') {
       activeEventGroup = undefined
       display.push(node)

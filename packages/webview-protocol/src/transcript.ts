@@ -235,6 +235,15 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       source: opt,
       sourceForm: opt,
       sourceSummary: opt,
+      contextInjection: z
+        .strictObject({
+          labels: z
+            .array(z.string().regex(/^[\p{L}\p{N}_. -]{1,96}$/u))
+            .min(1)
+            .max(32),
+          turn: z.number().int().nonnegative().optional(),
+        })
+        .optional(),
       attachments: z
         .array(
           z

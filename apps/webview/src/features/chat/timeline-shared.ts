@@ -30,6 +30,17 @@ export interface DshEventGroupNode {
   readonly textSize: number
 }
 
+export interface ContextInjectionGroupNode {
+  readonly kind: 'context-injection-group'
+  readonly id: string
+  readonly turn?: number
+  readonly entries: readonly {
+    readonly id: string
+    readonly labels: readonly string[]
+    readonly preview: string
+  }[]
+}
+
 export interface ReasoningBlock {
   readonly kind: 'reasoning'
   readonly id: string
@@ -86,6 +97,7 @@ export type DisplayTimelineNode =
   | Exclude<TimelineNode, DshEventNode | ToolTimelineNode>
   | ToolTimelineNode
   | DshEventGroupNode
+  | ContextInjectionGroupNode
   | AssistantTurnNode
 
 export type ExpandedDetailsSetter = (

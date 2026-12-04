@@ -62,6 +62,61 @@ interface DiffableSnapshot extends Record<string, unknown> {
   readonly records: readonly { readonly type: 'event'; readonly event: unknown }[]
 }
 
+it('projects recorded context sources through both V4 live and history paths', () => {
+  // rc.5 (9c2670d3bce5275e0d1610272958121af87787bb) uses the same V4 user/message shape.
+  const entries = [
+    [
+      {
+        kind: 'agent-instructions',
+        form: 'instructions',
+        changes: [
+          { action: 'set', path: 'C:/private/project/AGENTS.md' },
+          { action: 'set', path: '/private/other/AGENTS.md' },
+          { action: 'set', path: 'docs/CONTRIBUTING.md' },
+        ],
+      },
+      ['AGENTS.md', 'CONTRIBUTING.md'],
+    ],
+    [{ kind: 'runtime-context', form: 'snapshot', sections: [] }, ['runtime-context']],
+    [{ kind: 'skill-catalog', form: 'catalog', entries: [] }, ['skill-catalog']],
+    [{ kind: 'time-context', form: 'snapshot', sections: [] }, ['time-context']],
+  ] as const
+  for (const [seq, [source, labels]] of entries.entries()) {
+    const wire = {
+      type: 'user/message',
+      seq,
+      time: seq + 1,
+      surfaceOp: 'append',
+      data: {
+        id: 'context-' + seq,
+        role: 'user',
+        source,
+        content: [
+          {
+            type: 'text',
+            text: 'Recorded instruction\nRead "C:/private/project/AGENTS.md"\napi_key=sample-secret',
+          },
+        ],
+      },
+    }
+    const { records } = snapshot(wire)
+    const expected = {
+      type: 'message.user',
+      sessionId: 's1',
+      sequence: seq,
+      messageId: wire.data.id,
+      source: source.kind,
+      markdown: 'Recorded instruction\nRead [path]\napi_key=[redacted]',
+      contextInjectionLabels: labels,
+    }
+    for (const event of [
+      normalizeAlphaEvent(wire, 's1', 'v4', false, rc222SessionProfile),
+      expandHistoryRecords(records, 's1', 'v4', false, rc222SessionProfile)[0],
+    ])
+      expect(normalizeEnvelope({ type: 'session/event', sessionId: 's1', event })).toEqual(expected)
+  }
+})
+
 describe('DSH 0.2.2-rc.2', () => {
   it('projects the new account watch frames and reads wallets without calling the retired bonus endpoints', async () => {
     const state = {

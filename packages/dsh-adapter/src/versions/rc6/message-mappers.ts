@@ -545,3 +545,36 @@ export function assistantStreamUsage(value: unknown): TokenUsage | undefined {
   }
   return undefined
 }
+
+/** Display labels from durable context messages. */
+export function contextInjectionLabels(
+  source: Record<string, unknown> | undefined,
+): readonly string[] | undefined {
+  switch (source?.kind) {
+    case 'agent-instructions': {
+      const labels = new Set<string>()
+      if (Array.isArray(source.changes)) {
+        for (const change of source.changes as readonly unknown[]) {
+          const path = objectOrUndefined(change)?.path
+          const name = typeof path === 'string' ? path.split(/[\\/]/u).at(-1) : undefined
+          if (
+            name !== undefined &&
+            name !== '.' &&
+            name !== '..' &&
+            /^[\p{L}\p{N}_. -]{1,96}$/u.test(name) &&
+            name.trim() !== ''
+          )
+            labels.add(name)
+          if (labels.size === 32) break
+        }
+      }
+      return labels.size === 0 ? ['agent-instructions'] : [...labels]
+    }
+    case 'runtime-context':
+    case 'skill-catalog':
+    case 'time-context':
+      return [source.kind]
+    default:
+      return undefined
+  }
+}

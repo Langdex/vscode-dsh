@@ -258,6 +258,7 @@ type BackendEventPayload =
       readonly source?: string
       readonly sourceForm?: string
       readonly sourceSummary?: string
+      readonly contextInjectionLabels?: readonly string[]
       /** Structured late question reply; machine-readable JSON stays host-side. */
       readonly questionReply?: UserQuestionReplyView
       /** Session labels projected from a structured DSH session-reference source. */

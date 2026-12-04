@@ -399,6 +399,44 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   outline-offset: 2px;
 }
 
+.dsh-timeline__context-injection {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+  line-height: var(--dsh-line-height-body);
+}
+
+.dsh-timeline__context-injection-list {
+  display: grid;
+  gap: var(--dsh-space-1);
+  margin: var(--dsh-space-1) 0 0;
+  padding-inline-start: var(--dsh-space-2);
+  list-style: none;
+}
+
+.dsh-timeline__context-injection-toggle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dsh-timeline__context-injection-body:focus-visible {
+  outline: 2px solid var(--dsh-focus-ring);
+  outline-offset: -2px;
+}
+
+.dsh-timeline__context-injection-body {
+  min-width: 0;
+  max-block-size: min(12rem, var(--dsh-reasoning-max-height));
+  overflow: auto;
+  margin: var(--dsh-space-1) 0 var(--dsh-space-2);
+  padding: var(--dsh-space-2) var(--dsh-space-3);
+  border-radius: var(--dsh-radius-sm);
+  background: var(--dsh-surface-soft);
+}
+
+.dsh-timeline__context-injection-body > p {
+  margin: 0;
+}
+
 .dsh-timeline__compaction {
   margin: 0;
   color: var(--dsh-muted);

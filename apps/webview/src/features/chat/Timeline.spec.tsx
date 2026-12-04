@@ -3,7 +3,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TimelineNode } from '@dsh-vscode/timeline'
+import {
+  reduceTimeline,
+  reduceTimelineBatch,
+  type TimelineNode,
+  type TimelineState,
+} from '@dsh-vscode/timeline'
 import { transcriptNodeSchema, type TranscriptIndexPage } from '@dsh-vscode/webview-protocol'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { I18nProvider, setActiveLocale } from '../../i18n.js'
@@ -16,6 +21,109 @@ describe('Timeline', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
+
+  it.each(['classic', 'focused'] as const)(
+    'shows durable context injections live and after replay in %s layout',
+    (layout) => {
+      const initial: TimelineState = { sessionId: 's1', nodes: [], lastSequence: -1 }
+      const entries = [
+        { type: 'turn.started', sessionId: 's1', turn: 1, time: 1_000 },
+        { type: 'message.user', sessionId: 's1', messageId: 'prompt', markdown: 'Question' },
+        {
+          type: 'message.user',
+          sessionId: 's1',
+          messageId: 'instructions',
+          source: 'agent-instructions',
+          markdown:
+            '# Workspace instructions\n\n- Read `README.md` first.\n- Follow **project conventions**.',
+          contextInjectionLabels: ['AGENTS.md'],
+        },
+        {
+          type: 'message.user',
+          sessionId: 's1',
+          messageId: 'runtime',
+          source: 'runtime-context',
+          markdown: '',
+          contextInjectionLabels: ['runtime-context'],
+        },
+        {
+          type: 'message.user',
+          sessionId: 's1',
+          messageId: 'hidden',
+          source: 'session-reference',
+          markdown: 'Existing hidden reference',
+        },
+        {
+          type: 'message.completed',
+          sessionId: 's1',
+          messageId: 'answer',
+          markdown: 'Assistant reply',
+          turn: 1,
+          step: 1,
+        },
+        { type: 'turn.ended', sessionId: 's1', turn: 1, reason: 'aborted', time: 3_000 },
+      ] as const
+      const events = entries.map((event, sequence) => ({ event, sequence }))
+      const view = (state: TimelineState): ReactElement => (
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline
+            sessionId="s1"
+            nodes={state.nodes}
+            streaming={false}
+            turnDurations={state.turnDurations}
+          />
+        </ConversationLayoutProvider>
+      )
+      let state = initial
+      const live = render(view(state))
+      for (const event of events) {
+        state = reduceTimeline(state, event)
+        live.rerender(view(state))
+      }
+      const assertContext = (): void => {
+        const disclosure = screen.getByRole('button', { name: 'Context injected', expanded: false })
+        expect(screen.queryByText('Existing hidden reference')).toBeNull()
+        const stopped = screen.getByText('Stopped')
+        expect(stopped.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        fireEvent.click(disclosure)
+        expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+        const instructions = screen.getByRole('button', {
+          name: 'Context injection · AGENTS.md',
+          expanded: false,
+        })
+        const runtime = screen.getByRole('button', {
+          name: 'Context injection · runtime-context',
+          expanded: false,
+        })
+        const panel = document.getElementById(instructions.getAttribute('aria-controls') ?? '')
+        expect(panel?.getAttribute('data-open')).toBe('false')
+        fireEvent.click(instructions)
+        expect(instructions.getAttribute('aria-expanded')).toBe('true')
+        expect(panel?.getAttribute('data-open')).toBe('true')
+        expect(runtime.getAttribute('aria-expanded')).toBe('false')
+        const preview = within(screen.getByRole('region', { name: 'Context injection · AGENTS.md' }))
+        expect(preview.getByRole('heading', { name: 'Workspace instructions' })).toBeDefined()
+        expect(preview.getAllByRole('listitem')).toHaveLength(2)
+        expect(preview.getByText('README.md').tagName).toBe('CODE')
+        expect(preview.getByText('project conventions').tagName).toBe('STRONG')
+        fireEvent.click(instructions)
+        expect(instructions.getAttribute('aria-expanded')).toBe('false')
+        expect(panel?.getAttribute('data-open')).toBe('false')
+        expect(screen.queryByRole('region', { name: 'Context injection · AGENTS.md' })).toBeNull()
+        fireEvent.click(runtime)
+        expect(runtime.getAttribute('aria-expanded')).toBe('true')
+        expect(screen.getByText('No text was recorded for this entry.')).toBeDefined()
+        const reply = screen.getByText('Assistant reply')
+        expect(disclosure.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      }
+      assertContext()
+      live.unmount()
+      const replay = reduceTimelineBatch(initial, events)
+      for (const node of replay.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
+      render(view(replay))
+      assertContext()
+    },
+  )
 
   it('shows earlier markers and their previews before fetching the associated transcript rows', async () => {
     const recent: TimelineNode = { kind: 'user-message', id: 'recent', markdown: 'Recent question' }

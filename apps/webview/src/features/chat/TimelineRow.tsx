@@ -93,6 +93,7 @@ function expandedDetailsEqualForNode(
   if (previous === next) return true
   const check = (key: string): boolean => previous.has(key) === next.has(key)
   switch (node.kind) {
+    case 'context-injection-group':
     case 'compaction':
     case 'retry':
     case 'tool':
