@@ -167,7 +167,7 @@ Session v2 的 `isSeeded`、event-only history 与 assistant stream 修订帧只
 
 Control 基线随 wire 变化：早期 alpha 是 `queues`/`jobs`；`alpha162` 是 `jobs`/`projections.<sessionId>.values.inbox`，以 `next-turn`/`next-step` 和消息 ID 投影 Queue/Steer；`alpha171` 起只接受 `projections`，Job roster 从独立 `job/list` 的 whole-set rows 流读取。旧形状不得穿过新入口。Job follow 用绝对 UTF-8 字节偏移，首次数据帧可重放跨恢复游标的完整 chunk；客户端按字节且在码点边界裁掉已显示前缀。空文本的 lossy/gap 尾标志不能显示为输出。
 
-只有明确支持 turn-window 的精确入口，才在普通 Session/Subagent 首屏与历史分页发送该参数：首屏/follow 使用至少 50 条、2 回合，扩展旧页使用本地 pageSize 200 条、2 回合；这与上游普通 `loadOlder()` 的 50 条默认值不同。补洞、导出、Goal 等严格读取继续按有界 durable sequence 分页。工具 `projectContent()` 插入的标准 ContentBlock 按结构化内容映射，不解析渲染文本。归档恢复只在精确声明该 Remote 的入口开放；旧 Host/alpha 入口在调用底层前明确返回不可用，永久删除没有上游契约。
+只有明确支持 turn-window 的精确入口，才在普通 Session/Subagent 首屏与历史分页发送该参数：首屏/follow 使用至少 50 条、2 回合，扩展旧页使用本地 pageSize 200 条、2 回合；这与上游普通 `loadOlder()` 的 50 条默认值不同。补洞、导出、Goal 等严格读取继续按有界 durable sequence 分页。工具 `projectContent()` 插入的标准 ContentBlock 按结构化内容映射，不解析渲染文本。归档恢复只在精确声明该 Remote 的入口开放；旧 Host/alpha 入口在调用底层前明确返回不可用。永久删除由可选的 [MichengAI Archive Manager](https://github.com/MichengAI/dsh-archive-manager) 提供。自 `rc221` 家族起，Host 在当前连接中检查插件目录的启用状态及活动实例，并调用只读归档搜索验证 Remote 可达。按 Archive Manager 1.5.1 契约，向 `workspaceRegistry/deleteSession` 传单个会话 ID，并校验 `{ deleted: true }`。插件在同一写入队列中处理未归档和已归档会话，扩展先确认工作区归属。旧连接或无可用插件时不开放入口。 Windows 隔离宿主已通过 VS Code 连接桥与命名管道验证 `0.2.2-rc.5` 的插件探测与停用回退。隔离 Web 宿主已验证单条接口能删除未归档和已归档会话及其转录，项目目录仍可用。实际 Desktop 与 VS Code 双端界面仍待现场确认。
 
 Host 首屏转录窗口按实际正文保留上下文：普通软预算不足以覆盖最近正文时，可在既有协议节点数与字节硬上限内扩大连续窗口，优先保留可用的近期用户消息与回复，不通过跳过中间工具记录拼接历史。Session 首屏原始页缺少用户正文或附件上下文、且仍有更早记录时，沿严格递减的历史游标最多补读三页；读取期间保持打开屏障及取消、会话切换代次校验，不提前安装半成品窗口，也不加载完整日志。窗口截取还需使用通用协议守卫相同的结构化字段计数，计入对象键并为事件事实、Todo、遗漏标记及应答外壳预留预算；普通行和工具父级上下文共用此上限。
 

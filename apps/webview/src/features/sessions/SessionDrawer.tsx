@@ -71,7 +71,8 @@ export interface SessionDrawerProps {
   readonly onLoadArchived: () => Promise<void>
   readonly canRestoreSessions?: boolean
   readonly onRestore: (sessionId: string) => Promise<void>
-  /** Destructive: removes the archived conversation record from DSH. */
+  /** Whether DSH supports permanent conversation deletion. */
+  readonly canDeleteSessions?: boolean
   readonly onDelete: (sessionId: string) => Promise<void>
   readonly onRename: (sessionId: string, title: string) => Promise<void>
   readonly onRenameWorkspace: (workspaceId: string, name: string) => Promise<void>
@@ -251,11 +252,17 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     trapFocus: true,
   })
   useDismissibleLayer({
-    open: deleteTarget !== undefined,
+    open: deleteTarget !== undefined && props.canDeleteSessions === true,
     refs: [deleteDialogRef],
     onDismiss: closeDeleteDialog,
     trapFocus: true,
   })
+
+  useEffect(() => {
+    if (props.canDeleteSessions === true) return
+    setDeleteTarget(undefined)
+    setDeleteError(undefined)
+  }, [props.canDeleteSessions])
 
   useEffect(() => {
     if (renameTarget === undefined) return
@@ -283,7 +290,10 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     }
   }, [archiveFilter, archivedOpen, open, onLoadArchived, t])
 
-  const dialogOpen = renameTarget !== undefined || removeWorkspace !== undefined || deleteTarget !== undefined
+  const dialogOpen =
+    renameTarget !== undefined ||
+    removeWorkspace !== undefined ||
+    (deleteTarget !== undefined && props.canDeleteSessions === true)
   const dialogWasOpen = useRef(false)
   useEffect(() => {
     if (dialogWasOpen.current && !dialogOpen) {
@@ -377,7 +387,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   }
 
   const confirmDeleteSession = (): void => {
-    if (deleteTarget === undefined || mutationBusy) return
+    if (deleteTarget === undefined || props.canDeleteSessions !== true || mutationBusy) return
     setMutationBusy(true)
     setDeleteError(undefined)
     void props
@@ -481,6 +491,15 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       {...(props.onOpenInEditor === undefined ? {} : { onOpenInEditor: openSessionInEditor })}
       onArchive={archiveSession}
       onRestore={restoreArchivedSession}
+      {...(props.canDeleteSessions === true
+        ? {
+            onDelete: (target: SessionSummary, trigger: HTMLElement) => {
+              dialogTriggerRef.current = trigger
+              setDeleteError(undefined)
+              setDeleteTarget(target)
+            },
+          }
+        : {})}
       onRename={(target, trigger) => {
         dialogTriggerRef.current = trigger
         startRename({
@@ -903,7 +922,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
             />,
             document.body,
           )}
-      {deleteTarget === undefined || typeof document === 'undefined'
+      {deleteTarget === undefined || props.canDeleteSessions !== true || typeof document === 'undefined'
         ? null
         : createPortal(
             <DeleteSessionDialog

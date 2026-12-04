@@ -258,6 +258,25 @@ const useAppControllerImpl = () => {
   }, [error, errorRevision])
 
   const backend = state.backend
+  const deletionCheckKey =
+    backend.kind === 'connected'
+      ? `${state.connectionEpoch ?? 0}:${state.pluginInventoryRevision}`
+      : undefined
+  const [sessionDeletionCheck, setSessionDeletionCheck] = useState<string>()
+  useEffect(() => {
+    if (deletionCheckKey === undefined) return
+    const controller = new AbortController()
+    void store
+      .readSessionDeletionCapability(controller.signal)
+      .then((available) => {
+        if (!controller.signal.aborted) setSessionDeletionCheck(available ? deletionCheckKey : undefined)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSessionDeletionCheck(undefined)
+      })
+    return () => controller.abort()
+  }, [deletionCheckKey, store])
+  const canDeleteSessions = deletionCheckKey !== undefined && sessionDeletionCheck === deletionCheckKey
   const compatibilityWarning = state.dshCompatibilityWarning
   const runtimeUpdateVersion = state.dshUpdate?.latestVersion ?? 'unknown'
   const runtimeUpdateVisible =
@@ -792,6 +811,7 @@ const useAppControllerImpl = () => {
         onLoadArchived={sessionOnLoadArchived}
         canRestoreSessions={state.sessionRestore === true}
         onRestore={sessionOnRestore}
+        canDeleteSessions={canDeleteSessions}
         onDelete={sessionOnDelete}
         onRename={sessionOnRename}
         onRenameWorkspace={sessionOnRenameWorkspace}
@@ -823,6 +843,7 @@ const useAppControllerImpl = () => {
       state.pendingSession,
       state.archivedSessions,
       state.sessionRestore,
+      canDeleteSessions,
       state.permissions,
       state.questions,
       state.drawer,

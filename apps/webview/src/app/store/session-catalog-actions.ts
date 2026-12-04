@@ -36,6 +36,7 @@ export type SessionCatalogActionMethods = Pick<
   | 'removeSession'
   | 'loadArchivedSessions'
   | 'restoreSession'
+  | 'readSessionDeletionCapability'
   | 'deleteSession'
 >
 
@@ -248,6 +249,13 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
         archivedSessions: current.archivedSessions.filter((session) => session.id !== sessionId),
       }))
       await refresh()
+    },
+    readSessionDeletionCapability: async (signal) => {
+      const result = await client.request<unknown>(
+        { type: 'session.deletionCapability', requestId: requestId() },
+        signal,
+      )
+      return object(result)?.available === true
     },
     deleteSession: async (sessionId) => {
       const wasActive = getState().activeSessionId === sessionId

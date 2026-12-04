@@ -209,8 +209,28 @@ export function createSessionRequestHandler(
       }
     }
 
+    if (request.type === 'session.deletionCapability') {
+      const backend = backendService.requireBackend()
+      const available = await backend.sessions.canRemoveSessions?.(signal)
+      return { available: available === true && backendService.requireBackend() === backend }
+    }
+
     if (request.type === 'session.remove') {
+      const backend = backendService.requireBackend()
+      if (backend.sessions.canRemoveSessions === undefined)
+        throw new AppError({
+          code: 'CAPABILITY_UNAVAILABLE',
+          message: 'Permanent session deletion requires an active Archive Manager plugin.',
+          retryable: false,
+        })
       await requireCurrentWorkspaceSession(request.payload.sessionId, signal, { allowArchived: true })
+      signal.throwIfAborted()
+      if (backendService.requireBackend() !== backend)
+        throw new AppError({
+          code: 'BACKEND_UNREACHABLE',
+          message: 'The DSH connection changed before the session could be deleted.',
+          retryable: true,
+        })
       return sessionUseCases.remove(request.payload.sessionId, signal)
     }
 

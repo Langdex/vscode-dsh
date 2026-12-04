@@ -40,6 +40,7 @@ export interface SessionRowProps {
   readonly onOpenInEditor?: (session: SessionSummary) => void
   readonly onArchive: (session: SessionSummary) => void
   readonly onRestore: (session: SessionSummary) => void
+  readonly onDelete?: (session: SessionSummary, trigger: HTMLElement) => void
   readonly onRename: (session: SessionSummary, trigger: HTMLElement) => void
   readonly onMove: (workspaceId: string, sessionId: string, beforeSessionId: string) => void
 }
@@ -61,6 +62,7 @@ export function SessionRow({
   onOpenInEditor,
   onArchive,
   onRestore,
+  onDelete,
   onRename,
   onMove,
 }: SessionRowProps): ReactElement {
@@ -257,6 +259,18 @@ export function SessionRow({
             <Icon name={archived ? 'archive-restore' : 'archive'} />
           </button>
         )}
+        {onDelete !== undefined ? (
+          <button
+            className="dsh-icon-button dsh-session-item__remove"
+            type="button"
+            aria-label={t('sessions.delete', { title })}
+            title={t('sessions.deleteTitle')}
+            disabled={disabled}
+            onClick={(event) => onDelete(session, event.currentTarget)}
+          >
+            <Icon name="trash" />
+          </button>
+        ) : null}
       </div>
     </li>
   )

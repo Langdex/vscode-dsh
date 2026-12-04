@@ -312,6 +312,7 @@ function storeFor(state: AppState): AppStore {
     removeSession: vi.fn().mockResolvedValue(undefined),
     loadArchivedSessions: vi.fn().mockResolvedValue(undefined),
     restoreSession: vi.fn().mockResolvedValue(undefined),
+    readSessionDeletionCapability: vi.fn().mockResolvedValue(false),
     deleteSession: vi.fn().mockResolvedValue(undefined),
     configureSession: vi.fn(),
     setAgentTeamMode: vi.fn(),
@@ -1157,6 +1158,44 @@ describe('App connected rendering', () => {
     expect(screen.getByRole('button', { name: 'Switch session: Session' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'New Session' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined()
+  })
+
+  it('updates the archived delete action when the connected plugin inventory changes', async () => {
+    const initial = connectedState(true)
+    const archived = { ...initial.sessions[0]!, id: 'old', title: 'Archived chat' }
+    let state: AppState = {
+      ...initial,
+      drawer: 'sessions',
+      archivedSessionIds: ['old'],
+      archivedSessions: [archived],
+    }
+    const listeners = new Set<() => void>()
+    const readSessionDeletionCapability = vi
+      .fn<AppStore['readSessionDeletionCapability']>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false)
+    currentStore = {
+      ...storeFor(state),
+      getState: () => state,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      readSessionDeletionCapability,
+    }
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /Archived conversation filter/u }))
+    fireEvent.click(screen.getByRole('option', { name: 'Archived only' }))
+    const action = 'Permanently delete session Archived chat'
+    expect(await screen.findByRole('button', { name: action })).toBeDefined()
+
+    act(() => {
+      state = { ...state, pluginInventoryRevision: state.pluginInventoryRevision + 1 }
+      for (const listener of listeners) listener()
+    })
+    await waitFor(() => expect(readSessionDeletionCapability).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: action })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Unarchive session Archived chat' })).toBeDefined()
   })
 
   it('restores and applies the conversation font size from General settings', async () => {

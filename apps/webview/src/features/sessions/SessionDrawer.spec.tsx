@@ -1075,6 +1075,49 @@ it.each([false, true])('gates archived restore on advertised support: %s', async
   expect(onRestore).toHaveBeenCalledTimes(canRestoreSessions ? 1 : 0)
 })
 
+it.each([false, true])('offers permanent deletion in each filter when available: %s', async (available) => {
+  const onDelete = vi.fn().mockResolvedValue(undefined)
+  renderDrawer({
+    browseWorkspaces: vi.fn().mockResolvedValue({ items: [] }),
+    canDeleteSessions: available,
+    onDelete,
+    archivedSessions: [session({ id: 'old', title: 'Archived chat' })],
+  })
+  const action = 'Permanently delete session Archived chat'
+  const normalAction = 'Permanently delete session Fix login bug'
+  expect(screen.queryByRole('button', { name: action })).toBeNull()
+  const normalButton = screen.queryByRole('button', { name: normalAction })
+  expect(normalButton !== null).toBe(available)
+  if (normalButton !== null) {
+    fireEvent.click(normalButton)
+    expect(screen.getByRole('alertdialog').textContent).toContain('Fix login bug')
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith('s1')
+    onDelete.mockClear()
+  }
+  chooseArchiveFilter('all')
+  expect(await screen.findByText('Archived chat')).toBeDefined()
+  expect(screen.queryByRole('button', { name: action }) !== null).toBe(available)
+  expect(screen.queryByRole('button', { name: normalAction }) !== null).toBe(available)
+  chooseArchiveFilter('archived')
+  expect(await screen.findByText('Archived chat')).toBeDefined()
+  expect(screen.queryByRole('button', { name: normalAction })).toBeNull()
+  const button = screen.queryByRole('button', { name: action })
+  if (!available) {
+    expect(button).toBeNull()
+    return
+  }
+  expect(button).not.toBeNull()
+  fireEvent.click(button!)
+  const dialog = screen.getByRole('alertdialog', { name: 'Permanently delete session' })
+  expect(onDelete).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith('old')
+})
+
 describe('session archive failures', () => {
   it('shows the upstream active-session rejection and releases the row action', async () => {
     const message = "cannot archive session 's1': the session is active (turn)"

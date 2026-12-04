@@ -84,6 +84,7 @@ export interface SessionRepository {
   ): Promise<SessionHistoryPage>
   readAttachment(sessionId: string, attachmentId: string, signal?: AbortSignal): Promise<PromptAttachment>
   create(input: SessionCreateInput, signal?: AbortSignal): Promise<SessionDetail>
+  canRemoveSessions?(signal?: AbortSignal): Promise<boolean>
   remove(sessionId: string, signal?: AbortSignal): Promise<void>
   /**
    * Rename a session and return the title the host accepted. The host

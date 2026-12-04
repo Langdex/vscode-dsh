@@ -79,6 +79,8 @@ describe('workspace trust route classification', () => {
     const highRisk: readonly WebviewRequest['type'][] = [
       'session.sendPrompt',
       'session.create',
+      'session.deletionCapability',
+      'session.remove',
       'attachment.pick',
       'attachment.read',
       'command.execute',

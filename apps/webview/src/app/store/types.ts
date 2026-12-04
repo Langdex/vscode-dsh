@@ -357,6 +357,7 @@ export interface AppActions {
   loadArchivedSessions(): Promise<void>
   restoreSession(sessionId: string): Promise<void>
   /** Destructive: removes the conversation record from DSH. */
+  readSessionDeletionCapability(signal?: AbortSignal): Promise<boolean>
   deleteSession(sessionId: string): Promise<void>
   configureSession(sessionId: string, configuration: AgentConfiguration): Promise<void>
   setAgentTeamMode(sessionId: string, enabled: boolean): Promise<void>
