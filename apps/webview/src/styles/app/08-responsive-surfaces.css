@@ -130,6 +130,11 @@
   margin-inline-start: var(--dsh-space-1);
 }
 
+.dsh-timeline__message-stack--user > .dsh-message-actions > .dsh-message-actions__time {
+  order: -1;
+  margin-inline: 0 var(--dsh-space-1);
+}
+
 .dsh-timeline__row:is(:hover, :focus-within) .dsh-message-actions__time,
 .dsh-timeline__tail-actions:is(:hover, :focus-within) .dsh-message-actions__time,
 .dsh-timeline__content:has(.dsh-timeline__row[data-tail-answer]:is(:hover, :focus-within))
