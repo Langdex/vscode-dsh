@@ -1,4 +1,5 @@
 import type { DisplayTimelineNode } from './timeline-shared.js'
+import { isStoppedTurnTerminal } from './timeline-projection.js'
 import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
 import type { TimelineState } from '@dsh-vscode/timeline'
@@ -25,21 +26,30 @@ export type PresentedTimelineNode = DisplayTimelineNode | FocusedTurnNode
 export function turnLabelsForRows(
   nodes: readonly PresentedTimelineNode[],
   turnDurations: TimelineState['turnDurations'],
-): { readonly durations: ReadonlyMap<string, number>; readonly interrupted: ReadonlySet<string> } {
-  const durationRows = new Map<number, string>()
+): {
+  readonly durations: ReadonlyMap<string, number>
+  readonly interrupted: ReadonlySet<string>
+  readonly inlineStopTerminals: ReadonlySet<string>
+} {
+  const firstWorkRows = new Map<number, string>()
   const durations = new Map<string, number>()
+  const stopTerminals = new Map<number, string>()
   const firstInterruptedRows = new Map<number | string, string>()
   for (const node of nodes) {
+    if (isStoppedTurnTerminal(node)) {
+      stopTerminals.set(node.turn, node.id)
+      continue
+    }
     let turn = node.kind === 'focused-turn' ? node.turn : workTurn(node)
     // Classic layout can group tools before a reply gives the group a turn number.
     if (turn === undefined && node.kind === 'assistant-turn')
       turn = node.tools.find((tool) => tool.tool.turn !== undefined)?.tool.turn
-    const duration = turn === undefined ? undefined : turnDurations?.[turn]
-    if (turn !== undefined && typeof duration === 'number' && !durationRows.has(turn)) {
+    if (turn !== undefined && !firstWorkRows.has(turn)) {
       const members = node.kind === 'focused-turn' ? node.nodes : [node]
       if (members.some(hasTimedWork)) {
-        durationRows.set(turn, node.id)
-        durations.set(node.id, duration)
+        firstWorkRows.set(turn, node.id)
+        const duration = turnDurations?.[turn]
+        if (typeof duration === 'number') durations.set(node.id, duration)
       }
     }
     const interrupted =
@@ -49,10 +59,17 @@ export function turnLabelsForRows(
     const turnKey = turn ?? node.id
     if (interrupted && !firstInterruptedRows.has(turnKey)) firstInterruptedRows.set(turnKey, node.id)
   }
-  const rows = new Set<string>()
+  const interrupted = new Set<string>()
+  const inlineStopTerminals = new Set<string>()
+  for (const [turn, terminalId] of stopTerminals) {
+    const rowId = firstWorkRows.get(turn) ?? firstInterruptedRows.get(turn)
+    if (rowId === undefined) continue
+    interrupted.add(rowId)
+    inlineStopTerminals.add(terminalId)
+  }
   for (const [turnKey, rowId] of firstInterruptedRows)
-    rows.add(typeof turnKey === 'number' ? (durationRows.get(turnKey) ?? rowId) : rowId)
-  return { durations, interrupted: rows }
+    interrupted.add(typeof turnKey === 'number' ? (firstWorkRows.get(turnKey) ?? rowId) : rowId)
+  return { durations, interrupted, inlineStopTerminals }
 }
 
 function hasTimedWork(node: DisplayTimelineNode): boolean {

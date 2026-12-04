@@ -186,7 +186,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       conversationLayout,
     ],
   )
-  const displayNodes = useMemo(
+  const transcriptRows = useMemo(
     () =>
       (conversationLayout === 'focused'
         ? focusedProjector(displayProjection.nodes, displayProjection.reusedPrefix)
@@ -194,13 +194,20 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       ).filter((node) => !isHiddenTranscriptNode(node)),
     [conversationLayout, displayProjection.nodes, displayProjection.reusedPrefix, focusedProjector],
   )
+  const turnLabels = useMemo(
+    () => turnLabelsForRows(transcriptRows, props.turnDurations),
+    [transcriptRows, props.turnDurations],
+  )
+  const displayNodes = useMemo(
+    () =>
+      turnLabels.inlineStopTerminals.size === 0
+        ? transcriptRows
+        : transcriptRows.filter((node) => !turnLabels.inlineStopTerminals.has(node.id)),
+    [transcriptRows, turnLabels.inlineStopTerminals],
+  )
   // The Webview's own "Copy" copies nothing without a selection; this fills it
   // with the addressed row's Markdown instead of an empty clipboard.
   const copyFallbackAnnounced = useTranscriptCopyFallback(displayNodes)
-  const turnLabels = useMemo(
-    () => turnLabelsForRows(displayNodes, props.turnDurations),
-    [displayNodes, props.turnDurations],
-  )
   const running = props.running ?? props.streaming
   const hasMoreHistory = props.hasMoreHistory
   const loadingOlderHistory = props.loadingOlderHistory

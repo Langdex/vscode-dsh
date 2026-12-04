@@ -119,8 +119,16 @@ export function createTimelineFactsProjector(): (
   }
 }
 
+export function isStoppedTurnTerminal(
+  node: DisplayTimelineNode | { readonly kind: 'focused-turn' },
+): node is Extract<DisplayTimelineNode, { readonly kind: 'turn-terminal' }> & {
+  readonly reason: 'aborted' | 'interrupted'
+} {
+  return node.kind === 'turn-terminal' && (node.reason === 'aborted' || node.reason === 'interrupted')
+}
+
 /**
- * Keep retries, compaction results and turn failures in the transcript.
+ * Keep retries, compaction results and stopped or failed turns in the transcript.
  * Other session notices reach the reader through the toolbar.
  */
 export function isHiddenTranscriptNode(
@@ -137,7 +145,7 @@ export function isHiddenTranscriptNode(
         node.compaction.estimatedTokens === undefined
       )
     case 'turn-terminal':
-      return node.reason !== 'error' && node.reason !== 'max-tokens'
+      return node.reason !== 'error' && node.reason !== 'max-tokens' && !isStoppedTurnTerminal(node)
     default:
       return false
   }

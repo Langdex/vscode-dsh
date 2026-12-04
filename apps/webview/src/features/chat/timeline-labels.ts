@@ -79,9 +79,8 @@ export function turnTerminalLabel(
     case 'blocked':
       return t('timeline.turnBlocked')
     case 'aborted':
-      return t('timeline.turnAborted')
     case 'interrupted':
-      return t('timeline.turnInterrupted')
+      return t('timeline.interrupted')
     default:
       return t('timeline.turnEndedUnexpectedly')
   }

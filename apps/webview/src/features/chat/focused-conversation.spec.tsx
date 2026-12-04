@@ -110,9 +110,14 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('Took 2s').nextElementSibling?.textContent).toContain('Plain answer')
   })
 
-  it.each(['focused', 'classic'] as const)(
-    'shows interruption beside the timer even when team cards split the turn in %s layout',
-    (layout) => {
+  it.each([
+    ['focused', 'aborted', false],
+    ['classic', 'aborted', false],
+    ['focused', 'interrupted', true],
+    ['classic', 'interrupted', true],
+  ] as const)(
+    'shows the stop status beside the timer in %s layout for %s, even across team cards',
+    (layout, reason, messageInterrupted) => {
       const sessionId = 'fixture'
       const events: BackendEvent[] = [
         { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Review the project' },
@@ -139,9 +144,9 @@ describe('focused conversation interactions', () => {
           step: 2,
           messageId: 'result',
           markdown: 'The review is ready',
-          interrupted: true,
+          ...(messageInterrupted ? { interrupted: true } : {}),
         },
-        { type: 'turn.ended', sessionId, turn: 1, reason: 'interrupted', time: 435_000 },
+        { type: 'turn.ended', sessionId, turn: 1, reason, time: 435_000 },
         { type: 'turn.started', sessionId, turn: 2, time: 500_000 },
         {
           type: 'turn.ended',
@@ -177,6 +182,7 @@ describe('focused conversation interactions', () => {
       )
       const view = render(content(running, true))
       expect(screen.queryByText(/^Took /u)).toBeNull()
+      if (!messageInterrupted) expect(screen.queryByText('Stopped')).toBeNull()
       view.rerender(content(settled, false))
       const duration = screen.getByText('Took 7m 14s')
       expect(duration.textContent).toBe('Took 7m 14s · Stopped')
@@ -188,13 +194,25 @@ describe('focused conversation interactions', () => {
       expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
 
       const restored = reduceTimelineBatch(initial, inputs)
-      view.rerender(content(restored, false))
+      view.unmount()
+      render(content(restored, false))
       expect(screen.getByText('Turn failed: Insufficient balance')).toBeDefined()
       expect(screen.getByRole('button', { name: 'Turn failed', expanded: false })).toBeDefined()
       expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
       expect(screen.getByText('Took 7m 14s').textContent).toBe('Took 7m 14s · Stopped')
     },
   )
+
+  it('shows a standalone stopped status when the turn ended before any work appeared', () => {
+    render(
+      session('standard', [
+        nodes[0]!,
+        { kind: 'turn-terminal', id: 'turn-terminal:1', sequence: 2, turn: 1, reason: 'aborted' },
+      ]),
+    )
+    expect(screen.getByText('Stopped').closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByText(/^Took /u)).toBeNull()
+  })
 
   it('updates the virtual canvas when the live work log folds before a resize notification', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (

@@ -376,6 +376,11 @@ button.dsh-timeline__presented-file-reveal:hover {
   font-weight: 600;
 }
 
+.dsh-timeline__turn-terminal:is([data-reason='aborted'], [data-reason='interrupted'])
+  .dsh-timeline__turn-terminal-title {
+  color: var(--dsh-muted);
+}
+
 /* Reaching the token limit is a stop, not a failure: same row, quieter tone. */
 .dsh-timeline__turn-terminal[data-reason='max-tokens'] .dsh-timeline__turn-terminal-title {
   color: var(--dsh-warning);
