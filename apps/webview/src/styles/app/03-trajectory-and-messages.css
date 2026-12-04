@@ -488,6 +488,20 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   gap: var(--dsh-space-2);
 }
 
+.dsh-timeline__card--assistant > .dsh-markdown strong {
+  font-weight: 700;
+}
+
+.dsh-timeline__card--assistant > .dsh-markdown > * + p,
+.dsh-timeline__card--assistant > .dsh-markdown > [data-dsh-markdown-frozen] > * + p,
+.dsh-timeline__card--assistant > .dsh-markdown > [data-dsh-markdown-tail] > p {
+  margin-block-start: var(--dsh-space-3);
+}
+
+.dsh-timeline__card--assistant > .dsh-markdown :is(ol, ul) > li + li {
+  margin-block-start: 0.3em;
+}
+
 .dsh-timeline__card--user {
   width: fit-content;
   max-width: min(88%, 42rem);
