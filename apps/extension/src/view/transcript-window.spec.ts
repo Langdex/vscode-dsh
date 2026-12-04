@@ -442,6 +442,171 @@ describe('Host transcript windows', () => {
     )
     expect(window.activeTurnStartedAt).toBe(1234)
   })
+
+  it.each(['open', 'older'] as const)('recovers a split turn clock when reading %s history', async (mode) => {
+    const client = fixture()
+    const signal = new AbortController().signal
+    const tool = toolMessage(13).event
+    if (tool.type !== 'tool.updated') throw new Error('Expected a tool update')
+    const history = [
+      row(12, { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Continue' }),
+      row(13, { ...tool, tool: { ...tool.tool, turn: 2 } }),
+      row(14, { type: 'step.started', sessionId, turn: 2, step: 2 }),
+      row(15, {
+        type: 'message.completed',
+        sessionId,
+        turn: 2,
+        step: 2,
+        messageId: 'reply',
+        markdown: 'Done',
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      }),
+      row(16, { type: 'step.ended', sessionId, turn: 2, step: 2 }),
+      row(17, { type: 'turn.ended', sessionId, turn: 2, reason: 'completed', time: 408_000 }),
+    ]
+    const olderPage = { events: history, hasMore: true, beforeSequence: 12 }
+    if (mode === 'older') client.read.mockResolvedValueOnce(olderPage)
+    client.read.mockResolvedValueOnce({
+      events: [row(11, { type: 'turn.started', sessionId, turn: 2, time: 1_000 })],
+      hasMore: true,
+      beforeSequence: 11,
+    })
+
+    const opened =
+      mode === 'open'
+        ? await client.service.installWithContext(
+            detail(history, 12),
+            client.service.begin(sessionId),
+            signal,
+          )
+        : await client.service.navigate(sessionId, 'older', client.open([message(20)]).revision, signal, 20)
+    const parsed = transcriptWindowSchema.parse(opened)
+    expect(parsed.beforeSequence).toBe(12)
+    expect(parsed.nodes.map((node) => node.id)).toEqual(['prompt', 'tool-13', 'reply'])
+    expect(parsed.turnDurations).toEqual({ 2: 407_000 })
+    expect(parsed.nodes[2]).toHaveProperty('turnUsage', undefined)
+    expect(client.read).toHaveBeenLastCalledWith(sessionId, 12, signal, false, 'jump')
+    client.service.dispose()
+  })
+
+  it.each(['different turn', 'read failure'] as const)(
+    'keeps history readable after a %s',
+    async (result) => {
+      const client = fixture()
+      if (result === 'different turn')
+        client.read.mockResolvedValueOnce({
+          events: [row(11, { type: 'turn.started', sessionId, turn: 1, time: 1_000 })],
+          hasMore: true,
+          beforeSequence: 11,
+        })
+      else client.read.mockRejectedValueOnce(new Error('History temporarily unavailable'))
+      const history = [
+        row(12, { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Continue' }),
+        row(13, {
+          type: 'message.completed',
+          sessionId,
+          turn: 2,
+          step: 1,
+          messageId: 'reply',
+          markdown: 'Done',
+        }),
+        row(14, { type: 'turn.ended', sessionId, turn: 2, reason: 'completed', time: 408_000 }),
+      ]
+      const opened = await client.service.installWithContext(
+        detail(history, 12),
+        client.service.begin(sessionId),
+        new AbortController().signal,
+      )
+      expect(opened.nodes.at(-1)).toMatchObject({ kind: 'assistant-message', markdown: 'Done' })
+      expect(opened.turnDurations).toBeUndefined()
+      expect(client.read).toHaveBeenCalledTimes(1)
+      client.service.dispose()
+    },
+  )
+
+  it('keeps elapsed time after the first work row leaves the live tail and after reopening', async () => {
+    const client = fixture()
+    const signal = new AbortController().signal
+    const started = row(1, { type: 'turn.started', sessionId, turn: 1, time: 1_000 })
+    const first = row(2, {
+      type: 'message.completed',
+      sessionId,
+      messageId: 'first-work',
+      markdown: 'Starting the work',
+      turn: 1,
+      step: 1,
+    })
+    const tools = Array.from({ length: 229 }, (_, index) => toolMessage(index + 3))
+    const progress = row(232, {
+      type: 'message.completed',
+      sessionId,
+      messageId: 'late-progress',
+      markdown: 'Checking the result',
+      turn: 1,
+      step: 2,
+    })
+    const reply = row(233, {
+      type: 'message.completed',
+      sessionId,
+      messageId: 'reply',
+      markdown: 'Finished',
+      turn: 1,
+      step: 3,
+    })
+    const ended = row(234, { type: 'turn.ended', sessionId, turn: 1, reason: 'completed', time: 408_078 })
+    const history = [started, first, ...tools, progress, reply]
+    const live = client.open(history)
+    expect(live.nodes.some((node) => node.id === 'first-work')).toBe(false)
+    client.service.accept({ ...ended.event, sequence: ended.sequence })
+    const settled = await client.service.navigate(sessionId, 'latest', live.revision, signal)
+    expect(settled.turnDurations).toEqual({ 1: 407_078 })
+    expect(settled.nodes.at(-1)?.id).toBe('reply')
+
+    client.service.installPage('other', { events: [], hasMore: false }, client.service.begin('other'))
+    const reopened = client.open([...history, ended])
+    expect(reopened.nodes.some((node) => node.id === 'first-work')).toBe(false)
+    expect(reopened.turnDurations).toEqual({ 1: 407_078 })
+    client.service.dispose()
+  })
+
+  it('recovers a running turn clock before a live completion arrives', async () => {
+    const client = fixture()
+    const signal = new AbortController().signal
+    client.read.mockResolvedValueOnce({
+      events: [row(11, { type: 'turn.started', sessionId, turn: 2, time: 1_000 })],
+      hasMore: true,
+      beforeSequence: 11,
+    })
+    const history = [
+      row(12, { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Continue' }),
+      row(13, {
+        type: 'message.completed',
+        sessionId,
+        turn: 2,
+        step: 1,
+        messageId: 'progress',
+        markdown: 'Working',
+      }),
+    ]
+    const opened = await client.service.installWithContext(
+      detail(history, 12),
+      client.service.begin(sessionId),
+      signal,
+    )
+    expect(opened.activeTurnStartedAt).toBe(1_000)
+    client.service.accept({
+      type: 'turn.ended',
+      sessionId,
+      turn: 2,
+      sequence: 14,
+      reason: 'completed',
+      time: 408_078,
+    })
+    const settled = await client.service.navigate(sessionId, 'latest', opened.revision, signal)
+    expect(settled.turnDurations).toEqual({ 2: 407_078 })
+    client.service.dispose()
+  })
+
   for (const finalBody of [true, false])
     it(`keeps long replies and reasoning intact through completion (final body: ${finalBody}) and history reopen`, async () => {
       vi.useFakeTimers()
@@ -508,15 +673,15 @@ describe('Host transcript windows', () => {
         markdown,
         streaming: false,
         turnCompleted: true,
-        turnDurationMs: 95_000,
         messageTime: 95_000,
         reasoning: { markdown: reasoning, streaming: false },
       })
+      expect(settled.turnDurations).toEqual({ 1: 95_000 })
       expect(settled.omittedNodeIds).toEqual([])
       const restored = transcriptWindowSchema.parse(
         client.open([row(1, started), row(2, { ...completed, markdown, reasoning }), row(3, ended)]),
       )
-      expect(restored.nodes.at(-1)).toHaveProperty('turnDurationMs', 95_000)
+      expect(restored.turnDurations).toEqual({ 1: 95_000 })
       expect(restored.nodes.at(-1)).toMatchObject({
         markdown,
         streaming: false,

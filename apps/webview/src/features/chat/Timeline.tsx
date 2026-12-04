@@ -8,7 +8,7 @@ import {
   type MouseEvent,
   type ReactElement,
 } from 'react'
-import type { TimelineNode } from '@dsh-vscode/timeline'
+import type { TimelineNode, TimelineState } from '@dsh-vscode/timeline'
 import type { MessageFeedbackItem, MessageFeedbackRating, MessageImageReference } from '@dsh-vscode/domain'
 import {
   DEFAULT_UNMEASURED_ROW_WINDOW,
@@ -43,7 +43,7 @@ import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
   createFocusedTimelineProjector,
-  interruptedTimelineRows,
+  turnLabelsForRows,
   presentedSourceNodeIds,
   type PresentedTimelineNode,
 } from './focused-timeline-projection.js'
@@ -58,6 +58,7 @@ import { useTranscriptNavigationIndex, type ReadTranscriptIndex } from './useTra
 export interface TimelineProps {
   readonly sessionId: string
   readonly nodes: readonly TimelineNode[]
+  readonly turnDurations?: TimelineState['turnDurations']
   /** Optional tabpanel semantics supplied when the timeline is tabbed. */
   readonly panelId?: string
   readonly panelLabelledBy?: string
@@ -196,7 +197,10 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   // The Webview's own "Copy" copies nothing without a selection; this fills it
   // with the addressed row's Markdown instead of an empty clipboard.
   const copyFallbackAnnounced = useTranscriptCopyFallback(displayNodes)
-  const interruptedRows = useMemo(() => interruptedTimelineRows(displayNodes), [displayNodes])
+  const turnLabels = useMemo(
+    () => turnLabelsForRows(displayNodes, props.turnDurations),
+    [displayNodes, props.turnDurations],
+  )
   const running = props.running ?? props.streaming
   const hasMoreHistory = props.hasMoreHistory
   const loadingOlderHistory = props.loadingOlderHistory
@@ -1036,7 +1040,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                         node={node}
                         context={nodeRenderContext}
                         footerInTail={node.id === footerRowId}
-                        interrupted={interruptedRows.has(node.id)}
+                        interrupted={turnLabels.interrupted.has(node.id)}
+                        durationMs={turnLabels.durations.get(node.id)}
                       />
                     </div>
                   )
@@ -1053,7 +1058,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       node={node}
                       context={nodeRenderContext}
                       footerInTail={node.id === footerRowId}
-                      interrupted={interruptedRows.has(node.id)}
+                      interrupted={turnLabels.interrupted.has(node.id)}
+                      durationMs={turnLabels.durations.get(node.id)}
                     />
                   </div>
                 ))}

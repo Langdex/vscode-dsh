@@ -95,6 +95,16 @@ type ReadPage = (
 // Chat text has the same budget while streaming, settled and read from history.
 // Tool previews stay small; the resident/window limits still apply to all rows.
 const CONVERSATION_NODE_CHARS = 256 * 1024
+const HISTORY_CONTEXT_READS = 3
+type TurnClock = { readonly activeTurn: number; readonly activeTurnStartedAt: number }
+
+function pageFromDetail(detail: SessionDetail): SessionHistoryPage {
+  return {
+    events: detail.history ?? [],
+    hasMore: detail.historyHasMore ?? false,
+    ...(detail.historyBeforeSequence === undefined ? {} : { beforeSequence: detail.historyBeforeSequence }),
+  }
+}
 interface PendingOpen {
   readonly sessionId: string
   readonly generation: number
@@ -132,6 +142,7 @@ interface WindowMetadataSource {
   readonly lastSequence: number
   readonly activeTurn: number | undefined
   readonly activeTurnStartedAt: number | undefined
+  readonly turnDurations: TimelineState['turnDurations']
   readonly tokenUsage: TranscriptWindow['tokenUsage']
   readonly hasMore: boolean
   readonly before: number | undefined
@@ -222,18 +233,7 @@ export class TranscriptWindowService {
   }
 
   public install(detail: SessionDetail, generation: number): TranscriptWindow {
-    return this.installPage(
-      detail.id,
-      {
-        events: detail.history ?? [],
-        hasMore: detail.historyHasMore ?? false,
-        ...(detail.historyBeforeSequence === undefined
-          ? {}
-          : { beforeSequence: detail.historyBeforeSequence }),
-      },
-      generation,
-      detail.cwd,
-    )
+    return this.installPage(detail.id, pageFromDetail(detail), generation, detail.cwd)
   }
 
   /** Read a little further when a long tool run fills the entire first page. */
@@ -245,7 +245,7 @@ export class TranscriptWindowService {
     let detail = initial
     for (
       let reads = 0;
-      reads < 3 && detail.historyHasMore && !historyHasUserContext(detail.history ?? []);
+      reads < HISTORY_CONTEXT_READS && detail.historyHasMore && !historyHasUserContext(detail.history ?? []);
       reads++
     ) {
       signal.throwIfAborted()
@@ -272,7 +272,71 @@ export class TranscriptWindowService {
       }
     }
     signal.throwIfAborted()
-    return this.install(detail, generation)
+    return this.installPageWithTurnStart(detail.id, pageFromDetail(detail), generation, signal, detail.cwd)
+  }
+
+  public async installPageWithTurnStart(
+    sessionId: string,
+    page: SessionHistoryPage,
+    generation: number,
+    signal: AbortSignal,
+    cwd?: string,
+  ): Promise<TranscriptWindow> {
+    signal.throwIfAborted()
+    const pending = this.pending
+    if (pending?.generation !== generation || pending.sessionId !== sessionId) throw stale('open-superseded')
+    const turnClock = await this.readLeadingTurnClock(sessionId, page, signal, pending.child, true)
+    signal.throwIfAborted()
+    return this.installPage(sessionId, page, generation, cwd, turnClock)
+  }
+
+  private async readLeadingTurnClock(
+    sessionId: string,
+    page: SessionHistoryPage,
+    signal: AbortSignal,
+    child: boolean,
+    includeOpenTurn = false,
+  ): Promise<TurnClock | undefined> {
+    const boundary = page.events.find(isTurnBoundary)?.event
+    if (
+      boundary?.type === 'turn.started' ||
+      (boundary?.type === 'turn.ended' && (boundary.time === undefined || boundary.reason === 'forked'))
+    )
+      return undefined
+    const turn =
+      boundary?.turn ??
+      (includeOpenTurn
+        ? page.events.map(({ event }) => transcriptEventTurn(event)).find((value) => value !== undefined)
+        : undefined)
+    if (turn === undefined) return undefined
+
+    // A page can start inside a turn even when it includes the user message.
+    // Restore only its clock. Replaying the start would make partial history
+    // look like a complete turn for aggregate token usage.
+    let before = page.hasMore ? page.beforeSequence : undefined
+    for (let reads = 0; before !== undefined && reads < HISTORY_CONTEXT_READS; reads++) {
+      signal.throwIfAborted()
+      let older: SessionHistoryPage
+      try {
+        older = await this.deps.read(sessionId, before, signal, child, 'jump')
+      } catch {
+        signal.throwIfAborted()
+        return undefined
+      }
+      const prior = older.events.findLast(isTurnBoundary)
+      if (prior !== undefined) {
+        const start = prior.event
+        return prior.sequence < before &&
+          start.type === 'turn.started' &&
+          start.turn === turn &&
+          start.time !== undefined
+          ? { activeTurn: start.turn, activeTurnStartedAt: start.time }
+          : undefined
+      }
+      const next = older.beforeSequence
+      before = older.hasMore && next !== undefined && next < before ? next : undefined
+    }
+    return undefined
   }
 
   public installPage(
@@ -280,11 +344,12 @@ export class TranscriptWindowService {
     page: SessionHistoryPage,
     generation: number,
     cwd?: string,
+    turnClock?: TurnClock,
   ): TranscriptWindow {
     if (this.pending?.generation !== generation || this.pending.sessionId !== sessionId)
       throw stale('open-superseded')
     if (this.pending.overflow) throw stale('open-buffer-overflow')
-    const resident = this.project(sessionId, page, this.pending.child, undefined, cwd)
+    const resident = this.project(sessionId, page, this.pending.child, undefined, cwd, turnClock)
     // Refuse an incomplete replacement before mutating the Host baseline.
     // Keeping only the renderer's old rows would leave its next patch based
     // on a different window and repeatedly trigger session.open/resync.
@@ -451,7 +516,10 @@ export class TranscriptWindowService {
           const page = await this.deps.read(sessionId, undefined, signal, this.tail.child)
           signal.throwIfAborted()
           if (navigation !== this.navigationGeneration) throw stale('navigate-superseded')
-          return { ...this.installPage(sessionId, page, generation), delivery: 'replace' }
+          return {
+            ...(await this.installPageWithTurnStart(sessionId, page, generation, signal)),
+            delivery: 'replace',
+          }
         } finally {
           this.cancel(generation)
         }
@@ -471,9 +539,13 @@ export class TranscriptWindowService {
     signal.throwIfAborted()
     if (generation !== this.generation || this.tail !== tail || navigation !== this.navigationGeneration)
       throw stale('navigate-superseded')
+    const turnClock = await this.readLeadingTurnClock(sessionId, page, signal, tail.child)
+    signal.throwIfAborted()
+    if (generation !== this.generation || this.tail !== tail || navigation !== this.navigationGeneration)
+      throw stale('navigate-superseded')
     if (page.beforeSequence !== undefined && page.beforeSequence >= before)
       throw stale('history-cursor-not-advancing')
-    const older = this.project(sessionId, page, tail.child, before, tail.cwd)
+    const older = this.project(sessionId, page, tail.child, before, tail.cwd, turnClock)
     if (older.hasMore && (older.before === undefined || older.before >= before))
       throw stale('history-cursor-not-advancing')
     const liveIds = new Set(tail.timeline.nodes.map((node) => node.id))
@@ -658,6 +730,7 @@ export class TranscriptWindowService {
     child: boolean,
     upper?: number,
     cwd?: string,
+    turnClock?: TurnClock,
   ): Resident {
     const projectedCwd = page.projection?.values.workingDirectory
     const scopedCwd = typeof projectedCwd === 'string' ? projectedCwd : cwd
@@ -669,7 +742,7 @@ export class TranscriptWindowService {
         (latest, entry) => Math.max(latest, entry.sequence),
         page.projection?.asOfSequence ?? -1,
       ),
-      timeline: empty(sessionId),
+      timeline: { ...empty(sessionId), ...turnClock },
       hasMore: page.hasMore,
       omitted: new Set(),
       sources: new Map(),
@@ -1074,6 +1147,9 @@ export class TranscriptWindowService {
         ...(timeline.activeTurnStartedAt === undefined
           ? {}
           : { activeTurnStartedAt: timeline.activeTurnStartedAt }),
+        ...(resident.timeline.turnDurations === undefined
+          ? {}
+          : { turnDurations: resident.timeline.turnDurations }),
         ...(timeline.tokenUsage === undefined ? {} : { tokenUsage: timeline.tokenUsage }),
       },
       resident.cwd,
@@ -1121,6 +1197,7 @@ export class TranscriptWindowService {
       lastSequence: resident.timeline.lastSequence,
       activeTurn: resident.timeline.activeTurn,
       activeTurnStartedAt: resident.timeline.activeTurnStartedAt,
+      turnDurations: resident.timeline.turnDurations,
       tokenUsage: resident.timeline.tokenUsage,
       hasMore: resident.hasMore,
       before: resident.before,
@@ -1455,6 +1532,29 @@ function historyHasUserContext(events: readonly SessionHistoryEvent[]): boolean 
         (event.images?.length ?? 0) > 0 ||
         (event.attachments?.length ?? 0) > 0),
   )
+}
+
+function isTurnBoundary(entry: SessionHistoryEvent): entry is SessionHistoryEvent & {
+  readonly event: Extract<BackendEvent, { type: 'turn.started' | 'turn.ended' }>
+} {
+  const { event } = entry
+  return event.type === 'turn.started' || event.type === 'turn.ended'
+}
+
+function transcriptEventTurn(event: BackendEvent): number | undefined {
+  switch (event.type) {
+    case 'tool.updated':
+      return event.tool.turn
+    case 'step.started':
+    case 'step.ended':
+    case 'message.completed':
+    case 'message.delta':
+    case 'reasoning.delta':
+    case 'assistant.attempt':
+      return event.turn
+    default:
+      return undefined
+  }
 }
 
 function isConversationText(

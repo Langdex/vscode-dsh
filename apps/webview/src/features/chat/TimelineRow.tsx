@@ -9,7 +9,7 @@ import {
 import { renderTimelineNode } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
 import { turnDurationLabel } from './timeline-labels.js'
-import { timelineRowDuration, type PresentedTimelineNode } from './focused-timeline-projection.js'
+import type { PresentedTimelineNode } from './focused-timeline-projection.js'
 
 export const TimelineRow = memo(
   function TimelineRow(props: {
@@ -17,15 +17,15 @@ export const TimelineRow = memo(
     readonly context: TimelineNodeRenderContext
     readonly footerInTail: boolean
     readonly interrupted: boolean
+    readonly durationMs?: number | undefined
   }): ReactElement {
-    const { node, context, footerInTail, interrupted } = props
+    const { node, context, footerInTail, interrupted, durationMs } = props
     const content =
       node.kind === 'focused-turn' ? (
         <FocusedTurn node={node} context={context} footerInTail={footerInTail} />
       ) : (
         renderTimelineNode(node, context, footerInTail)
       )
-    const durationMs = timelineRowDuration(node)
     if (durationMs === undefined && !interrupted) return content
     return (
       <div>
@@ -42,6 +42,7 @@ export const TimelineRow = memo(
     previous.node === next.node &&
     previous.footerInTail === next.footerInTail &&
     previous.interrupted === next.interrupted &&
+    previous.durationMs === next.durationMs &&
     timelineRowContextEqual(previous.node, previous.context, next.context),
 )
 

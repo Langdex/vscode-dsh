@@ -1,6 +1,7 @@
 import type { DisplayTimelineNode } from './timeline-shared.js'
 import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
+import type { TimelineState } from '@dsh-vscode/timeline'
 
 export type FocusedWorkNode = Extract<
   DisplayTimelineNode,
@@ -21,22 +22,26 @@ export interface FocusedTurnNode {
 }
 export type PresentedTimelineNode = DisplayTimelineNode | FocusedTurnNode
 
-export function timelineRowDuration(node: PresentedTimelineNode): number | undefined {
-  if (node.kind === 'focused-turn')
-    return node.nodes.find((member) => member.turnDurationMs !== undefined)?.turnDurationMs
-  return 'turnDurationMs' in node ? node.turnDurationMs : undefined
-}
-
-export function interruptedTimelineRows(nodes: readonly PresentedTimelineNode[]): ReadonlySet<string> {
+export function turnLabelsForRows(
+  nodes: readonly PresentedTimelineNode[],
+  turnDurations: TimelineState['turnDurations'],
+): { readonly durations: ReadonlyMap<string, number>; readonly interrupted: ReadonlySet<string> } {
   const durationRows = new Map<number, string>()
+  const durations = new Map<string, number>()
   const firstInterruptedRows = new Map<number | string, string>()
   for (const node of nodes) {
     let turn = node.kind === 'focused-turn' ? node.turn : workTurn(node)
     // Classic layout can group tools before a reply gives the group a turn number.
     if (turn === undefined && node.kind === 'assistant-turn')
-      turn = node.tools.find((tool) => tool.turnDurationMs !== undefined)?.tool.turn
-    if (turn !== undefined && !durationRows.has(turn) && timelineRowDuration(node) !== undefined)
-      durationRows.set(turn, node.id)
+      turn = node.tools.find((tool) => tool.tool.turn !== undefined)?.tool.turn
+    const duration = turn === undefined ? undefined : turnDurations?.[turn]
+    if (turn !== undefined && typeof duration === 'number' && !durationRows.has(turn)) {
+      const members = node.kind === 'focused-turn' ? node.nodes : [node]
+      if (members.some(hasTimedWork)) {
+        durationRows.set(turn, node.id)
+        durations.set(node.id, duration)
+      }
+    }
     const interrupted =
       node.kind === 'focused-turn'
         ? node.nodes.some((member) => assistantSurface(member) && member.interrupted === true)
@@ -47,7 +52,17 @@ export function interruptedTimelineRows(nodes: readonly PresentedTimelineNode[])
   const rows = new Set<string>()
   for (const [turnKey, rowId] of firstInterruptedRows)
     rows.add(typeof turnKey === 'number' ? (durationRows.get(turnKey) ?? rowId) : rowId)
-  return rows
+  return { durations, interrupted: rows }
+}
+
+function hasTimedWork(node: DisplayTimelineNode): boolean {
+  if (node.kind === 'tool') return node.tool.preparation === undefined
+  if (!assistantSurface(node)) return false
+  return (
+    hasReadableReasoning(node.reasoning) ||
+    (node.kind === 'assistant-turn' && node.tools.some((tool) => tool.tool.preparation === undefined)) ||
+    hasFocusedBody(node)
+  )
 }
 
 export interface FocusedProcessSummary {

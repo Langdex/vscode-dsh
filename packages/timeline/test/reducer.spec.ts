@@ -33,7 +33,7 @@ describe('reduceTimeline', () => {
     })
     expect(next.activeTurnStartedAt).toBeUndefined()
   })
-  it('places one duration on the first visible reply only when both times belong to that turn', () => {
+  it('records one duration per turn only when both times belong to that turn', () => {
     const inputs: Parameters<typeof reduceTimeline>[1][] = [
       { sequence: 1, event: { type: 'turn.started', sessionId: 'session-1', turn: 1, time: 1_000 } },
       {
@@ -67,28 +67,27 @@ describe('reduceTimeline', () => {
       time: 96_000,
     } as const
     const running = reduceTimelineBatch(initial, inputs)
-    expect(running.nodes.at(-1)).not.toHaveProperty('turnDurationMs')
+    expect(running.turnDurations).toBeUndefined()
     const settled = reduceTimeline(running, { sequence: 4, event: ended })
-    expect(settled.nodes[0]).toHaveProperty('turnDurationMs', 95_000)
-    expect(settled.nodes[1]).not.toHaveProperty('turnDurationMs')
+    expect(settled.turnDurations).toEqual({ 1: 95_000 })
     expect(
-      reduceTimelineBatch(initial, [...inputs.slice(1), { sequence: 4, event: ended }]).nodes[0],
-    ).not.toHaveProperty('turnDurationMs')
+      reduceTimelineBatch(initial, [...inputs.slice(1), { sequence: 4, event: ended }]).turnDurations,
+    ).toBeUndefined()
     expect(
-      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 900 } }).nodes[0],
-    ).not.toHaveProperty('turnDurationMs')
+      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 900 } }).turnDurations,
+    ).toBeUndefined()
     expect(
-      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 1_999 } }).nodes[0],
-    ).not.toHaveProperty('turnDurationMs')
-    expect(
-      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 2_000 } }).nodes[0],
-    ).toHaveProperty('turnDurationMs', 1_000)
+      reduceTimeline(running, { sequence: 4, event: { ...ended, time: 1_999 } }).turnDurations,
+    ).toBeUndefined()
+    expect(reduceTimeline(running, { sequence: 4, event: { ...ended, time: 2_000 } }).turnDurations).toEqual({
+      1: 1_000,
+    })
 
     const resumed = reduceTimeline(settled, {
       sequence: 5,
       event: { type: 'turn.started', sessionId: 'session-1', turn: 1, time: 100_000 },
     })
-    expect(resumed.nodes[0]).not.toHaveProperty('turnDurationMs')
+    expect(resumed.turnDurations).toEqual({ 1: null })
   })
 
   it('matches sequential reduction while replaying a history batch', () => {

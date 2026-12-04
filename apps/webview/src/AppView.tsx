@@ -650,6 +650,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       panelLabelledBy={CONVERSATION_VIEW_IDS.chat.tab}
                       {...(showTimelineNavigation ? { navigationId: timelineNavigationId } : {})}
                       nodes={state.timeline.nodes}
+                      turnDurations={state.timeline.turnDurations}
                       {...(state.timeline.nodeChangeStart === undefined
                         ? {}
                         : { nodeChangeStart: state.timeline.nodeChangeStart })}

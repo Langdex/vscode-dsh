@@ -130,6 +130,7 @@ export function reduceTimeline(
     forgetTurnUsage,
   } = turnTracking
   let commandModes: Record<string, TrackedCommand> | undefined
+  let turnDurations = state.turnDurations
 
   let eventCount = state.eventCount
   let nodeChangeStart: number | undefined = nodesMayChange ? undefined : state.nodeChangeStart
@@ -151,7 +152,9 @@ export function reduceTimeline(
       {
         const wasClosed = hasClosedTurn(event.turn)
         if (wasClosed) reopenTurn(event.turn)
-        invalidateTurnTail(nodes, event.turn, wasClosed)
+        invalidateTurnTail(nodes, event.turn)
+        if (typeof turnDurations?.[event.turn] === 'number')
+          turnDurations = { ...turnDurations, [event.turn]: null }
         trackTurnStart(event.turn, wasClosed)
       }
       turnTracking.activeTurn = event.turn
@@ -170,6 +173,10 @@ export function reduceTimeline(
         endedAt - startedAt >= 1_000
           ? endedAt - startedAt
           : undefined
+      if (turnDurationMs !== undefined) {
+        const durations: Record<string, number | null> = { ...turnDurations, [event.turn]: turnDurationMs }
+        turnDurations = Object.fromEntries(Object.entries(durations).slice(-2048))
+      }
       closeTurn(
         nodes,
         event.turn,
@@ -179,7 +186,6 @@ export function reduceTimeline(
         event.reason === 'completed' || event.reason === 'forked'
           ? completeTurnUsage(readTurnUsage(event.turn))
           : undefined,
-        turnDurationMs,
       )
       forgetTurnUsage(event.turn)
       if (turnTracking.activeTurn === event.turn) turnTracking.activeTurn = undefined
@@ -963,6 +969,7 @@ export function reduceTimeline(
       ? {}
       : { commandModes: nextCommandModes }),
     ...turnTracking.snapshot(),
+    ...(turnDurations === undefined ? {} : { turnDurations }),
     ...(tokenUsage === undefined ? {} : { tokenUsage }),
   }
 }

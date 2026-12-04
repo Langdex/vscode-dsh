@@ -114,6 +114,36 @@ describe('transcript patches', () => {
     expect(next.historyBeforeSequence).toBe(0)
   })
 
+  it('joins durable timings with older work and keeps them across live patches', () => {
+    const base = installTranscript(
+      { ...createInitialState({}), activeSessionId: sessionId },
+      { ...window(), delivery: 'live', turnDurations: { 2: 407_078 } },
+    )
+    const loaded = installTranscript(base, {
+      ...window(),
+      revision: 5,
+      delivery: 'prepend',
+      nodes: [{ ...assistant('old', 'Earlier work'), streaming: false, turn: 2 }],
+      turnDurations: { 1: 6_000 },
+    })
+    expect(loaded.timeline.turnDurations).toEqual({ 1: 6_000, 2: 407_078 })
+    const next = installTranscriptPatch(loaded, {
+      sessionId,
+      revision: 6,
+      baseRevision: 5,
+      changedNodes: [],
+      metadata: {
+        lastSequence: 20,
+        eventFacts: [],
+        omittedNodeIds: [],
+        hasMore: true,
+        historical: false,
+        turnDurations: { 2: null, 3: 8_000 },
+      },
+    })
+    expect(next.timeline.turnDurations).toEqual({ 1: 6_000, 2: null, 3: 8_000 })
+  })
+
   it('appends reasoning and body independently and rejects an incorrect reasoning baseline', () => {
     const initial: TranscriptWindow = {
       ...window(),

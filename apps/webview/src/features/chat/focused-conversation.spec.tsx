@@ -54,6 +54,7 @@ function session(
   source = nodes,
   reveal?: string,
   requestId = 'reveal',
+  turnDurations?: Readonly<Record<string, number>>,
 ): ReactElement {
   return (
     <ConversationLayoutProvider initialLayout="focused">
@@ -61,6 +62,7 @@ function session(
       <Timeline
         sessionId="fixture"
         nodes={source}
+        turnDurations={turnDurations}
         streaming={false}
         transcriptView={mode}
         {...(reveal === undefined ? {} : { revealTarget: { nodeId: reveal, requestId } })}
@@ -86,7 +88,6 @@ describe('focused conversation interactions', () => {
         markdown: 'Answer after reasoning',
         streaming: false,
         turnCompleted: true,
-        turnDurationMs: 95_000,
         reasoning: { markdown: 'Checking the details', streaming: false },
       },
       {
@@ -96,10 +97,9 @@ describe('focused conversation interactions', () => {
         markdown: 'Plain answer',
         streaming: false,
         turnCompleted: true,
-        turnDurationMs: 2_000,
       },
     ]
-    render(session('standard', closed))
+    render(session('standard', closed, undefined, undefined, { 1: 95_000, 2: 2_000 }))
     const duration = screen.getByText('Took 1m 35s')
     const summary = within(duration.nextElementSibling as HTMLElement).getByRole('button', {
       name: /analysis/iu,
@@ -165,14 +165,19 @@ describe('focused conversation interactions', () => {
       const inputs = events.map((event, index) => ({ event, sequence: index + 1 }))
       const running = reduceTimelineBatch(initial, inputs.slice(0, 5))
       const settled = reduceTimelineBatch(running, inputs.slice(5, 6))
-      const content = (source: readonly TimelineNode[], streaming: boolean): ReactElement => (
+      const content = (source: typeof running, streaming: boolean): ReactElement => (
         <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline sessionId={sessionId} nodes={source} streaming={streaming} />
+          <Timeline
+            sessionId={sessionId}
+            nodes={source.nodes}
+            turnDurations={source.turnDurations}
+            streaming={streaming}
+          />
         </ConversationLayoutProvider>
       )
-      const view = render(content(running.nodes, true))
+      const view = render(content(running, true))
       expect(screen.queryByText(/^Took /u)).toBeNull()
-      view.rerender(content(settled.nodes, false))
+      view.rerender(content(settled, false))
       const duration = screen.getByText('Took 7m 14s')
       expect(duration.textContent).toBe('Took 7m 14s · Stopped')
       expect(screen.getAllByText('Stopped')).toHaveLength(1)
@@ -183,7 +188,7 @@ describe('focused conversation interactions', () => {
       expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
 
       const restored = reduceTimelineBatch(initial, inputs)
-      view.rerender(content(restored.nodes, false))
+      view.rerender(content(restored, false))
       expect(screen.getByText('Turn failed: Insufficient balance')).toBeDefined()
       expect(screen.getByRole('button', { name: 'Turn failed', expanded: false })).toBeDefined()
       expect(screen.getAllByText(/^Took /u)).toHaveLength(1)
@@ -663,7 +668,6 @@ describe('focused conversation interactions', () => {
           ? {}
           : {
               messageTime: completedAt.getTime(),
-              turnDurationMs: 3_000,
               turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
             }),
       })
@@ -672,6 +676,7 @@ describe('focused conversation interactions', () => {
           <Timeline
             sessionId="fixture"
             nodes={[prompt, answer(streaming)]}
+            turnDurations={streaming ? undefined : { 1: 3_000 }}
             streaming={streaming}
             performanceUsage={usageMode}
           />

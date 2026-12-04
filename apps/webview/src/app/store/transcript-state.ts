@@ -65,7 +65,18 @@ export function transcriptTimeline(window: TranscriptWindow, previous?: Timeline
     ...(window.tokenUsage === undefined ? {} : { tokenUsage: window.tokenUsage }),
     ...(window.activeTurn === undefined ? {} : { activeTurn: window.activeTurn }),
     ...(window.activeTurnStartedAt === undefined ? {} : { activeTurnStartedAt: window.activeTurnStartedAt }),
+    ...(window.turnDurations === undefined ? {} : { turnDurations: window.turnDurations }),
   }
+}
+
+function mergeTurnDurations(
+  base: TimelineState['turnDurations'],
+  update: TimelineState['turnDurations'],
+): NonNullable<TimelineState['turnDurations']> | undefined {
+  if (base === undefined || update === undefined || base === update) return base ?? update
+  return Object.entries(update).some(([turn, duration]) => base[turn] !== duration)
+    ? { ...base, ...update }
+    : base
 }
 
 /** Install ordered, newest-to-oldest history pages in one publication. */
@@ -77,6 +88,7 @@ export function installTranscriptPrepends(state: AppState, pages: readonly Trans
   const existing = new Set(state.timeline.nodes.map((node) => node.id))
   const chunks: TimelineNode[][] = []
   let baseline = previous
+  let olderDurations: TimelineState['turnDurations']
   for (const page of pages) {
     if (page.delivery !== 'prepend' || page.sessionId !== previous.sessionId) return state
     const chunk: TimelineNode[] = []
@@ -86,14 +98,16 @@ export function installTranscriptPrepends(state: AppState, pages: readonly Trans
       chunk.push(node)
     }
     chunks.push(chunk)
+    olderDurations = mergeTurnDurations(page.turnDurations, olderDurations)
     // A live publication can arrive at any point while history is being read.
     if (page.revision > baseline.revision) baseline = { ...page, nodes: previous.nodes }
   }
   const nodes = [...chunks.reverse().flat(), ...state.timeline.nodes]
+  const turnDurations = mergeTurnDurations(olderDurations, state.timeline.turnDurations)
   return withCurrentTodos({
     ...state,
     transcript: { ...baseline, delivery: 'live', historical: false },
-    timeline: transcriptTimeline({ ...baseline, nodes }, state.timeline),
+    timeline: transcriptTimeline({ ...baseline, nodes, turnDurations }, state.timeline),
     historyHasMore: oldest.hasMore,
     historyBeforeSequence: oldest.beforeSequence,
     historyLoading: false,
@@ -112,7 +126,9 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
   const previous = state.transcript
   const sameSession = previous?.sessionId === window.sessionId
   let nodes = window.nodes
+  let turnDurations = window.turnDurations
   if (sameSession && previous.delivery === 'live' && window.delivery === 'live') {
+    turnDurations = mergeTurnDurations(state.timeline.turnDurations, turnDurations)
     const nextIds = new Set(window.nodes.map((node) => node.id))
     const oldIds = new Set(previous.nodes.map((node) => node.id))
     const durableStepSequence = (candidate: TimelineNode): readonly [string, number] | undefined =>
@@ -179,7 +195,7 @@ export function installTranscript(state: AppState, window: TranscriptWindow, liv
     ...state,
     liveNotificationIds,
     transcript: window,
-    timeline: transcriptTimeline({ ...window, nodes }, state.timeline),
+    timeline: transcriptTimeline({ ...window, nodes, turnDurations }, state.timeline),
     historyHasMore: window.delivery === 'live' && sameSession ? state.historyHasMore : window.hasMore,
     historyBeforeSequence:
       window.delivery === 'live' && sameSession ? state.historyBeforeSequence : window.beforeSequence,

@@ -1,6 +1,6 @@
 import type { TodoView } from '@dsh-vscode/domain'
 import { z } from 'zod'
-import type { TimelineNode } from '@dsh-vscode/timeline'
+import type { TimelineNode, TimelineState } from '@dsh-vscode/timeline'
 import type { TokenUsage } from '@dsh-vscode/domain'
 import { id, boundedUnknown } from './request-common.js'
 
@@ -271,7 +271,6 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       turn: count.optional(),
       step: count.optional(),
       turnCompleted: z.boolean().optional(),
-      turnDurationMs: count.optional(),
       turnUsage: usage.extend({ totalTokens: count }).optional(),
       modelLabel: opt,
       usage: usage.optional(),
@@ -298,7 +297,6 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       ...base,
       tool,
       sequence: count.optional(),
-      turnDurationMs: count.optional(),
     })
     .strict(),
   z
@@ -470,6 +468,7 @@ export interface TranscriptWindow {
   readonly tokenUsage?: TokenUsage
   readonly activeTurn?: number
   readonly activeTurnStartedAt?: number
+  readonly turnDurations?: TimelineState['turnDurations']
   readonly eventFacts: readonly TranscriptEventFact[]
   /** Current preview for older DSH without a native Todo projection; independent of the displayed page. */
   readonly currentTodos?: readonly TodoView[]
@@ -543,6 +542,10 @@ const transcriptWindowFields = {
   tokenUsage: usage.optional(),
   activeTurn: count.optional(),
   activeTurnStartedAt: z.number().finite().nonnegative().optional(),
+  turnDurations: z
+    .record(z.string().regex(/^(0|[1-9][0-9]{0,15})$/u), count.min(1_000).nullable())
+    .refine((values) => Object.keys(values).length <= TRANSCRIPT_MAX_NODES)
+    .optional(),
 }
 
 export const transcriptWindowSchema = z
@@ -590,6 +593,7 @@ export const transcriptPatchSchema = z
         tokenUsage: transcriptWindowFields.tokenUsage,
         activeTurn: transcriptWindowFields.activeTurn,
         activeTurnStartedAt: transcriptWindowFields.activeTurnStartedAt,
+        turnDurations: transcriptWindowFields.turnDurations,
       })
       .strict()
       .optional(),

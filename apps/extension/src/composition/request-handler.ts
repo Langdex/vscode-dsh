@@ -781,10 +781,11 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       const generation = surfaceTranscript.begin(request.payload.sessionId, true)
       try {
         const page = await advancedUseCases.listSubagentHistory(request.payload.sessionId, {}, signal)
-        const transcript = surfaceTranscript.installPage(
+        const transcript = await surfaceTranscript.installPageWithTurnStart(
           request.payload.sessionId,
           page,
           generation,
+          signal,
           detail.cwd,
         )
         return publicValue({
