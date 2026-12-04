@@ -109,12 +109,24 @@
   }
 }
 
-.dsh-conversation-navigation__scroll {
+.dsh-conversation-navigation__viewport {
   /* Keep the paint area fixed when paging changes the number of ticks. */
+  position: relative;
+  width: var(--dsh-navigation-width);
+  height: min(100%, 29rem);
+  min-height: 0;
+}
+
+.dsh-conversation-navigation__scroll {
+  /* An edge that still hides ticks fades out instead of cutting a tick in
+   * half, so the rail shows that more markers exist without extra affordance.
+   * The mask stays pinned to the scrollport, so the fade does not travel. */
+  --dsh-navigation-fade-size: 24px;
+  --dsh-navigation-fade-top: #000;
+  --dsh-navigation-fade-bottom: #000;
   display: flex;
   flex-direction: column;
-  width: var(--dsh-navigation-width);
-  height: min(100%, 24rem);
+  height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -123,6 +135,37 @@
   background: var(--dsh-bg);
   scrollbar-width: none;
   pointer-events: auto;
+}
+
+/* Wheel scrolling reveals the ticks; a native scrollbar would paint a thumb
+ * beside the tick column. */
+.dsh-conversation-navigation__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.dsh-conversation-navigation__scroll[data-fade-top='true'] {
+  --dsh-navigation-fade-top: transparent;
+}
+
+.dsh-conversation-navigation__scroll[data-fade-bottom='true'] {
+  --dsh-navigation-fade-bottom: transparent;
+}
+
+.dsh-conversation-navigation__scroll[data-overflow='true'] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--dsh-navigation-fade-top) 0,
+    #000 var(--dsh-navigation-fade-size),
+    #000 calc(100% - var(--dsh-navigation-fade-size)),
+    var(--dsh-navigation-fade-bottom) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    var(--dsh-navigation-fade-top) 0,
+    #000 var(--dsh-navigation-fade-size),
+    #000 calc(100% - var(--dsh-navigation-fade-size)),
+    var(--dsh-navigation-fade-bottom) 100%
+  );
 }
 
 .dsh-conversation-navigation__rail {

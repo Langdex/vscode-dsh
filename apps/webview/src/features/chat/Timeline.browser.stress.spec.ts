@@ -275,11 +275,37 @@ it.skipIf(browser === undefined)(
           const rail = document.querySelector('.dsh-conversation-navigation');
           const marker = rail.querySelector('[aria-current=location]');
           const box = marker.getBoundingClientRect();
-          return { markers: rail.querySelectorAll('button').length, x: box.x + 10, y: box.y + box.height / 2,
+          return { x: box.x + 10, y: box.y + box.height / 2,
             oldRowMounted: !!document.querySelector('[data-node-id="prompt-1"]') };
-        })()`)) as { markers: number; x: number; y: number; oldRowMounted: boolean }
-        expect(initial.markers).toBeLessThan(96)
+        })()`)) as { x: number; y: number; oldRowMounted: boolean }
         expect(initial.oldRowMounted).toBe(false)
+        const visibleMarkers = async (): Promise<number> =>
+          (await evaluate(`(() => {
+            const scroller = document.querySelector('.dsh-conversation-navigation__scroll');
+            const track = scroller.getBoundingClientRect();
+            return [...scroller.querySelectorAll('.dsh-conversation-navigation__marker > span')].filter(mark => {
+              const box = mark.getBoundingClientRect();
+              return box.top < track.bottom && box.bottom > track.top;
+            }).length;
+          })()`)) as number
+        // Ticks keep a 10 px minimum spacing, so one screen holds at most one
+        // tick per 10 px plus the tick clipped by either edge.
+        const expectVisibleMarkersBounded = async (): Promise<void> => {
+          const limit = (await evaluate(`(() => {
+            const scroller = document.querySelector('.dsh-conversation-navigation__scroll');
+            return Math.floor(scroller.clientHeight / 10) + 1;
+          })()`)) as number
+          expect(await visibleMarkers()).toBeLessThanOrEqual(limit)
+        }
+        const edgeFades = (): Promise<unknown> =>
+          evaluate(`(() => {
+            const scroller = document.querySelector('.dsh-conversation-navigation__scroll');
+            const style = getComputedStyle(scroller);
+            return { top: scroller.dataset.fadeTop, bottom: scroller.dataset.fadeBottom,
+              mask: style.maskImage !== 'none' || style.webkitMaskImage !== 'none' };
+          })()`)
+        await expect.poll(edgeFades).toEqual({ top: 'true', bottom: 'false', mask: true })
+        await expectVisibleMarkersBounded()
         await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: initial.x, y: initial.y })
         await expect
           .poll(() => evaluate("!!document.querySelector('.dsh-conversation-navigation__preview')"))
@@ -404,6 +430,7 @@ it.skipIf(browser === undefined)(
           }
           expect(geometry.button).toEqual({ width: 36, height: 36, right: 6 })
           expect(geometry.railOnRight).toBe(true)
+          expect(geometry.scrollHeight).toBeCloseTo(696)
           scrollHeight ??= geometry.scrollHeight
           expect(geometry.scrollHeight).toBe(scrollHeight)
           expect(geometry.marks).toHaveLength(turns)
@@ -414,6 +441,35 @@ it.skipIf(browser === undefined)(
             expect(mark.top - geometry.marks[0]!.top).toBeCloseTo(index * 18)
           }
         }
+        await evaluate('window.setNavigationHistory(240)')
+        await expect
+          .poll(() =>
+            evaluate(`(() => {
+              const track = document.querySelector('.dsh-conversation-navigation__scroll');
+              return { overflow: track.dataset.overflow, scrollable: track.scrollHeight > track.clientHeight,
+                width: getComputedStyle(track).scrollbarWidth,
+                virtualized: track.querySelectorAll('button').length < 240 };
+            })()`),
+          )
+          .toEqual({ overflow: 'true', scrollable: true, width: 'none', virtualized: true })
+        await evaluate(`(() => {
+          const marker = document.querySelector('.dsh-conversation-navigation__marker');
+          marker.focus({ preventScroll: true });
+          marker.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        })()`)
+        await expect.poll(() => evaluate('document.activeElement?.ariaLabel')).toBe('Prompt 239')
+        await expect.poll(edgeFades).toEqual({ top: 'true', bottom: 'false', mask: true })
+        await evaluate(`(() => {
+          const track = document.querySelector('.dsh-conversation-navigation__scroll');
+          track.scrollTop = (track.scrollHeight - track.clientHeight) / 2;
+        })()`)
+        await expect.poll(edgeFades).toEqual({ top: 'true', bottom: 'true', mask: true })
+        await expectVisibleMarkersBounded()
+        await evaluate(
+          "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))",
+        )
+        await expect.poll(() => evaluate('document.activeElement?.ariaLabel')).toBe('Prompt 0')
+        await expect.poll(edgeFades).toEqual({ top: 'false', bottom: 'true', mask: true })
         const exit = await animateNavigation(false)
         expect(exit).toMatchObject({
           opacity: [1, 0],
@@ -429,12 +485,8 @@ it.skipIf(browser === undefined)(
         if (layout === 'focused') {
           await evaluate("document.documentElement.style.zoom = '1'; window.openIndexedNavigation()")
           await expect
-            .poll(() =>
-              evaluate(
-                "document.querySelector('.dsh-conversation-navigation__track')?.style.getPropertyValue('--dsh-navigation-track-height')",
-              ),
-            )
-            .toBe('672px')
+            .poll(() => evaluate("document.querySelectorAll('.dsh-conversation-navigation__marker').length"))
+            .toBe(56)
           expect(await evaluate('document.querySelector(\'[data-node-id="prompt-40"]\') === null')).toBe(true)
           await expect
             .poll(() => evaluate("Boolean(document.querySelector('[aria-current=location]'))"))
@@ -455,11 +507,10 @@ it.skipIf(browser === undefined)(
           await evaluate('window.finishIndexedPage()')
           await expect
             .poll(() =>
-              evaluate(
-                "document.querySelector('.dsh-conversation-navigation__track')?.style.getPropertyValue('--dsh-navigation-track-height')",
-              ),
+              evaluate("document.querySelector('.dsh-conversation-navigation__scroll').dataset.overflow"),
             )
-            .toBe('1152px')
+            .toBe('true')
+          await expectVisibleMarkersBounded()
           expect(await evaluate('document.querySelector(\'[data-node-id="prompt-40"]\') === null')).toBe(true)
           const afterIndexFinishes = (await evaluate(`(() => {
             const viewport = document.querySelector('.dsh-timeline');
@@ -467,7 +518,7 @@ it.skipIf(browser === undefined)(
             return { scrollTop: viewport.scrollTop, markerTop: marker.getBoundingClientRect().top };
           })()`)) as { scrollTop: number; markerTop: number }
           expect(afterIndexFinishes.scrollTop).toBeCloseTo(beforeIndexFinishes.scrollTop, 0)
-          expect(afterIndexFinishes.markerTop).toBeCloseTo(beforeIndexFinishes.markerTop, 0)
+          expect(afterIndexFinishes.markerTop).toBeGreaterThan(beforeIndexFinishes.markerTop)
           const landing = (await evaluate(`(async () => {
             window.finishIndexedBody();
             const offsets = [];

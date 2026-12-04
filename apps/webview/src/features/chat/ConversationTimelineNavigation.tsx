@@ -16,7 +16,12 @@ import { Icon } from '../../ui/Icon.js'
 import type { PresentedTimelineNode } from './focused-timeline-projection.js'
 import { isInjectedUserTimelineNode } from './timeline-user-text-facts.js'
 
-const MARKER_HEIGHT = 12
+const MAX_MARKER_HEIGHT = 12
+const MIN_MARKER_HEIGHT = 10
+// The tick area keeps the height it had when 60 ticks still fit at the old 8 px
+// spacing, so a larger minimum spacing shows fewer ticks instead of a taller rail.
+// A hovered tick can be 3 px tall, hence the room for partial ticks at either edge.
+const MAX_VIEWPORT_HEIGHT = 60 * 8 - 3
 const READING_INSET = 24
 
 interface Marker {
@@ -91,8 +96,8 @@ function markerKey(marker: Marker): string {
   return marker.id
 }
 
-function estimateMarkerHeight(): number {
-  return MARKER_HEIGHT
+function estimateOverflowMarkerHeight(): number {
+  return MIN_MARKER_HEIGHT
 }
 
 export function ConversationTimelineNavigation({
@@ -130,6 +135,14 @@ export function ConversationTimelineNavigation({
   const [activeId, setActiveId] = useState<string>()
   const [focusedId, setFocusedId] = useState<string>()
   const [preview, setPreview] = useState<{ id: string; trigger: 'focus' | 'pointer' }>()
+  const [availableHeight, setAvailableHeight] = useState(0)
+  const [hasMoreAbove, setHasMoreAbove] = useState(false)
+  const [hasMoreBelow, setHasMoreBelow] = useState(false)
+  const overflow = availableHeight > 0 && markers.length * MIN_MARKER_HEIGHT > availableHeight
+  const markerHeight =
+    availableHeight === 0 || markers.length === 0
+      ? MAX_MARKER_HEIGHT
+      : Math.max(MIN_MARKER_HEIGHT, Math.min(MAX_MARKER_HEIGHT, availableHeight / markers.length))
   const activeIndex = activeId === undefined ? -1 : (markerIndexes.get(activeId) ?? -1)
   const jumpIndex = jumpTargetId === undefined ? -1 : (markerIndexes.get(jumpTargetId) ?? -1)
   const focusedIndex = focusedId === undefined ? -1 : (markerIndexes.get(focusedId) ?? -1)
@@ -138,19 +151,45 @@ export function ConversationTimelineNavigation({
   const virtualized = useVirtualizedCollection({
     items: markers,
     scrollRef,
+    enabled: overflow,
     getItemKey: markerKey,
-    estimateSize: estimateMarkerHeight,
+    estimateSize: estimateOverflowMarkerHeight,
     getPinnedItemIndex,
   })
   const renderedIndexes =
-    virtualized.enabled && virtualized.ready
+    overflow && virtualized.ready
       ? virtualized.virtualItems.map((item) => item.index)
-      : markers.slice(0, DEFAULT_UNMEASURED_ROW_WINDOW).map((_marker, index) => index)
+      : (overflow || availableHeight === 0 ? markers.slice(0, DEFAULT_UNMEASURED_ROW_WINDOW) : markers).map(
+          (_marker, index) => index,
+        )
   const tabStop = renderedIndexes.includes(focusedIndex)
     ? focusedIndex
     : renderedIndexes.includes(activeIndex)
       ? activeIndex
       : renderedIndexes[0]
+
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current
+    if (scroller === null) return
+    const measure = (): void => setAvailableHeight(scroller.clientHeight)
+    measure()
+    let frame: number | undefined
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => {
+            if (frame !== undefined) return
+            frame = window.requestAnimationFrame(() => {
+              frame = undefined
+              measure()
+            })
+          })
+    if (scroller.parentElement !== null) observer?.observe(scroller.parentElement)
+    return () => {
+      observer?.disconnect()
+      if (frame !== undefined) window.cancelAnimationFrame(frame)
+    }
+  }, [])
 
   useLayoutEffect(() => {
     const transcript = transcriptRef.current
@@ -176,32 +215,51 @@ export function ConversationTimelineNavigation({
     }
   }, [contentRef, loadedMarkers, transcriptRef])
 
-  const scrollMarkerIntoView = useCallback((index: number): void => {
+  const updateScrollHints = useCallback((): void => {
     const scroller = scrollRef.current
-    if (scroller === null || index < 0) return
-    const top = index * MARKER_HEIGHT
-    if (top < scroller.scrollTop) scroller.scrollTop = top
-    else if (top + MARKER_HEIGHT > scroller.scrollTop + scroller.clientHeight)
-      scroller.scrollTop = top + MARKER_HEIGHT - scroller.clientHeight
+    if (scroller === null) return
+    const { scrollTop, scrollHeight, clientHeight } = scroller
+    setHasMoreAbove(scrollTop > 1)
+    setHasMoreBelow(scrollHeight - clientHeight - scrollTop > 1)
   }, [])
 
-  const previousActiveIndex = useRef<number>(undefined)
-  const previousJump = useRef<{ id: string; index: number }>(undefined)
+  const scrollMarkerIntoView = useCallback(
+    (index: number): void => {
+      const scroller = scrollRef.current
+      if (scroller === null || index < 0 || !overflow) return
+      if (index === markers.length - 1) {
+        scroller.scrollTop = scroller.scrollHeight
+      } else {
+        const top = index * MIN_MARKER_HEIGHT
+        if (top < scroller.scrollTop) scroller.scrollTop = top
+        else if (top + MIN_MARKER_HEIGHT > scroller.scrollTop + scroller.clientHeight)
+          scroller.scrollTop = top + MIN_MARKER_HEIGHT - scroller.clientHeight
+      }
+      updateScrollHints()
+    },
+    [markers.length, overflow, updateScrollHints],
+  )
+
+  const previousActive = useRef<{ index: number; height: number }>(undefined)
+  const previousJump = useRef<{ id: string; index: number; overflow: boolean }>(undefined)
   useLayoutEffect(() => {
-    const activeChanged = activeIndex !== previousActiveIndex.current
-    previousActiveIndex.current = activeIndex
+    const activeChanged =
+      activeIndex !== previousActive.current?.index || availableHeight !== previousActive.current.height
+    previousActive.current = { index: activeIndex, height: availableHeight }
     if (jumpTargetId !== undefined && jumpIndex >= 0) {
       const previous = previousJump.current
       const scroller = scrollRef.current
-      if (scroller !== null && previous?.id === jumpTargetId && previous.index !== jumpIndex)
-        scroller.scrollTop += (jumpIndex - previous.index) * MARKER_HEIGHT
-      previousJump.current = { id: jumpTargetId, index: jumpIndex }
+      if (scroller !== null && overflow && previous?.overflow === true && previous.id === jumpTargetId)
+        scroller.scrollTop += (jumpIndex - previous.index) * MIN_MARKER_HEIGHT
+      previousJump.current = { id: jumpTargetId, index: jumpIndex, overflow }
       scrollMarkerIntoView(jumpIndex)
       return
     }
     previousJump.current = undefined
     if (activeChanged) scrollMarkerIntoView(activeIndex)
-  }, [activeIndex, jumpIndex, jumpTargetId, scrollMarkerIntoView])
+  }, [activeIndex, availableHeight, jumpIndex, jumpTargetId, overflow, scrollMarkerIntoView])
+
+  useLayoutEffect(updateScrollHints, [availableHeight, markers.length, overflow, updateScrollHints])
 
   useLayoutEffect(() => {
     if (pendingFocus.current === undefined || pendingFocus.current !== focusedId) return
@@ -313,53 +371,66 @@ export function ConversationTimelineNavigation({
             <Icon name="refresh" />
           </button>
         ) : null}
-        <div ref={scrollRef} className="dsh-conversation-navigation__scroll" onScroll={positionPreview}>
+        <div className="dsh-conversation-navigation__viewport" style={{ maxHeight: MAX_VIEWPORT_HEIGHT }}>
           <div
-            className="dsh-conversation-navigation__track"
-            style={
-              { '--dsh-navigation-track-height': `${markers.length * MARKER_HEIGHT}px` } as CSSProperties
-            }
+            ref={scrollRef}
+            className="dsh-conversation-navigation__scroll"
+            data-overflow={overflow}
+            data-fade-top={hasMoreAbove}
+            data-fade-bottom={hasMoreBelow}
+            onScroll={() => {
+              updateScrollHints()
+              positionPreview()
+            }}
           >
-            {renderedIndexes.map((index) => {
-              const marker = markers[index]
-              if (marker === undefined) return null
-              const previewDistance = previewMarker === undefined ? undefined : Math.abs(index - previewIndex)
-              return (
-                <button
-                  key={marker.id}
-                  type="button"
-                  className="dsh-conversation-navigation__marker"
-                  style={{ top: index * MARKER_HEIGHT, height: MARKER_HEIGHT }}
-                  data-marker-index={index}
-                  data-preview-distance={
-                    previewDistance !== undefined && previewDistance <= 3 ? previewDistance : undefined
-                  }
-                  aria-label={markerLabel(marker, index)}
-                  aria-current={marker.id === activeId ? 'location' : undefined}
-                  aria-describedby={
-                    marker.id === previewMarker?.id && previewMarker.reply !== ''
-                      ? `${id}-preview-reply`
-                      : undefined
-                  }
-                  tabIndex={index === tabStop ? 0 : -1}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType !== 'touch') setPreview({ id: marker.id, trigger: 'pointer' })
-                  }}
-                  onFocus={(event) => {
-                    setFocusedId(marker.id)
-                    if (event.currentTarget.matches(':focus-visible'))
-                      setPreview({ id: marker.id, trigger: 'focus' })
-                  }}
-                  onKeyDown={(event) => onMarkerKey(event, index)}
-                  onClick={() => {
-                    setPreview(undefined)
-                    onJump(marker.id, marker.sequence)
-                  }}
-                >
-                  <span aria-hidden="true" />
-                </button>
-              )
-            })}
+            <div
+              className="dsh-conversation-navigation__track"
+              style={
+                { '--dsh-navigation-track-height': `${markers.length * markerHeight}px` } as CSSProperties
+              }
+            >
+              {renderedIndexes.map((index) => {
+                const marker = markers[index]
+                if (marker === undefined) return null
+                const previewDistance =
+                  previewMarker === undefined ? undefined : Math.abs(index - previewIndex)
+                return (
+                  <button
+                    key={marker.id}
+                    type="button"
+                    className="dsh-conversation-navigation__marker"
+                    style={{ top: index * markerHeight, height: markerHeight }}
+                    data-marker-index={index}
+                    data-preview-distance={
+                      previewDistance !== undefined && previewDistance <= 3 ? previewDistance : undefined
+                    }
+                    aria-label={markerLabel(marker, index)}
+                    aria-current={marker.id === activeId ? 'location' : undefined}
+                    aria-describedby={
+                      marker.id === previewMarker?.id && previewMarker.reply !== ''
+                        ? `${id}-preview-reply`
+                        : undefined
+                    }
+                    tabIndex={index === tabStop ? 0 : -1}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== 'touch') setPreview({ id: marker.id, trigger: 'pointer' })
+                    }}
+                    onFocus={(event) => {
+                      setFocusedId(marker.id)
+                      if (event.currentTarget.matches(':focus-visible'))
+                        setPreview({ id: marker.id, trigger: 'focus' })
+                    }}
+                    onKeyDown={(event) => onMarkerKey(event, index)}
+                    onClick={() => {
+                      setPreview(undefined)
+                      onJump(marker.id, marker.sequence)
+                    }}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
