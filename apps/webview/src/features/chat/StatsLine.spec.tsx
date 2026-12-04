@@ -43,7 +43,7 @@ describe('StatsLine', () => {
     expect(screen.getByText('1 step')).toBeDefined()
     expect(screen.getByText('↑2.0K')).toBeDefined()
     expect(screen.getByText('↓2.4K')).toBeDefined()
-    expect(screen.getByText('cache 25%')).toBeDefined()
+    expect(screen.getByText('cache hit 25%')).toBeDefined()
   })
 
   it('uses the exact reported total and hides it when the total is unavailable', () => {
@@ -82,7 +82,7 @@ describe('StatsLine', () => {
     )
 
     expect(screen.getByText('40 tk/s')).toBeDefined()
-    expect(screen.getByText('cache 33%')).toBeDefined()
+    expect(screen.getByText('cache hit 33%')).toBeDefined()
     expect(screen.queryByText('1 turn')).toBeNull()
     expect(screen.queryByText('↑1.0K')).toBeNull()
     expect(screen.queryByText('TTFT 0.8s')).toBeNull()
@@ -216,7 +216,7 @@ describe('StatsLine', () => {
       />,
     )
 
-    expect(screen.getByText('cache 99.9%')).toBeDefined()
+    expect(screen.getByText('cache hit 99.9%')).toBeDefined()
     expect(screen.getByText('↑1.0K')).toBeDefined()
   })
 })

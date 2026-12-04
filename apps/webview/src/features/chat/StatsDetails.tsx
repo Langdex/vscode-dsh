@@ -2,6 +2,12 @@ import type { ReactElement } from 'react'
 import type { SessionStatsProjection, TokenUsage } from '@dsh-vscode/domain'
 import { useI18n } from '../../i18n.js'
 import './stats-details.css'
+
+export interface StatisticsRow {
+  readonly label: string
+  readonly value: string
+}
+
 export function StatsDetails(props: {
   readonly stats: SessionStatsProjection
   readonly usage: TokenUsage | undefined
@@ -30,31 +36,47 @@ export function statisticsRows(
   t: ReturnType<typeof useI18n>['t'],
   locale: string,
   category: 'all' | 'time' | 'tokens' = 'all',
-): readonly { readonly label: string; readonly value: string }[] {
-  const exact = (value: number): string =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value)
-  const rows: { readonly label: string; readonly value: string }[] = []
+): readonly StatisticsRow[] {
+  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
+  const exact = (value: number): string => numberFormat.format(value)
+  const secondsFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+  const duration = (milliseconds: number): string => {
+    if (category !== 'time' || milliseconds < 1000) return `${exact(milliseconds)} ms`
+    const seconds = Math.round(milliseconds / 1000)
+    if (seconds >= 60) {
+      return t('duration.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
+    }
+    return t('duration.seconds', { seconds: secondsFormat.format(milliseconds / 1000) })
+  }
+  const rows: StatisticsRow[] = []
   if (category !== 'tokens' && stats.llmMs > 0)
-    rows.push({ label: t('stats.llmTime'), value: `${exact(stats.llmMs)} ms` })
+    rows.push({ label: t('stats.llmTime'), value: duration(stats.llmMs) })
   if (category !== 'tokens' && stats.toolMs > 0)
-    rows.push({ label: t('stats.toolTime'), value: `${exact(stats.toolMs)} ms` })
+    rows.push({ label: t('stats.toolTime'), value: duration(stats.toolMs) })
   if (category !== 'tokens' && stats.ttftSteps > 0)
-    rows.push({ label: 'TTFT', value: `${exact(stats.ttftMs / stats.ttftSteps)} ms` })
+    rows.push({
+      label: category === 'time' ? t('stats.firstTokenTime') : 'TTFT',
+      value: duration(stats.ttftMs / stats.ttftSteps),
+    })
   if (category !== 'tokens' && stats.decodeMs > 0 && stats.decodeTokens > 0)
     rows.push({
-      label: t('stats.speed'),
-      value: `${exact(stats.decodeTokens / (stats.decodeMs / 1000))} tk/s`,
+      label: category === 'time' ? t('stats.decodeSpeed') : t('stats.speed'),
+      value:
+        category === 'time'
+          ? t('stats.tokenRate', { count: exact(Math.round(stats.decodeTokens / (stats.decodeMs / 1000))) })
+          : `${exact(stats.decodeTokens / (stats.decodeMs / 1000))} tk/s`,
     })
   if (category !== 'time' && usage !== undefined) {
-    rows.push(
-      { label: t('stats.uncachedInput'), value: exact(usage.inputTokens) },
-      { label: t('stats.output'), value: exact(usage.outputTokens) },
-    )
+    const tokenValue = (count: number): string =>
+      category === 'tokens' ? t('stats.tokenAmount', { count: exact(count) }) : exact(count)
+    rows.push({ label: t('stats.uncachedInput'), value: tokenValue(usage.inputTokens) })
+    if (category === 'all') rows.push({ label: t('stats.output'), value: tokenValue(usage.outputTokens) })
     if (usage.cacheReadTokens !== undefined)
-      rows.push({ label: t('stats.cacheRead'), value: exact(usage.cacheReadTokens) })
-    if (usage.cacheWriteTokens !== undefined)
-      rows.push({ label: t('stats.cacheWrite'), value: exact(usage.cacheWriteTokens) })
-    if (usage.totalTokens !== undefined)
+      rows.push({ label: t('stats.cacheRead'), value: tokenValue(usage.cacheReadTokens) })
+    if (usage.cacheWriteTokens !== undefined && (category === 'all' || usage.cacheWriteTokens > 0))
+      rows.push({ label: t('stats.cacheWrite'), value: tokenValue(usage.cacheWriteTokens) })
+    if (category === 'tokens') rows.push({ label: t('stats.output'), value: tokenValue(usage.outputTokens) })
+    if (category === 'all' && usage.totalTokens !== undefined)
       rows.push({ label: t('stats.totalTokens'), value: exact(usage.totalTokens) })
   }
   return rows

@@ -118,23 +118,28 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
     )
   }
   if (focused) {
-    const counts = [
-      ...(props.sessionStats === undefined ? [t('stats.loadedWindow')] : []),
+    const roundsAndSteps = [
       t(stats.turns === 1 ? 'stats.turns' : 'stats.turns.plural', { count: stats.turns }),
       t(stats.steps === 1 ? 'stats.steps' : 'stats.steps.plural', { count: stats.steps }),
+    ].join(' ')
+    const counts = [
+      ...(props.sessionStats === undefined ? [t('stats.loadedWindow')] : []),
+      roundsAndSteps,
       ...(stats.decodeMs > 0 && stats.decodeTokens > 0
-        ? [`${formatRate(stats.decodeTokens / (stats.decodeMs / 1000))} tk/s`]
+        ? [t('stats.tokenRate', { count: formatRate(stats.decodeTokens / (stats.decodeMs / 1000)) })]
         : []),
     ].join(' · ')
     const usageLabel = [
-      ...(tokenTotal === undefined ? [] : [t('stats.totalTokensValue', { count: formatTokens(tokenTotal) })]),
+      ...(tokenTotal === undefined ? [] : [t('stats.tokenAmount', { count: formatTokens(tokenTotal) })]),
       t('stats.cacheShort', { percent: cachePercent }),
     ].join(' · ')
     return renderLine(
       <FocusedStatsLine
         key={props.sessionId}
         counts={counts}
+        roundsAndSteps={roundsAndSteps}
         usageLabel={usageLabel}
+        cachePercent={cachePercent}
         stats={stats}
         usage={props.usage}
       />,
@@ -188,16 +193,21 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
 
 function FocusedStatsLine(props: {
   readonly counts: string
+  readonly roundsAndSteps: string
   readonly usageLabel: string
+  readonly cachePercent: string
   readonly stats: WindowStats
   readonly usage: TokenUsage | undefined
 }): ReactElement {
   const { t, locale } = useI18n()
   const [openDetail, setOpenDetail] = useState<'time' | 'tokens' | undefined>()
+  const totalTokens = props.usage?.totalTokens
   return (
     <div className="dsh-stats-line dsh-stats-line--focused" role="group" aria-label={t('stats.aria')}>
       <StatsPopover
         label={props.counts}
+        title={t('stats.performanceDetails')}
+        summary={props.roundsAndSteps}
         icon="clock"
         rows={statisticsRows(props.stats, undefined, t, locale, 'time')}
         open={openDetail === 'time'}
@@ -206,8 +216,17 @@ function FocusedStatsLine(props: {
       {props.usage === undefined ? null : (
         <StatsPopover
           label={props.usageLabel}
+          title={t('stats.tokenDetails')}
+          summary={
+            totalTokens === undefined
+              ? undefined
+              : t('stats.tokenAmount', { count: new Intl.NumberFormat(locale).format(totalTokens) })
+          }
           icon="box"
-          rows={statisticsRows(props.stats, props.usage, t, locale, 'tokens')}
+          rows={[
+            { label: t('stats.cache'), value: `${props.cachePercent}%` },
+            ...statisticsRows(props.stats, props.usage, t, locale, 'tokens'),
+          ]}
           open={openDetail === 'tokens'}
           onOpenChange={(open) => setOpenDetail(open ? 'tokens' : undefined)}
         />

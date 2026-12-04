@@ -5,7 +5,7 @@ export interface ViewportMenuPositionOptions {
   readonly anchorRef: RefObject<HTMLElement | null>
   readonly menuRef: RefObject<HTMLElement | null>
   readonly placement?: 'above' | 'below'
-  readonly align?: 'start' | 'end'
+  readonly align?: 'start' | 'center' | 'end'
   readonly refreshKey?: unknown
   /**
    * Dynamic menu content may change height after opening. Most popovers need
@@ -71,13 +71,11 @@ export function useViewportMenuPosition({
       // the viewport. Lift it only after measuring that preferred width.
       menu.style.minWidth = '0'
       menu.style.width = `${width}px`
-      const direction = getComputedStyle(anchor).direction
+      const leftEdgeAlignment = getComputedStyle(anchor).direction === 'rtl' ? 'end' : 'start'
       const alignedLeft =
-        align === 'start'
-          ? direction === 'rtl'
-            ? anchorRect.right - width
-            : anchorRect.left
-          : direction === 'rtl'
+        align === 'center'
+          ? (anchorRect.left + anchorRect.right - width) / 2
+          : align === leftEdgeAlignment
             ? anchorRect.left
             : anchorRect.right - width
       const left = clamp(alignedLeft, margin, viewportWidth - width - margin)

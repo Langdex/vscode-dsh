@@ -65,10 +65,10 @@ button.dsh-stats-pill[aria-expanded='true'] {
   position: fixed;
   z-index: 100;
   box-sizing: border-box;
-  width: min(380px, calc(100vw - 16px));
-  max-height: min(420px, calc(100vh - 16px));
+  width: min(292px, calc(100vw - 16px));
+  max-height: var(--dsh-menu-available-height, calc(100vh - 16px));
   overflow: auto;
-  padding: 16px;
+  padding: 10px 12px;
   border: 1px solid var(--dsh-border-color);
   border-radius: 12px;
   color: var(--dsh-text);
@@ -78,20 +78,38 @@ button.dsh-stats-pill[aria-expanded='true'] {
   font-size: var(--dsh-font-size-xs);
   scrollbar-width: thin;
 }
-.dsh-stats-dialog > strong {
-  display: block;
-  padding-bottom: 12px;
+.dsh-stats-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--dsh-border-color);
+}
+.dsh-stats-dialog__header > .dsh-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--dsh-muted);
+}
+.dsh-stats-dialog__summary {
+  min-width: 0;
+  margin-inline-start: auto;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .dsh-stats-dialog dl {
   display: grid;
-  gap: 10px;
-  margin: 12px 0 0;
+  gap: 2px;
+  margin: 5px 0 0;
 }
 .dsh-stats-dialog dl > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 16px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
 }
 .dsh-stats-dialog dt {
   color: var(--dsh-muted);

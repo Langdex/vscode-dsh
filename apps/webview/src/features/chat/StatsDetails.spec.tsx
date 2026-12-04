@@ -91,35 +91,46 @@ it('keeps focused readings stable while exclusive detail panels dismiss and retu
     <ConversationLayoutProvider>
       <StatsLine
         nodes={[]}
-        sessionStats={stats}
+        sessionStats={{ ...stats, llmMs: 3_681_030, toolMs: 1_234 }}
         cacheHit={0}
         usage={{
           inputTokens: 1234,
           outputTokens: 333,
           cacheReadTokens: 222,
-          cacheWriteTokens: 111,
-          totalTokens: 1880,
+          cacheWriteTokens: 0,
+          totalTokens: 1789,
         }}
       />
     </ConversationLayoutProvider>,
   )
-  const triggers = screen.getAllByRole('button', { name: /Statistics details:/ })
-  fireEvent.click(triggers[0]!)
-  const time = screen.getByRole('dialog', { name: 'Statistics details' })
+  const timeTrigger = screen.getByRole('button', { name: /^Session statistics/ })
+  const tokenTrigger = screen.getByRole('button', { name: /^Token usage.*cache hit 15%/ })
+  fireEvent.click(timeTrigger)
+  const time = screen.getByRole('dialog', { name: 'Session statistics' })
   expect(time.closest('.dsh-stats-line')).toBeNull()
-  expect(within(time).getByText('1,234 ms')).toBeDefined()
+  expect(within(time).getByText('2 turns 4 steps')).toBeDefined()
+  expect(within(time).getByText('61m 21s')).toBeDefined()
+  expect(within(time).getByText('1.2s')).toBeDefined()
+  expect(within(time).getByText('Avg. first-token time (TTFT)')).toBeDefined()
+  expect(within(time).getByText('Output speed (TPS)')).toBeDefined()
   expect(within(time).queryByText('Uncached input tokens')).toBeNull()
   expect(document.activeElement).toBe(time)
-  fireEvent.click(triggers[1]!)
+  fireEvent.click(tokenTrigger)
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
-  const tokens = screen.getByRole('dialog')
-  expect(within(tokens).getByText('1,880')).toBeDefined()
-  expect(within(tokens).queryByText('1,234 ms')).toBeNull()
+  const tokens = screen.getByRole('dialog', { name: 'Token usage' })
+  expect(within(tokens).getByText('1,789 tok')).toBeDefined()
+  expect(Array.from(tokens.querySelectorAll('dt'), (label) => label.textContent)).toEqual([
+    'Cache hit rate',
+    'Uncached input tokens',
+    'Cache read tokens',
+    'Output tokens',
+  ])
+  expect(within(tokens).queryByText('61m 21s')).toBeNull()
   fireEvent.keyDown(tokens, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(tokens.isConnected).toBe(false)
-  expect(document.activeElement).toBe(triggers[1])
-  fireEvent.click(triggers[0]!)
+  expect(document.activeElement).toBe(tokenTrigger)
+  fireEvent.click(timeTrigger)
   fireEvent.pointerDown(document.body)
   expect(screen.queryByRole('dialog')).toBeNull()
 })

@@ -40,6 +40,18 @@ describe('useViewportMenuPosition', () => {
   })
 
   it.each([
+    { anchorLeft: 400, expectedLeft: 290 },
+    { anchorLeft: 30, expectedLeft: 8 },
+    { anchorLeft: 900, expectedLeft: 716 },
+  ])('centers on the anchor at $anchorLeft within the viewport', ({ anchorLeft, expectedLeft }) => {
+    render(
+      <FlexibleMenuHarness naturalWidth={{ current: MENU_WIDTH }} anchorLeft={anchorLeft} align="center" />,
+    )
+
+    expect(screen.getByRole('menu').style.left).toBe(`${expectedLeft}px`)
+  })
+
+  it.each([
     { anchorTop: 420, above: true },
     { anchorTop: 48, above: false },
   ])('fits an expanding menu beside the anchor at $anchorTop', ({ anchorTop, above }) => {
@@ -95,14 +107,18 @@ function FlexibleMenuHarness({
   open = true,
   naturalWidth,
   stylesheetMinWidth = 0,
+  anchorLeft = 900,
   anchorTop = 700,
   fitHeight = false,
+  align = 'end',
 }: {
   open?: boolean
   naturalWidth: { current: number }
   stylesheetMinWidth?: number
+  anchorLeft?: number
   anchorTop?: number
   fitHeight?: boolean
+  align?: 'center' | 'end'
 }): ReactElement {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -111,7 +127,7 @@ function FlexibleMenuHarness({
     anchorRef,
     menuRef,
     placement: 'above',
-    align: 'end',
+    align,
     gap: 8,
     margin: 8,
     fitHeight,
@@ -122,7 +138,7 @@ function FlexibleMenuHarness({
       <button
         ref={(node) => {
           anchorRef.current = node
-          if (node !== null) node.getBoundingClientRect = () => rect(900, anchorTop, 80, 20)
+          if (node !== null) node.getBoundingClientRect = () => rect(anchorLeft, anchorTop, 80, 20)
         }}
         type="button"
       >

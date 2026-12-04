@@ -2,21 +2,23 @@ import { createContext, useContext, useEffect, useId, useRef, type ReactElement 
 import { createPortal } from 'react-dom'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
-import { useI18n } from '../../i18n.js'
 import { Icon, type IconName } from '../../ui/Icon.js'
+import type { StatisticsRow } from './StatsDetails.js'
 
 export const StatsLineVisibility = createContext(true)
 
 /** A quiet reading with a separate, bounded detail surface, as in DSH's StatsPills. */
 export function StatsPopover(props: {
   readonly label: string
+  readonly title: string
+  readonly summary: string | undefined
   readonly icon: IconName
-  readonly rows: readonly { readonly label: string; readonly value: string }[]
+  readonly rows: readonly StatisticsRow[]
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
 }): ReactElement {
-  const { t } = useI18n()
   const id = useId()
+  const titleId = useId()
   const anchorRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const lineVisible = useContext(StatsLineVisibility)
@@ -25,6 +27,8 @@ export function StatsPopover(props: {
     open,
     anchorRef,
     menuRef: panelRef,
+    align: 'center',
+    fitHeight: true,
   })
   const positionReady = position?.visibility === 'visible'
   useDismissibleLayer({
@@ -58,7 +62,7 @@ export function StatsPopover(props: {
         ref={anchorRef}
         type="button"
         className="dsh-stats-pill"
-        aria-label={`${t('stats.details')}: ${props.label}`}
+        aria-label={`${props.title}: ${props.label}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -75,10 +79,16 @@ export function StatsPopover(props: {
               className="dsh-stats-dialog"
               style={position}
               role="dialog"
-              aria-label={t('stats.details')}
+              aria-labelledby={titleId}
               tabIndex={0}
             >
-              <strong>{t('stats.details')}</strong>
+              <div className="dsh-stats-dialog__header">
+                <Icon name={props.icon} />
+                <strong id={titleId}>{props.title}</strong>
+                {props.summary === undefined ? null : (
+                  <span className="dsh-stats-dialog__summary">{props.summary}</span>
+                )}
+              </div>
               <dl>
                 {props.rows.map((row) => (
                   <div key={row.label}>
