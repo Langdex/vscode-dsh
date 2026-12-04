@@ -83,7 +83,7 @@ function AccountProviderBalance({
 
   return (
     <span className="dsh-settings__provider-balance" role="status">
-      {loading ? (
+      {loading && value === undefined ? (
         t('settings.accountBalanceLoading')
       ) : value === undefined ? (
         t('settings.accountBalanceUnavailable')
@@ -209,7 +209,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
             if (busyField !== undefined) return
             setSaveError(undefined)
             setBusyField('refresh')
-            if (canReadAccountBalance && props.accountProfileLoading !== true) void onLoadAccountDetails?.()
+            if (canReadAccountBalance) void onLoadAccountDetails?.({ force: true })
             void props
               .onRefreshCatalog()
               .catch((reason: unknown) =>

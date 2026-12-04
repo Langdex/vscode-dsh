@@ -1541,8 +1541,13 @@ describe('SettingsDrawer', () => {
     expect(officialRow.getByText('Configured')).toBeDefined()
     expect(officialRow.queryByRole('status')).toBeNull()
 
+    view.rerender(drawerElement({ ...signedIn, accountProfileDetails, accountProfileLoading: true }))
+    expect(balanceDisplay.getByText('¥0.00 / $2.75')).toBeDefined()
+    expect(balanceDisplay.queryByText('Loading balance…')).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: 'Refresh providers, models, and account balance' }))
     expect(onLoadAccountDetails).toHaveBeenCalledTimes(2)
+    expect(onLoadAccountDetails).toHaveBeenLastCalledWith({ force: true })
     await waitFor(() => expect(onRefreshCatalog).toHaveBeenCalledOnce())
 
     view.rerender(drawerElement({ ...signedIn, accountProfileDetails, accountProfileRequestFailed: true }))

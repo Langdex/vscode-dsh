@@ -96,5 +96,5 @@ export interface SettingsDrawerProps {
   readonly accountProfileDetails?: AccountProfileDetailsSnapshotDto | null
   readonly accountProfileLoading?: boolean
   readonly accountProfileRequestFailed?: boolean
-  readonly onLoadAccountDetails?: () => Promise<void>
+  readonly onLoadAccountDetails?: (options?: { readonly force?: boolean }) => Promise<void>
 }

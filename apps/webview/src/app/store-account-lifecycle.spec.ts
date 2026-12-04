@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   AccountLifecycleSnapshotDto,
@@ -110,7 +110,10 @@ class AccountStoreClient {
 }
 
 describe('account lifecycle store', () => {
-  afterEach(() => document.body.replaceChildren())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
 
   it('uses only capability-gated account requests and applies safe state events', async () => {
     const client = new AccountStoreClient()
@@ -174,6 +177,50 @@ describe('account lifecycle store', () => {
     client.expire()
     expect(store.getState().accountProfileDetails).toBeNull()
     expect(store.getState().accountProfileLoading).toBe(false)
+    store.dispose()
+  })
+
+  it('reuses recent balances, deduplicates pending reads, and lets refresh bypass the cache', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100_000)
+    const client = new AccountStoreClient()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    client.connected(1, true)
+    client.update({ status: 'credential-stored', attempt: null })
+
+    await Promise.all([store.loadAccountDetails(), store.loadAccountDetails({ force: true })])
+    expect(client.accountRequests).toHaveLength(1)
+
+    now.mockReturnValue(159_999)
+    await store.loadAccountDetails()
+    expect(client.accountRequests).toHaveLength(1)
+
+    now.mockReturnValue(160_000)
+    await store.loadAccountDetails()
+    expect(client.accountRequests).toHaveLength(2)
+
+    await store.loadAccountDetails({ force: true })
+    expect(client.accountRequests).toHaveLength(3)
+    store.dispose()
+  })
+
+  it('backs off automatic reads after a request failure', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(100_000)
+    const client = new AccountStoreClient()
+    const read = vi.spyOn(client, 'featureRequest').mockRejectedValueOnce(new Error('unavailable'))
+    const store = createAppStore(client as unknown as ProtocolClient)
+    client.connected(1, true)
+    client.update({ status: 'credential-stored', attempt: null })
+
+    await store.loadAccountDetails()
+    expect(store.getState().accountProfileRequestFailed).toBe(true)
+    now.mockReturnValue(114_999)
+    await store.loadAccountDetails()
+    expect(read).toHaveBeenCalledTimes(1)
+
+    now.mockReturnValue(115_000)
+    await store.loadAccountDetails()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(store.getState().accountProfileDetails).toEqual(accountDetails)
     store.dispose()
   })
 

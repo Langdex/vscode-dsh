@@ -295,7 +295,7 @@ export interface AppActions {
   cancelAccountSignIn(attemptId: string): Promise<void>
   checkAccountSignOutImpact(): Promise<void>
   signOutAccount(): Promise<void>
-  loadAccountDetails(): Promise<void>
+  loadAccountDetails(options?: { readonly force?: boolean }): Promise<void>
   acknowledgeAccountBonus(orderId: string): Promise<boolean>
   openAccountPage(page: 'usage' | 'top-up'): Promise<void>
   initialize(): Promise<void>

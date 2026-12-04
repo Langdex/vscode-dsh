@@ -860,7 +860,10 @@ const useAppControllerImpl = () => {
     setError,
     t,
   })
-  const loadAccountDetailsFromSettings = useStableCallback((): Promise<void> => store.loadAccountDetails())
+  const loadAccountDetailsFromSettings = useStableCallback(
+    (options?: Parameters<AppStore['loadAccountDetails']>[0]): Promise<void> =>
+      store.loadAccountDetails(options),
+  )
   const toggleExport = useCallback((): void => {
     if (visibleExportSessionId !== undefined) {
       setExportOpen(false)

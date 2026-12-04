@@ -15,6 +15,9 @@ import { requestId } from './ids.js'
 import type { AppActions, AppState, StateSetter } from './types.js'
 import { object } from './unknown-record.js'
 
+const ACCOUNT_DETAILS_TTL_MS = 60_000
+const ACCOUNT_DETAILS_RETRY_DELAY_MS = 15_000
+
 export interface AccountActionHost {
   readonly client: ProtocolClient
   readonly getState: () => AppState
@@ -49,7 +52,12 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
 
   let accountOperationEpoch = 0
   let accountDetailsEpoch = 0
+  let nextAutomaticAccountReadAt = 0
   let accountConnectionIdentity: string | undefined
+  const invalidateAccountDetailsRead = (): void => {
+    accountDetailsEpoch += 1
+    nextAutomaticAccountReadAt = 0
+  }
   const parseAccountSnapshotPayload = (value: unknown): AccountLifecycleSnapshotDto | undefined => {
     const payload = object(value)
     if (payload?.kind !== 'account.lifecycle') return undefined
@@ -78,7 +86,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
       credentialsChanged ||
       snapshot.status !== 'credential-stored' ||
       readState().accountLifecycle?.status !== snapshot.status
-    if (clearDetails) accountDetailsEpoch += 1
+    if (clearDetails) invalidateAccountDetailsRead()
     setState((current) => ({
       ...current,
       accountLifecycle: snapshot,
@@ -125,7 +133,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     if (identity === accountConnectionIdentity) return
     accountConnectionIdentity = identity
     accountOperationEpoch += 1
-    accountDetailsEpoch += 1
+    invalidateAccountDetailsRead()
   }
 
   const applyFeatureEvent = (message: FeatureHostEvent): boolean => {
@@ -148,7 +156,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
       if (refreshDetails) void methods.loadAccountDetails()
     }
     if (message.name === 'account.session-expired') {
-      accountDetailsEpoch += 1
+      invalidateAccountDetailsRead()
       setState((current) => ({
         ...current,
         accountSessionExpired: true,
@@ -231,10 +239,11 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     },
     signOutAccount: () =>
       runAccountSnapshotAction({ type: 'account.signOut', requestId: requestId(), payload: {} }),
-    loadAccountDetails: async () => {
-      if (!readState().accountLifecycleAvailable) return
-      if (readState().accountLifecycle?.status !== 'credential-stored') {
-        accountDetailsEpoch += 1
+    loadAccountDetails: async (options) => {
+      const state = readState()
+      if (!state.accountLifecycleAvailable) return
+      if (state.accountLifecycle?.status !== 'credential-stored') {
+        invalidateAccountDetailsRead()
         setState((current) => ({
           ...current,
           accountProfileDetails: null,
@@ -243,6 +252,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
         }))
         return
       }
+      if (state.accountProfileLoading || (!options?.force && Date.now() < nextAutomaticAccountReadAt)) return
       const epoch = ++accountDetailsEpoch
       setState((current) => ({ ...current, accountProfileLoading: true, accountProfileRequestFailed: false }))
       try {
@@ -254,15 +264,21 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
           }),
         )
         if (details === undefined) throw new Error(translate('account.profile.failed'))
-        if (epoch === accountDetailsEpoch && readState().accountLifecycle?.status === 'credential-stored')
+        if (epoch === accountDetailsEpoch && readState().accountLifecycle?.status === 'credential-stored') {
+          nextAutomaticAccountReadAt =
+            Date.now() +
+            (details.balance.status === 'ready' ? ACCOUNT_DETAILS_TTL_MS : ACCOUNT_DETAILS_RETRY_DELAY_MS)
           setState((current) => ({
             ...current,
             accountProfileDetails: details,
             accountProfileRequestFailed: false,
           }))
+        }
       } catch {
-        if (epoch === accountDetailsEpoch)
+        if (epoch === accountDetailsEpoch) {
+          nextAutomaticAccountReadAt = Date.now() + ACCOUNT_DETAILS_RETRY_DELAY_MS
           setState((current) => ({ ...current, accountProfileRequestFailed: true }))
+        }
       } finally {
         if (epoch === accountDetailsEpoch)
           setState((current) => ({ ...current, accountProfileLoading: false }))
@@ -312,7 +328,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     applyConnectionIdentity,
     invalidate: () => {
       accountOperationEpoch += 1
-      accountDetailsEpoch += 1
+      invalidateAccountDetailsRead()
     },
   }
 }
