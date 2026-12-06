@@ -47,6 +47,7 @@ import type {
   ModelDescriptor,
   ModelDiscoveryInput,
   ModelProvider,
+  ModelSelection,
   PermissionRequest,
   PluginInventorySnapshot,
   PluginInstallProgressView,
@@ -174,6 +175,7 @@ export interface AppState extends SessionModelDirectoryState {
   readonly connectedDshVersion: string | undefined
   /** True only when the selected pinned adapter accepts inline subagent images. */
   readonly subagentImagePrompts: boolean
+  readonly subagentModelSelection?: boolean
   readonly subagentFollowUpWithoutLiveParent?: boolean
   readonly sessionRestore?: boolean
   readonly jobControllerAvailable: boolean
@@ -360,6 +362,7 @@ export interface AppActions {
   readSessionDeletionCapability(signal?: AbortSignal): Promise<boolean>
   deleteSession(sessionId: string): Promise<void>
   configureSession(sessionId: string, configuration: AgentConfiguration): Promise<void>
+  selectSubagentModel(sessionId: string, model: ModelSelection): Promise<void>
   setAgentTeamMode(sessionId: string, enabled: boolean): Promise<void>
   executeCommand(
     sessionId: string,

@@ -69,6 +69,7 @@ rc.2 尚未做 Windows 隔离现场运行，也未验证真实模型回复、插
 | `0.2.2-rc.3`                                                                        | `rc223`                                         | 精确入口沿用 rc.2 协议，也是较新 0.2.x 的有界兼容基线                                                                                                             |
 | `0.2.2-rc.4`                                                                        | `rc224`                                         | 精确入口沿用 rc.3 协议，模型拒答使用既有 V4 事件                                                                                                                  |
 | `0.2.2-rc.5`                                                                        | `rc225`                                         | 精确入口沿用 rc.4 协议，搜索默认值由 DSH 选择                                                                                                                     |
+| `0.2.3-alpha.3`                                                                     | `alpha233`                                      | 支持可续聊子代理选择模型，目录仍由 `session/modelCatalog` 提供                                                                                                    |
 | `0.2.3-alpha.4`                                                                     | `alpha234`                                      | 模型目录迁至 `models/catalog`，设置与会话模型选择器共用新版入口                                                                                                   |
 
 `0.1.7-rc.2` 的固定源码是 [tag `dsh-v0.1.7-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.1.7-rc.2)，提交 `477b4f420553e8a52c2fbccc464d7561b239c443`。其他新增版本也必须在 fixture 注明 tag、commit、文件和类型；版本身份、schema、错误词汇、启动参数与能力声明一起核对。
@@ -199,6 +200,8 @@ Legacy Host 的 `view` envelope 存在时，它是工具卡的权威投影。无
 Alpha Remote Event 的发起客户端在交互结算后可能不会收到取消帧。适配层对本地已接受的审批/问题必须按真实 request identity 补发 resolved；其他客户端的结构化结算也应使待处理卡消失。审批、Goal、Plan、Workflow、Job 和 Tool 状态只由结构化响应或事件推进，不从模型文本推断。
 
 ## 队列、标题与模型
+
+`0.2.3-alpha.3` 起，可续聊子代理通过 [`subagents/selectModelByUser`](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/subagent/subagent/src/index.ts) 提交 `{ childSessionId, provider, model, reasoningEffort? }` 并校验 `{ selected }` 回执。子代理的下一步模型来自自己的 `modelSelection` 投影，未记录选择时不套用主会话默认值。发送图片仍使用 `subagents/prompt`，纯图片消息只提交图片内容；停止继续通过 `subagents/interruptByUser`。
 
 `session/queue` 行可能没有时间、role 或 source；缺失本来可选的字段不是损坏。`placement: context` 不进用户待发队列。已提供结构化来源时，仅用户来源进入可编辑待发队列，权限等系统注入仍由 DSH 持有和处理；不从文本内容推断来源。Host 控制流基线列出当时已知 Session，之后只在待发输入变化时发送帧；基线后新建且尚未入队的 Session 应回答空队列，不伪报不可用。不同 wire 的 subscription/control 基线语义要显式选择，重订阅不得清除另一控制流已发布的队列。
 

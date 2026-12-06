@@ -8,6 +8,7 @@ import { AlphaLoopbackApiClient, type AlphaWebSocket } from '../src/versions/alp
 import { Alpha1VersionAdapter } from '../src/versions/alpha/adapter.js'
 import { Alpha171VersionAdapter } from '../src/versions/alpha171/adapter.js'
 import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
+import { Alpha233VersionAdapter } from '../src/versions/alpha233/adapter.js'
 import { Rc171VersionAdapter } from '../src/versions/rc171/adapter.js'
 import { Rc172VersionAdapter } from '../src/versions/rc172/adapter.js'
 import { Rc222VersionAdapter } from '../src/versions/rc222/adapter.js'
@@ -839,6 +840,78 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
         failures: [{ providerId: 'offline', providerName: 'Offline', message: 'Unavailable' }],
       })
       expect(fetch).toHaveBeenCalledTimes(2)
+    } finally {
+      await transport.close()
+    }
+  })
+
+  it('uses the target-only alpha.3 Remote for child selection, image-only prompts and Stop', async () => {
+    // dsh-v0.2.3-alpha.3, packages/subagent/subagent/src/index.ts and control-types.ts.
+    const requests: { readonly path: string; readonly args: unknown }[] = []
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)
+      const body = JSON.parse(bodyText(init)) as { readonly payload: { readonly args: unknown } }
+      requests.push({ path: url.pathname, args: body.payload.args })
+      const value = url.pathname.endsWith('/selectModelByUser')
+        ? { selected: { provider: 'fixture', model: 'example', reasoningEffort: 'high' } }
+        : url.pathname.endsWith('/prompt')
+          ? { messageId: 'queued' }
+          : { accepted: true }
+      return Promise.resolve(response(init, value))
+    })
+    const addresses = new SubagentAddressRegistry()
+    addresses.replaceParent('parent', [
+      { id: 'child', mode: 'continuable' },
+      { id: 'one-shot', mode: 'one-shot' },
+    ])
+    const transport = new Alpha233VersionAdapter({
+      fetch,
+      requestTimeoutMs: 1_000,
+      retryPolicy: { maximumAttempts: 1, baseDelayMs: 1, maximumDelayMs: 1 },
+    }).createTransport(endpoint)
+    const repository = new Rc6SubagentRepository(transport, {
+      addresses,
+      modelSelection: true,
+      inlineImagePrompts: true,
+      treeScopedSubagentWire: true,
+    })
+    const model = { providerId: 'fixture', modelId: 'example', reasoningLevel: 'high' }
+    try {
+      const select = repository.selectModel
+      if (select === undefined) throw new Error('Missing fixture selection capability')
+      await expect(select('one-shot', model)).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' })
+      await select('child', model)
+      await repository.send(
+        'child',
+        '',
+        [{ uri: 'data:image/png;base64,iVBORw0KGgo=', name: 'fixture.png', mimeType: 'image/png' }],
+        'queue',
+      )
+      await repository.interrupt('child')
+      expect(requests).toEqual([
+        {
+          path: '/api/subagents/selectModelByUser',
+          args: {
+            request: {
+              childSessionId: 'child',
+              provider: 'fixture',
+              model: 'example',
+              reasoningEffort: 'high',
+            },
+          },
+        },
+        {
+          path: '/api/subagents/prompt',
+          args: {
+            request: expect.objectContaining({
+              childSessionId: 'child',
+              delivery: 'queue',
+              content: [{ type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'fixture.png' }],
+            }) as object,
+          },
+        },
+        { path: '/api/subagents/interruptByUser', args: { childSessionId: 'child' } },
+      ])
     } finally {
       await transport.close()
     }

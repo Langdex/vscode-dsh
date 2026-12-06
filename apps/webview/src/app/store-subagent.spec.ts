@@ -505,6 +505,62 @@ describe('AppStore subagent transport routing', () => {
     store.dispose()
   })
 
+  it('reads and changes only the child model, then sends an image without text and stops the child', async () => {
+    const model = { providerId: 'fixture', modelId: 'local-model', reasoningLevel: 'high' }
+    let selection: typeof model | null = null
+    const client = new FakeClient((request) => {
+      if (request.type === 'models.session.list')
+        return { current: selection, routable: selection !== null, models: [], failures: [] }
+      if (request.type === 'subagent.selectModel') {
+        selection = model
+        return undefined
+      }
+      return answer(request)
+    })
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      client.emit({
+        type: 'event',
+        name: 'connection.snapshot',
+        sequence: 1,
+        payload: {
+          kind: 'connected',
+          dshVersion: '0.2.3-alpha.4',
+          subagentImagePrompts: true,
+          subagentModelSelection: true,
+          subagentFollowUpWithoutLiveParent: true,
+        },
+      })
+      await store.openSubagent(child(), false)
+      await vi.waitFor(() => expect(store.getState().sessionModelDirectoryLoading).toBe(false))
+      expect(store.getState().sessionModelDirectoryError).toBeUndefined()
+      expect(store.getState().sessionModelCurrent).toBeUndefined()
+      await store.selectSubagentModel('child', model)
+      expect(store.getState().sessionModelCurrent).toEqual(model)
+      expect(store.getState().configuration).toBeUndefined()
+      await store.sendPrompt(
+        'child',
+        '',
+        [{ uri: 'dsh-attachment:0123456789abcdef', name: 'screen.png', mimeType: 'image/png' }],
+        'queue',
+      )
+      await store.cancelSession('child')
+      expect(client.requests).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'subagent.selectModel', payload: { sessionId: 'child', model } }),
+          expect.objectContaining({
+            type: 'subagent.send',
+            payload: expect.objectContaining({ sessionId: 'child', message: '' }) as object,
+          }),
+          expect.objectContaining({ type: 'subagent.interrupt', payload: { sessionId: 'child' } }),
+        ]),
+      )
+      expect(client.requests.some((request) => request.type === 'session.configure')).toBe(false)
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('shows subagent history before advisory reads finish', async () => {
     const queue = deferred<readonly unknown[]>()
     const client = new FakeClient((request) => {

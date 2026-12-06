@@ -25,6 +25,7 @@ import { UserQuestionCard } from './features/interactions/UserQuestionCard.js'
 import { Icon } from './ui/Icon.js'
 import { TabUnderline } from './components/common/TabUnderline.js'
 import { rememberWelcomeDismissal, rememberRuntimeUpdateDismissal } from './app/dismissed-notices.js'
+import type { ModelSelection } from '@dsh-vscode/domain'
 import type { OpenFileCandidate } from './app/store.js'
 import type { useAppController } from './AppController.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
@@ -801,6 +802,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                             : {})}
                           configuration={activeSubagent === undefined ? state.configuration : undefined}
                           readOnlySessionDetails={subagentDetails}
+                          {...(activeSubagent?.mode === 'continuable' &&
+                          state.subagentModelSelection === true &&
+                          subagentReadOnlyReason === undefined
+                            ? {
+                                onSubagentModelChange: (model: ModelSelection) =>
+                                  store.selectSubagentModel(activeSubagent.id, model),
+                              }
+                            : {})}
                           presets={state.presets}
                           {...(newSessionPresetSelectionEnabled === undefined
                             ? {}

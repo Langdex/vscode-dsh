@@ -284,6 +284,9 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     // has nowhere useful to merge and must not retire that active session's
     // pending directory read.
     if (state.activeSessionId !== sessionId) return Promise.resolve()
+    const child = state.activeSubagent?.entry
+    if (child !== undefined && (child.mode !== 'continuable' || state.subagentModelSelection !== true))
+      return Promise.resolve()
     const generation = ++sessionModelDirectoryGeneration
     const version = openVersion
     return refreshSessionModelDirectory(
@@ -291,6 +294,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       setState,
       sessionId,
       () => !disposed && version === openVersion && generation === sessionModelDirectoryGeneration,
+      child !== undefined,
     )
   }
   // A newly-created store has not yet made its one automatic session choice.
@@ -667,6 +671,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     getOpenVersion: () => openVersion,
     nextSessionModelDirectoryGeneration: () => ++sessionModelDirectoryGeneration,
     getSessionModelDirectoryGeneration: () => sessionModelDirectoryGeneration,
+    refreshSessionModelDirectoryForSession,
     getGoalReadGeneration: () => goalReadGeneration,
     setGoalActivationAvailable: () => {
       goalActivationAvailable = true

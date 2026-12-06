@@ -332,14 +332,16 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
     // answering about the default: a surface that blocks input on `routable`
     // would otherwise block a session whose own model the host serves, and let
     // through one whose adapter is gone.
-    const current = await sessionModelSelection(sessionId, catalog.default, signal)
+    const address = sessionAddress(sessionId)
+    const child = options.subagentModelSelection === true && address.kind === 'subagent'
+    const current = await sessionModelSelection(address, child ? null : catalog.default, signal)
     return {
       ...response,
       result: {
         ok: true,
         value: {
           current,
-          routable: catalog.routableProviders.includes(current.provider),
+          routable: current !== null && catalog.routableProviders.includes(current.provider),
           groups: catalog.groups,
           failures: catalog.failures,
         },
@@ -356,11 +358,11 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
    * the name of the session's selection is exactly the misstatement above.
    */
   async function sessionModelSelection(
-    sessionId: string,
-    fallback: AlphaCatalogSelection,
+    address: Record<string, unknown>,
+    fallback: AlphaCatalogSelection | null,
     signal?: AbortSignal,
-  ): Promise<AlphaCatalogSelection> {
-    const snapshot = await followSnapshot({ address: sessionAddress(sessionId) }, signal)
+  ): Promise<AlphaCatalogSelection | null> {
+    const snapshot = await followSnapshot({ address }, signal)
     const projections = recordOrUndefined(snapshot.projections)
     const projectionValues = recordOrUndefined(projections?.values)
     if (

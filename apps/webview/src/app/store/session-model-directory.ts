@@ -16,7 +16,7 @@ export interface SessionModelDirectory {
   readonly models: readonly ModelDescriptor[]
   readonly failures: readonly ModelCatalogFailure[]
   /** The route the session's next request will take, as the host states it. */
-  readonly current: ModelSelection
+  readonly current: ModelSelection | null
   readonly routable: boolean
 }
 
@@ -28,6 +28,7 @@ export type SessionModelDirectoryRead =
 export async function loadSessionModelDirectory(
   client: ProtocolClient,
   sessionId: string,
+  allowNoSelection = false,
 ): Promise<SessionModelDirectoryRead> {
   const malformed = translate('app.error.malformedModelDirectory')
   try {
@@ -44,7 +45,8 @@ export async function loadSessionModelDirectory(
     // Reject malformed metadata instead of dropping it or inferring it from rows.
     if (!Array.isArray(result.failures) || !result.failures.every(isModelCatalogFailure))
       return { ok: false, message: malformed }
-    if (!isModelSelection(result.current)) return { ok: false, message: malformed }
+    if (!(allowNoSelection && result.current === null) && !isModelSelection(result.current))
+      return { ok: false, message: malformed }
     if (typeof result.routable !== 'boolean') return { ok: false, message: malformed }
     return {
       ok: true,
@@ -85,16 +87,18 @@ export function mergeSessionModelDirectory(
     current.sessionModelDirectoryError === undefined &&
     sameModelDescriptorList(current.sessionModels, models) &&
     sameModelCatalogFailureList(current.sessionModelFailures, failures) &&
-    sameModelSelection(current.sessionModelCurrent, selection) &&
-    current.sessionModelRoutable === routable
+    (selection === null
+      ? current.sessionModelCurrent === undefined
+      : sameModelSelection(current.sessionModelCurrent, selection)) &&
+    current.sessionModelRoutable === (selection === null ? undefined : routable)
   )
     return current
   return {
     ...current,
     sessionModels: models,
     sessionModelFailures: failures,
-    sessionModelCurrent: selection,
-    sessionModelRoutable: routable,
+    sessionModelCurrent: selection ?? undefined,
+    sessionModelRoutable: selection === null ? undefined : routable,
     sessionModelDirectoryLoading: false,
     sessionModelDirectoryError: undefined,
   }
@@ -105,12 +109,13 @@ export async function refreshSessionModelDirectory(
   setState: StateSetter,
   sessionId: string,
   isCurrent: () => boolean,
+  allowNoSelection = false,
 ): Promise<void> {
   setState((current) =>
     current.activeSessionId === sessionId && !current.sessionModelDirectoryLoading
       ? { ...current, sessionModelDirectoryLoading: true }
       : current,
   )
-  const read = await loadSessionModelDirectory(client, sessionId)
+  const read = await loadSessionModelDirectory(client, sessionId, allowNoSelection)
   setState((current) => (isCurrent() ? mergeSessionModelDirectory(current, sessionId, read) : current))
 }

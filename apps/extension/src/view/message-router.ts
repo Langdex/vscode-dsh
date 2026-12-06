@@ -436,6 +436,7 @@ const SESSION_WRITE_REQUESTS = new Set([
   'session.sendPrompt',
   'session.queue.steer',
   'subagent.send',
+  'subagent.selectModel',
 ])
 
 const PUBLIC_ATTACHMENT_CODES: ReadonlyMap<string, string> = new Map([

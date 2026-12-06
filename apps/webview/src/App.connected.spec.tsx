@@ -315,6 +315,7 @@ function storeFor(state: AppState): AppStore {
     readSessionDeletionCapability: vi.fn().mockResolvedValue(false),
     deleteSession: vi.fn().mockResolvedValue(undefined),
     configureSession: vi.fn(),
+    selectSubagentModel: vi.fn().mockResolvedValue(undefined),
     setAgentTeamMode: vi.fn(),
     executeCommand: vi.fn(),
     sendPrompt: vi.fn().mockResolvedValue(undefined),

@@ -73,6 +73,7 @@ export function requiresTrustedWorkspace(type: WebviewRequest['type']): boolean 
     case 'goal.update':
     case 'goal.clear':
     case 'subagent.send':
+    case 'subagent.selectModel':
     case 'subagent.list':
     case 'subagent.history':
     case 'skill.list':

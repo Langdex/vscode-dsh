@@ -24,6 +24,7 @@ import type {
   ModelDescriptor,
   ModelDiscoveryInput,
   ModelProvider,
+  ModelSelection,
   SessionModelCatalog,
 } from './models.js'
 import type { ConnectedBackend } from './runtime.js'
@@ -214,6 +215,7 @@ export interface JobRepository {
 }
 
 export interface SubagentRepository {
+  readonly selectModel?: (sessionId: string, model: ModelSelection, signal?: AbortSignal) => Promise<void>
   list(sessionId: string, signal?: AbortSignal): Promise<SubagentCatalog>
   readonly history?: (
     this: SubagentRepository,

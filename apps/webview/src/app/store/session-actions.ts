@@ -9,7 +9,7 @@ import { isMovetoCommandLine, normalizeClientCommandText } from '../client-comma
 import { translate } from '../../i18n.js'
 import type { ProtocolClient } from '../protocol-client.js'
 import { requestId } from './ids.js'
-import type { ActiveSubagent, AppState, StateSetter } from './types.js'
+import type { ActiveSubagent, AppState, AppStore, StateSetter } from './types.js'
 
 export interface SessionActionDependencies {
   readonly client: ProtocolClient
@@ -43,6 +43,7 @@ export interface SessionActionDependencies {
 
 export interface SessionActions {
   configureSession(sessionId: string, configuration: AgentConfiguration): Promise<void>
+  selectSubagentModel: AppStore['selectSubagentModel']
   setAgentTeamMode(sessionId: string, enabled: boolean): Promise<void>
   executeCommand(
     sessionId: string,
@@ -173,8 +174,23 @@ export function createSessionActions(dependencies: SessionActionDependencies): S
     })
   }
 
+  const selectSubagentModel: AppStore['selectSubagentModel'] = async (sessionId, model) => {
+    if (
+      getState().subagentModelSelection !== true ||
+      activeSubagentFor(sessionId)?.entry.mode !== 'continuable'
+    )
+      throw new Error(translate('app.error.subagentReadOnly'))
+    await client.request<unknown>({
+      type: 'subagent.selectModel',
+      requestId: requestId(),
+      payload: { sessionId, model },
+    })
+    await refreshSessionModelDirectoryForSession(sessionId)
+  }
+
   return {
     configureSession,
+    selectSubagentModel,
     setAgentTeamMode,
     executeCommand,
     sendPrompt,

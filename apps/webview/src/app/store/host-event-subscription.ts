@@ -201,6 +201,13 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
     if (!deferredToOpen)
       applyHostMessage(message, getState(), setState, parsedEvent, projectionSequences, reopenActiveView)
     const currentState = getState()
+    if (
+      parsedEvent?.type === 'session.projection' &&
+      parsedEvent.key === 'modelSelection' &&
+      currentState.activeSubagent?.entry.id === parsedEvent.sessionId &&
+      !currentState.sessionModelDirectoryLoading
+    )
+      void refreshSessionModelDirectoryForSession(parsedEvent.sessionId)
     // The switcher only caches its rows, so a session whose title changed
     // while the drawer was closed (a missed live frame, a reconnect gap, or a
     // title generated before this client attached) would keep showing the

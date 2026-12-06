@@ -54,6 +54,7 @@ export interface SessionOpenHost {
   readonly getOpenVersion: () => number
   readonly nextSessionModelDirectoryGeneration: () => number
   readonly getSessionModelDirectoryGeneration: () => number
+  readonly refreshSessionModelDirectoryForSession: (sessionId: string) => Promise<void>
   readonly getGoalReadGeneration: () => number
   readonly setGoalActivationAvailable: () => void
   readonly clearStartupRestorePending: () => void
@@ -446,10 +447,8 @@ export function createSessionOpenController(host: SessionOpenHost): {
             sessionModelFailures: [],
             sessionModelCurrent: undefined,
             sessionModelRoutable: undefined,
-            // An addressed subagent has no session directory of its own — the
-            // host binds this selection to the owning Agent — so there is no
-            // read to track and nothing to state a failure about.
-            sessionModelDirectoryLoading: false,
+            sessionModelDirectoryLoading:
+              current.subagentModelSelection === true && (freshEntry ?? entry).mode === 'continuable',
             sessionModelDirectoryError: undefined,
             permissionPresets: [],
             queue: [],
@@ -482,6 +481,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
       )
       pending.ready = true
       persistWebviewState({ activeSessionId: entry.id })
+      void host.refreshSessionModelDirectoryForSession(entry.id)
 
       advisoryPending = true
       hydrateAdvisoryData(pending, secondaryData)

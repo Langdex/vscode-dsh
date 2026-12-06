@@ -1,10 +1,10 @@
 import type { BackendEndpoint } from '@dsh-vscode/domain'
 import type { VersionAdapterIdentity } from '../../adapter-base.js'
 import type { AlphaLoopbackApiClientOptions } from '../alpha/transport.js'
-import { Rc225VersionAdapter } from '../rc225/adapter.js'
+import { Alpha233VersionAdapter } from '../alpha233/adapter.js'
 
 /** dsh-v0.2.3-alpha.4 / da0d9842537f4ce472691d53ad9467eaa5a0b0a8. */
-export class Alpha234VersionAdapter extends Rc225VersionAdapter {
+export class Alpha234VersionAdapter extends Alpha233VersionAdapter {
   protected override readonly identity: VersionAdapterIdentity = {
     id: 'dsh-0.2.3-alpha.4',
     supportedVersion: '0.2.3-alpha.4',

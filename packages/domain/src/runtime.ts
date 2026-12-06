@@ -78,6 +78,7 @@ export interface BackendCapabilities {
   readonly features: ReadonlySet<string>
   /** Alpha hosts accept browser-uploaded image parts on subagent continuations. */
   readonly subagentImagePrompts?: boolean
+  readonly subagentModelSelection?: boolean
   /** A continuable child can receive user input while its direct creator is offline. */
   readonly subagentFollowUpWithoutLiveParent?: boolean
   /** Selected exact adapter exposes a real archive restoration operation. */

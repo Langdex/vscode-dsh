@@ -44,6 +44,7 @@ import { useDraftHistory } from './useDraftHistory.js'
 import { ComposerAttachmentsRail } from './ComposerAttachmentsRail.js'
 import { SessionControls, type SessionControlsProps } from './SessionControls.js'
 import { ReadOnlySessionLabel } from './ReadOnlySessionLabel.js'
+import { ModelPicker } from '../models/ModelPicker.js'
 import {
   embeddedReferenceRange,
   fitComposerTextarea,
@@ -66,6 +67,7 @@ import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 const EMPTY_ATTACHMENT_PREVIEWS: Readonly<Record<string, string>> = {}
 const EMPTY_MODELS: readonly ModelDescriptor[] = []
 const EMPTY_MODEL_FAILURES: readonly ModelCatalogFailure[] = []
+const EMPTY_MODEL: ModelSelection = { providerId: '', modelId: '' }
 const EMPTY_PRESETS: readonly AgentPresetDescriptor[] = []
 const EMPTY_EDITOR_CONTEXT: readonly EditorContextItem[] = []
 const EMPTY_EDITOR_CONTEXT_KINDS: readonly EditorContextKind[] = []
@@ -89,6 +91,7 @@ export interface ComposerProps {
   readonly configuration?: AgentConfiguration | undefined
   readonly readOnlySessionDetails?:
     { readonly model: string | undefined; readonly permission: string | undefined } | undefined
+  readonly onSubagentModelChange?: (model: ModelSelection) => Promise<void>
   readonly models?: readonly ModelDescriptor[]
   /** Providers the session directory could not enumerate, with the host's reason. */
   readonly modelFailures?: readonly ModelCatalogFailure[]
@@ -957,7 +960,29 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         </div>
         {props.readOnlySessionDetails !== undefined ? (
           <div className="dsh-composer__toolbar-controls">
-            <ReadOnlySessionLabel kind="model" value={props.readOnlySessionDetails.model} />
+            {props.onSubagentModelChange === undefined ? (
+              <ReadOnlySessionLabel kind="model" value={props.readOnlySessionDetails.model} />
+            ) : (
+              <div className="dsh-session-controls dsh-session-controls--model">
+                <div className="dsh-session-controls__selectors">
+                  <ModelPicker
+                    models={models}
+                    value={props.modelCurrent ?? EMPTY_MODEL}
+                    failures={modelFailures}
+                    {...(props.modelLoading === undefined ? {} : { loading: props.modelLoading })}
+                    {...(props.modelError === undefined ? {} : { error: props.modelError })}
+                    {...(props.onModelRetry === undefined ? {} : { onRetry: props.onModelRetry })}
+                    {...(props.modelPickerOpenRequest === undefined
+                      ? {}
+                      : { openRequest: props.modelPickerOpenRequest })}
+                    displayLabel
+                    showIcon={false}
+                    disabled={props.configurationDisabled ?? props.disabled}
+                    onChange={props.onSubagentModelChange}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ) : configuration === undefined || onConfigurationChange === undefined ? null : (
           <div className="dsh-composer__toolbar-controls">{renderSessionControls('model')}</div>

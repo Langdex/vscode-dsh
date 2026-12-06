@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   Alpha234VersionAdapter,
+  Alpha233VersionAdapter,
   DEFAULT_INSTALL_DSH_TAG,
   LATEST_PUBLISHED_DSH_VERSION,
   LATEST_SUPPORTED_DSH_VERSION,
@@ -71,6 +72,7 @@ describe('production version adapter registry', () => {
     expect(marker?.fallback).toBe(false)
     const newestAdapters = [
       Alpha234VersionAdapter,
+      Alpha233VersionAdapter,
       Rc225VersionAdapter,
       Rc224VersionAdapter,
       Rc223VersionAdapter,
@@ -85,8 +87,9 @@ describe('production version adapter registry', () => {
       expect(adapters[index]?.fallback).toBe(false)
     }
     expect(new Set(adapters.map((adapter) => adapter.supportedVersion)).size).toBe(adapters.length)
-    expect(adapters.slice(0, 18).map((adapter) => adapter.supportedVersion)).toEqual([
+    expect(adapters.slice(0, 19).map((adapter) => adapter.supportedVersion)).toEqual([
       '0.2.3-alpha.4',
+      '0.2.3-alpha.3',
       '0.2.2-rc.5',
       '0.2.2-rc.4',
       '0.2.2-rc.3',

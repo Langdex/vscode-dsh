@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '@dsh-vscode/domain'
 import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
+import { Alpha233VersionAdapter } from '../src/versions/alpha233/adapter.js'
 import { Rc212VersionAdapter } from '../src/versions/rc212/adapter.js'
 import { Rc213VersionAdapter } from '../src/versions/rc213/adapter.js'
 import { Rc215VersionAdapter } from '../src/versions/rc215/adapter.js'
@@ -83,6 +84,7 @@ describe('rc.2 protocol family compatibility', () => {
 
   it.each([
     ['0.2.3-alpha.4', 'exact', 'alpha234', '0.2.3-alpha.4'],
+    ['0.2.3-alpha.3', 'exact', 'alpha233', '0.2.3-alpha.3'],
     ['0.2.2-rc.3', 'exact', 'rc223', '0.2.2-rc.3'],
     ['0.2.2-rc.4', 'exact', 'rc224', '0.2.2-rc.4'],
     ['0.2.2-rc.5', 'exact', 'rc225', '0.2.2-rc.5'],
@@ -93,6 +95,7 @@ describe('rc.2 protocol family compatibility', () => {
     const older = new ProbeFixtureTransport()
     const adapters = [
       Alpha234VersionAdapter,
+      Alpha233VersionAdapter,
       Rc225VersionAdapter,
       Rc224VersionAdapter,
       Rc223VersionAdapter,

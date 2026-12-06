@@ -8,6 +8,7 @@ import type {
   GoalView,
   JobFollowFrame,
   JobView,
+  ModelSelection,
   PluginInventorySnapshot,
   PromptAttachment,
   RunningInputMode,
@@ -53,6 +54,12 @@ export class AdvancedAgentUseCases {
 
   public listSubagents(sessionId: string, signal?: AbortSignal): Promise<SubagentCatalog> {
     return this.backendService.requireBackend().subagents.list(sessionId, signal)
+  }
+
+  public selectSubagentModel(sessionId: string, model: ModelSelection, signal?: AbortSignal): Promise<void> {
+    const repository = this.backendService.requireBackend().subagents
+    if (repository.selectModel === undefined) return Promise.reject(unavailable('subagent model selection'))
+    return repository.selectModel(sessionId, model, signal)
   }
 
   public listSubagentHistory(
@@ -141,15 +148,24 @@ export class AdvancedAgentUseCases {
   ): Promise<CommandExecutionResult | undefined> {
     const backend = this.backendService.requireBackend()
     switch (capability) {
-      case 'subagent.send':
+      case 'subagent.send': {
+        const attachments = promptAttachments(input.attachments)
+        const message = input.message
+        if (typeof message !== 'string' || (message.trim() === '' && attachments.length === 0))
+          throw new AppError({
+            code: 'INVALID_CONFIGURATION',
+            message: 'A subagent follow-up requires text or an attachment.',
+            retryable: false,
+          })
         await backend.subagents.send(
           requiredString(input, 'sessionId'),
-          requiredString(input, 'message'),
-          promptAttachments(input.attachments),
+          message,
+          attachments,
           runningInputMode(input.mode),
           signal,
         )
         return undefined
+      }
       case 'subagent.interrupt':
         await backend.subagents.interrupt(requiredString(input, 'sessionId'), signal)
         return undefined

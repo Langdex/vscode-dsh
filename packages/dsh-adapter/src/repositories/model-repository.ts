@@ -112,11 +112,10 @@ export class Rc6ModelRepository implements ModelRepository {
     const value = recordOrUndefined(
       await callRpc<unknown>(this.transport, 'session.models', { sessionId }, signal),
     )
-    const current = recordOrUndefined(value?.current)
+    const current = value?.current
     if (
       value === undefined ||
-      current === undefined ||
-      !validModelSelection(current) ||
+      (current !== null && !validModelSelection(current)) ||
       typeof value.routable !== 'boolean' ||
       !Array.isArray(value.groups) ||
       !value.groups.every(validModelProviderGroup) ||
@@ -143,11 +142,14 @@ export class Rc6ModelRepository implements ModelRepository {
       }
     })
     return {
-      current: {
-        providerId: current.provider,
-        modelId: current.model,
-        ...(current.reasoningEffort === undefined ? {} : { reasoningLevel: current.reasoningEffort }),
-      },
+      current:
+        current === null
+          ? null
+          : {
+              providerId: current.provider,
+              modelId: current.model,
+              ...(current.reasoningEffort === undefined ? {} : { reasoningLevel: current.reasoningEffort }),
+            },
       routable: value.routable,
       models,
       failures,

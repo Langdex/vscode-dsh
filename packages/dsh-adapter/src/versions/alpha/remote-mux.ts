@@ -57,6 +57,7 @@ export interface AlphaLoopbackApiClientOptions {
   readonly sessionWireProfile?: AlphaV4SessionProfile
   /** The exact Host profile requires its registered durable model-selection projection. */
   readonly requireModelSelectionProjection?: boolean
+  readonly subagentModelSelection?: boolean
   /** Versions using the standalone model controller instead of the Session catalog. */
   readonly modelCatalogEndpoint?: 'models/catalog'
   /** Version-specific queue projection for Session/follow opening snapshots. */

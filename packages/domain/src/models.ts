@@ -108,7 +108,7 @@ export interface ModelCatalogFailure {
 }
 
 export interface SessionModelCatalog {
-  readonly current: ModelSelection
+  readonly current: ModelSelection | null
   readonly routable: boolean
   readonly models: readonly ModelDescriptor[]
   readonly failures: readonly ModelCatalogFailure[]

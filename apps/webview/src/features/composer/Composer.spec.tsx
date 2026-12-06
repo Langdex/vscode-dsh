@@ -1407,6 +1407,29 @@ describe('Composer', () => {
 describe('Composer model availability notice', () => {
   afterEach(() => cleanup())
 
+  it('offers the shared model picker and Stop in an editable child while keeping its permission read-only', () => {
+    const onSubagentModelChange = vi.fn().mockResolvedValue(undefined)
+    render(
+      <Composer
+        {...baseProps()}
+        running
+        readOnlySessionDetails={{ model: 'Previous model', permission: 'workspace-write' }}
+        onSubagentModelChange={onSubagentModelChange}
+        models={[
+          { id: 'child-model', providerId: 'fixture', label: 'Child model', supportsReasoning: false },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Model and reasoning/u }))
+    fireEvent.click(screen.getByRole('menuitem'))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Child model/u }))
+    expect(onSubagentModelChange).toHaveBeenCalledExactlyOnceWith({
+      providerId: 'fixture',
+      modelId: 'child-model',
+    })
+    expect(screen.getByRole('button', { name: 'Stop response' }).hasAttribute('disabled')).toBe(false)
+  })
+
   it('lets the user choose an exact model while a turn is running', () => {
     const onConfigurationChange = vi.fn()
     const configuration: AgentConfiguration = {

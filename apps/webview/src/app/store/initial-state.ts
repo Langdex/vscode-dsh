@@ -21,6 +21,7 @@ export function createInitialState(composerPreferences: ComposerPreferences): Ap
     connectionEpoch: 0,
     connectedDshVersion: undefined,
     subagentImagePrompts: false,
+    subagentModelSelection: false,
     sessionRestore: false,
     jobControllerAvailable: false,
     dshCompatibilityWarning: undefined,

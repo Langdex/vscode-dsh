@@ -99,7 +99,8 @@ export function createPromptActions(deps: PromptActionDependencies): {
         throw new Error(translate('app.error.subagentParentUnavailable'))
       if (attachments.length > 0 && state.subagentImagePrompts !== true)
         throw new Error(translate('app.error.subagentAttachments'))
-      if (text.trim() === '') throw new Error(translate('app.error.subagentMessageRequired'))
+      if (text.trim() === '' && attachments.length === 0)
+        throw new Error(translate('app.error.subagentMessageRequired'))
     }
     const messageAttachments: readonly MessageAttachment[] = attachments.map((attachment) => ({
       name: attachment.name,

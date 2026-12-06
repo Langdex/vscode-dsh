@@ -811,6 +811,28 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
       return advancedUseCases.execute('subagent.interrupt', request.payload, signal)
     }
+    if (request.type === 'subagent.selectModel') {
+      const { sessionId, model } = request.payload
+      const backend = backendService.requireBackend()
+      await requireCurrentWorkspaceSession(sessionId, signal)
+      signal.throwIfAborted()
+      if (!vscode.workspace.isTrusted) throw workspaceTrustRequired()
+      if (backendService.requireBackend() !== backend)
+        throw new AppError({
+          code: 'REQUEST_CANCELLED',
+          message: 'The DSH connection changed.',
+          retryable: true,
+        })
+      return advancedUseCases.selectSubagentModel(
+        sessionId,
+        {
+          providerId: model.providerId,
+          modelId: model.modelId,
+          ...(model.reasoningLevel === undefined ? {} : { reasoningLevel: model.reasoningLevel }),
+        },
+        signal,
+      )
+    }
     if (request.type === 'skill.list') {
       if (request.payload.sessionId !== undefined)
         await requireCurrentWorkspaceSession(request.payload.sessionId, signal)

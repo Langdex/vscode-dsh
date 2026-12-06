@@ -1,5 +1,6 @@
 import {
   AppError,
+  type ModelSelection,
   type SubagentCatalog,
   type SubagentDiagnosticView,
   type SubagentHistoryPage,
@@ -11,12 +12,13 @@ import {
 } from '@dsh-vscode/domain'
 
 import type { DshTransport } from '../contracts.js'
-import { callRpc, unavailable } from '../versions/rc6/rpc.js'
+import { callRpc, unavailable, unwrapRpcResultValue } from '../versions/rc6/rpc.js'
 import { clientTimeZoneField } from '../client-time-zone.js'
 import { rc6Mapper } from '../versions/rc6/mapper.js'
 import { encodePromptContent } from '../attachment-codec.js'
 import { recordOrUndefined, validProjectionBlock } from './shared/guards.js'
 import { SubagentAddressRegistry } from './shared/subagent-addresses.js'
+import { assertModelSelection } from './session/responses.js'
 
 /** Match the official web client's 50-message history pages. */
 const HISTORY_PAGE_MESSAGES = 50
@@ -24,6 +26,7 @@ export interface SubagentRepositoryOptions {
   readonly externalCatalog?: boolean
   /** Alpha.3+ admits inline image parts; rc.6/alpha.1-2 accept text parts only. */
   readonly inlineImagePrompts?: boolean
+  readonly modelSelection?: boolean
   /** DSH 0.1.3-alpha.2 requires the queue/steer delivery discriminator. */
   readonly subagentPromptDelivery?: boolean
   /**
@@ -44,6 +47,7 @@ export interface SubagentRepositoryOptions {
 }
 
 export class Rc6SubagentRepository implements SubagentRepository {
+  public readonly selectModel?: NonNullable<SubagentRepository['selectModel']>
   private readonly addresses: SubagentAddressRegistry
   private readonly refreshGenerations = new Map<string, number>()
 
@@ -52,6 +56,30 @@ export class Rc6SubagentRepository implements SubagentRepository {
     private readonly options: SubagentRepositoryOptions = {},
   ) {
     this.addresses = options.addresses ?? new SubagentAddressRegistry()
+    if (options.modelSelection === true) this.selectModel = this.selectContinuableModel.bind(this)
+  }
+
+  private async selectContinuableModel(
+    sessionId: string,
+    model: ModelSelection,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (this.addresses.resolve(sessionId)?.mode !== 'continuable')
+      throw unavailable('model selection for this subagent')
+    const method = 'subagents/selectModelByUser'
+    const result = await this.transport.remoteRequest(
+      method,
+      {
+        request: {
+          childSessionId: sessionId,
+          provider: model.providerId,
+          model: model.modelId,
+          ...(model.reasoningLevel === undefined ? {} : { reasoningEffort: model.reasoningLevel }),
+        },
+      },
+      signal,
+    )
+    assertModelSelection(unwrapRpcResultValue<unknown>(result, method))
   }
 
   public async list(sessionId: string, signal?: AbortSignal): Promise<SubagentCatalog> {
@@ -127,11 +155,18 @@ export class Rc6SubagentRepository implements SubagentRepository {
     // rc.2 authorizes the continuation on the target Session alone: keeping the
     // older parent/mode pair would fail the Host's strict request schema.
     const treeScoped = this.options.treeScopedSubagentWire === true
-    const content = encodePromptContent(message, attachments, {
+    if (message.trim() === '' && attachments.length === 0)
+      throw new AppError({
+        code: 'INVALID_CONFIGURATION',
+        message: 'A subagent follow-up requires text or an attachment.',
+        retryable: false,
+      })
+    const parts = encodePromptContent(message, attachments, {
       maxImageBytes: this.options.maxPromptAttachmentBytes ?? 20 * 1024 * 1024,
       maxAttachmentTotalBytes: this.options.maxPromptAttachmentTotalBytes ?? 200 * 1024 * 1024,
       maxImageTotalBytes: this.options.maxPromptAttachmentTotalBytes ?? 200 * 1024 * 1024,
     })
+    const content = message.trim() === '' ? parts.slice(1) : parts
     if (content.some((part) => part.type === 'image') && this.options.inlineImagePrompts !== true)
       throw unavailable('subagent image prompts')
     const value = requiredRecord(
