@@ -194,6 +194,10 @@ export interface MessageImageReference {
 export type TurnEndReasonKind =
   'completed' | 'forked' | 'aborted' | 'blocked' | 'error' | 'max-tokens' | 'interrupted' | 'unknown'
 
+/** Recognized terminal outcomes recorded on a subagent settlement notice. */
+export const subagentSettlementReasons = ['completed', 'aborted', 'error', 'max-tokens', 'refusal'] as const
+export type SubagentSettlementReason = (typeof subagentSettlementReasons)[number]
+
 /**
  * Display-safe failure facts carried by an error turn/end reason.
  *
@@ -258,6 +262,7 @@ type BackendEventPayload =
       readonly source?: string
       readonly sourceForm?: string
       readonly sourceSummary?: string
+      readonly subagentSettlementReason?: SubagentSettlementReason
       readonly contextInjectionLabels?: readonly string[]
       /** Structured late question reply; machine-readable JSON stays host-side. */
       readonly questionReply?: UserQuestionReplyView

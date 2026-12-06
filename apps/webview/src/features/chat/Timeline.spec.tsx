@@ -102,6 +102,84 @@ describe('Timeline', () => {
   )
 
   it.each(['classic', 'focused'] as const)(
+    'shows a collapsed child result before the next reply in %s layout, live and after reopening',
+    (layout) => {
+      const initial: TimelineState = { sessionId: 'parent', nodes: [], lastSequence: -1 }
+      const events = [
+        {
+          type: 'message.user',
+          sessionId: 'parent',
+          messageId: 'settlement',
+          source: 'subagent-settled',
+          sourceForm: 'notice',
+          subagentSettlementReason: 'completed',
+          time: 1_000,
+          markdown: 'Child returned **the result**.',
+        },
+        { type: 'turn.started', sessionId: 'parent', turn: 1, time: 1_001 },
+        {
+          type: 'message.completed',
+          sessionId: 'parent',
+          messageId: 'reply',
+          markdown: 'I received the result.',
+          turn: 1,
+          step: 1,
+        },
+        { type: 'turn.ended', sessionId: 'parent', turn: 1, reason: 'completed', time: 3_001 },
+        {
+          type: 'message.user',
+          sessionId: 'parent',
+          messageId: 'older-format',
+          source: 'subagent-settled',
+          markdown: 'An older notice without a reason.',
+        },
+      ] as const
+      const sequenced = events.map((event, sequence) => ({ event, sequence }))
+      const view = (state: TimelineState): ReactElement => (
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline
+            sessionId="parent"
+            nodes={state.nodes.map((node) => transcriptNodeSchema.parse(node))}
+            streaming={false}
+            turnDurations={state.turnDurations}
+          />
+        </ConversationLayoutProvider>
+      )
+      const assertNotice = (): void => {
+        const toggle = screen.getByRole('button', {
+          name: /Subagent completed the task/u,
+          expanded: false,
+        })
+        expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
+        expect(
+          toggle.compareDocumentPosition(screen.getByText('Took 2s')) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(screen.getByText('I received the result.')).toBeDefined()
+        expect(screen.getByRole('button', { name: 'Subagent task ended' })).toBeDefined()
+        const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+        expect(disclosure?.hasAttribute('inert')).toBe(true)
+        fireEvent.click(toggle)
+        expect(toggle.getAttribute('aria-expanded')).toBe('true')
+        const panel = screen.getByRole('region', { name: 'Subagent completed the task' })
+        expect(within(panel).getByText('the result').tagName).toBe('STRONG')
+        fireEvent.click(toggle)
+        expect(disclosure?.hasAttribute('inert')).toBe(true)
+      }
+
+      let state = initial
+      const live = render(view(state))
+      for (const event of sequenced) {
+        state = reduceTimeline(state, event)
+        live.rerender(view(state))
+      }
+      assertNotice()
+      live.unmount()
+      render(view(reduceTimelineBatch(initial, sequenced)))
+      assertNotice()
+    },
+  )
+
+  it.each(['classic', 'focused'] as const)(
     'shows durable context injections live and after replay in %s layout',
     (layout) => {
       const initial: TimelineState = { sessionId: 's1', nodes: [], lastSequence: -1 }

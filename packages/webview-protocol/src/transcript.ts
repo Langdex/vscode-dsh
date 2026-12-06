@@ -1,4 +1,4 @@
-import type { TodoView } from '@dsh-vscode/domain'
+import { subagentSettlementReasons, type TodoView } from '@dsh-vscode/domain'
 import { z } from 'zod'
 import type { TimelineNode, TimelineState } from '@dsh-vscode/timeline'
 import type { TokenUsage } from '@dsh-vscode/domain'
@@ -235,6 +235,7 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       source: opt,
       sourceForm: opt,
       sourceSummary: opt,
+      subagentSettlementReason: z.enum(subagentSettlementReasons).optional(),
       contextInjection: z
         .strictObject({
           labels: z

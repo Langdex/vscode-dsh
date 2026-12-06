@@ -205,23 +205,26 @@ describe('reduceTimeline transcript integrity', () => {
     expect(followed.nodes.map((node) => node.id)).toEqual(['user-real-1', 'user-real-2'])
   })
 
-  it('retains a local prompt preview when an agent sends matching text', () => {
-    const state: TimelineState = {
-      ...initial,
-      nodes: [{ kind: 'user-message', id: 'optimistic:user:7', markdown: 'Check the results' }],
-    }
-    const next = reduceTimeline(state, {
-      sequence: 1,
-      event: {
-        type: 'message.user',
-        sessionId: 'session-1',
-        messageId: 'task',
-        markdown: 'Check the results',
-        source: 'agent-message',
-      },
-    })
-    expect(next.nodes.map((node) => node.id)).toEqual(['optimistic:user:7', 'task'])
-  })
+  it.each(['agent-message', 'subagent-settled'])(
+    'retains a local prompt preview when %s contains matching text',
+    (source) => {
+      const state: TimelineState = {
+        ...initial,
+        nodes: [{ kind: 'user-message', id: 'optimistic:user:7', markdown: 'Check the results' }],
+      }
+      const next = reduceTimeline(state, {
+        sequence: 1,
+        event: {
+          type: 'message.user',
+          sessionId: 'session-1',
+          messageId: 'task',
+          markdown: 'Check the results',
+          source,
+        },
+      })
+      expect(next.nodes.map((node) => node.id)).toEqual(['optimistic:user:7', 'task'])
+    },
+  )
 
   // Host-only rows never carry a DSH sequence, so their identity is the Host
   // publication counter. That counter is not part of the durable cursor: the

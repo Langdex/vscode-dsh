@@ -13,7 +13,7 @@ import { CodeContextAttachment } from './CodeContextAttachment.js'
 import { MessageActions, MessageTimestamp } from './MessageActions.js'
 import { containsUserTextReferences, projectUserText } from './UserText.js'
 import { splitMessageQuotes } from './message-quotes.js'
-import { isInjectedUserTimelineNode } from './timeline-user-text-facts.js'
+import { isInjectedUserTimelineNode, isTaskNotice } from './timeline-user-text-facts.js'
 import { ReasoningDisclosure } from './ReasoningDisclosure.js'
 import { ToolCallCollection, type ToolTimelineNode } from './ToolCallCollection.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
@@ -288,15 +288,20 @@ export function renderTimelineNode(
           translate={t}
         />
       )
-      if (node.source === 'agent-message') {
-        // Task messages start open; remember a collapse when the virtual row unmounts.
-        const collapsed = expanded.has(node.id)
+      if (isTaskNotice(node.source)) {
+        const receivedTask = node.source === 'agent-message'
+        const toggled = expanded.has(node.id)
         return (
           <TaskMessageDisclosure
-            title={t('timeline.taskMessageReceived')}
+            title={t(
+              receivedTask
+                ? 'timeline.taskMessageReceived'
+                : subagentSettlementTitle[node.subagentSettlementReason ?? 'unknown'],
+            )}
+            icon={receivedTask ? 'send' : 'users'}
             time={node.messageTime}
-            open={!collapsed}
-            onToggle={() => reasoningExpandedChange(setExpanded, node.id)(!collapsed)}
+            open={receivedTask !== toggled}
+            onToggle={() => reasoningExpandedChange(setExpanded, node.id)(!toggled)}
           >
             {images}
             {attachments}
@@ -1014,14 +1019,25 @@ function CompactionDisclosure({
   )
 }
 
+const subagentSettlementTitle = {
+  completed: 'timeline.subagentSettledCompleted',
+  aborted: 'timeline.subagentSettledAborted',
+  error: 'timeline.subagentSettledError',
+  'max-tokens': 'timeline.subagentSettledMaxTokens',
+  refusal: 'timeline.subagentSettledRefusal',
+  unknown: 'timeline.subagentSettled',
+} as const
+
 function TaskMessageDisclosure({
   title,
+  icon,
   time,
   open,
   onToggle,
   children,
 }: {
   readonly title: string
+  readonly icon: 'send' | 'users'
   readonly time: number | undefined
   readonly open: boolean
   readonly onToggle: () => void
@@ -1040,7 +1056,7 @@ function TaskMessageDisclosure({
           onToggle()
         }}
       >
-        <Icon name="send" />
+        <Icon name={icon} />
         <span>{title}</span>
         {time === undefined ? null : <MessageTimestamp time={time} />}
         <DisclosureChevron expanded={open} />

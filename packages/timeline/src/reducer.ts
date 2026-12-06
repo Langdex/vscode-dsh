@@ -215,7 +215,7 @@ export function reduceTimeline(
           break
         }
         const optimisticIndex =
-          event.source === 'agent-message'
+          event.source === 'agent-message' || event.source === 'subagent-settled'
             ? -1
             : (nodeLookup?.optimisticUser(event) ??
               nodes.findIndex(
@@ -261,6 +261,9 @@ export function reduceTimeline(
               ...(event.source === undefined ? {} : { source: event.source }),
               ...(event.sourceForm === undefined ? {} : { sourceForm: event.sourceForm }),
               ...(event.sourceSummary === undefined ? {} : { sourceSummary: event.sourceSummary }),
+              ...(event.subagentSettlementReason === undefined
+                ? {}
+                : { subagentSettlementReason: event.subagentSettlementReason }),
               ...(event.questionReply === undefined ? {} : { questionReply: event.questionReply }),
               ...(event.sessionReferenceLabels === undefined
                 ? {}

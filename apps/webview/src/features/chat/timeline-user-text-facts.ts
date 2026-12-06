@@ -25,6 +25,10 @@ export function isInjectedUserTimelineNode(
   })
 }
 
+export function isTaskNotice(source: string | undefined): boolean {
+  return source === 'agent-message' || source === 'subagent-settled'
+}
+
 /** Context rows enrich only the immediately preceding authored user group. */
 export function createUserTextFactsProjector(): (
   nodes: readonly TimelineNode[],

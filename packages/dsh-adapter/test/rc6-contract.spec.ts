@@ -851,6 +851,32 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     expect(JSON.stringify(assistant)).not.toContain('iVBOR')
   })
 
+  it('projects only recognized subagent settlement reasons into the conversation', () => {
+    // DSH alpha.4, da0d984, subagent/src/continuation-messages.ts.
+    const notice = (kind: string, stopReason?: string): unknown =>
+      rc6Mapper.event('user/message', {
+        sessionId: 'parent',
+        time: 1_000,
+        message: {
+          id: 'notice',
+          source: { kind, form: 'notice', stopReason, senderSessionId: 'private-child' },
+          content: [{ type: 'text', text: 'Closing message: **Done.**\napi_key=private-key' }],
+        },
+      })
+
+    expect(notice('subagent-settled', 'completed')).toMatchObject({
+      type: 'message.user',
+      source: 'subagent-settled',
+      sourceForm: 'notice',
+      subagentSettlementReason: 'completed',
+      time: 1_000,
+    })
+    expect(JSON.stringify(notice('subagent-settled', 'completed'))).not.toMatch(/private-key|private-child/u)
+    expect(notice('subagent-settled', 'future-outcome')).not.toHaveProperty('subagentSettlementReason')
+    expect(notice('subagent-settled')).not.toHaveProperty('subagentSettlementReason')
+    expect(notice('agent-message', 'completed')).not.toHaveProperty('subagentSettlementReason')
+  })
+
   it('projects structured session references as bounded labels without leaking capture details', () => {
     const event = rc6Mapper.event('user/message', {
       sessionId: 's1',

@@ -17,7 +17,7 @@ import {
   type DshEventNode,
   type ReasoningBlock,
 } from './timeline-shared.js'
-import { isInjectedUserTimelineNode } from './timeline-user-text-facts.js'
+import { isInjectedUserTimelineNode, isTaskNotice } from './timeline-user-text-facts.js'
 export { createUserTextFactsProjector } from './timeline-user-text-facts.js'
 
 interface VirtualizationCache {
@@ -387,8 +387,7 @@ function isDisplayBoundary(node: TimelineNode): boolean {
   if (node.kind === 'event' || isAssistantWorkNode(node)) return false
   if (node.kind !== 'user-message') return true
   return (
-    node.contextInjection === undefined &&
-    (node.source === 'agent-message' || !isInjectedUserTimelineNode(node))
+    node.contextInjection === undefined && (isTaskNotice(node.source) || !isInjectedUserTimelineNode(node))
   )
 }
 

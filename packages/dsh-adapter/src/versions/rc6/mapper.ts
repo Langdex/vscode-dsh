@@ -1,4 +1,10 @@
-import type { BackendEvent, CompactionView, SessionDetail, SessionHistoryEvent } from '@dsh-vscode/domain'
+import {
+  subagentSettlementReasons,
+  type BackendEvent,
+  type CompactionView,
+  type SessionDetail,
+  type SessionHistoryEvent,
+} from '@dsh-vscode/domain'
 
 import { redactMultilineText, safePayload } from '../../redaction.js'
 import {
@@ -412,6 +418,29 @@ export const rc6Mapper = {
             contextInjectionLabels: injectionLabels,
           }
         }
+        const messageId = stringOr(message.id, `user:${indexToken(data.turn) ?? 'unknown'}`)
+        const time = eventTimestamp(envelope.time ?? data.time)
+        if (source?.kind === 'subagent-settled') {
+          // The runtime includes the child's closing text and may append diagnostics.
+          const limit = 16_384
+          const preview = redactMultilineText(messageText(message), limit + 1)
+          const sourceForm = stringOr(source.form, '')
+          const sourceSummary = redactMultilineText(stringOr(source.summary, ''), 512)
+          const subagentSettlementReason = subagentSettlementReasons.find(
+            (reason) => reason === source.stopReason,
+          )
+          return {
+            type: 'message.user',
+            sessionId,
+            messageId,
+            source: source.kind,
+            markdown: preview.length > limit ? preview.slice(0, limit) + '\n…' : preview,
+            ...(time === undefined ? {} : { time }),
+            ...(sourceForm === '' ? {} : { sourceForm }),
+            ...(sourceSummary === '' ? {} : { sourceSummary }),
+            ...(subagentSettlementReason === undefined ? {} : { subagentSettlementReason }),
+          }
+        }
         const sourceLabel = stringOr(source?.kind ?? source?.type ?? message.source, '')
         const sourceForm = stringOr(source?.form, '')
         const sourceSummary = stringOr(source?.summary, '')
@@ -419,11 +448,10 @@ export const rc6Mapper = {
         const questionReply = structuredUserQuestionReply(source, message)
         const rpcId = stringOr(envelope.rpcId ?? data.rpcId ?? source?.rpcId, '')
         const userContent = userMessageContent(message)
-        const time = eventTimestamp(envelope.time ?? data.time)
         return {
           type: 'message.user',
           sessionId,
-          messageId: stringOr(message.id, `user:${indexToken(data.turn) ?? 'unknown'}`),
+          messageId,
           // The late-reply body is a machine payload intended for DSH's tool.
           // Only its validated, bounded Q/A projection may reach the Webview.
           markdown: source?.kind === 'user-question-reply' ? '' : userContent.markdown,
