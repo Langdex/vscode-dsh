@@ -845,77 +845,121 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
     }
   })
 
-  it('uses the target-only alpha.3 Remote for child selection, image-only prompts and Stop', async () => {
-    // dsh-v0.2.3-alpha.3, packages/subagent/subagent/src/index.ts and control-types.ts.
-    const requests: { readonly path: string; readonly args: unknown }[] = []
-    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)
-      const body = JSON.parse(bodyText(init)) as { readonly payload: { readonly args: unknown } }
-      requests.push({ path: url.pathname, args: body.payload.args })
-      const value = url.pathname.endsWith('/selectModelByUser')
-        ? { selected: { provider: 'fixture', model: 'example', reasoningEffort: 'high' } }
-        : url.pathname.endsWith('/prompt')
-          ? { messageId: 'queued' }
-          : { accepted: true }
-      return Promise.resolve(response(init, value))
-    })
-    const addresses = new SubagentAddressRegistry()
-    addresses.replaceParent('parent', [
-      { id: 'child', mode: 'continuable' },
-      { id: 'one-shot', mode: 'one-shot' },
-    ])
-    const transport = new Alpha233VersionAdapter({
-      fetch,
-      requestTimeoutMs: 1_000,
-      retryPolicy: { maximumAttempts: 1, baseDelayMs: 1, maximumDelayMs: 1 },
-    }).createTransport(endpoint)
-    const repository = new Rc6SubagentRepository(transport, {
-      addresses,
-      modelSelection: true,
-      inlineImagePrompts: true,
-      treeScopedSubagentWire: true,
-    })
-    const model = { providerId: 'fixture', modelId: 'example', reasoningLevel: 'high' }
-    try {
-      const select = repository.selectModel
-      if (select === undefined) throw new Error('Missing fixture selection capability')
-      await expect(select('one-shot', model)).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' })
-      await select('child', model)
-      await repository.send(
-        'child',
-        '',
-        [{ uri: 'data:image/png;base64,iVBORw0KGgo=', name: 'fixture.png', mimeType: 'image/png' }],
-        'queue',
+  it.each([
+    ['0.2.3-alpha.3', Alpha233VersionAdapter],
+    ['0.2.3-alpha.4', Alpha234VersionAdapter],
+  ] as const)(
+    'enables model selection, image-only prompts and Stop after connecting to %s',
+    async (version, Adapter) => {
+      // packages/subagent/subagent/src/index.ts and control-types.ts in both tags.
+      FakeWebSocket.instances.length = 0
+      const requests: { readonly path: string; readonly args: unknown }[] = []
+      const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)
+        const body = JSON.parse(bodyText(init)) as { readonly payload: { readonly args: unknown } }
+        switch (url.pathname) {
+          case '/api/session/list':
+            return Promise.resolve(response(init, { items: [] }))
+          case '/api/session/projections': {
+            const args = body.payload.args as { readonly request: { readonly sessionId: string } }
+            const subagentCatalog =
+              args.request.sessionId === 'parent'
+                ? [
+                    { id: 'child', label: 'Child', createdAt: 1, mode: 'continuable' },
+                    { id: 'one-shot', createdAt: 1, mode: 'one-shot' },
+                  ]
+                : []
+            return Promise.resolve(
+              response(init, { kind: 'sequenced', asOfSeq: 0, values: { subagentCatalog } }),
+            )
+          }
+          case '/api/subagents/selectModelByUser':
+            requests.push({ path: url.pathname, args: body.payload.args })
+            return Promise.resolve(
+              response(init, {
+                selected: { provider: 'fixture', model: 'example', reasoningEffort: 'high' },
+              }),
+            )
+          case '/api/subagents/prompt':
+            requests.push({ path: url.pathname, args: body.payload.args })
+            return Promise.resolve(response(init, { messageId: 'queued' }))
+          case '/api/subagents/interruptByUser':
+            requests.push({ path: url.pathname, args: body.payload.args })
+            return Promise.resolve(response(init, { accepted: true }))
+          default:
+            throw new Error('Unexpected Remote: ' + url.pathname)
+        }
+      })
+      const adapter = new Adapter({
+        fetch,
+        requestTimeoutMs: 1_000,
+        retryPolicy: { maximumAttempts: 1, baseDelayMs: 1, maximumDelayMs: 1 },
+        webSocket: FakeWebSocket,
+      })
+      const probe = adapter.probe({ endpoint, source: 'configured', confidence: 1, runtimeVersion: version })
+      const socket = await waitForSocket()
+      socket.open()
+      await waitForSent(socket, 1)
+      socket.message(
+        streamItem(socket, {
+          type: 'baseline',
+          value: { items: [], archivedSessionIds: [], pinnedSessionIds: [] },
+        }),
       )
-      await repository.interrupt('child')
-      expect(requests).toEqual([
-        {
-          path: '/api/subagents/selectModelByUser',
-          args: {
-            request: {
-              childSessionId: 'child',
-              provider: 'fixture',
-              model: 'example',
-              reasoningEffort: 'high',
+      const capabilities = await probe
+      expect(capabilities).toMatchObject({
+        compatibilityMode: 'exact',
+        subagentModelSelection: true,
+        subagentImagePrompts: true,
+      })
+      if (capabilities === undefined) throw new Error('Exact DSH probe failed')
+      const backend = await adapter.createBackend({ endpoint, capabilities, ownership: 'external' })
+      const repository = backend.subagents
+      const model = { providerId: 'fixture', modelId: 'example', reasoningLevel: 'high' }
+      try {
+        await repository.list('parent')
+        const select = repository.selectModel
+        if (select === undefined) throw new Error('Missing child model selection capability')
+        await expect(select('one-shot', model)).rejects.toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' })
+        await select('child', model)
+        await repository.send(
+          'child',
+          '',
+          [{ uri: 'data:image/png;base64,iVBORw0KGgo=', name: 'fixture.png', mimeType: 'image/png' }],
+          'queue',
+        )
+        await repository.interrupt('child')
+        expect(requests).toEqual([
+          {
+            path: '/api/subagents/selectModelByUser',
+            args: {
+              request: {
+                childSessionId: 'child',
+                provider: 'fixture',
+                model: 'example',
+                reasoningEffort: 'high',
+              },
             },
           },
-        },
-        {
-          path: '/api/subagents/prompt',
-          args: {
-            request: expect.objectContaining({
-              childSessionId: 'child',
-              delivery: 'queue',
-              content: [{ type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'fixture.png' }],
-            }) as object,
+          {
+            path: '/api/subagents/prompt',
+            args: {
+              request: expect.objectContaining({
+                childSessionId: 'child',
+                delivery: 'queue',
+                content: [
+                  { type: 'image', mediaType: 'image/png', data: 'iVBORw0KGgo=', name: 'fixture.png' },
+                ],
+              }) as object,
+            },
           },
-        },
-        { path: '/api/subagents/interruptByUser', args: { childSessionId: 'child' } },
-      ])
-    } finally {
-      await transport.close()
-    }
-  })
+          { path: '/api/subagents/interruptByUser', args: { childSessionId: 'child' } },
+        ])
+      } finally {
+        await backend.close()
+      }
+    },
+  )
 
   it('keeps the catalog default whole for a session that never selected a model', async () => {
     FakeWebSocket.instances.length = 0

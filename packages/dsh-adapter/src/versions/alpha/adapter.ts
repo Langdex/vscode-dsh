@@ -88,7 +88,6 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
   protected readonly supportsLiveGoal: boolean = false
   protected readonly supportsFileUploads: boolean = false
   protected readonly supportsInlineSubagentImages: boolean = false
-  protected readonly supportsSubagentModelSelection: boolean = false
   /** Only the 0.1.6 alpha line exposes the upstream unarchive Remote. */
   protected readonly supportsSessionRestore: boolean = false
   /** Only exact DSH RC2 exposes the account-controller Remote. */
@@ -156,7 +155,6 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
         dshVersion: this.supportedVersion,
         sessionRestore: this.supportsSessionRestore && !compatibility,
         subagentImagePrompts: this.supportsInlineSubagentImages && !compatibility,
-        ...(this.supportsSubagentModelSelection && !compatibility ? { subagentModelSelection: true } : {}),
         features: new Set([
           'host',
           'workspace',
