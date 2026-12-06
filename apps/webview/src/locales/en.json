@@ -1468,6 +1468,7 @@
   "timeline.contextInjected": "Context injected",
   "timeline.contextInjectionEmpty": "No text was recorded for this entry.",
   "timeline.contextInjectionEntry": "Context injection · {label}",
+  "timeline.taskMessageReceived": "Task message received",
   "timeline.compactionRunning": "Compacting context…",
   "timeline.compactionEntries": "{count} entries",
   "timeline.compactionTokens": "~{count} tokens",

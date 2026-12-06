@@ -98,6 +98,8 @@ function expandedDetailsEqualForNode(
     case 'retry':
     case 'tool':
       return check(node.id)
+    case 'user-message':
+      return node.source !== 'agent-message' || check(node.id)
     case 'turn-terminal':
       return check(`failure:${node.id}`)
     case 'assistant-message':

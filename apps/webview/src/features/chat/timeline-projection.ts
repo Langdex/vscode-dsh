@@ -386,7 +386,10 @@ function latestDisplayBoundary(nodes: readonly TimelineNode[], start: number): n
 function isDisplayBoundary(node: TimelineNode): boolean {
   if (node.kind === 'event' || isAssistantWorkNode(node)) return false
   if (node.kind !== 'user-message') return true
-  return node.contextInjection === undefined && !isInjectedUserTimelineNode(node)
+  return (
+    node.contextInjection === undefined &&
+    (node.source === 'agent-message' || !isInjectedUserTimelineNode(node))
+  )
 }
 
 function prepareVisibleNodes(
@@ -415,7 +418,7 @@ function prepareVisibleNodes(
         activeContextGroup.entries.push({ id: node.id, labels: context.labels, preview: node.markdown })
         continue
       }
-      if (isInjectedUserTimelineNode(node)) continue
+      if (!isDisplayBoundary(node)) continue
     }
     activeContextGroup = undefined
     if (node.kind !== 'event') {

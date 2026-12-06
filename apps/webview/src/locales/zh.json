@@ -1468,6 +1468,7 @@
   "timeline.contextInjected": "已注入上下文",
   "timeline.contextInjectionEmpty": "这条记录没有可显示的文本。",
   "timeline.contextInjectionEntry": "上下文注入 · {label}",
+  "timeline.taskMessageReceived": "收到任务消息",
   "timeline.compactionRunning": "正在压缩上下文…",
   "timeline.compactionEntries": "{count} 条记录",
   "timeline.compactionTokens": "约 {count} tokens",

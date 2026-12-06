@@ -67,8 +67,8 @@ export interface SequencedBackendEvent {
 /**
  * DSH reserves source.kind === "user" for a direct user turn. Other durable
  * user/message records (agent instructions, plugin snapshots, injected
- * context, and future host-owned sources) are model context rather than user
- * conversation turns and must not become visible chat bubbles.
+ * context, and agent messages) must not be treated as human conversation turns.
+ * The transcript may render known sources with their own presentation.
  *
  * Keep this decision on structured source metadata. Never inspect the message
  * body: injected instructions can contain ordinary user-like text, and a real
@@ -215,18 +215,20 @@ export function reduceTimeline(
           break
         }
         const optimisticIndex =
-          nodeLookup?.optimisticUser(event) ??
-          nodes.findIndex(
-            (node) =>
-              node.kind === 'user-message' &&
-              node.id.startsWith('optimistic:user:') &&
-              // The DSH rpcId is the event-stream frame id, not the Webview
-              // request id used to create the optimistic preview. Match the
-              // preview text as the transport-independent fallback; ordered
-              // session events keep repeated submissions FIFO.
-              ((event.rpcId !== undefined && node.rpcId === event.rpcId) ||
-                sameUserMessagePreview(node, event)),
-          )
+          event.source === 'agent-message'
+            ? -1
+            : (nodeLookup?.optimisticUser(event) ??
+              nodes.findIndex(
+                (node) =>
+                  node.kind === 'user-message' &&
+                  node.id.startsWith('optimistic:user:') &&
+                  // The DSH rpcId is the event-stream frame id, not the Webview
+                  // request id used to create the optimistic preview. Match the
+                  // preview text as the transport-independent fallback; ordered
+                  // session events keep repeated submissions FIFO.
+                  ((event.rpcId !== undefined && node.rpcId === event.rpcId) ||
+                    sameUserMessagePreview(node, event)),
+              ))
         if (optimisticIndex >= 0) {
           nodeChangeStart = Math.min(nodeChangeStart ?? optimisticIndex, optimisticIndex)
           nodes[optimisticIndex] = {

@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactElement } from 'react'
+import { Fragment, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { DisclosureChevron } from '@dsh-vscode/ui'
 import type { TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
 import type {
@@ -242,58 +242,79 @@ export function renderTimelineNode(
         </details>
       )
     case 'user-message': {
+      const attachments =
+        node.attachments === undefined || node.attachments.length === 0 ? null : (
+          <div className="dsh-timeline__attachments" aria-label={t('timeline.attachedFiles')}>
+            {node.attachments.map((attachment, index) =>
+              attachment.sourceLink !== undefined && onOpenLink !== undefined ? (
+                <CodeContextAttachment
+                  key={`${attachment.name}:${index}`}
+                  attachment={attachment}
+                  onOpenLink={onOpenLink}
+                  translate={t}
+                />
+              ) : attachment.previewText === undefined ? (
+                <span
+                  className="dsh-timeline__attachment dsh-timeline__attachment--static"
+                  key={`${attachment.name}:${index}`}
+                  title={attachment.name}
+                >
+                  <Icon name={attachment.mimeType?.startsWith('image/') === true ? 'image' : 'file'} />
+                  <span>{attachment.name}</span>
+                </span>
+              ) : (
+                <details
+                  className="dsh-message-context dsh-native-disclosure"
+                  key={`${attachment.name}:${index}`}
+                >
+                  <summary title={attachment.name}>
+                    <Icon name="file" />
+                    <span>{attachment.name}</span>
+                    <DisclosureChevron />
+                  </summary>
+                  <pre tabIndex={0}>{attachment.previewText}</pre>
+                  {attachment.previewTruncated === true ? (
+                    <p>{t('timeline.attachmentPreviewTruncated')}</p>
+                  ) : null}
+                </details>
+              ),
+            )}
+          </div>
+        )
+      const images = (
+        <MessageImages
+          images={node.images ?? []}
+          {...(onLoadImage === undefined ? {} : { loadImage: onLoadImage })}
+          translate={t}
+        />
+      )
+      if (node.source === 'agent-message') {
+        // Task messages start open; remember a collapse when the virtual row unmounts.
+        const collapsed = expanded.has(node.id)
+        return (
+          <TaskMessageDisclosure
+            title={t('timeline.taskMessageReceived')}
+            time={node.messageTime}
+            open={!collapsed}
+            onToggle={() => reasoningExpandedChange(setExpanded, node.id)(!collapsed)}
+          >
+            {images}
+            {attachments}
+            <MarkdownContent markdown={node.markdown} onOpenLink={onOpenLink} />
+          </TaskMessageDisclosure>
+        )
+      }
       const facts = userTextFacts.get(node.id)
       const sessionReferenceLabels = facts?.sessionReferenceLabels ?? []
       const quoteSource = !isInjectedUserTimelineNode(node) && !node.id.startsWith('optimistic:')
       return (
         <div className="dsh-timeline__message-stack dsh-timeline__message-stack--user">
-          <MessageImages
-            images={node.images ?? []}
-            {...(onLoadImage === undefined ? {} : { loadImage: onLoadImage })}
-            translate={t}
-          />
+          {images}
           <article
             className="dsh-timeline__card dsh-timeline__card--user"
             aria-label={t('timeline.yourMessage')}
           >
-            {node.attachments === undefined || node.attachments.length === 0 ? null : (
-              <div className="dsh-timeline__attachments" aria-label={t('timeline.attachedFiles')}>
-                {node.attachments.map((attachment, index) =>
-                  attachment.sourceLink !== undefined && onOpenLink !== undefined ? (
-                    <CodeContextAttachment
-                      key={`${attachment.name}:${index}`}
-                      attachment={attachment}
-                      onOpenLink={onOpenLink}
-                      translate={t}
-                    />
-                  ) : attachment.previewText === undefined ? (
-                    <span
-                      className="dsh-timeline__attachment dsh-timeline__attachment--static"
-                      key={`${attachment.name}:${index}`}
-                      title={attachment.name}
-                    >
-                      <Icon name={attachment.mimeType?.startsWith('image/') === true ? 'image' : 'file'} />
-                      <span>{attachment.name}</span>
-                    </span>
-                  ) : (
-                    <details
-                      className="dsh-message-context dsh-native-disclosure"
-                      key={`${attachment.name}:${index}`}
-                    >
-                      <summary title={attachment.name}>
-                        <Icon name="file" />
-                        <span>{attachment.name}</span>
-                        <DisclosureChevron />
-                      </summary>
-                      <pre tabIndex={0}>{attachment.previewText}</pre>
-                      {attachment.previewTruncated === true ? (
-                        <p>{t('timeline.attachmentPreviewTruncated')}</p>
-                      ) : null}
-                    </details>
-                  ),
-                )}
-              </div>
-            )}
+            {attachments}
             {node.questionReply !== undefined ? (
               <section className="dsh-question-reply" data-question-reply={node.questionReply.callId}>
                 <strong className="dsh-question-reply__title">{t('question.replyTitle')}</strong>
@@ -990,6 +1011,46 @@ function CompactionDisclosure({
         </div>
       </AnimatedDisclosure>
     </div>
+  )
+}
+
+function TaskMessageDisclosure({
+  title,
+  time,
+  open,
+  onToggle,
+  children,
+}: {
+  readonly title: string
+  readonly time: number | undefined
+  readonly open: boolean
+  readonly onToggle: () => void
+  readonly children: ReactNode
+}): ReactElement {
+  const contentId = useId()
+  return (
+    <section className="dsh-timeline__task-message">
+      <button
+        type="button"
+        className="dsh-timeline__turn-usage-toggle dsh-timeline__task-message-toggle"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          onToggle()
+        }}
+      >
+        <Icon name="send" />
+        <span>{title}</span>
+        {time === undefined ? null : <MessageTimestamp time={time} />}
+        <DisclosureChevron expanded={open} />
+      </button>
+      <AnimatedDisclosure id={contentId} open={open}>
+        <div className="dsh-timeline__task-message-body" role="region" aria-label={title} tabIndex={0}>
+          {children}
+        </div>
+      </AnimatedDisclosure>
+    </section>
   )
 }
 

@@ -23,6 +23,85 @@ describe('Timeline', () => {
   })
 
   it.each(['classic', 'focused'] as const)(
+    'shows the child task before its reply in %s layout, live and after reopening',
+    (layout) => {
+      const initial: TimelineState = { sessionId: 'child', nodes: [], lastSequence: -1 }
+      const events = [
+        {
+          type: 'message.user',
+          sessionId: 'child',
+          messageId: 'task',
+          source: 'agent-message',
+          sourceForm: 'relay',
+          time: 1_000,
+          markdown: 'Agent lead sent a message:\n\nInspect **the project**.',
+        },
+        { type: 'turn.started', sessionId: 'child', turn: 1, time: 1_001 },
+        {
+          type: 'message.completed',
+          sessionId: 'child',
+          messageId: 'reply',
+          markdown: 'Task finished.',
+          turn: 1,
+          step: 1,
+        },
+        { type: 'turn.ended', sessionId: 'child', turn: 1, reason: 'completed', time: 3_001 },
+        {
+          type: 'message.user',
+          sessionId: 'child',
+          messageId: 'follow-up',
+          source: 'user',
+          markdown: 'Show the result.',
+        },
+      ] as const
+      const sequenced = events.map((event, sequence) => ({ event, sequence }))
+      const view = (state: TimelineState): ReactElement => (
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline
+            sessionId="child"
+            nodes={state.nodes}
+            streaming={false}
+            turnDurations={state.turnDurations}
+          />
+        </ConversationLayoutProvider>
+      )
+      const assertTask = (): void => {
+        const toggle = screen.getByRole('button', { name: /Task message received/u, expanded: true })
+        const panel = screen.getByRole('region', { name: 'Task message received' })
+        expect(within(panel).getByText('the project').tagName).toBe('STRONG')
+        expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
+        expect(
+          toggle.compareDocumentPosition(screen.getByText('Task finished.')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(
+          within(screen.getByRole('article', { name: 'Your message' })).getByText('Show the result.'),
+        ).toBeDefined()
+        fireEvent.click(toggle)
+        const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+        expect(toggle.getAttribute('aria-expanded')).toBe('false')
+        expect(disclosure?.getAttribute('data-open')).toBe('false')
+        expect(disclosure?.hasAttribute('inert')).toBe(true)
+        fireEvent.click(toggle)
+        expect(disclosure?.getAttribute('data-open')).toBe('true')
+        expect(disclosure?.hasAttribute('inert')).toBe(false)
+      }
+      let state = initial
+      const live = render(view(state))
+      for (const event of sequenced) {
+        state = reduceTimeline(state, event)
+        live.rerender(view(state))
+      }
+      assertTask()
+      live.unmount()
+      const replay = reduceTimelineBatch(initial, sequenced)
+      expect(transcriptNodeSchema.safeParse(replay.nodes[0]).success).toBe(true)
+      render(view(replay))
+      assertTask()
+    },
+  )
+
+  it.each(['classic', 'focused'] as const)(
     'shows durable context injections live and after replay in %s layout',
     (layout) => {
       const initial: TimelineState = { sessionId: 's1', nodes: [], lastSequence: -1 }
