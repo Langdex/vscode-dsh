@@ -20,6 +20,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { ModalDialog } from '../../components/common/ModalDialog.js'
+import type { WorkspaceDisclosure } from './session-list-rows.js'
 import { formatSessionActivity } from './session-drawer-model.js'
 
 type Request = AppStore['workspaceBrowser']
@@ -51,7 +52,7 @@ export function WorkspaceBrowserGroups(props: {
   activeWorkspaceId?: string | undefined
   query: string
   archiveFilter: string
-  renderHeader: (workspace: WorkspaceSummary, expanded: boolean) => ReactNode
+  renderHeader: (workspace: WorkspaceSummary, disclosure: WorkspaceDisclosure) => ReactNode
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
   onCreate: (workspaceId: string) => void
 }): ReactElement {
@@ -68,7 +69,7 @@ export function WorkspaceBrowserGroups(props: {
     },
     [browserOpen, props.query, request],
   )
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [otherGroupOverrides, setOtherGroupOverrides] = useState<Map<string, boolean>>(new Map())
   const [currentGroupOverrides, setCurrentGroupOverrides] = useState<Map<string, boolean>>(new Map())
   const [error, setError] = useState<string>()
   const [changingPin, setChangingPin] = useState(false)
@@ -95,7 +96,7 @@ export function WorkspaceBrowserGroups(props: {
         setPinError(undefined)
         setRows({})
         setProjects([])
-        setExpanded(new Set())
+        setOtherGroupOverrides(new Map())
         setCurrentGroupOverrides(new Map())
         setError(undefined)
         loading.current.clear()
@@ -217,12 +218,6 @@ export function WorkspaceBrowserGroups(props: {
       }
     }
   }
-  const toggle = (set: Set<string>, id: string): Set<string> => {
-    const next = new Set(set)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  }
   const changePin = async (action: 'pin' | 'unpin', id: string): Promise<void> => {
     setChangingPin(true)
     setError(undefined)
@@ -276,70 +271,77 @@ export function WorkspaceBrowserGroups(props: {
             document.body,
           )
         : null}
-      {props.workspaces.map((workspace, index) => (
-        <section key={workspace.id} className="dsh-workspace-browser__group">
-          <div className="dsh-workspace-browser__current-header" {...pathHintEvents(workspace.id)}>
-            <button
-              className="dsh-icon-button"
-              type="button"
-              aria-label={t('sessions.browser.toggle', { name: workspace.name })}
-              aria-describedby={visiblePathHint?.target.id === workspace.id ? pathHintId : undefined}
-              aria-expanded={isCurrentGroupOpen(workspace.id)}
-              aria-controls={`${disclosureId}-current-${index}`}
-              onClick={() =>
-                setCurrentGroupOverrides((previous) =>
-                  new Map(previous).set(workspace.id, !isCurrentGroupOpen(workspace.id)),
-                )
-              }
-            >
-              <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
-            </button>
-            {workspace.pinnedFolder !== undefined ? (
-              <>
-                <div className="dsh-workspace-browser__pinned-name">
-                  <Icon name={isCurrentGroupOpen(workspace.id) ? 'folder-open' : 'folder'} />
-                  <strong>{workspace.name}</strong>
-                  <span className="dsh-workspace-browser__status">
-                    <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
-                    {t(
-                      workspace.pinnedFolder === 'child'
-                        ? 'sessions.browser.pinnedChild'
-                        : 'sessions.browser.pinnedParent',
-                    )}
-                  </span>
-                </div>
-                <button
-                  className="dsh-icon-button dsh-workspace-browser__action"
-                  type="button"
-                  aria-label={t('sessions.browser.newInParent', { name: workspace.name })}
-                  title={t('sessions.browser.newInParent', { name: workspace.name })}
-                  onClick={() => props.onCreate(workspace.id)}
-                >
-                  <Icon name="new-chat" />
-                </button>
-                <button
-                  className="dsh-icon-button dsh-workspace-browser__action"
-                  type="button"
-                  aria-label={t('sessions.browser.unpin')}
-                  title={t('sessions.browser.unpin')}
-                  disabled={changingPin}
-                  onClick={() => void changePin('unpin', workspace.id)}
-                >
-                  <Icon name="pin-off" />
-                </button>
-              </>
-            ) : (
-              <>
-                <div>{props.renderHeader(workspace, isCurrentGroupOpen(workspace.id))}</div>
-                <small>{t('sessions.browser.current')}</small>
-              </>
-            )}
-          </div>
-          <AnimatedDisclosure id={`${disclosureId}-current-${index}`} open={isCurrentGroupOpen(workspace.id)}>
-            {props.renderCurrent(workspace)}
-          </AnimatedDisclosure>
-        </section>
-      ))}
+      {props.workspaces.map((workspace, index) => {
+        const disclosure: WorkspaceDisclosure = {
+          id: `${disclosureId}-current-${index}`,
+          expanded: isCurrentGroupOpen(workspace.id),
+          describedBy: visiblePathHint?.target.id === workspace.id ? pathHintId : undefined,
+          onToggle: () =>
+            setCurrentGroupOverrides((previous) =>
+              new Map(previous).set(workspace.id, !isCurrentGroupOpen(workspace.id)),
+            ),
+        }
+        return (
+          <section key={workspace.id} className="dsh-workspace-browser__group">
+            <div className="dsh-workspace-browser__current-header" {...pathHintEvents(workspace.id)}>
+              {workspace.pinnedFolder !== undefined ? (
+                <>
+                  <button
+                    className="dsh-workspace-browser__heading dsh-workspace-browser__pinned-heading"
+                    type="button"
+                    aria-label={t('sessions.browser.toggle', { name: workspace.name })}
+                    aria-describedby={disclosure.describedBy}
+                    aria-expanded={disclosure.expanded}
+                    aria-controls={disclosure.id}
+                    onClick={disclosure.onToggle}
+                  >
+                    <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
+                    <Icon name={disclosure.expanded ? 'folder-open' : 'folder'} />
+                    <span className="dsh-workspace-browser__heading-title">
+                      <strong>{workspace.name}</strong>
+                      <span className="dsh-workspace-browser__status">
+                        <span className="dsh-workspace-browser__status-dot" aria-hidden="true" />
+                        {t(
+                          workspace.pinnedFolder === 'child'
+                            ? 'sessions.browser.pinnedChild'
+                            : 'sessions.browser.pinnedParent',
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    className="dsh-icon-button dsh-workspace-browser__action"
+                    type="button"
+                    aria-label={t('sessions.browser.newInParent', { name: workspace.name })}
+                    title={t('sessions.browser.newInParent', { name: workspace.name })}
+                    onClick={() => props.onCreate(workspace.id)}
+                  >
+                    <Icon name="new-chat" />
+                  </button>
+                  <button
+                    className="dsh-icon-button dsh-workspace-browser__action"
+                    type="button"
+                    aria-label={t('sessions.browser.unpin')}
+                    title={t('sessions.browser.unpin')}
+                    disabled={changingPin}
+                    onClick={() => void changePin('unpin', workspace.id)}
+                  >
+                    <Icon name="pin-off" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div>{props.renderHeader(workspace, disclosure)}</div>
+                  <small>{t('sessions.browser.current')}</small>
+                </>
+              )}
+            </div>
+            <AnimatedDisclosure id={disclosure.id} open={disclosure.expanded}>
+              {props.renderCurrent(workspace)}
+            </AnimatedDisclosure>
+          </section>
+        )
+      })}
       {others.length === 0 ? null : (
         <p className="dsh-workspace-browser__label">{t('sessions.browser.others')}</p>
       )}
@@ -363,7 +365,7 @@ export function WorkspaceBrowserGroups(props: {
         )
         if (props.query && (matches?.length ?? 0) === 0 && !project.name.toLowerCase().includes(props.query))
           return null
-        const open = expanded.has(project.id) || (props.query !== '' && matches !== undefined)
+        const open = otherGroupOverrides.get(project.id) ?? (props.query !== '' && matches !== undefined)
         const waitingForRows = matches === undefined && error === undefined
         return (
           <section key={project.id} className="dsh-workspace-browser__group">
@@ -375,7 +377,7 @@ export function WorkspaceBrowserGroups(props: {
                 aria-expanded={open}
                 aria-controls={`${disclosureId}-other-${index}`}
                 onClick={() => {
-                  setExpanded((previous) => toggle(previous, project.id))
+                  setOtherGroupOverrides((previous) => new Map(previous).set(project.id, !open))
                   if (!open) void load(project.id)
                 }}
               >

@@ -276,10 +276,17 @@ export function SessionRow({
   )
 }
 
+export interface WorkspaceDisclosure {
+  readonly id: string
+  readonly expanded: boolean
+  readonly describedBy: string | undefined
+  readonly onToggle: () => void
+}
+
 export interface WorkspaceCardProps {
   readonly workspace: WorkspaceSummary
   readonly selected: boolean
-  readonly expanded: boolean
+  readonly disclosure: WorkspaceDisclosure | undefined
   readonly sorting: SessionSorting
   readonly sessionCount: number
   readonly busy: boolean
@@ -292,7 +299,7 @@ export interface WorkspaceCardProps {
 export function WorkspaceCard({
   workspace,
   selected,
-  expanded,
+  disclosure,
   sorting,
   sessionCount,
   busy,
@@ -331,11 +338,23 @@ export function WorkspaceCard({
       <button
         className="dsh-session-switcher__workspace-button"
         type="button"
-        aria-pressed={selected}
-        onClick={() => onSelect(workspace)}
+        aria-label={
+          disclosure === undefined ? undefined : t('sessions.browser.toggle', { name: displayName })
+        }
+        aria-pressed={disclosure === undefined ? selected : undefined}
+        aria-expanded={disclosure?.expanded}
+        aria-controls={disclosure?.id}
+        aria-describedby={disclosure?.describedBy}
+        onClick={() => {
+          onSelect(workspace)
+          disclosure?.onToggle()
+        }}
       >
+        {disclosure === undefined ? null : (
+          <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
+        )}
         <span className="dsh-session-switcher__workspace-icon" aria-hidden="true">
-          <Icon name={expanded ? 'folder-open' : 'folder'} />
+          <Icon name={disclosure?.expanded ? 'folder-open' : 'folder'} />
         </span>
         <span className="dsh-session-switcher__workspace-name" title="">
           {displayName}

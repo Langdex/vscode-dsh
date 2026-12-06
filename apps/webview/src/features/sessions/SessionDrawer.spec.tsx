@@ -113,7 +113,7 @@ describe('DSH workspace navigation posture', () => {
     expect(screen.getByText('Fix login bug', { selector: 'strong' }).getAttribute('title')).toBe('')
   })
 
-  it('opens the active pinned workspace and keeps the current window workspace collapsed', async () => {
+  it('toggles current and pinned workspace groups from their titles and chevrons', async () => {
     const browseWorkspaces = vi.fn().mockResolvedValue({ items: [] })
     renderDrawer({
       activeSessionId: 's3',
@@ -128,16 +128,25 @@ describe('DSH workspace navigation posture', () => {
     expect(parent.getAttribute('aria-expanded')).toBe('true')
     expect(within(screen.getByRole('list', { name: 'Beta' })).getByText('Other workspace note')).toBeDefined()
 
-    const folderIcon = child.parentElement?.querySelector('.dsh-session-switcher__workspace-icon svg')
-    if (folderIcon === null || folderIcon === undefined) throw new Error('Missing workspace folder icon')
+    const folderIcon = child.querySelector('.dsh-session-switcher__workspace-icon svg')
+    if (folderIcon === null) throw new Error('Missing workspace folder icon')
     const closedIcon = folderIcon.innerHTML
-    fireEvent.click(child)
+    fireEvent.click(within(child).getByText('Alpha'))
     expect(child.getAttribute('aria-expanded')).toBe('true')
     expect(parent.getAttribute('aria-expanded')).toBe('true')
     expect(folderIcon.innerHTML).not.toBe(closedIcon)
-    fireEvent.click(child)
+    const chevron = child.querySelector('.dsh-workspace-browser__chevron')
+    if (chevron === null) throw new Error('Missing workspace chevron')
+    fireEvent.click(chevron)
     expect(child.getAttribute('aria-expanded')).toBe('false')
     expect(folderIcon.innerHTML).toBe(closedIcon)
+
+    fireEvent.click(within(parent).getByText('Beta'))
+    expect(parent.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(within(parent).getByText('Beta'))
+    expect(parent.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Rename workspace Alpha' }))
+    expect(child.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('keeps the wide navigation visible through outside clicks and session selection, with an explicit close', () => {

@@ -101,6 +101,16 @@ it('loads other workspace titles in bounded batches and cancels on a new query',
     projects.slice(0, 5).map(({ id }) => id),
   )
 
+  const heading = screen.getByRole('button', { name: /^Other 0/u, expanded: true })
+  const panel = document.getElementById(heading.getAttribute('aria-controls') ?? '')
+  fireEvent.click(within(heading).getByText('Other 0'))
+  expect(heading.getAttribute('aria-expanded')).toBe('false')
+  expect(panel?.hasAttribute('inert')).toBe(true)
+  fireEvent.click(within(heading).getByText('Other 0'))
+  expect(heading.getAttribute('aria-expanded')).toBe('true')
+  expect(panel?.hasAttribute('inert')).toBe(false)
+  expect(sessionReads()).toHaveLength(5)
+
   fireEvent.click(searchMore())
   const signal = sessionReads().at(-1)?.[4]
   expect(signal?.aborted).toBe(false)

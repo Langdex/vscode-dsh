@@ -28,7 +28,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { Icon } from '../../ui/Icon.js'
 import { displaySessionTitle } from './session-title.js'
 import { DeleteSessionDialog, RemoveWorkspaceDialog, RenameDialog } from './session-drawer-dialogs.js'
-import { SessionRow, WorkspaceCard } from './session-list-rows.js'
+import { SessionRow, WorkspaceCard, type WorkspaceDisclosure } from './session-list-rows.js'
 import { SessionListMotion } from './SessionListMotion.js'
 import { useI18n } from '../../i18n.js'
 import {
@@ -518,12 +518,15 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     />
   )
 
-  const renderWorkspaceCard = (workspace: WorkspaceSummary, expanded: boolean): ReactElement => (
+  const renderWorkspaceCard = (
+    workspace: WorkspaceSummary,
+    disclosure?: WorkspaceDisclosure,
+  ): ReactElement => (
     <WorkspaceCard
       key={workspace.id}
       workspace={workspace}
       selected={workspace.id === selectedWorkspaceKey}
-      expanded={expanded}
+      disclosure={disclosure}
       sorting={sorting}
       sessionCount={
         archiveFilter === 'archived'
@@ -579,7 +582,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const workspaceNavigation =
     !open || visibleWorkspaces.length === 0 ? null : (
       <div role="group" className="dsh-session-switcher__workspaces" aria-label={t('sessions.workspaces')}>
-        {visibleWorkspaces.map((workspace) => renderWorkspaceCard(workspace, false))}
+        {visibleWorkspaces.map((workspace) => renderWorkspaceCard(workspace))}
       </div>
     )
 
