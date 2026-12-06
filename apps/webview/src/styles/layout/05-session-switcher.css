@@ -325,6 +325,31 @@
   border-radius: var(--dsh-radius-sm);
 }
 
+.dsh-session-switcher__archive-help {
+  flex: 0 0 auto;
+}
+
+.dsh-session-switcher__archive-help-content {
+  display: grid;
+  gap: var(--dsh-space-1);
+  padding: var(--dsh-space-2) var(--dsh-space-3);
+  border-bottom: var(--dsh-border);
+  background: var(--dsh-surface);
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.dsh-session-switcher__archive-help-content p {
+  margin: 0;
+}
+
+.dsh-session-switcher__archive-help-content a {
+  justify-self: start;
+  color: var(--dsh-link);
+  text-decoration: underline;
+}
+
 .dsh-session-switcher__search {
   display: flex;
   flex: 0 0 auto;

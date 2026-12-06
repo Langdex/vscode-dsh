@@ -87,6 +87,25 @@ describe('DSH workspace navigation posture', () => {
     vi.unstubAllGlobals()
   })
 
+  it('shows Archive Manager installation help even when deletion is unavailable', () => {
+    renderDrawer({ canDeleteSessions: false })
+
+    const help = screen.getByRole('button', { name: 'How to delete sessions' })
+    const pluginName = '@michengai/dsh-archive-manager'
+    expect(help.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('link', { name: pluginName })).toBeNull()
+
+    fireEvent.click(help)
+    expect(help.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('link', { name: pluginName }).getAttribute('href')).toBe(
+      'https://github.com/MichengAI/dsh-archive-manager',
+    )
+
+    fireEvent.click(help)
+    expect(help.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('link', { name: pluginName })).toBeNull()
+  })
+
   it('suppresses native tooltips on workspace and session names', () => {
     renderDrawer()
 

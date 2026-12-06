@@ -105,6 +105,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const [searchQuery, setSearchQuery] = useState('')
   const [composingSearch, setComposingSearch] = useState(false)
   const [sorting, setSorting] = useState<SessionSorting>('updated')
+  const [archiveHelpOpen, setArchiveHelpOpen] = useState(false)
   const [workspaceDisplay, setWorkspaceDisplay] = useState<WorkspaceDisplay>('current')
   const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('hide')
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>()
@@ -132,6 +133,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
    * opened one takes the keyboard back when it closes. */
   const dialogTriggerRef = useRef<HTMLElement | null>(null)
   const panelId = useId()
+  const archiveHelpId = `${panelId}-archive-help`
   const archivedBodyId = `${panelId}-archived`
   const renameDialogId = useId()
   const isControlled = props.open !== undefined
@@ -139,6 +141,9 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   if (dockState.requested !== props.open)
     setDockState({ requested: props.open, open: props.open === true || dockState.open })
   const open = docked ? props.open === true || dockState.open : (props.open ?? internalOpen)
+  useEffect(() => {
+    if (!open) setArchiveHelpOpen(false)
+  }, [open])
   const showTrigger = props.showTrigger !== false
   useLayoutEffect(() => {
     if (!open || docked) return
@@ -659,6 +664,17 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               <button
                 className="dsh-icon-button"
                 type="button"
+                aria-label={t('sessions.archiveHelp')}
+                title={t('sessions.archiveHelp')}
+                aria-expanded={archiveHelpOpen}
+                aria-controls={archiveHelpId}
+                onClick={() => setArchiveHelpOpen((current) => !current)}
+              >
+                <Icon name="help" />
+              </button>
+              <button
+                className="dsh-icon-button"
+                type="button"
                 aria-label={sorting === 'manual' ? t('sessions.sortUpdated') : t('sessions.sortManual')}
                 title={sorting === 'manual' ? t('sessions.sortUpdatedTitle') : t('sessions.sortManualTitle')}
                 onClick={() => setSorting((current) => (current === 'manual' ? 'updated' : 'manual'))}
@@ -684,6 +700,23 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               </button>
             </div>
           </header>
+          <AnimatedDisclosure
+            id={archiveHelpId}
+            open={archiveHelpOpen}
+            className="dsh-session-switcher__archive-help"
+          >
+            <div className="dsh-session-switcher__archive-help-content">
+              <p>{t('sessions.archiveHelpInstall')}</p>
+              <a
+                href="https://github.com/MichengAI/dsh-archive-manager"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                @michengai/dsh-archive-manager
+              </a>
+              <p>{t('sessions.archiveHelpDelete')}</p>
+            </div>
+          </AnimatedDisclosure>
           <div className="dsh-session-switcher__search">
             <input
               type="search"
