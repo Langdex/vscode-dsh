@@ -57,6 +57,8 @@ export interface AlphaLoopbackApiClientOptions {
   readonly sessionWireProfile?: AlphaV4SessionProfile
   /** The exact Host profile requires its registered durable model-selection projection. */
   readonly requireModelSelectionProjection?: boolean
+  /** Versions using the standalone model controller instead of the Session catalog. */
+  readonly modelCatalogEndpoint?: 'models/catalog'
   /** Version-specific queue projection for Session/follow opening snapshots. */
   readonly normalizeSessionQueueProjection?: (sessionId: string, projection: unknown) => unknown
   /** Session Controller control profile; alpha.2 replaces queue snapshots with Inbox projections. */

@@ -7,11 +7,13 @@ import type { AlphaEventSource } from '../src/versions/alpha/events.js'
 import { AlphaLoopbackApiClient, type AlphaWebSocket } from '../src/versions/alpha/transport.js'
 import { Alpha1VersionAdapter } from '../src/versions/alpha/adapter.js'
 import { Alpha171VersionAdapter } from '../src/versions/alpha171/adapter.js'
+import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
 import { Rc171VersionAdapter } from '../src/versions/rc171/adapter.js'
 import { Rc172VersionAdapter } from '../src/versions/rc172/adapter.js'
 import { Rc222VersionAdapter } from '../src/versions/rc222/adapter.js'
 import { callRpc } from '../src/versions/rc6/rpc.js'
 import { Rc6CredentialRepository } from '../src/repositories/credential-repository.js'
+import { Rc6ModelRepository } from '../src/repositories/model-repository.js'
 import { Rc6SessionRepository } from '../src/repositories/session-repository.js'
 import { Rc6SubagentRepository } from '../src/repositories/subagent-repository.js'
 import { SubagentAddressRegistry } from '../src/repositories/shared/subagent-addresses.js'
@@ -770,6 +772,77 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
       await transport.close()
     },
   )
+
+  it('reads the alpha.4 Host model catalog for settings and joins it with the saved Session selection', async () => {
+    // dsh-v0.2.3-alpha.4 / da0d9842537f4ce472691d53ad9467eaa5a0b0a8.
+    FakeWebSocket.instances.length = 0
+    const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url
+      expect(url).toBe(`${endpoint.baseUrl}/api/models/catalog`)
+      expect(JSON.parse(bodyText(init))).toMatchObject({ payload: { args: {} } })
+      return Promise.resolve(
+        response(init, {
+          default: { provider: 'default-provider', model: 'default-model' },
+          routableProviders: ['custom'],
+          groups: [
+            {
+              id: 'custom',
+              name: 'Custom',
+              models: [
+                {
+                  id: 'local-model',
+                  name: 'Local Model',
+                  reasoning: { efforts: [{ id: 'high', name: 'High' }], defaultEffort: 'high' },
+                },
+              ],
+            },
+          ],
+          failures: [{ id: 'offline', name: 'Offline', message: 'Unavailable' }],
+        }),
+      )
+    })
+    const transport = new Alpha234VersionAdapter({
+      fetch,
+      requestTimeoutMs: 1_000,
+      retryPolicy: { maximumAttempts: 1, baseDelayMs: 1, maximumDelayMs: 1 },
+      webSocket: FakeWebSocket,
+    }).createTransport(endpoint)
+    const models = new Rc6ModelRepository(transport)
+    try {
+      await expect(models.listModels()).resolves.toMatchObject([
+        { id: 'local-model', providerId: 'custom', label: 'Local Model' },
+      ])
+
+      const sessionCatalog = models.listSessionModels('s1')
+      const socket = await waitForSocket()
+      socket.open()
+      await answerFollow(socket, 1, {
+        type: 'snapshot',
+        header: { version: 4, id: 's1', createdAt: 1, isSeeded: false },
+        cursor: 0,
+        records: [],
+        hasMore: false,
+        projections: {
+          asOfSeq: 0,
+          values: {
+            modelSelection: {
+              lastUsed: null,
+              next: { provider: 'custom', model: 'local-model', reasoningEffort: 'high' },
+            },
+          },
+        },
+      })
+      await expect(sessionCatalog).resolves.toMatchObject({
+        current: { providerId: 'custom', modelId: 'local-model', reasoningLevel: 'high' },
+        routable: true,
+        models: [{ id: 'local-model', providerId: 'custom' }],
+        failures: [{ providerId: 'offline', providerName: 'Offline', message: 'Unavailable' }],
+      })
+      expect(fetch).toHaveBeenCalledTimes(2)
+    } finally {
+      await transport.close()
+    }
+  })
 
   it('keeps the catalog default whole for a session that never selected a model', async () => {
     FakeWebSocket.instances.length = 0

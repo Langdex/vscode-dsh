@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  Alpha234VersionAdapter,
   DEFAULT_INSTALL_DSH_TAG,
   LATEST_PUBLISHED_DSH_VERSION,
   LATEST_SUPPORTED_DSH_VERSION,
@@ -54,7 +55,7 @@ describe('production version adapter registry', () => {
       expect(requests).toBe(1)
     },
   )
-  it('registers exact 0.2.1 adapters while retaining the stable guided install default', () => {
+  it('registers exact adapters while retaining the guided install tag', () => {
     const adapters = createVersionAdapters(
       createAdapterOptions({
         requestTimeoutMs: () => 1_000,
@@ -69,6 +70,7 @@ describe('production version adapter registry', () => {
     expect(marker).toBeInstanceOf(Rc202VersionAdapter)
     expect(marker?.fallback).toBe(false)
     const newestAdapters = [
+      Alpha234VersionAdapter,
       Rc225VersionAdapter,
       Rc224VersionAdapter,
       Rc223VersionAdapter,
@@ -83,7 +85,8 @@ describe('production version adapter registry', () => {
       expect(adapters[index]?.fallback).toBe(false)
     }
     expect(new Set(adapters.map((adapter) => adapter.supportedVersion)).size).toBe(adapters.length)
-    expect(adapters.slice(0, 17).map((adapter) => adapter.supportedVersion)).toEqual([
+    expect(adapters.slice(0, 18).map((adapter) => adapter.supportedVersion)).toEqual([
+      '0.2.3-alpha.4',
       '0.2.2-rc.5',
       '0.2.2-rc.4',
       '0.2.2-rc.3',
@@ -106,8 +109,8 @@ describe('production version adapter registry', () => {
     expect(adapters.filter((adapter) => adapter.supportedVersion === '0.2.0-rc.2')).toHaveLength(1)
     expect(adapters.filter((adapter) => adapter.supportedVersion === '0.2.0-rc.1')).toHaveLength(1)
     // Published releases, exact adapter support, and the installer tag are tracked separately.
-    expect(LATEST_PUBLISHED_DSH_VERSION).toBe('0.2.2-rc.5')
-    expect(LATEST_SUPPORTED_DSH_VERSION).toBe('0.2.2-rc.5')
+    expect(LATEST_PUBLISHED_DSH_VERSION).toBe('0.2.3-alpha.4')
+    expect(LATEST_SUPPORTED_DSH_VERSION).toBe('0.2.3-alpha.4')
     expect(DEFAULT_INSTALL_DSH_TAG).toBe('latest')
   })
 })

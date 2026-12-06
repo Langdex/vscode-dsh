@@ -46,13 +46,7 @@ import {
   validAlphaEventReady,
   validAlphaEventWaterfall,
 } from './session-wire.js'
-import {
-  credentialDescribe,
-  goalReceipt,
-  modelCatalog,
-  presetCopyReceipt,
-  presetDocument,
-} from './model-catalog.js'
+import { credentialDescribe, goalReceipt, presetCopyReceipt, presetDocument } from './model-catalog.js'
 import {
   type AlphaResponse,
   type LegacyResponse,
@@ -546,7 +540,7 @@ export class AlphaLoopbackApiClient implements DshTransport {
       case 'llm.providers':
         return this.legacyRpc.providers(signal)
       case 'llm.models':
-        return this.legacyRpc.legacy('session/modelCatalog', {}, signal, modelCatalog)
+        return this.legacyRpc.models(signal)
       case 'llm.discoverModels':
         return this.legacyRpc.legacy(
           'llm/discoverModels',

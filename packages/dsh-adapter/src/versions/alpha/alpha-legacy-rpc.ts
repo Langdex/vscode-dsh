@@ -17,6 +17,7 @@ import {
   validAlphaModelCatalog,
   validAlphaModelSelectionProjection,
   type AlphaCatalogSelection,
+  modelCatalog,
   presetRoster,
 } from './model-catalog.js'
 import { expandHistoryRecords, readAlphaWireSnapshot, validAlphaProjectionBaseline } from './session-wire.js'
@@ -58,6 +59,7 @@ export interface AlphaLegacyRpc {
   prompt(this: void, value: Record<string, unknown>, signal?: AbortSignal): Promise<LegacyResponse>
   history(this: void, value: Record<string, unknown>, signal?: AbortSignal): Promise<LegacyResponse>
   subagentHistory(this: void, value: Record<string, unknown>, signal?: AbortSignal): Promise<LegacyResponse>
+  models(this: void, signal?: AbortSignal): Promise<LegacyResponse>
   sessionModels(this: void, value: Record<string, unknown>, signal?: AbortSignal): Promise<LegacyResponse>
   providers(this: void, signal?: AbortSignal): Promise<LegacyResponse>
   workspaceList(this: void, signal?: AbortSignal): Promise<LegacyResponse>
@@ -71,6 +73,7 @@ export interface AlphaLegacyRpc {
  */
 export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): AlphaLegacyRpc {
   const { options, post, unary, openRemoteStream, sessionAddress, isClosed } = dependencies
+  const modelCatalogEndpoint = options.modelCatalogEndpoint ?? 'session/modelCatalog'
 
   async function legacy(
     endpoint: string,
@@ -310,15 +313,19 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
     }
   }
 
+  function models(signal?: AbortSignal): Promise<LegacyResponse> {
+    return legacy(modelCatalogEndpoint, {}, signal, modelCatalog)
+  }
+
   async function sessionModels(
     value: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<LegacyResponse> {
     const sessionId = stringValue(value.sessionId, 'session.models sessionId')
-    const response = await post('session/modelCatalog', { args: {} }, signal)
+    const response = await post(modelCatalogEndpoint, { args: {} }, signal)
     if (!response.result.ok) return response
     const catalog = response.result.value
-    if (!validAlphaModelCatalog(catalog)) throw malformedResponse('session/modelCatalog')
+    if (!validAlphaModelCatalog(catalog)) throw malformedResponse(modelCatalogEndpoint)
     // The catalog names the deployment default and every routable provider; it
     // deliberately does not name which of them *this* session uses, because a
     // request's route is durable session state. Read that projection instead of
@@ -452,6 +459,7 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
     prompt,
     history,
     subagentHistory,
+    models,
     sessionModels,
     providers,
     workspaceList,
