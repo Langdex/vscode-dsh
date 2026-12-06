@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useRef, type ReactElement } from 'react'
 import type { MessageImageReference } from '@dsh-vscode/domain'
@@ -8,9 +8,57 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { I18nProvider } from '../../i18n.js'
 import { MessageImages } from './MessageImages.js'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('MessageImages', () => {
+  it('defers the Host image read until the thumbnail group nears the transcript viewport', async () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    let updateVisibility: ((isIntersecting: boolean) => void) | undefined
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        readonly observe = observe
+        readonly disconnect = disconnect
+
+        constructor(
+          callback: (entries: readonly { readonly isIntersecting: boolean }[]) => void,
+          options: IntersectionObserverInit,
+        ) {
+          expect(options.root).toBe(screen.getByTestId('transcript'))
+          expect(options.rootMargin).toBe('240px 0px')
+          updateVisibility = (isIntersecting) => callback([{ isIntersecting }])
+        }
+      },
+    )
+    const loadImage = vi.fn().mockResolvedValue('data:image/png;base64,iVBORw0KGgo=')
+    const image: MessageImageReference = {
+      attachmentId: 'fixture:offscreen',
+      mediaType: 'image/png',
+      bytes: 247,
+      width: 160,
+      height: 90,
+    }
+    render(
+      <div className="dsh-timeline" data-testid="transcript">
+        <MessageImages images={[image]} loadImage={loadImage} translate={(key) => key} />
+      </div>,
+    )
+
+    expect(observe).toHaveBeenCalledWith(screen.getByRole('group'))
+    expect(loadImage).not.toHaveBeenCalled()
+    act(() => updateVisibility?.(false))
+    expect(loadImage).not.toHaveBeenCalled()
+
+    act(() => updateVisibility?.(true))
+    await screen.findByRole('button', { name: 'timeline.openImage' })
+    expect(loadImage).toHaveBeenCalledExactlyOnceWith(image)
+    expect(disconnect).toHaveBeenCalledOnce()
+  })
+
   it('loads a historical thumbnail and opens the original in a lightbox', async () => {
     const loadImage = vi.fn().mockResolvedValue('data:image/png;base64,iVBORw0KGgo=')
     render(

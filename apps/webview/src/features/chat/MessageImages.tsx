@@ -18,6 +18,7 @@ interface LoadedImage {
  * unavailable attachment must not turn a transcript into a request loop.
  */
 const MAX_LOAD_ATTEMPTS = 3
+const IMAGE_PREFETCH_MARGIN = '240px 0px'
 
 export interface MessageImagesProps {
   readonly images: readonly MessageImageReference[]
@@ -32,6 +33,8 @@ export const MessageImages = memo(function MessageImages(props: MessageImagesPro
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set())
   const [retry, setRetry] = useState(0)
   const [lightbox, setLightbox] = useState<LoadedImage | undefined>(undefined)
+  const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === 'undefined')
+  const imageGroupRef = useRef<HTMLDivElement>(null)
   const requested = useRef(new Set<string>())
   const attempts = useRef(new Map<string, number>())
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -45,6 +48,7 @@ export const MessageImages = memo(function MessageImages(props: MessageImagesPro
   const lightboxTriggerRef = useRef<HTMLButtonElement | null>(null)
   const lightboxWasOpen = useRef(false)
   const images = props.images
+  const hasImages = images.length > 0
   const loadImage = props.loadImage
   const imageKey = images.map((image) => image.attachmentId).join('\u0000')
   const imagesRef = useRef(images)
@@ -53,7 +57,21 @@ export const MessageImages = memo(function MessageImages(props: MessageImagesPro
   loadedRef.current = loaded
 
   useEffect(() => {
-    if (loadImage === undefined) return
+    const target = imageGroupRef.current
+    if (nearViewport || !hasImages || loadImage === undefined || target === null) return
+    // Observe the reserved thumbnail space before asking the Host for any bytes.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNearViewport(true)
+      },
+      { root: target.closest('.dsh-timeline'), rootMargin: IMAGE_PREFETCH_MARGIN },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [hasImages, loadImage, nearViewport])
+
+  useEffect(() => {
+    if (!nearViewport || loadImage === undefined) return
     const pendingImages: MessageImageReference[] = []
     for (const image of imagesRef.current) {
       if (requested.current.has(image.attachmentId)) continue
@@ -91,7 +109,7 @@ export const MessageImages = memo(function MessageImages(props: MessageImagesPro
         },
       )
     }
-  }, [imageKey, loadImage, images, retry])
+  }, [imageKey, loadImage, images, nearViewport, retry])
 
   useEffect(() => {
     if (lightbox === undefined) return
@@ -123,11 +141,12 @@ export const MessageImages = memo(function MessageImages(props: MessageImagesPro
     for (const id of requested.current) if (!activeIds.has(id)) requested.current.delete(id)
   }, [imageKey, props.images])
 
-  if (props.images.length === 0) return null
+  if (!hasImages) return null
   const single = props.images.length === 1
   return (
     <>
       <div
+        ref={imageGroupRef}
         role="group"
         className={`dsh-message-images${single ? ' dsh-message-images--single' : ' dsh-message-images--grid'}`}
         aria-label={props.translate('timeline.attachedImages')}
