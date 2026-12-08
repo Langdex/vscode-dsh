@@ -209,7 +209,7 @@
 
 @media (max-width: 36rem) {
   .dsh-app {
-    padding: var(--dsh-frame-inset);
+    padding: var(--dsh-space-1) var(--dsh-frame-inset) 0;
   }
 
   .dsh-conversation__topbar {

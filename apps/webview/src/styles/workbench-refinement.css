@@ -1,7 +1,7 @@
 /* A quiet command surface: frequent actions first, diagnostic tools on demand. */
 .dsh-app .dsh-app-toolbar {
-  min-height: 38px;
-  padding: 4px 6px;
+  min-height: 30px;
+  padding: 1px 6px;
   gap: 10px;
 }
 .dsh-app .dsh-app-toolbar__title {

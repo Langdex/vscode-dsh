@@ -8,6 +8,9 @@
  * allowed to become a sibling column and squeeze message content. */
 .dsh-timeline-shell {
   --dsh-navigation-width: 34px;
+  --dsh-timeline-scrollbar-width: 0px;
+  --dsh-timeline-fade-top-size: clamp(16px, 1.5em, 26px);
+  --dsh-timeline-fade-bottom-size: clamp(24px, 2.4em, 40px);
   position: relative;
   display: flex;
   flex: 1 1 0%;
@@ -16,6 +19,53 @@
   min-height: 0;
   width: 100%;
   overflow: hidden;
+}
+
+.dsh-timeline-shell::before,
+.dsh-timeline-shell::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: var(--dsh-timeline-scrollbar-width);
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-timeline-shell::before {
+  inset-block-start: 0;
+  height: min(var(--dsh-timeline-fade-top-size), 18%);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--dsh-bg) 82%, transparent) 0%,
+    color-mix(in srgb, var(--dsh-bg) 40%, transparent) 48%,
+    transparent 100%
+  );
+}
+
+.dsh-timeline-shell::after {
+  inset-block-end: 0;
+  height: min(var(--dsh-timeline-fade-bottom-size), 25%);
+  background: linear-gradient(
+    to top,
+    var(--dsh-bg) 0%,
+    color-mix(in srgb, var(--dsh-bg) 68%, transparent) 42%,
+    color-mix(in srgb, var(--dsh-bg) 22%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+.dsh-timeline-shell[data-fade-top='true']::before,
+.dsh-timeline-shell[data-fade-bottom='true']::after {
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  .dsh-timeline-shell::before,
+  .dsh-timeline-shell::after {
+    display: none;
+  }
 }
 
 .dsh-timeline-shell__scrollbar-probe {
@@ -37,6 +87,14 @@
   margin-inline-start: auto;
   margin-inline-end: calc(var(--dsh-space-1) - var(--dsh-conversation-topbar-inset));
   padding: 0;
+  border-color: transparent;
+  color: var(--dsh-muted);
+  background: transparent;
+}
+
+.dsh-conversation__topbar > .dsh-conversation__timeline-toggle:hover:not(:disabled) {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
 }
 
 .dsh-conversation__timeline-toggle > .dsh-icon {
@@ -45,9 +103,15 @@
 }
 
 .dsh-conversation__topbar > .dsh-conversation__timeline-toggle[aria-pressed='true'] {
-  border-color: var(--dsh-accent-line);
-  color: var(--dsh-muted);
-  background: transparent;
+  border-color: transparent;
+  color: var(--dsh-text);
+  background: color-mix(in srgb, var(--dsh-text) 10%, transparent);
+}
+
+@media (forced-colors: active) {
+  .dsh-conversation__topbar > .dsh-conversation__timeline-toggle[aria-pressed='true'] {
+    border-color: Highlight;
+  }
 }
 
 @property --dsh-timeline-navigation-progress {
@@ -57,7 +121,6 @@
 }
 
 .dsh-timeline-shell > .dsh-timeline {
-  --dsh-timeline-scrollbar-width: 0px;
   transition: --dsh-timeline-navigation-progress var(--dsh-motion-duration-standard)
     var(--dsh-motion-ease-standard);
 }

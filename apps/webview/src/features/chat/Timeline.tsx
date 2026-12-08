@@ -222,6 +222,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   else if (openNavigationId === undefined && retainedId === undefined && retainedNavigation !== undefined)
     setRetainedNavigation(undefined)
   const navigationId = openNavigationId ?? retainedId
+  const shellRef = useRef<HTMLDivElement>(null)
   const navigationRailRef = useRef<HTMLElement>(null)
   const scrollbarProbeRef = useRef<HTMLDivElement>(null)
   const navigationIndexState = useTranscriptNavigationIndex({
@@ -449,17 +450,41 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   })
   useLayoutEffect(() => {
     const probe = scrollbarProbeRef.current
-    const transcript = scrollRef.current
-    if (probe === null || transcript === null) return
+    const shell = shellRef.current
+    if (probe === null || shell === null) return
     const measure = (): void => {
       const width = probe.offsetWidth - probe.clientWidth
-      transcript.style.setProperty('--dsh-timeline-scrollbar-width', `${width}px`)
+      shell.style.setProperty('--dsh-timeline-scrollbar-width', `${width}px`)
     }
     measure()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
     observer?.observe(probe)
     return () => observer?.disconnect()
+  }, [])
+  const syncEdgeFades = useCallback((): void => {
+    const shell = shellRef.current
+    const viewport = scrollRef.current
+    if (shell === null || viewport === null) return
+    const { scrollTop, scrollHeight, clientHeight } = viewport
+    const fadeTop = clientHeight > 0 && scrollTop > 1 ? 'true' : 'false'
+    const fadeBottom = clientHeight > 0 && scrollHeight - clientHeight - scrollTop > 1 ? 'true' : 'false'
+    if (shell.dataset.fadeTop !== fadeTop) shell.dataset.fadeTop = fadeTop
+    if (shell.dataset.fadeBottom !== fadeBottom) shell.dataset.fadeBottom = fadeBottom
   }, [scrollRef])
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current
+    const content = contentRef.current
+    if (viewport === null) return
+    syncEdgeFades()
+    viewport.addEventListener('scroll', syncEdgeFades, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(syncEdgeFades)
+    observer?.observe(viewport)
+    if (content !== null) observer?.observe(content)
+    return () => {
+      viewport.removeEventListener('scroll', syncEdgeFades)
+      observer?.disconnect()
+    }
+  }, [contentRef, props.sessionId, scrollRef, syncEdgeFades])
   useLayoutEffect(() => {
     if (openNavigationId !== undefined || navigationId === undefined) return
     // Swap back to the native gutter after both the rail and the width have settled.
@@ -564,6 +589,14 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     onCanvasResize: reconcileDisclosureTail,
   })
   const virtualizedReady = virtualized.enabled && virtualized.ready
+  useLayoutEffect(syncEdgeFades, [
+    conversationLayout,
+    displayNodes.length,
+    props.hasMoreHistory,
+    syncEdgeFades,
+    transcriptView,
+    virtualized.totalSize,
+  ])
   useLayoutEffect(
     () => () => {
       const placement = navigationPlacement.current
@@ -952,6 +985,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
 
   return (
     <div
+      ref={shellRef}
       id={props.panelId}
       role={props.panelId === undefined ? undefined : 'tabpanel'}
       aria-labelledby={props.panelLabelledBy}

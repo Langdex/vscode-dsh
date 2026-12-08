@@ -58,11 +58,8 @@
 /* App frame ---------------------------------------------------------------- */
 
 .dsh-app {
-  gap: var(--dsh-space-2);
-  padding: var(--dsh-frame-inset);
-  /* Nothing renders below the composer, so a bottom frame inset would leave an
-   * empty band where the hidden performance line used to sit. */
-  padding-block-end: 0;
+  gap: var(--dsh-space-1);
+  padding: var(--dsh-space-1) var(--dsh-frame-inset) 0;
 }
 
 .dsh-app__body {
@@ -95,7 +92,7 @@
   align-items: center;
   flex: 0 0 auto;
   min-width: 0;
-  min-height: 2.25rem;
+  min-height: 1.875rem;
   gap: var(--dsh-space-2);
   flex-wrap: nowrap;
   padding: 0;
@@ -145,7 +142,8 @@
 
 .dsh-conversation__views .dsh-conversation__view-tab {
   min-width: 64px;
-  min-height: 40px;
+  min-height: 30px;
+  padding-block: 2px;
   padding-inline: 14px;
   font-size: var(--dsh-font-size-sm);
   font-weight: 500;

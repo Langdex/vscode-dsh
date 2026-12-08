@@ -4,8 +4,8 @@
   --dsh-focused-panel-radius: 16px;
   /* One minimal window inset, and no bottom inset at all: nothing sits below
    * the composer, so the frame ends at its edge instead of leaving an empty
-   * band where the hidden performance line used to be. */
-  padding: var(--dsh-space-2) var(--dsh-space-2) 0;
+   * band where the hidden performance line used to sit. */
+  padding: var(--dsh-space-1) var(--dsh-space-2) 0;
   gap: 0;
 }
 
@@ -25,7 +25,8 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-conversation__view-tab {
-  min-height: 40px;
+  min-height: 30px;
+  padding-block: 2px;
   border: 0;
   border-radius: 0;
   background: transparent;

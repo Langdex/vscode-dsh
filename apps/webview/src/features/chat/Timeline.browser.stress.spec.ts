@@ -265,8 +265,9 @@ it.skipIf(browser === undefined)(
         })
         expectSmoothWidth(entrance.widths, true)
         const openedStyle = (await toggleStyle()) as typeof closedStyle
-        expect(openedStyle).toMatchObject({ background: closedStyle.background, color: closedStyle.color })
-        expect(openedStyle.border).not.toBe(closedStyle.border)
+        expect(openedStyle.border).toBe(closedStyle.border)
+        expect(openedStyle.background).not.toBe(closedStyle.background)
+        expect(openedStyle.color).not.toBe(closedStyle.color)
         expect(await transcriptScrollbar()).toEqual({ gutter: 'auto', width: 'none', reserved: 0 })
         await expect
           .poll(() => evaluate("document.querySelector('[aria-current=location]')?.ariaLabel"))

@@ -3170,3 +3170,80 @@ describe('Timeline transcript copy fallback', () => {
     expect(screen.getByRole('status').textContent).toBe('Copied')
   })
 })
+
+describe('Timeline viewport edge fades', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    cleanup()
+  })
+
+  it('tracks top and bottom overflow edges across scroll and resize changes', () => {
+    const observers: { callback: ResizeObserverCallback; targets: Element[] }[] = []
+    class FakeResizeObserver {
+      readonly #record: { callback: ResizeObserverCallback; targets: Element[] }
+      constructor(callback: ResizeObserverCallback) {
+        this.#record = { callback, targets: [] }
+        observers.push(this.#record)
+      }
+      observe(target: Element): void {
+        this.#record.targets.push(target)
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+
+    const { container } = render(
+      <Timeline
+        sessionId="session-fade"
+        nodes={[
+          { kind: 'user-message', id: 'user-1', markdown: 'hello' },
+          { kind: 'assistant-message', id: 'assistant-1', markdown: 'world', streaming: false, turn: 1 },
+        ]}
+        streaming={false}
+      />,
+    )
+
+    const shell = container.querySelector<HTMLElement>('.dsh-timeline-shell')
+    const viewport = container.querySelector<HTMLElement>('.dsh-timeline')
+    expect(shell).not.toBeNull()
+    expect(viewport).not.toBeNull()
+
+    const clientHeight = 300
+    let scrollHeight = 200
+    Object.defineProperty(viewport!, 'clientHeight', { configurable: true, get: () => clientHeight })
+    Object.defineProperty(viewport!, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+
+    const triggerResize = (): void => {
+      for (const observer of observers) {
+        if (observer.targets.includes(viewport!))
+          observer.callback([resizeEntry(viewport!, 320, clientHeight)], {} as ResizeObserver)
+      }
+    }
+
+    // No overflow: both edge fades stay hidden.
+    viewport!.scrollTop = 0
+    triggerResize()
+    expect(shell!.dataset.fadeTop).toBe('false')
+    expect(shell!.dataset.fadeBottom).toBe('false')
+
+    // Overflowing at top: only bottom fades.
+    scrollHeight = 900
+    viewport!.scrollTop = 0
+    triggerResize()
+    expect(shell!.dataset.fadeTop).toBe('false')
+    expect(shell!.dataset.fadeBottom).toBe('true')
+
+    // Scrolled into the middle: both edges fade.
+    viewport!.scrollTop = 240
+    fireEvent.scroll(viewport!)
+    expect(shell!.dataset.fadeTop).toBe('true')
+    expect(shell!.dataset.fadeBottom).toBe('true')
+
+    // Scrolled to the bottom: only top fades.
+    viewport!.scrollTop = 600
+    fireEvent.scroll(viewport!)
+    expect(shell!.dataset.fadeTop).toBe('true')
+    expect(shell!.dataset.fadeBottom).toBe('false')
+  })
+})

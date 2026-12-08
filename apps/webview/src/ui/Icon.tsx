@@ -257,12 +257,7 @@ function renderIcon(name: IconName): ReactElement {
         </>
       )
     case 'timeline':
-      return (
-        <>
-          <path d="M5 5v14M11 6h8m-8 6h5m-5 6h8" />
-          <path d="M3 6h4m-4 6h4m-4 6h4" />
-        </>
-      )
+      return <path d="M11 6.5h8M5 12h14M9 17.5h10" />
     case 'list':
       return (
         <>
