@@ -25,6 +25,7 @@ import { ModelsSettingsTab } from './ModelsSettingsTab.js'
 import type { ProviderAddMode } from './ProviderAddCard.js'
 import { ConnectionSettingsTab } from './ConnectionSettingsTab.js'
 import { GeneralSettingsTab } from './GeneralSettingsTab.js'
+import { RecentUpdatesDialog } from './RecentUpdatesDialog.js'
 import { PluginsSettingsTab, PresetsSettingsTab } from './OtherSettingsTabs.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import { useProviderSettingsFlows } from './provider-settings-flows.js'
@@ -88,6 +89,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
   const [riskPending, setRiskPending] = useState<RiskPending | undefined>(undefined)
   const [riskAcknowledged, setRiskAcknowledged] = useState(false)
+  const [recentUpdatesOpen, setRecentUpdatesOpen] = useState(false)
   const [busyField, setBusyField] = useState<string | undefined>(undefined)
   const [documentError, setDocumentError] = useState<string | undefined>(undefined)
   const [keyboardShortcutsError, setKeyboardShortcutsError] = useState<string | undefined>(undefined)
@@ -115,6 +117,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const riskCancelRef = useRef<HTMLButtonElement>(null)
   const riskTriggerRef = useRef<HTMLElement | null>(null)
   const riskOpen = open && riskPending !== undefined
+  const recentUpdatesDialogRef = useRef<HTMLDivElement>(null)
+  const recentUpdatesCloseRef = useRef<HTMLButtonElement>(null)
+  const recentUpdatesTriggerRef = useRef<HTMLElement | null>(null)
+  const recentUpdatesDialogOpen = open && recentUpdatesOpen
 
   const retryDshSettings = useStableCallback((): void => {
     const epoch = openEpochRef.current
@@ -211,6 +217,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       setAutoCheckUpdatesError(false)
       setRiskPending(undefined)
       setRiskAcknowledged(false)
+      setRecentUpdatesOpen(false)
       // Clear the private draft before a closed drawer can reopen.
       setConnectionEndpoint('')
       // DSH settings can change outside this drawer while it is closed.
@@ -423,6 +430,27 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     const target = trigger.isConnected && !trigger.matches(':disabled') ? trigger : closeRef.current
     target?.focus({ preventScroll: true })
   }, [open, riskOpen])
+  const closeRecentUpdates = (): void => setRecentUpdatesOpen(false)
+  useLayoutEffect(() => {
+    if (!recentUpdatesDialogOpen) return
+    const trigger = document.activeElement
+    recentUpdatesTriggerRef.current = trigger instanceof HTMLElement ? trigger : null
+    recentUpdatesCloseRef.current?.focus()
+  }, [recentUpdatesDialogOpen])
+  useDismissibleLayer({
+    open: recentUpdatesDialogOpen,
+    refs: [recentUpdatesDialogRef],
+    onDismiss: closeRecentUpdates,
+    trapFocus: true,
+  })
+  useEffect(() => {
+    if (recentUpdatesDialogOpen) return
+    const trigger = recentUpdatesTriggerRef.current
+    recentUpdatesTriggerRef.current = null
+    if (!open || trigger === null) return
+    const target = trigger.isConnected && !trigger.matches(':disabled') ? trigger : closeRef.current
+    target?.focus({ preventScroll: true })
+  }, [open, recentUpdatesDialogOpen])
   const riskConfirmDisabled =
     !riskAcknowledged ||
     savingPath !== undefined ||
@@ -619,6 +647,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     documentError,
     openKeyboardShortcuts,
     keyboardShortcutsError,
+    openRecentUpdates: () => setRecentUpdatesOpen(true),
   }
   const modelsView = {
     props,
@@ -766,6 +795,16 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
               </footer>
             </div>
           </ModalWrapper>
+        ) : null}
+        {recentUpdatesDialogOpen ? (
+          <RecentUpdatesDialog
+            locale={props.locale}
+            t={t}
+            currentVersion={settingsState?.value?.extensionVersion}
+            dialogRef={recentUpdatesDialogRef}
+            closeRef={recentUpdatesCloseRef}
+            onClose={closeRecentUpdates}
+          />
         ) : null}
         {removalOpen && pendingProvider !== undefined ? (
           <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">

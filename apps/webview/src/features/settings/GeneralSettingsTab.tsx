@@ -4,6 +4,7 @@ import { SettingCard, SettingRow } from '../../components/common/SettingCard.js'
 import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { Icon } from '../../ui/Icon.js'
 import { THEME_PREFERENCE_OPTIONS } from '../../app/ui-preferences.js'
+import { AboutSection } from './AboutSection.js'
 import { formatSettingValue } from './settings-values.js'
 import {
   GeneralSettingRow,
@@ -59,6 +60,7 @@ export interface GeneralSettingsTabProps {
   readonly documentError: string | undefined
   readonly openKeyboardShortcuts: () => void
   readonly keyboardShortcutsError: string | undefined
+  readonly openRecentUpdates: () => void
 }
 
 export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement {
@@ -82,6 +84,7 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     documentError,
     openKeyboardShortcuts,
     keyboardShortcutsError,
+    openRecentUpdates,
   } = input
   return (
     <div
@@ -91,46 +94,19 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
       aria-labelledby="dsh-settings-tab-general"
       aria-label={t('settings.generalAria')}
     >
-      <SettingCard ariaLabel={t('settings.extensionVersion')}>
-        <SettingRow
-          title={t('settings.extensionVersion')}
-          status={settingsState?.value?.extensionVersion ?? t('settings.unavailable')}
-          description={t('settings.extensionUpdateHint')}
-          control={
-            <div className="dsh-settings__update-actions">
-              <a
-                className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__release-link"
-                href="https://github.com/mcdottok/vscode-dsh/releases"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="open-in-editor" />
-                {t('settings.extensionCheckUpdates')}
-              </a>
-              <label className="dsh-settings__update-checkbox">
-                <input
-                  type="checkbox"
-                  checked={settingsState?.value?.autoCheckUpdates ?? true}
-                  disabled={
-                    settingsState?.value === undefined ||
-                    savingAutoCheckUpdates ||
-                    props.onSetAutoCheckUpdates === undefined
-                  }
-                  onChange={(event) => changeAutoCheckUpdates(event.currentTarget.checked)}
-                />
-                {t('settings.autoCheckUpdates')}
-              </label>
-            </div>
-          }
-          footer={
-            autoCheckUpdatesError ? (
-              <span className="dsh-settings__error" role="alert">
-                {t('settings.autoCheckUpdatesError')}
-              </span>
-            ) : undefined
-          }
-        />
-      </SettingCard>
+      <AboutSection
+        t={t}
+        extensionVersion={settingsState?.value?.extensionVersion}
+        autoCheckUpdates={settingsState?.value?.autoCheckUpdates ?? true}
+        autoCheckUpdatesDisabled={
+          settingsState?.value === undefined ||
+          savingAutoCheckUpdates ||
+          props.onSetAutoCheckUpdates === undefined
+        }
+        autoCheckUpdatesError={autoCheckUpdatesError}
+        onChangeAutoCheckUpdates={changeAutoCheckUpdates}
+        onOpenRecentUpdates={openRecentUpdates}
+      />
       <SettingCard
         ariaLabel={t('settings.extensionPreferences')}
         title={t('settings.extensionPreferences')}

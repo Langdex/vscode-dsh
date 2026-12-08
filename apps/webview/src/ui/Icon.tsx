@@ -21,6 +21,7 @@ export type IconName =
   | 'code'
   | 'copy'
   | 'edit'
+  | 'external-link'
   | 'eye'
   | 'eye-closed'
   | 'file'
@@ -28,6 +29,7 @@ export type IconName =
   | 'folder-add'
   | 'folder-open'
   | 'fork'
+  | 'github'
   | 'help'
   | 'image'
   | 'list'
@@ -47,6 +49,7 @@ export type IconName =
   | 'settings'
   | 'session'
   | 'sparkles'
+  | 'star'
   | 'status'
   | 'stop'
   | 'target'
@@ -356,6 +359,23 @@ function renderIcon(name: IconName): ReactElement {
         <>
           <path d="m12 3 1.2 4.8L18 9l-4.8 1.2L12 15l-1.2-4.8L6 9l4.8-1.2L12 3Z" />
           <path d="m19 14 .6 2.4L22 17l-2.4.6L19 20l-.6-2.4L16 17l2.4-.6L19 14Z" />
+        </>
+      )
+    case 'external-link':
+      return (
+        <>
+          <path d="M14 5h5v5" />
+          <path d="M10 14 19 5" />
+          <path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" />
+        </>
+      )
+    case 'star':
+      return <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3.5Z" />
+    case 'github':
+      return (
+        <>
+          <path d="M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+          <path d="M9 18c-4.5 2-5-2-7-2" />
         </>
       )
     case 'status':

@@ -262,17 +262,48 @@ function expectActiveTabControlsMountedPanel(): void {
 }
 
 describe('SettingsDrawer', () => {
-  it('lets the user turn off automatic VSIX update checks from the extension version card', async () => {
+  it('lets the user turn off automatic VSIX update checks from the about section', async () => {
     const onSetAutoCheckUpdates = vi.fn<(enabled: boolean) => Promise<boolean>>().mockResolvedValue(false)
     renderDrawer({ onSetAutoCheckUpdates })
-    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', {
+    const aboutToggle = screen.getByRole('button', { name: 'About', expanded: false })
+    fireEvent.click(aboutToggle)
+    expect(aboutToggle.getAttribute('aria-expanded')).toBe('true')
+    const toggle = screen.getByRole<HTMLInputElement>('switch', {
       name: 'Automatically check for updates',
     })
-    await waitFor(() => expect(checkbox.disabled).toBe(false))
-    expect(checkbox.checked).toBe(true)
-    fireEvent.click(checkbox)
+    await waitFor(() => expect(toggle.disabled).toBe(false))
+    expect(toggle.checked).toBe(true)
+    fireEvent.click(toggle)
     expect(onSetAutoCheckUpdates).toHaveBeenCalledWith(false)
-    await waitFor(() => expect(checkbox.checked).toBe(false))
+    await waitFor(() => expect(toggle.checked).toBe(false))
+  })
+
+  it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', async () => {
+    const onOpenChange = vi.fn()
+    renderDrawer({ onOpenChange })
+    fireEvent.click(screen.getByRole('button', { name: 'About', expanded: false }))
+
+    const changelogLink = screen.getByRole('link', { name: 'Changelog' })
+    expect(changelogLink.getAttribute('href')).toBe('https://github.com/mcdottok/vscode-dsh/releases')
+    const starLink = screen.getByRole('link', { name: 'Star on GitHub' })
+    expect(starLink.getAttribute('href')).toBe('https://github.com/mcdottok/vscode-dsh')
+
+    const recentButton = screen.getByRole('button', { name: "What's new" })
+    fireEvent.click(recentButton)
+    const dialog = screen.getByRole('dialog', { name: "What's new" })
+    expect(within(dialog).getByText('v0.1.91')).toBeDefined()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: "What's new" })).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('link', { name: 'Star on GitHub' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/mcdottok/vscode-dsh',
+    )
+    expect(window.localStorage.getItem('dsh.settings.aboutStarDismissed')).toBe('true')
   })
 
   afterEach(() => {
@@ -556,12 +587,12 @@ describe('SettingsDrawer', () => {
     expect(within(panel).queryByRole('region', { name: 'Connection source' })).toBeNull()
     expect(within(panel).queryByText('Environment details')).toBeNull()
     expect(within(panel).queryByRole('region', { name: 'Editor integration' })).toBeNull()
-    const version = within(panel).getByRole('region', { name: 'Extension version' })
+    const about = within(panel).getByRole('region', { name: 'About' })
     const interfaceSettings = within(panel).getByRole('region', { name: 'Interface settings' })
     const preferences = within(panel).getByRole('region', { name: 'DSH preferences' })
     const position = (element: Element): number => Array.from(panel.children).indexOf(element)
 
-    expect(position(interfaceSettings)).toBe(position(version) + 1)
+    expect(position(interfaceSettings)).toBe(position(about) + 1)
     expect(position(preferences)).toBe(position(interfaceSettings) + 1)
     expect(within(interfaceSettings).getByRole('group', { name: 'Interface language' })).toBeDefined()
     expect(within(interfaceSettings).getByRole('group', { name: 'Appearance' })).toBeDefined()
