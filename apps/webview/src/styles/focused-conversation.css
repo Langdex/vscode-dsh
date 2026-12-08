@@ -24,6 +24,12 @@
   padding: 0 var(--dsh-space-2);
 }
 
+.dsh-timeline-shell--navigating > .dsh-timeline[data-conversation-layout='focused'] {
+  padding-inline-end: calc(
+    var(--dsh-space-2) - var(--dsh-space-1) * var(--dsh-timeline-navigation-progress, 0)
+  );
+}
+
 /* Keep the opening space in the transcript's flow so it scrolls away. */
 .dsh-timeline[data-conversation-layout='focused'] > :first-child {
   margin-block-start: var(--dsh-space-2);

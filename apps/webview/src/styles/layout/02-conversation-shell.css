@@ -7,7 +7,7 @@
 /* The timeline owns every remaining pixel. No right-side utility panel is
  * allowed to become a sibling column and squeeze message content. */
 .dsh-timeline-shell {
-  --dsh-navigation-width: 34px;
+  --dsh-navigation-width: 26px;
   --dsh-timeline-scrollbar-width: 0px;
   --dsh-timeline-fade-top-size: clamp(16px, 1.5em, 26px);
   --dsh-timeline-fade-bottom-size: clamp(24px, 2.4em, 40px);
@@ -266,7 +266,7 @@
 
 .dsh-conversation-navigation__marker {
   position: absolute;
-  inset-inline: 2px;
+  inset-inline: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -294,7 +294,7 @@
 
 .dsh-conversation-navigation__marker > span {
   flex: none;
-  width: var(--dsh-navigation-marker-width, 9px);
+  width: var(--dsh-navigation-marker-width, 7px);
   height: 2px;
   border-radius: 2px;
   background: currentColor;
@@ -305,19 +305,19 @@
 }
 
 .dsh-conversation-navigation__marker[data-preview-distance='3'] {
-  --dsh-navigation-marker-width: 11px;
+  --dsh-navigation-marker-width: 9px;
 }
 
 .dsh-conversation-navigation__marker[data-preview-distance='2'] {
-  --dsh-navigation-marker-width: 15px;
+  --dsh-navigation-marker-width: 13px;
 }
 
 .dsh-conversation-navigation__marker[data-preview-distance='1'] {
-  --dsh-navigation-marker-width: 20px;
+  --dsh-navigation-marker-width: 17px;
 }
 
 .dsh-conversation-navigation__marker[data-preview-distance='0'] {
-  --dsh-navigation-marker-width: 26px;
+  --dsh-navigation-marker-width: 22px;
   --dsh-navigation-marker-scale: 1.5;
   color: var(--dsh-text);
 }

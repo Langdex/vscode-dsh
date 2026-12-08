@@ -333,7 +333,7 @@ it.skipIf(browser === undefined)(
                 rightAligned: neighbors.every(rect => rect.right === neighbors[0].right) };
             })()`),
           )
-          .toEqual({ widths: [9, 11, 15, 20, 26], height: 3, rightAligned: true })
+          .toEqual({ widths: [7, 9, 13, 17, 22], height: 3, rightAligned: true })
         await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 })
         await expect
           .poll(() =>
@@ -343,7 +343,7 @@ it.skipIf(browser === undefined)(
                 previewOpen: Boolean(document.querySelector('.dsh-conversation-navigation__preview')) };
             })()`),
           )
-          .toEqual({ width: 9, height: 2, previewOpen: false })
+          .toEqual({ width: 7, height: 2, previewOpen: false })
         await evaluate(`(() => {
           const marker = document.querySelector('[aria-current=location]');
           marker.focus({ preventScroll: true });
@@ -436,8 +436,8 @@ it.skipIf(browser === undefined)(
           expect(geometry.scrollHeight).toBe(scrollHeight)
           expect(geometry.marks).toHaveLength(turns)
           for (const [index, mark] of geometry.marks.entries()) {
-            expect(mark.right).toBe(7.5)
-            expect(mark.width).toBe(13.5)
+            expect(mark.right).toBe(4.5)
+            expect(mark.width).toBe(10.5)
             expect(mark.height).toBe(3)
             expect(mark.top - geometry.marks[0]!.top).toBeCloseTo(index * 18)
           }
