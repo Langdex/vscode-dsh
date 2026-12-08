@@ -324,13 +324,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dsh-plugin-inventory__preset-id {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-xs);
-}
-
 .dsh-plugin-inventory__preset-search-matches {
   display: grid;
   gap: var(--dsh-space-2);

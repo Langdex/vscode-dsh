@@ -446,8 +446,9 @@ describe('PluginInventory', () => {
 
     const session = await screen.findByRole('region', { name: 'Session plugins' })
     expect(within(session).getByRole('alert').textContent).toBe('Composition unavailable')
+    expect(session.getAttribute('data-agent-preset-id')).toBe('broken-mode')
     openGroup('Session plugins')
-    expect(within(session).getByText('broken-mode')).toBeDefined()
+    expect(within(session).queryByText('broken-mode')).toBeNull()
   })
 
   it('offers a retry after a failed read and recovers', async () => {

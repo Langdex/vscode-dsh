@@ -467,7 +467,6 @@ export function PluginInventory(props: PluginInventoryProps): ReactElement {
                 {selectedPreset.broken === undefined ? null : <p role="alert">{selectedPreset.broken}</p>}
                 <SettingsDisclosure id={sessionBodyId} open={openGroupsInEffect.has('session')}>
                   <div className="dsh-plugin-inventory__group-body">
-                    <code className="dsh-plugin-inventory__preset-id">{selectedPreset.id}</code>
                     {sessionRows.length === 0 && selectedPreset.broken === undefined ? (
                       <p className="dsh-settings__empty">{t('plugins.inventory.sessionEmpty')}</p>
                     ) : null}
