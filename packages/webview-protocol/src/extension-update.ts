@@ -14,7 +14,7 @@ export const extensionUpdateSchema = z
     ['', 'v'].some(
       (prefix) =>
         downloadUrl ===
-        `https://github.com/mcdottok/vscode-dsh/releases/download/${prefix}${version}/dsh-coding-agent-${version}.vsix`,
+        `https://github.com/mcdottok/vscode-dsh/releases/download/${prefix}${version}/dsh-coding-for-vscode-${version}.vsix`,
     ),
   )
 

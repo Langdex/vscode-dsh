@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
 
 import type { CompositionRoot } from './composition-root.js'
+import { EXTENSION_DISPLAY_NAME } from './constants.js'
 
 const lifecycle: { root: CompositionRoot | undefined } = { root: undefined }
 
@@ -16,7 +17,7 @@ export async function activateExtension(context: vscode.ExtensionContext): Promi
     // command this extension contributes. Keep the failure visible and leave
     // the host usable so the reported problem can be fixed and retried.
     await vscode.window.showErrorMessage(
-      error instanceof Error ? error.message : 'DSH Coding Agent failed to activate.',
+      error instanceof Error ? error.message : `${EXTENSION_DISPLAY_NAME} failed to activate.`,
     )
   }
 }

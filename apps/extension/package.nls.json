@@ -1,6 +1,6 @@
 {
   "editor.allowEdits.description": "Allow undoable edits through VS Code. Each edit saves the entire file, including your existing unsaved changes. Turn off for read-only editor tools.",
-  "extension.description": "Connect to DSH from VS Code to chat about code, run tools, review changes, and continue Desktop sessions. Community-maintained.",
+  "extension.description": "Continue DSH Desktop sessions in VS Code, attach editor context, and review tool activity and file changes. Community-maintained.",
   "extension.workspaceTrust.description": "Workspace trust is required because DSH can access workspace files and run tools.",
   "extension.autoCheckUpdates.description": "Check GitHub Releases for VSIX updates and show available updates in the DSH notification bell."
 }

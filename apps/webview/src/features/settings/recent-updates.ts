@@ -9,23 +9,23 @@ export interface RecentUpdateEntry {
 /** Curated concise highlights for the latest releases shown in the What's New dialog. */
 export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
   {
-    version: 'unreleased',
+    version: '0.2.0',
     title: {
-      zh: '设置页统一焕新、对话阅读与子智能体增强',
-      en: 'Refined Settings UI, reading polish, and subagent notices',
+      zh: '重上架扩展商城、设置页焕新与对话阅读优化',
+      en: 'Marketplace republish, Settings polish, and chat reading upgrades',
     },
     highlights: {
       zh: [
-        '统一设置页常规、连接、模型与插件的视觉层次：平滑滑动分段控件、精简嵌套边框、顶部展示连接状态与关于入口。',
+        '扩展更名为 DSH Coding For Vscode（mcdottok.dsh-coding-for-vscode）并正式回归 VS Code 扩展商城。',
+        '统一设置页常规、连接、模型与插件的视觉层次：平滑滑动分段控件、精简嵌套边框、顶部连接状态，以及全新可折叠「关于」区块与「近期更新」弹窗。',
         '收紧对话顶部栏与右侧时间线刻度轨宽度，并为可滚动消息区增加上下边缘渐隐效果。',
-        '支持在主会话展开查看子智能体回传结果，子会话首轮保留「收到任务消息」卡片，并适配 DSH 0.2.3-alpha.4 模型目录与纯图片发送。',
-        '支持点击工作区标题折叠会话、对话内查看「已注入上下文」，以及通过 Archive Manager 永久删除会话。',
+        '支持主会话展开查看子智能体回传结果、工作区标题折叠、「已注入上下文」查看、Archive Manager 永久删除与 DSH 0.2.3-alpha.4 模型目录适配。',
       ],
       en: [
-        'Unified the General, Connection, Models, and Plugins settings tabs with sliding segmented controls, flatter model cards, inline connection status, and a collapsible About section.',
+        'Renamed to DSH Coding For Vscode (mcdottok.dsh-coding-for-vscode) and republished on the VS Code Marketplace.',
+        'Unified the General, Connection, Models, and Plugins settings tabs with sliding segmented controls, flatter model cards, inline connection status, and a collapsible About section with What’s New.',
         'Tightened the conversation top chrome and timeline navigation rail while adding top and bottom scroll edge fades.',
-        'Added expandable subagent task completion notices, received-task cards, DSH 0.2.3-alpha.4 catalog support, and image-only prompts.',
-        'Added workspace group folding, expandable injected context inspection, and Archive Manager permanent deletion.',
+        'Added expandable subagent task completion notices, workspace group folding, injected context inspection, Archive Manager permanent deletion, and DSH 0.2.3-alpha.4 catalog support.',
       ],
     },
   },

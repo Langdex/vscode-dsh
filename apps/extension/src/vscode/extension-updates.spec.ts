@@ -3,13 +3,15 @@ import { ExtensionUpdates } from './extension-updates.js'
 
 const publishedAt = '2026-11-13T08:00:00Z'
 const downloadUrl =
-  'https://github.com/mcdottok/vscode-dsh/releases/download/v0.1.100/dsh-coding-agent-0.1.100.vsix'
+  'https://github.com/mcdottok/vscode-dsh/releases/download/v0.1.100/dsh-coding-for-vscode-0.1.100.vsix'
 const release = {
   tag_name: 'v0.1.100',
   published_at: publishedAt,
   draft: false,
   prerelease: false,
-  assets: [{ name: 'dsh-coding-agent-0.1.100.vsix', browser_download_url: downloadUrl, state: 'uploaded' }],
+  assets: [
+    { name: 'dsh-coding-for-vscode-0.1.100.vsix', browser_download_url: downloadUrl, state: 'uploaded' },
+  ],
 }
 
 interface UpdateFixture {
@@ -81,6 +83,16 @@ describe('VSIX update checks', () => {
     { prerelease: true },
     { draft: true },
     { assets: [] },
+    {
+      assets: [
+        {
+          name: 'dsh-coding-agent-0.1.100.vsix',
+          browser_download_url:
+            'https://github.com/mcdottok/vscode-dsh/releases/download/v0.1.100/dsh-coding-agent-0.1.100.vsix',
+          state: 'uploaded',
+        },
+      ],
+    },
     { assets: [{ ...release.assets[0], browser_download_url: 'https://example.com/package.vsix' }] },
   ])('keeps unsuitable releases silent (%j)', async (overrides) => {
     const { create, fetchRelease, publish } = setup()

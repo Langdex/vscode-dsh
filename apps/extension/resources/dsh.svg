@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="24" height="24">
-  <title>DSH Coding Agent</title>
+  <title>DSH Coding For Vscode</title>
   <rect x="3" y="3" width="122" height="122" rx="28" fill="#272D3A"/>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path d="M17 44 L17 27 C17 21.5 21.5 17 27 17 L44 17 M40 12.5 L44.5 17 L40 21.5" stroke="#4B586F" stroke-width="4"/>

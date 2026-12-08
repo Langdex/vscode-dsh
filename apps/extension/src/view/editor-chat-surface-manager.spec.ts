@@ -270,7 +270,7 @@ describe('EditorChatSurfaceManager', () => {
   it('carries the count and readiness of an unbound restored panel', () => {
     const harness = createHarness()
     const restored = {
-      title: 'DSH Coding Agent',
+      title: 'DSH Coding For Vscode',
       visible: true,
       webview: {
         options: undefined,

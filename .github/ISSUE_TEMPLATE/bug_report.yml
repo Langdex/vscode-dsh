@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a problem with DSH Coding Agent
+description: Report a problem with DSH Coding For Vscode
 labels: [bug]
 body:
   - type: markdown
@@ -73,4 +73,4 @@ body:
     id: logs
     attributes:
       label: Extension Host log excerpt
-      description: The `DSH Coding Agent` output channel. Redact anything sensitive before sharing.
+      description: The `DSH Coding For Vscode` output channel. Redact anything sensitive before sharing.

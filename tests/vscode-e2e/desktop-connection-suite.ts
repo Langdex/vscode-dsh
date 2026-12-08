@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
 
-const EXTENSION_ID = 'mcdottok.dsh-coding-agent'
+const EXTENSION_ID = 'mcdottok.dsh-coding-for-vscode'
 const OBSERVATION_MS = 10_000
 const POLL_MS = 250
 
@@ -114,7 +114,7 @@ async function findDiagnosticLogs(directory: string): Promise<string[]> {
   for (const entry of entries) {
     const filename = path.join(directory, entry.name)
     if (entry.isDirectory()) files.push(...(await findDiagnosticLogs(filename)))
-    else if (entry.name === 'DSH Coding Agent.log') files.push(filename)
+    else if (entry.name === 'DSH Coding For Vscode.log') files.push(filename)
   }
   return files
 }
