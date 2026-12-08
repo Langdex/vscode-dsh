@@ -232,9 +232,262 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   padding: 14px 16px 20px;
 }
 
-/* General settings use a flat list with dividers between sections. */
-.dsh-app .dsh-settings #dsh-settings-panel-general {
+/* ------------------------------------------------------------ Connection -- */
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection {
   gap: 14px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-disclosure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  line-height: 1.4;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsh-muted);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__connection-status[data-connected='true']
+  .dsh-settings__connection-status-dot {
+  background: var(--dsh-success);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-setting-card__title,
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__runtime-update h3 {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-setting-card__body {
+  gap: 10px;
+  padding-block-start: 8px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option {
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 8px;
+  background: transparent;
+  transition:
+    background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard),
+    border-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option:hover {
+  border-color: var(--stg-line-strong);
+  background: var(--stg-hover);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option--active {
+  border-color: color-mix(in srgb, var(--stg-blue) 52%, var(--stg-line));
+  background: color-mix(in srgb, var(--stg-blue) 9%, var(--stg-panel));
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option--active:hover {
+  border-color: color-mix(in srgb, var(--stg-blue) 64%, var(--stg-line));
+  background: color-mix(in srgb, var(--stg-blue) 12%, var(--stg-panel));
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option input[type='radio'] {
+  appearance: none;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  min-height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid var(--stg-line-strong);
+  border-radius: 50%;
+  background: transparent;
+  outline: none;
+  transition:
+    border-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard),
+    background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__connection-option
+  input[type='radio']:checked {
+  border-color: var(--stg-blue-ink);
+  background: var(--stg-blue-ink);
+  box-shadow: inset 0 0 0 3px var(--stg-panel);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-option strong {
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-details {
+  display: grid;
+  gap: 10px;
+  padding: 2px 0 0;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-notices {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-block-size: 4rem;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-notice {
+  color: var(--dsh-muted);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-notice a {
+  color: var(--dsh-link);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 2px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-button.dsh-settings__connection-submit {
+  min-block-size: 28px;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--dsh-primary);
+  color: var(--dsh-primary-text);
+  font-weight: 500;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-button.dsh-settings__connection-submit:hover:not(:disabled) {
+  background: var(--dsh-primary-hover);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__connection-manual
+  > .dsh-settings__connection-disclosure-toggle {
+  min-block-size: 26px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 6px;
+  color: var(--dsh-muted);
+  font-weight: 400;
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__connection-manual
+  > .dsh-settings__connection-disclosure-toggle:hover {
+  color: var(--dsh-text);
+  background: var(--stg-hover);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connect-about {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--stg-line-soft);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection > .dsh-settings__runtime-update {
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--stg-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__runtime-update .dsh-button--primary {
+  min-block-size: 28px;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--dsh-primary);
+  color: var(--dsh-primary-text);
+  font-weight: 500;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__runtime-update
+  .dsh-button--primary:hover:not(:disabled) {
+  background: var(--dsh-primary-hover);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-select-menu__trigger,
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-button--secondary:not(.dsh-settings__connection-submit) {
+  border: 1px solid var(--stg-line);
+  border-radius: 7px;
+  background: var(--stg-card);
+  color: var(--dsh-text);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-select-menu__trigger:hover:not(:disabled),
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-button--secondary:not(.dsh-settings__connection-submit):hover:not(:disabled) {
+  border-color: var(--stg-line-strong);
+  background: var(--stg-hover);
+}
+
+@media (forced-colors: active) {
+  .dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-status-dot {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .dsh-app
+    .dsh-settings
+    #dsh-settings-panel-connection
+    .dsh-settings__connection-status[data-connected='true']
+    .dsh-settings__connection-status-dot {
+    background: Highlight;
+  }
+
+  .dsh-app
+    .dsh-settings
+    #dsh-settings-panel-connection
+    .dsh-settings__connection-option
+    input[type='radio']:checked {
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: inset 0 0 0 3px Canvas;
+    forced-color-adjust: none;
+  }
+}
+
+/* General settings use one unified two-column rhythm with recessed segmented controls. */
+.dsh-app .dsh-settings #dsh-settings-panel-general {
+  gap: 16px;
 }
 
 .dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-setting-card {
@@ -244,53 +497,118 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 .dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-setting-card + .dsh-setting-card {
   padding-block-start: 14px;
-  border-block-start: 1px solid var(--stg-line);
-}
-
-#dsh-settings-panel-general .dsh-settings__general-interface {
-  container: general-interface / inline-size;
-}
-
-.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row__title {
-  font-weight: 600;
-}
-
-.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__general-interface .dsh-setting-row__title {
-  font-weight: 400;
+  border-block-start: 1px solid var(--stg-line-soft);
 }
 
 .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-card__title {
-  font-size: var(--dsh-font-size-sm);
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
-.dsh-app
-  .dsh-settings
-  #dsh-settings-panel-general
-  .dsh-settings__general-interface
-  > .dsh-setting-card__body {
+.dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-setting-card > .dsh-setting-card__body {
   gap: 0;
-  padding-block-start: 4px;
+  padding-block-start: 6px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-setting-card > .dsh-setting-card__body:first-child {
+  padding-block-start: 0;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__rows {
+  gap: 0;
 }
 
 .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row {
-  padding-block: 6px;
+  padding-block: 8px;
 }
 
 .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row__layout {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row__copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+  gap: 2px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row__title {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-setting-row__description {
+  line-height: 1.45;
 }
 
 #dsh-settings-panel-general .dsh-setting-row__control {
-  justify-content: flex-start;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  max-width: 100%;
 }
 
-#dsh-settings-panel-general .dsh-settings__segment {
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 7px;
+  background: var(--stg-card);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--dsh-segment-width, 0px);
+  height: var(--dsh-segment-height, 0px);
+  border: 0;
+  border-radius: 5px;
+  background: var(--stg-selected);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(var(--dsh-segment-x, 0px), var(--dsh-segment-y, 0px), 0);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-thumb[data-visible='true'] {
+  opacity: 1;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-thumb[data-animated='true'] {
+  transition:
+    transform var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
+    width var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
+    height var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
 }
 
 .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-item {
-  padding-inline: 10px;
-  border-color: var(--stg-line-strong);
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--dsh-muted);
+  background: transparent;
+  font-weight: 400;
+  transition:
+    color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard),
+    background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard),
+    border-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
 }
 
 #dsh-settings-panel-general .dsh-settings__segment-item:hover:not(:disabled):not([aria-pressed='true']) {
@@ -298,10 +616,20 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: var(--stg-hover);
 }
 
-.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-item[aria-pressed='true'],
-.dsh-app .dsh-settings #dsh-settings-panel-models .dsh-settings__provider-apply:not(:disabled) {
-  border-color: var(--stg-accent);
-  background: var(--stg-blue-soft);
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-item[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--stg-selected);
+  color: var(--dsh-text);
+  font-weight: 500;
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-general
+  .dsh-settings__segment[data-thumb='ready']
+  > .dsh-settings__segment-item[aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
 }
 
 #dsh-settings-panel-general .dsh-settings__segment-item:focus-visible {
@@ -309,23 +637,76 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   outline-offset: 2px;
 }
 
-@container general-interface (inline-size >= 23rem) {
-  .dsh-app
-    .dsh-settings
-    #dsh-settings-panel-general
-    .dsh-settings__general-interface
-    .dsh-setting-row__layout {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-select-menu__trigger,
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-button--secondary {
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 7px;
+  background: var(--stg-card);
+  color: var(--dsh-text);
+}
 
-  #dsh-settings-panel-general .dsh-settings__general-interface .dsh-setting-row__control {
-    justify-content: flex-end;
-  }
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-select-menu__trigger:hover:not(:disabled),
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-button--secondary:hover:not(:disabled) {
+  border-color: var(--stg-line);
+  background: var(--stg-hover);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__number-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding-inline-end: 8px;
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 7px;
+  background: var(--stg-card);
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__number-control:focus-within {
+  border-color: var(--stg-accent);
+  outline: 2px solid var(--dsh-focus-ring);
+  outline-offset: 1px;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__number-input {
+  width: 3.5rem;
+  min-height: 26px;
+  padding: 2px 4px 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: end;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__number-input:focus-visible {
+  outline: none;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-settings__document-action {
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--stg-line-soft);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-settings__document-action > .dsh-settings__note {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--dsh-muted);
 }
 
 @media (forced-colors: active) {
+  .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-thumb {
+    display: none;
+  }
+
   .dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__segment-item[aria-pressed='true'],
-  .dsh-app .dsh-settings #dsh-settings-panel-models .dsh-settings__provider-apply:not(:disabled) {
+  .dsh-app
+    .dsh-settings
+    #dsh-settings-panel-general
+    .dsh-settings__segment[data-thumb='ready']
+    > .dsh-settings__segment-item[aria-pressed='true'] {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
@@ -359,7 +740,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 #dsh-settings-panel-models .dsh-settings__provider {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--stg-line);
   border-radius: 10px;
   background: var(--stg-card);
@@ -477,7 +858,11 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 #dsh-settings-panel-models .dsh-settings__provider-kind {
   min-width: 0;
+  padding: 1px 7px;
   overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsh-text) 6%, transparent);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -523,26 +908,50 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions)
   .dsh-button {
   min-height: 28px;
-  padding: 3px var(--dsh-space-1);
+  padding: 3px var(--dsh-space-2);
   gap: var(--dsh-space-1);
-  border-color: var(--stg-line);
+  border-color: transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--dsh-text);
+  color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
 }
 
 #dsh-settings-panel-models
   :is(.dsh-settings__provider-actions, .dsh-settings__credential-actions)
   .dsh-button:where(:hover:not(:disabled)) {
-  border-color: var(--stg-line-strong);
+  border-color: transparent;
   background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
+#dsh-settings-panel-models .dsh-settings__credential-actions .dsh-button {
+  background: color-mix(in srgb, var(--dsh-text) 4%, transparent);
+  color: var(--dsh-muted);
+}
+
+#dsh-settings-panel-models
+  .dsh-settings__credential-actions
+  .dsh-button:not(:last-child):hover:not(:disabled) {
+  background: var(--dsh-danger-bg);
+  color: var(--dsh-danger);
+}
+
+#dsh-settings-panel-models .dsh-settings__credential-actions .dsh-button:last-child {
+  background: color-mix(in srgb, var(--dsh-text) 7%, transparent);
+  color: var(--dsh-text);
+  font-weight: 500;
+}
+
+#dsh-settings-panel-models .dsh-settings__credential-actions .dsh-button:last-child:hover:not(:disabled) {
+  background: var(--stg-selected);
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-actions .dsh-settings__provider-edit-toggle {
-  border-color: var(--stg-line-strong);
-  background: var(--stg-hover);
-  font-weight: 600;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--dsh-text) 6%, transparent);
+  color: var(--dsh-text);
+  font-weight: 500;
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-edit-toggle:hover:not(:disabled) {
@@ -550,7 +959,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-edit-toggle[aria-expanded='true'] {
-  border-color: var(--dsh-accent-line);
+  border-color: transparent;
+  background: var(--stg-selected);
 }
 
 #dsh-settings-panel-models .dsh-settings__provider-edit-toggle .dsh-icon {
@@ -667,7 +1077,201 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 #dsh-settings-panel-models .dsh-settings__provider-editor {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--stg-line);
+  border-top: 1px solid var(--stg-line-soft);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  :is(input:not([type='radio']):not([type='checkbox']), textarea, select),
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  .dsh-select-menu__trigger {
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 6px;
+  background: var(--stg-panel);
+  color: var(--dsh-text);
+  transition: border-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  :is(input:not([type='radio']):not([type='checkbox']), textarea, select):hover:not(:disabled),
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  .dsh-select-menu__trigger:hover:not(:disabled) {
+  border-color: var(--stg-line-strong);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  :is(input:not([type='radio']):not([type='checkbox']), textarea, select):focus-visible,
+#dsh-settings-panel-models
+  :is(.dsh-settings__provider-editor, .dsh-settings__custom-provider)
+  .dsh-select-menu__trigger:focus-visible {
+  border-color: var(--stg-accent);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-field > span:first-child,
+#dsh-settings-panel-models .dsh-settings__editable-model-row label,
+#dsh-settings-panel-models .dsh-settings__model-field,
+#dsh-settings-panel-models .dsh-settings__model-input-types legend {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 400;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-editor {
+  gap: 6px;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-editor-head > strong {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+}
+
+#dsh-settings-panel-models .dsh-settings__editable-models {
+  gap: 0;
+}
+
+#dsh-settings-panel-models .dsh-settings__editable-model {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+#dsh-settings-panel-models .dsh-settings__editable-model:first-child {
+  padding-top: 6px;
+}
+
+#dsh-settings-panel-models .dsh-settings__editable-model + .dsh-settings__editable-model {
+  border-top: 1px solid var(--stg-line-soft);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+#dsh-settings-panel-models .dsh-settings__editable-model:has(.dsh-settings__model-advanced) {
+  border-top-color: transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsh-text) 3.5%, transparent);
+}
+
+#dsh-settings-panel-models
+  .dsh-settings__editable-model:has(.dsh-settings__model-advanced)
+  + .dsh-settings__editable-model {
+  border-top-color: transparent;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-disclosure {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsh-muted);
+  font-weight: 400;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-disclosure:hover:not(:disabled) {
+  background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
+#dsh-settings-panel-models .dsh-settings__model-disclosure[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--stg-selected);
+  color: var(--dsh-text);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__editable-model-actions, .dsh-settings__model-reasoning-row)
+  .dsh-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--dsh-muted);
+}
+
+#dsh-settings-panel-models
+  :is(.dsh-settings__editable-model-actions, .dsh-settings__model-reasoning-row)
+  .dsh-icon-button:hover:not(:disabled) {
+  background: var(--dsh-danger-bg);
+  color: var(--dsh-danger);
+}
+
+#dsh-settings-panel-models .dsh-settings__model-advanced {
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--stg-line-soft);
+}
+
+#dsh-settings-panel-models .dsh-settings__model-reasoning {
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--stg-line-soft);
+  border-radius: 0;
+  background: transparent;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-reasoning-heading {
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-reasoning-fields {
+  margin-block-start: 8px;
+  padding-block-start: 2px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--stg-line);
+}
+
+#dsh-settings-panel-models .dsh-settings__model-add-action {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsh-muted);
+  padding-inline: 6px;
+}
+
+#dsh-settings-panel-models .dsh-settings__model-add-action:hover:not(:disabled) {
+  background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-actions {
+  margin-block-start: 4px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--stg-line-soft);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-actions .dsh-button--secondary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsh-muted);
+}
+
+#dsh-settings-panel-models
+  .dsh-settings__provider-editor-actions
+  .dsh-button--secondary:hover:not(:disabled) {
+  background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-actions .dsh-button--primary:not(:disabled) {
+  padding-inline: 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--dsh-primary);
+  color: var(--dsh-primary-text);
+  font-weight: 500;
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-actions .dsh-button--primary:hover:not(:disabled) {
+  background: var(--dsh-primary-hover);
+}
+
+#dsh-settings-panel-models .dsh-settings__provider-editor-actions .dsh-button--primary:disabled {
+  border-color: transparent;
+  background: var(--stg-hover);
+  color: var(--dsh-muted);
 }
 
 #dsh-settings-panel-models

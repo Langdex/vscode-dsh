@@ -880,6 +880,7 @@
   "settings.connectionLocalApply": "Start and connect",
   "settings.connectionLocalInstallHint": "Press Enter in the terminal to install, then choose Recheck DSH.",
   "settings.connectionDesktopRequirement": "Keep Desktop open. In Desktop, install and enable",
+  "settings.connectionLocalSummary": "Runs independently in this VS Code environment without Desktop or the connect plugin; supports local, Remote WSL, and Remote SSH workspaces and enables editor tools when trusted.",
   "settings.connectionSessionNotice": "Only one instance can use a session at a time. If a chat is in use, close it in the other app or start a new chat in VS Code.",
   "settings.connectionDesktopHelp": "In Desktop, turn on Settings → General → VS Code connection. Automatic connection is currently supported when both apps run on the same Windows PC. If it fails, enter the connection address from Desktop manually.",
   "settings.connectionCompanionAbout": "About dsh-vscode-connect",

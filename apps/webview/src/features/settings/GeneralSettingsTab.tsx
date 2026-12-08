@@ -1,6 +1,7 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
 import type { ExtensionSettingsSummary } from '@dsh-vscode/domain'
 import { SettingCard, SettingRow } from '../../components/common/SettingCard.js'
+import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { Icon } from '../../ui/Icon.js'
 import { THEME_PREFERENCE_OPTIONS } from '../../app/ui-preferences.js'
 import { formatSettingValue } from './settings-values.js'
@@ -139,6 +140,7 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
           title={t('settings.language.label')}
           control={
             <div className="dsh-settings__segment" role="group" aria-label={t('settings.language.label')}>
+              <SegmentThumb activeKey={props.locale} />
               {LOCALE_OPTIONS.map((option) => (
                 <button
                   key={option}
@@ -161,6 +163,7 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
           title={t('settings.appearance.label')}
           control={
             <div className="dsh-settings__segment" role="group" aria-label={t('settings.appearance.label')}>
+              <SegmentThumb activeKey={props.theme} />
               {THEME_PREFERENCE_OPTIONS.map((option) => (
                 <button
                   key={option}

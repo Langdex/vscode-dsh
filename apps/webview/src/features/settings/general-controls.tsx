@@ -13,6 +13,7 @@ import {
   type ConversationFontSize,
 } from '../../app/ui-preferences.js'
 import { SettingRow } from '../../components/common/SettingCard.js'
+import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n, type Translate } from '../../i18n.js'
 import { formatSettingValue, settingValueAt } from './settings-values.js'
@@ -265,6 +266,7 @@ export function GeneralSettingRow(props: GeneralSettingRowProps): ReactElement |
           </div>
         ) : (
           <div className="dsh-settings__segment" role="group" aria-label={props.row.label}>
+            <SegmentThumb activeKey={currentLabel} />
             {options.map((option) => (
               <button
                 key={option}

@@ -63,6 +63,17 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
               <ConnectionDisclosure
                 className="dsh-settings__environment"
                 label={t('settings.environmentDetails')}
+                trailing={
+                  <span className="dsh-settings__connection-status" data-connected={props.connected}>
+                    <span className="dsh-settings__connection-status-dot" aria-hidden="true" />
+                    <span>
+                      {t('runtime.connectedVia', {
+                        status: t(props.connected ? 'runtime.status.connected' : 'runtime.status.idle'),
+                        source: connectionModeLabel(settings.connection.mode, t),
+                      })}
+                    </span>
+                  </span>
+                }
               >
                 <dl className="dsh-settings__facts">
                   <dt>{t('settings.extensionVersion')}</dt>
@@ -142,85 +153,97 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                     </span>
                   </label>
                 </div>
-                {connectionChoice === 'custom' ? (
-                  <>
-                    <p className="dsh-settings__connection-notice">
-                      {t('settings.connectionDesktopRequirement')}{' '}
-                      <a
-                        href="https://github.com/mcdottok/dsh-vscode-connect"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <strong>dsh-vscode-connect</strong>
-                      </a>
+                <div className="dsh-settings__connection-details">
+                  <div className="dsh-settings__connection-notices">
+                    {connectionChoice === 'custom' ? (
+                      <>
+                        <p className="dsh-settings__connection-notice">
+                          {t('settings.connectionDesktopRequirement')}{' '}
+                          <a
+                            href="https://github.com/mcdottok/dsh-vscode-connect"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <strong>dsh-vscode-connect</strong>
+                          </a>
+                        </p>
+                        <p className="dsh-settings__connection-notice">
+                          {t('settings.connectionDesktopHelp')}
+                        </p>
+                      </>
+                    ) : null}
+                    {connectionChoice === 'auto' ? (
+                      <>
+                        <p className="dsh-settings__connection-notice">
+                          {t('settings.connectionLocalSummary')}
+                        </p>
+                        <p className="dsh-settings__connection-notice" role="note">
+                          {t('settings.connectionSessionNotice')}
+                        </p>
+                      </>
+                    ) : null}
+                    {connectionChoice === 'unchanged' ? (
+                      <p className="dsh-settings__connection-notice">
+                        {t('settings.connectionUnchangedHint')}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="dsh-settings__connection-actions">
+                    <button
+                      className="dsh-button dsh-button--secondary dsh-settings__connection-submit"
+                      type="button"
+                      disabled={connectionBusy || connectionChoice === 'unchanged'}
+                      onClick={applyConnection}
+                    >
+                      {connectionBusy
+                        ? t('settings.connectionApplying')
+                        : t(
+                            connectionChoice === 'custom'
+                              ? 'settings.connectionDesktopApply'
+                              : 'settings.connectionLocalApply',
+                          )}
+                    </button>
+                  </div>
+                  {connectionChoice === 'custom' ? (
+                    <ConnectionDisclosure
+                      className="dsh-settings__connection-manual"
+                      label={t('settings.connectionManualAddress')}
+                    >
+                      <label className="dsh-settings__connection-endpoint">
+                        <span>{t('settings.connectionEndpoint')}</span>
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          spellCheck={false}
+                          maxLength={8192}
+                          disabled={connectionBusy}
+                          value={connectionEndpoint}
+                          placeholder={
+                            settings.connection.desktopEndpointConfigured ||
+                            settings.connection.customEndpointConfigured
+                              ? t('settings.connectionEndpointConfigured')
+                              : t('settings.connectionEndpointPlaceholder')
+                          }
+                          onChange={(event) => {
+                            setConnectionEndpoint(event.target.value)
+                            setConnectionError(undefined)
+                            setConnectionNotice(undefined)
+                          }}
+                        />
+                      </label>
+                    </ConnectionDisclosure>
+                  ) : null}
+                  {connectionError === undefined ? null : (
+                    <p className="dsh-settings__error" role="alert">
+                      {connectionError}
                     </p>
-                    <p className="dsh-settings__connection-notice">{t('settings.connectionDesktopHelp')}</p>
-                  </>
-                ) : null}
-                {connectionChoice === 'auto' ? (
-                  <p className="dsh-settings__connection-notice" role="note">
-                    {t('settings.connectionSessionNotice')}
-                  </p>
-                ) : null}
-                {connectionChoice === 'unchanged' ? (
-                  <p className="dsh-settings__connection-notice">{t('settings.connectionUnchangedHint')}</p>
-                ) : null}
-                <div className="dsh-settings__connection-actions">
-                  <button
-                    className="dsh-button dsh-button--secondary dsh-settings__connection-submit"
-                    type="button"
-                    disabled={connectionBusy || connectionChoice === 'unchanged'}
-                    onClick={applyConnection}
-                  >
-                    <Icon name={connectionChoice === 'custom' ? 'open-in-editor' : 'terminal'} />
-                    {connectionBusy
-                      ? t('settings.connectionApplying')
-                      : t(
-                          connectionChoice === 'custom'
-                            ? 'settings.connectionDesktopApply'
-                            : 'settings.connectionLocalApply',
-                        )}
-                  </button>
+                  )}
+                  {connectionNotice === undefined ? null : (
+                    <p className="dsh-settings__connection-notice" role="status">
+                      {connectionNotice}
+                    </p>
+                  )}
                 </div>
-                {connectionChoice === 'custom' ? (
-                  <ConnectionDisclosure
-                    className="dsh-settings__connection-manual"
-                    label={t('settings.connectionManualAddress')}
-                  >
-                    <label className="dsh-settings__connection-endpoint">
-                      <span>{t('settings.connectionEndpoint')}</span>
-                      <input
-                        type="password"
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={8192}
-                        disabled={connectionBusy}
-                        value={connectionEndpoint}
-                        placeholder={
-                          settings.connection.desktopEndpointConfigured ||
-                          settings.connection.customEndpointConfigured
-                            ? t('settings.connectionEndpointConfigured')
-                            : t('settings.connectionEndpointPlaceholder')
-                        }
-                        onChange={(event) => {
-                          setConnectionEndpoint(event.target.value)
-                          setConnectionError(undefined)
-                          setConnectionNotice(undefined)
-                        }}
-                      />
-                    </label>
-                  </ConnectionDisclosure>
-                ) : null}
-                {connectionError === undefined ? null : (
-                  <p className="dsh-settings__error" role="alert">
-                    {connectionError}
-                  </p>
-                )}
-                {connectionNotice === undefined ? null : (
-                  <p className="dsh-settings__connection-notice" role="status">
-                    {connectionNotice}
-                  </p>
-                )}
                 {connectionChoice === 'custom' ? (
                   <ConnectionDisclosure
                     className="dsh-settings__connect-about"
@@ -363,22 +386,33 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
 function ConnectionDisclosure(props: {
   readonly className: string
   readonly label: string
+  readonly trailing?: ReactNode
   readonly children: ReactNode
 }): ReactElement {
   const id = useId()
   const [open, setOpen] = useState(false)
+  const toggle = (
+    <button
+      className="dsh-settings__connection-disclosure-toggle"
+      type="button"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={() => setOpen((current) => !current)}
+    >
+      <Icon name="chevron-down" />
+      {props.label}
+    </button>
+  )
   return (
     <div className={props.className}>
-      <button
-        className="dsh-settings__connection-disclosure-toggle"
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Icon name="chevron-down" />
-        {props.label}
-      </button>
+      {props.trailing === undefined ? (
+        toggle
+      ) : (
+        <div className="dsh-settings__connection-disclosure-head">
+          {toggle}
+          {props.trailing}
+        </div>
+      )}
       <SettingsDisclosure id={id} open={open}>
         {props.children}
       </SettingsDisclosure>

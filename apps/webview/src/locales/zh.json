@@ -876,6 +876,7 @@
   "settings.connectionLocalApply": "启动并连接",
   "settings.connectionLocalInstallHint": "在终端按 Enter 安装，完成后点「重新检测 DSH」。",
   "settings.connectionDesktopRequirement": "保持桌面端打开，并在桌面端安装、启用",
+  "settings.connectionLocalSummary": "无需桌面端或连接插件，在当前 VS Code 环境中独立运行；支持本机、Remote WSL 与 Remote SSH，并在受信工作区自动启用编辑器工具。",
   "settings.connectionSessionNotice": "同一会话不支持两个实例同时使用。如果对话提示被占用，请先在另一端关闭它，或在 VS Code 新建对话。",
   "settings.connectionDesktopHelp": "在桌面端开启「设置 → 通用设置 → VS Code 连接」。目前支持 Windows 同机自动连接。连不上时，可手动填写桌面端的连接地址。",
   "settings.connectionCompanionAbout": "关于 dsh-vscode-connect",
