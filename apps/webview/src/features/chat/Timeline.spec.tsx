@@ -135,16 +135,19 @@ describe('Timeline', () => {
         },
       ] as const
       const sequenced = events.map((event, sequence) => ({ event, sequence }))
-      const view = (state: TimelineState): ReactElement => (
-        <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline
-            sessionId="parent"
-            nodes={state.nodes.map((node) => transcriptNodeSchema.parse(node))}
-            streaming={false}
-            turnDurations={state.turnDurations}
-          />
-        </ConversationLayoutProvider>
-      )
+      const view = (state: TimelineState): ReactElement => {
+        for (const node of state.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
+        return (
+          <ConversationLayoutProvider initialLayout={layout}>
+            <Timeline
+              sessionId="parent"
+              nodes={state.nodes}
+              streaming={false}
+              turnDurations={state.turnDurations}
+            />
+          </ConversationLayoutProvider>
+        )
+      }
       const assertNotice = (): void => {
         const toggle = screen.getByRole('button', {
           name: /Subagent completed the task/u,

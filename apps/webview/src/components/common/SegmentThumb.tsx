@@ -7,8 +7,9 @@ export function SegmentThumb({ activeKey }: { readonly activeKey: string | undef
 
   useLayoutEffect(() => {
     const thumb = ref.current
-    const group = thumb?.parentElement
-    if (thumb === null || group === null) return
+    if (thumb === null) return
+    const group = thumb.parentElement
+    if (group === null) return
 
     let frame: number | undefined
     const armAnimation = (): void => {

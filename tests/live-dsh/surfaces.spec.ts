@@ -159,13 +159,14 @@ describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1')('live DSH read-only surfaces
           })
           await surface('models.listSessionModels', async () => {
             const catalog = await backend.models.listSessionModels(sessionId)
-            expect(
-              catalog.models.some(
-                (model) =>
-                  model.providerId === catalog.current.providerId && model.id === catalog.current.modelId,
-              ) || !catalog.routable,
-              `the session's current model ${catalog.current.providerId}/${catalog.current.modelId} must be in the routable catalog it was selected from`,
-            ).toBe(true)
+            const current = catalog.current
+            if (current !== null)
+              expect(
+                catalog.models.some(
+                  (model) => model.providerId === current.providerId && model.id === current.modelId,
+                ) || !catalog.routable,
+                `the session's current model ${current.providerId}/${current.modelId} must be in the routable catalog it was selected from`,
+              ).toBe(true)
             return `${catalog.models.length} model(s) routable=${String(catalog.routable)} failure(s)=${catalog.failures.length}`
           })
           await surface('feedback.list', async () => {

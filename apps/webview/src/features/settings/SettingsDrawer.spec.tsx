@@ -278,7 +278,7 @@ describe('SettingsDrawer', () => {
     await waitFor(() => expect(toggle.checked).toBe(false))
   })
 
-  it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', async () => {
+  it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', () => {
     const onOpenChange = vi.fn()
     renderDrawer({ onOpenChange })
     fireEvent.click(screen.getByRole('button', { name: 'About', expanded: false }))
