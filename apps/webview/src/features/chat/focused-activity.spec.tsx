@@ -37,12 +37,16 @@ afterEach(() => {
 describe('quiet process summaries', () => {
   it('opens command details while retaining the final reply and distinguishes other tool categories', () => {
     const view = render(conversation([call('a'), call('b'), answer]))
+    const finished = screen.getByRole('button', { name: 'Work completed' })
+    expect(finished.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('button', { name: 'Commands executed: 2' })).toBeNull()
+    fireEvent.click(finished)
     const disclosure = screen.getByRole('button', { name: 'Commands executed: 2' })
     expect(disclosure.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.getByText(answer.markdown).closest('article')?.getAttribute('title')).toBeNull()
-    expect(view.container.querySelector('.dsh-focused-turn__count')).toBeNull()
     fireEvent.click(disclosure)
     expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText(answer.markdown).closest('article')?.getAttribute('title')).toBeNull()
+    expect(view.container.querySelector('.dsh-focused-turn__count')).toBeNull()
     expect(screen.getByRole('button', { name: /Tool calls: 2/u })).toBeTruthy()
     view.rerender(conversation([call('a'), call('b', 'read'), answer]))
     expect(screen.getByRole('button', { name: 'Tools used: 2' })).toBeTruthy()
@@ -57,6 +61,7 @@ describe('quiet process summaries', () => {
       reasoning: { markdown: 'Actual reasoning content.', streaming: false },
     }
     const view = render(conversation([reply]))
+    fireEvent.click(screen.getByRole('button', { name: 'Work completed' }))
     fireEvent.click(screen.getByRole('button', { name: 'Analysis complete' }))
     fireEvent.click(screen.getByRole('button', { name: 'Show reasoning' }))
     expect(screen.getByText(reply.reasoning.markdown)).toBeTruthy()
@@ -117,6 +122,7 @@ describe('quiet process summaries', () => {
     const view = render(
       conversation([{ ...tool, tool: { ...tool.tool, status: 'failed', error: 'Fixture failure' } }, answer]),
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Work completed' }))
     const summary = screen.getByRole('button', { name: 'Commands executed: 1 · 1 failed' })
     expect(summary.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(summary)
@@ -137,15 +143,22 @@ describe('quiet process summaries', () => {
     expect(screen.getByRole('button', { name: 'Work details' }).getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('keeps an unclosed turn open after reconnect and folds structured history', () => {
+  it('folds an unclosed turn until the reader opens it and keeps structured history folded', () => {
     const source = [call('incomplete'), { ...answer, turnCompleted: false }]
     const view = render(conversation(source))
-    expect(screen.getByRole('button', { name: 'Commands executed: 1' }).getAttribute('aria-expanded')).toBe(
-      'true',
-    )
-    view.rerender(conversation([source[0]!, answer]))
+    // An unclosed Turn also starts folded: only its summary is on the page.
     expect(screen.getByRole('button', { name: 'Commands executed: 1' }).getAttribute('aria-expanded')).toBe(
       'false',
+    )
+    view.rerender(conversation([source[0]!, answer]))
+    // A reconnect closes the Turn, so its work moves behind the finished header.
+    fireEvent.click(screen.getByRole('button', { name: 'Work completed' }))
+    expect(screen.getByRole('button', { name: 'Commands executed: 1' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Commands executed: 1' }))
+    expect(screen.getByRole('button', { name: 'Commands executed: 1' }).getAttribute('aria-expanded')).toBe(
+      'true',
     )
     view.rerender(
       <ConversationLayoutProvider>
@@ -157,9 +170,12 @@ describe('quiet process summaries', () => {
         />
       </ConversationLayoutProvider>,
     )
-    expect(screen.getByRole('button', { name: 'Commands executed: 1' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    )
+    // The open choice survives the view change, so the header starts expanded.
+    const header = screen.getByRole('button', { name: 'Work completed' })
+    expect(header.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(header)
+    expect(header.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('button', { name: 'Commands executed: 1' })).toBeNull()
   })
 
   it('counts the complete process in one row and refreshes its summary after later category changes', () => {

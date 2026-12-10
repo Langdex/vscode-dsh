@@ -6,6 +6,8 @@ import {
   type ScrollAnchor,
 } from '../../components/common/useScrollFollow.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
+import { ContentFlow } from '../../components/common/index.js'
+import { focusedReasoningSummary } from './reasoning-preview.js'
 import { Icon } from '../../ui/Icon.js'
 import { renderAnswerActions, renderAnswerUsage, renderTimelineNode } from './timeline-renderers.js'
 import { assistantBlocksFromAggregates, type TimelineNodeRenderContext } from './timeline-shared.js'
@@ -22,11 +24,15 @@ import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { createNodeSignatureProjector } from './timeline-projection.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import { producedFilePaths, renderProducedFiles } from './timeline-produced-files.js'
+import { formatElapsedDuration } from './timeline-labels.js'
+import { TurnDurationLine } from './TurnDurationLine.js'
 
 export function FocusedTurn(props: {
   readonly node: FocusedTurnNode
   readonly context: TimelineNodeRenderContext
   readonly footerInTail?: boolean
+  readonly durationMs?: number | undefined
+  readonly interrupted?: boolean
 }): ReactElement {
   const { node, context } = props
   const content = useMemo(() => splitFocusedContent(node.nodes), [node.nodes])
@@ -35,41 +41,145 @@ export function FocusedTurn(props: {
   // The footer describes the original closing reply, regardless of display segments.
   const answerActions = props.footerInTail === true ? null : renderAnswerActions(node.answer, context)
   const answerUsage = props.footerInTail === true ? null : renderAnswerUsage(node.answer, context)
+  const parts = (segments: readonly FocusedContent[]): ReactElement[] =>
+    segments.map((part, index) =>
+      part.kind === 'process' ? (
+        <FocusedProcess
+          key={part.key}
+          processId={`${node.processId ?? node.id}:${part.key}`}
+          members={part.members}
+          context={context}
+          live={live && part === lastProcess}
+          ended={node.foldable || index < segments.length - 1}
+        />
+      ) : (
+        <div className="dsh-focused-turn__answer" key={part.key} data-transcript-message-id={part.node.id}>
+          {renderTimelineNode(part.node, context)}
+        </div>
+      ),
+    )
+  const footer = (
+    <AnimatedDisclosure
+      className="dsh-focused-turn__footer dsh-scale-transition"
+      open={answerUsage !== null || answerActions !== null}
+    >
+      {answerUsage}
+      {answerActions}
+    </AnimatedDisclosure>
+  )
+  const produced = renderProducedFiles(
+    producedFilePaths(
+      node.nodes.flatMap((member) =>
+        member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
+      ),
+    ),
+    context.onOpenLink === undefined ? undefined : context.requestOpenLink,
+    context.t,
+  )
+  const tail = content.findLast((part) => part.kind === 'reply')
+  const tailIndex = tail === undefined ? -1 : content.lastIndexOf(tail)
+  // Only the closing reply sits outside the fold; a step recorded after it stays
+  // with the reply instead of disappearing behind the finished header.
+  const hidden = tailIndex < 0 ? content : content.slice(0, tailIndex)
+  const trailing = tailIndex < 0 ? [] : content.slice(tailIndex + 1)
+  const closing = tail !== undefined
+  // A Turn that closed cleanly folds its whole process — including the context
+  // it injected — behind one finished header. Its closing reply stays readable;
+  // a live, failed or interrupted Turn, and a Turn with nothing to hide, keeps
+  // every step in place.
+  const folded = node.foldable && !live && closing && hidden.length > 0
+
+  // The closing reply keeps its key in both phases, so a reply that streamed
+  // above the fold is moved rather than remounted when the Turn settles.
+  const answer =
+    tail !== undefined && closing ? (
+      <div className="dsh-focused-turn__answer" key={tail.key} data-transcript-message-id={tail.node.id}>
+        {renderTimelineNode(tail.node, context)}
+      </div>
+    ) : null
+  const children: ReactElement[] = folded
+    ? [
+        <FocusedTurnFold
+          key="finished"
+          turn={node}
+          context={context}
+          durationMs={props.durationMs}
+          segments={parts(hidden)}
+        />,
+        ...(answer === null ? [] : [answer]),
+        ...parts(trailing),
+      ]
+    : [
+        <TurnDurationLine
+          key="duration"
+          durationMs={props.durationMs}
+          interrupted={props.interrupted === true}
+          t={context.t}
+        />,
+        ...parts(content),
+      ]
   return (
     <section className="dsh-focused-turn" data-turn={node.turn} data-process-live={live}>
-      {content.map((part, index) =>
-        part.kind === 'process' ? (
-          <FocusedProcess
-            key={part.key}
-            processId={`${node.processId ?? node.id}:${part.key}`}
-            members={part.members}
-            context={context}
-            live={live && part === lastProcess}
-            ended={node.foldable || index < content.length - 1}
-          />
-        ) : (
-          <div className="dsh-focused-turn__answer" key={part.key} data-transcript-message-id={part.node.id}>
-            {renderTimelineNode(part.node, context)}
-          </div>
-        ),
-      )}
-      {renderProducedFiles(
-        producedFilePaths(
-          node.nodes.flatMap((member) =>
-            member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
-          ),
-        ),
-        context.onOpenLink === undefined ? undefined : context.requestOpenLink,
-        context.t,
-      )}
-      <AnimatedDisclosure
-        className="dsh-focused-turn__footer dsh-scale-transition"
-        open={answerUsage !== null || answerActions !== null}
-      >
-        {answerUsage}
-        {answerActions}
-      </AnimatedDisclosure>
+      {children}
+      {produced}
+      {footer}
     </section>
+  )
+}
+
+/** One finished-Turn header: a single click opens the whole hidden process. */
+function FocusedTurnFold(props: {
+  readonly turn: FocusedTurnNode
+  readonly context: TimelineNodeRenderContext
+  readonly durationMs: number | undefined
+  readonly segments: readonly ReactElement[]
+}): ReactElement {
+  const { turn, context, durationMs, segments } = props
+  const bodyId = useId()
+  const summaryId = useId()
+  const collapsedId = `${turn.id}:finished-collapsed`
+  const revealed =
+    context.revealSourceNodeId !== undefined && turn.sourceIds.includes(context.revealSourceNodeId)
+  const open = revealed || (!context.expandedDetails.has(collapsedId) && context.expandedDetails.has(turn.id))
+  const toggle = (): void =>
+    context.setExpandedDetails((current) => {
+      const next = new Set(current)
+      if (open) {
+        next.delete(turn.id)
+        next.add(collapsedId)
+        return next
+      }
+      next.delete(collapsedId)
+      next.add(turn.id)
+      return next
+    })
+  return (
+    <div className="dsh-focused-turn__group dsh-focused-turn__finish">
+      <button
+        type="button"
+        className="dsh-focused-turn__summary dsh-focused-turn__finish-summary"
+        aria-expanded={open}
+        id={summaryId}
+        aria-controls={bodyId}
+        onClick={(event) => {
+          preserveDisclosurePosition(event.currentTarget)
+          toggle()
+        }}
+      >
+        <Icon name="analysis" />
+        <span>
+          {durationMs === undefined
+            ? context.t('timeline.focused.completed')
+            : context.t('timeline.focused.finished', {
+                duration: formatElapsedDuration(durationMs, context.t),
+              })}
+        </span>
+        <DisclosureChevron expanded={open} />
+      </button>
+      <AnimatedDisclosure id={bodyId} open={open} className="dsh-focused-turn__disclosure">
+        <div className="dsh-focused-turn__finish-body">{segments}</div>
+      </AnimatedDisclosure>
+    </div>
   )
 }
 
@@ -102,12 +212,12 @@ function FocusedProcess(props: {
     ) &&
     !context.expandedDetails.has(revealDismissedId)
   const collapsedId = `${processId}:collapsed`
-  // Only the active tail opens by itself. Every settled run — completed, failed,
-  // interrupted or steered away mid-Turn — starts folded behind its summary in
-  // every transcript view, so reopening a session never pours old work back in.
+  // Even the active tail starts folded: its summary reports the sentence the run
+  // is producing, so the reader follows progress without the work log pouring
+  // into the page. Every settled run folds behind the same summary.
   const open =
-    revealed ||
-    (!context.expandedDetails.has(collapsedId) && (live || context.expandedDetails.has(processId)))
+    revealed || (!context.expandedDetails.has(collapsedId) && context.expandedDetails.has(processId))
+  const reasoningPreview = useMemo(() => (live ? liveReasoningPreview(members) : ''), [live, members])
   const followLiveWork = open && live && context.running && !revealed
   const lastWork = members.at(-1)?.node
   const projectSignature = useMemo(() => createNodeSignatureProjector(), [])
@@ -184,11 +294,20 @@ function FocusedProcess(props: {
     })
   const commandsOnly = summary.toolCount > 0 && summary.commandCount === summary.toolCount
   // A Turn that is still running a call has no settled step count to report.
-  const pendingCall = live && !ended && members.at(-1)?.node.kind === 'tool'
+  const trailingWork = members.findLast(
+    (member) => member.node.kind !== 'context-injection-group' && member.node.kind !== 'compaction',
+  )?.node
+  const pendingCall = live && !ended && trailingWork?.kind === 'tool'
   const summaryLabel = pendingCall
-    ? context.t('timeline.focused.process')
+    ? context.t('timeline.focused.thinking')
     : summary.toolCount === 0
-      ? context.t(finished ? 'timeline.focused.analysisComplete' : 'timeline.focused.process')
+      ? context.t(
+          finished
+            ? 'timeline.focused.analysisComplete'
+            : live
+              ? 'timeline.focused.thinking'
+              : 'timeline.focused.process',
+        )
       : failedCount > 0
         ? context.t(
             commandsOnly ? 'timeline.focused.commandsWithFailures' : 'timeline.focused.usedToolsWithFailures',
@@ -202,6 +321,7 @@ function FocusedProcess(props: {
       <button
         type="button"
         className="dsh-focused-turn__summary"
+        data-preview={!open && reasoningPreview !== '' ? '' : undefined}
         aria-expanded={open}
         id={summaryId}
         aria-controls={bodyId}
@@ -218,6 +338,11 @@ function FocusedProcess(props: {
           />
         )}
         <span>{summaryLabel}</span>
+        {!open && reasoningPreview !== '' ? (
+          <ContentFlow as="span" variant="truncate" className="dsh-timeline__reasoning-summary">
+            {reasoningPreview.replace(/\s+/gu, ' ')}
+          </ContentFlow>
+        ) : null}
         <DisclosureChevron expanded={open} />
       </button>
       <AnimatedDisclosure id={bodyId} open={open} className="dsh-focused-turn__disclosure">
@@ -249,6 +374,22 @@ function FocusedProcess(props: {
   )
 }
 
+/** The sentence a folded live run is producing now, so its summary still reads as progress. */
+function liveReasoningPreview(members: readonly ProcessMember[]): string {
+  for (let index = members.length - 1; index >= 0; index -= 1) {
+    const node = members[index]!.node
+    const markdown =
+      node.kind === 'assistant-message'
+        ? (node.reasoning?.markdown ?? '')
+        : node.kind === 'assistant-turn' && node.blocks[0]?.kind === 'reasoning'
+          ? node.blocks[0].markdown
+          : ''
+    if (markdown.trim() === '') continue
+    return focusedReasoningSummary(markdown, true)
+  }
+  return ''
+}
+
 type FocusedContent =
   | { readonly kind: 'process'; readonly key: string; readonly members: ProcessMember[] }
   | { readonly kind: 'reply'; readonly key: string; readonly node: FocusedAnswerNode }
@@ -262,7 +403,25 @@ function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly Focuse
     if (previous?.kind === 'process') previous.members.push(member)
     else content.push({ kind: 'process', key, members: [member] })
   }
+  // Turn-level bookkeeping belongs with the work, not with the reply that
+  // closed the Turn: it joins the work already rendered before that reply.
+  const attachToWork = (node: FocusedWorkNode, key: string): void => {
+    const process = content.findLast((part) => part.kind === 'process')
+    const member = { key, node }
+    if (process?.kind === 'process') process.members.push(member)
+    else content.push({ kind: 'process', key, members: [member] })
+  }
   for (const node of nodes) {
+    if (node.kind === 'context-injection-group') {
+      appendProcess(node, `context:${node.id}`)
+      continue
+    }
+    // A compaction record carries no body of its own; it joins the run so the
+    // finished Turn folds it together with the rest of its work.
+    if (node.kind === 'compaction') {
+      attachToWork(node, `compaction:${node.id}`)
+      continue
+    }
     if (node.kind === 'tool') {
       appendProcess(node, `tool:${node.id}`)
       continue

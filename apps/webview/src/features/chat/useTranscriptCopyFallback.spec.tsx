@@ -20,7 +20,9 @@ function TranscriptHarness(props: { readonly rows: readonly PresentedTimelineNod
           <span data-testid={`text-${row.id}`}>{rowCopyMarkdown(row)}</span>
           {row.kind === 'focused-turn'
             ? row.nodes.map((node) =>
-                node.kind === 'tool' ? null : (
+                node.kind === 'tool' ||
+                node.kind === 'context-injection-group' ||
+                node.kind === 'compaction' ? null : (
                   <span key={node.id} data-transcript-message-id={node.id}>
                     {node.markdown}
                   </span>

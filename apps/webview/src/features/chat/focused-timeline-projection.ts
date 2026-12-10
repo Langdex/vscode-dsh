@@ -4,11 +4,18 @@ import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { terminalPresentationFailed } from '@dsh-vscode/domain'
 import type { TimelineState } from '@dsh-vscode/timeline'
 
+/** A Turn's work plus the context it injected while it ran, in transcript order. */
 export type FocusedWorkNode = Extract<
   DisplayTimelineNode,
-  { readonly kind: 'assistant-message' | 'assistant-turn' | 'tool' }
+  {
+    readonly kind: 'assistant-message' | 'assistant-turn' | 'tool' | 'context-injection-group' | 'compaction'
+  }
 >
-export type FocusedAnswerNode = Exclude<FocusedWorkNode, { readonly kind: 'tool' }>
+export type FocusedInjectedNode = Extract<FocusedWorkNode, { readonly kind: 'context-injection-group' }>
+export type FocusedAnswerNode = Exclude<
+  FocusedWorkNode,
+  { readonly kind: 'tool' } | { readonly kind: 'context-injection-group' } | { readonly kind: 'compaction' }
+>
 export interface FocusedTurnNode {
   readonly kind: 'focused-turn'
   readonly id: string
@@ -74,6 +81,7 @@ export function turnLabelsForRows(
 }
 
 function hasTimedWork(node: DisplayTimelineNode): boolean {
+  // A Turn can open with injected context, so that row carries its timing.
   if (node.kind === 'context-injection-group') return true
   if (node.kind === 'tool') return node.tool.preparation === undefined
   if (!assistantSurface(node)) return false
@@ -113,6 +121,7 @@ export function summarizeFocusedWork(nodes: readonly FocusedWorkNode[]): Focused
 /** Empty timing/reasoning placeholders are not a readable process. */
 export function hasFocusedWork(node: FocusedWorkNode): boolean {
   if (node.kind === 'tool') return true
+  if (node.kind === 'context-injection-group' || node.kind === 'compaction') return false
   return (
     hasReadableReasoning(node.reasoning) ||
     (node.kind === 'assistant-turn' &&
@@ -129,6 +138,7 @@ export function hasReadableReasoning(reasoning: { readonly markdown: string } | 
 }
 
 function workTurn(node: DisplayTimelineNode | undefined): number | undefined {
+  if (node?.kind === 'context-injection-group') return node.turn
   if (node?.kind === 'assistant-message' || node?.kind === 'assistant-turn') return node.turn
   return node?.kind === 'tool' ? node.tool.turn : undefined
 }
@@ -142,6 +152,50 @@ function groupable(node: DisplayTimelineNode): node is FocusedWorkNode {
 }
 
 /**
+ * A Turn section: the work of one Turn plus the context injected between its
+ * steps. Context that carries no entry cannot anchor a section, so it stays a
+ * standalone row instead of opening an empty fold.
+ */
+function turnSection(node: DisplayTimelineNode | undefined): number | undefined {
+  if (node?.kind === 'context-injection-group') return node.entries.length === 0 ? undefined : node.turn
+  return node === undefined || !groupable(node) ? undefined : workTurn(node)
+}
+
+/**
+ * A node the Turn recorded but that carries no Turn coordinate of its own: DSH
+ * event groups, closing deliverables, or tools whose wire event omitted it.
+ * Those belong to the Turn's span instead of a row of their own.
+ */
+function absorbable(node: DisplayTimelineNode | undefined, turn: number): boolean {
+  if (node === undefined) return false
+  // Injected context stays with the Turn that received it — it is part of that
+  // Turn's process, not a row of its own between the steps.
+  if (node.kind === 'context-injection-group') return node.turn === undefined || node.turn === turn
+  // A compaction record carries no Turn coordinate, so the finished Turn that
+  // provoked it owns it: one long session never leaves a column of one-record
+  // summaries between its turns.
+  if (node.kind === 'compaction') return true
+  // Only per-step transcript noise joins the fold. Decision surfaces, files and
+  // other Turn-level cards keep their own row.
+  if (node.kind !== 'event-group' && node.kind !== 'tool' && !assistantSurface(node)) return false
+  return workTurn(node) === undefined
+}
+
+/**
+ * A node beside a finished Turn's own span that the Turn still owns: the
+ * compaction record it provoked, or a step whose wire event omitted its
+ * coordinates. Anything else — a reply surface included — keeps its own row.
+ */
+function boundaryAbsorbable(node: DisplayTimelineNode, turn: number): boolean {
+  if (node.kind === 'compaction') return true
+  // Context injected beside a Turn belongs to that Turn's process: once the
+  // Turn has a row, the injection folds into it instead of standing above the
+  // running step as a one-line summary.
+  if (node.kind === 'context-injection-group') return absorbable(node, turn)
+  return node.kind === 'tool' && workTurn(node) === undefined && absorbable(node, turn)
+}
+
+/**
  * A reply surface stays its own row even when it cannot be folded. `groupable`
  * is a narrowing predicate, so its negative branch loses the assistant kinds
  * that this check still has to distinguish.
@@ -152,6 +206,8 @@ function assistantSurface(node: DisplayTimelineNode): node is FocusedAnswerNode 
 export function hasFocusedBody(node: FocusedWorkNode): node is FocusedAnswerNode {
   return (
     node.kind !== 'tool' &&
+    node.kind !== 'context-injection-group' &&
+    node.kind !== 'compaction' &&
     (node.markdown.trim() !== '' ||
       (node.images?.length ?? 0) > 0 ||
       (node.kind === 'assistant-turn' &&
@@ -166,6 +222,7 @@ type FocusedToolView = Extract<FocusedWorkNode, { readonly kind: 'tool' }>['tool
 
 /** Step coordinate a Turn's reply must beat to prove it closes the Turn. */
 function answeredStep(node: FocusedWorkNode): number | undefined {
+  if (node.kind === 'context-injection-group' || node.kind === 'compaction') return undefined
   return node.kind === 'tool' ? node.tool.step : (node.sequence ?? node.step)
 }
 
@@ -180,6 +237,7 @@ function healthyTool(tool: FocusedToolView): boolean {
 }
 
 function healthy(node: FocusedWorkNode): boolean {
+  if (node.kind === 'context-injection-group' || node.kind === 'compaction') return true
   if (node.kind === 'tool') return healthyTool(node.tool)
   return (
     // Only the closing reply carries turnCompleted. Earlier settled steps
@@ -219,6 +277,10 @@ function turnStates(nodes: readonly DisplayTimelineNode[]): Map<number, TurnStat
     if (node.kind === 'turn-terminal') {
       state.healthy = false
       state.aborted = true
+    } else if (node.kind === 'context-injection-group') {
+      // Injected context is not work: it neither fails nor closes the Turn.
+    } else if (node.kind === 'compaction') {
+      // A compaction record is Turn-level bookkeeping, never work of its own.
     } else if (groupable(node)) {
       state.healthy &&= healthy(node)
       state.closed ||= node.kind !== 'tool' && node.turnCompleted === true
@@ -304,6 +366,13 @@ export function createFocusedTimelineProjector(): (
       }
     }
     const turns = turnStates(nodes)
+    // Context joins a row only when that Turn closed cleanly and can fold it.
+    // An aborted or still-running Turn keeps the context as its own visible row.
+    const sectionOf = (candidate: DisplayTimelineNode | undefined): number | undefined => {
+      if (candidate?.kind !== 'context-injection-group') return turnSection(candidate)
+      const state = candidate.turn === undefined ? undefined : turns.get(candidate.turn)
+      return state?.closed === true && !state.aborted ? turnSection(candidate) : undefined
+    }
     // A changed call can alter the first summary even if its virtual row is
     // much later and its health/turn coordinates have not changed.
     const changedTurn = workTurn(nodes[common]) ?? workTurn(previous?.source[common])
@@ -338,41 +407,84 @@ export function createFocusedTimelineProjector(): (
     const start = Math.min(previous?.starts[stableRows] ?? 0, common)
     const rows: PresentedTimelineNode[] = previous?.rows.slice(0, stableRows) ?? []
     const starts: number[] = previous?.starts.slice(0, stableRows) ?? []
+    // Nodes an earlier Turn already absorbed stay with it, so a record is never
+    // rendered inside two folds.
+    const claimed = new Set<number>()
     for (let index = start; index < nodes.length;) {
       const node = nodes[index]!
-      if (!groupable(node)) {
-        if (!assistantSurface(node) || hasFocusedWork(node)) {
+      const turn = sectionOf(node)
+      const state = turn === undefined ? undefined : turns.get(turn)
+      if (turn === undefined || state === undefined) {
+        if (node.kind === 'context-injection-group' || !assistantSurface(node) || hasFocusedWork(node)) {
           starts.push(index)
           rows.push(node)
         }
         index++
         continue
       }
-      const turn = workTurn(node)!
-      const state = turns.get(turn)!
+      const closes = state.closed && !state.aborted
+      // A running Turn owns its edges for its whole life, not only while a step
+      // happens to be writing: the tools and compaction records that arrive
+      // between steps belong behind its header instead of standing as one-row
+      // summaries above the running step.
+      const ownsEdges = closes || !state.closed
+      // A finished Turn keeps everything recorded between its steps in one row.
+      // An aborted Turn leaves unowned nodes visible, so the failure or the
+      // interrupt stays in place.
       let runStart = index
-      // Keep the replies and their process in one row until a separate event
-      // or another Turn breaks the run.
-      while (runStart > 0 && groupable(nodes[runStart - 1]!) && workTurn(nodes[runStart - 1]) === turn)
-        runStart--
       let runEnd = index + 1
-      while (runEnd < nodes.length && groupable(nodes[runEnd]!) && workTurn(nodes[runEnd]) === turn) runEnd++
+      // A node beside the Turn's own span still belongs to this row when the
+      // Turn provoked it: a compaction record, or a tool whose wire event
+      // omitted its coordinates. A reply surface with unknown ownership keeps
+      // the row it already has.
+      for (let probe = index - 1; probe >= 0; probe--) {
+        const member = nodes[probe]!
+        if (sectionOf(member) === turn) runStart = probe
+        else if (!ownsEdges || claimed.has(probe) || !absorbable(member, turn)) break
+        else if (boundaryAbsorbable(member, turn)) runStart = probe
+      }
+      for (let probe = index + 1; probe < nodes.length; probe++) {
+        const member = nodes[probe]!
+        if (sectionOf(member) === turn) runEnd = probe + 1
+        else if (!ownsEdges || claimed.has(probe) || !absorbable(member, turn)) break
+        else if (boundaryAbsorbable(member, turn)) runEnd = probe + 1
+      }
+      for (let probe = runStart; probe < runEnd; probe++) claimed.add(probe)
       const uninterrupted = state.first >= runStart && state.last < runEnd
-      const runLast = nodes[runEnd - 1]!
-      const runMembers = nodes.slice(runStart, runEnd).filter(groupable)
-      if (!runMembers.some(hasFocusedWork)) {
+      const keep = (member: DisplayTimelineNode): boolean => {
+        if (member.kind === 'context-injection-group') return true
+        // A compaction record joins only a Turn that can hide it: finished, or
+        // still running behind the live header.
+        if (member.kind === 'compaction') return ownsEdges
+        if (!assistantSurface(member) && member.kind !== 'tool') return false
+        // Work keeps its own row membership; an absorbed step joins only a
+        // finished Turn, where its place is inside the fold.
+        return workTurn(member) === undefined ? ownsEdges : groupable(member)
+      }
+      const runMembers = nodes
+        .slice(runStart, runEnd)
+        .filter((member): member is FocusedWorkNode => keep(member))
+      const runWork = runMembers.filter(
+        (member): member is Exclude<FocusedWorkNode, FocusedInjectedNode> =>
+          member.kind !== 'context-injection-group',
+      )
+      // Absorbed surfaces render with the Turn, but they cannot claim its
+      // closing reply or break the proof that the reply came last.
+      const scored = runWork.filter((member) => workTurn(member) !== undefined)
+      if (!scored.some(hasFocusedWork)) {
         index = runEnd
         continue
       }
+      const runLast = scored.at(-1)!
       // Replies interleaved with tool steps need ordering metadata before the
       // process can be reported as complete.
       const interleaved =
-        runMembers.filter(hasFocusedBody).length > 1 && runMembers.some((member) => member.kind === 'tool')
-      const replyStep = groupable(runLast) ? answeredStep(runLast) : undefined
+        scored.filter(hasFocusedBody).length > 1 && scored.some((member) => member.kind === 'tool')
+      const replyStep = answeredStep(runLast)
       const proven =
         !interleaved ||
         (replyStep !== undefined &&
-          runMembers.every((member) => {
+          scored.every((member) => {
             if (member === runLast) return true
             const step = answeredStep(member)
             return step !== undefined && step < replyStep
@@ -380,8 +492,8 @@ export function createFocusedTimelineProjector(): (
       // The last reply supplies the footer even when fork history omits its
       // sequence or turn end, or follows it with an empty assistant step.
       let tailReply: FocusedAnswerNode | undefined
-      for (let memberIndex = runMembers.length - 1; memberIndex >= 0; memberIndex--) {
-        const member = runMembers[memberIndex]!
+      for (let memberIndex = scored.length - 1; memberIndex >= 0; memberIndex--) {
+        const member = scored[memberIndex]!
         if (member.kind === 'tool') break
         if (hasFocusedBody(member)) {
           tailReply = member
@@ -389,20 +501,25 @@ export function createFocusedTimelineProjector(): (
         }
       }
       const foldable =
-        state.closed &&
-        !state.aborted &&
+        closes &&
         uninterrupted &&
         ((tailReply?.turnCompleted === true && tailReply === runLast && proven) || runLast.kind === 'tool')
       const live = !state.closed && runEnd === nodes.length
-      const processSummary = summarizeFocusedWork(runMembers)
-      const first = runMembers[0]!
+      const processSummary = summarizeFocusedWork(runWork)
+      const first = scored[0]!
       const firstBlock = first.kind === 'assistant-turn' ? first.blocks[0] : undefined
       // New reasoning can turn a previously standalone reply into an aggregate.
       // Keep the row anchored to its first source block through that transition.
       const firstSourceId =
         firstBlock === undefined ? first.id : firstBlock.kind === 'tool' ? firstBlock.node.id : firstBlock.id
       const processId = `focused-turn:${firstSourceId}`
-      starts.push(index)
+      // Rows already emitted for nodes this Turn now absorbs give way to the
+      // Turn's own row instead of standing beside it.
+      while (starts.length > 0 && starts[starts.length - 1]! >= runStart) {
+        starts.pop()
+        rows.pop()
+      }
+      starts.push(runStart)
       rows.push({
         kind: 'focused-turn',
         id: processId,

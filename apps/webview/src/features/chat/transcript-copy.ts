@@ -20,7 +20,12 @@ export function rowCopyMarkdown(node: PresentedTimelineNode, messageId?: string)
     case 'focused-turn':
       if (messageId !== undefined) {
         for (const member of node.nodes) {
-          if (member.kind === 'tool') continue
+          if (
+            member.kind === 'tool' ||
+            member.kind === 'context-injection-group' ||
+            member.kind === 'compaction'
+          )
+            continue
           if (member.kind === 'assistant-turn') {
             const block = member.blocks.find(
               (candidate) => candidate.kind === 'message' && candidate.id === messageId,

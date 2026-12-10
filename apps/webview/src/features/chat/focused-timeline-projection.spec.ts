@@ -15,6 +15,21 @@ const message = (
   turnCompleted: completed,
 })
 
+const injection = (
+  id: string,
+  turn: number | undefined,
+  entries = 1,
+): Extract<DisplayTimelineNode, { readonly kind: 'context-injection-group' }> => ({
+  kind: 'context-injection-group',
+  id,
+  ...(turn === undefined ? {} : { turn }),
+  entries: Array.from({ length: entries }, (_, index) => ({
+    id: `${id}:entry:${index}`,
+    labels: ['AGENTS.md'],
+    preview: 'Project rules',
+  })),
+})
+
 describe('focused Turn presentation', () => {
   it('keeps the live body outside work without declaring the turn complete', () => {
     const project = createFocusedTimelineProjector()
@@ -75,6 +90,141 @@ describe('focused Turn presentation', () => {
     expect(group.answer).toBe(answer)
     expect(group.nodes).toEqual(source)
     expect(group.sourceIds).toEqual(['commentary', 'answer'])
+  })
+
+  it('keeps the context injected during a Turn inside that Turn row', () => {
+    const first = { ...message('first', 1), turnCompleted: false }
+    const injected = injection('context', 1)
+    const answer = message('answer', 1)
+    const rows = createFocusedTimelineProjector()([first, injected, answer])
+    expect(rows).toHaveLength(1)
+    const [row] = rows
+    if (row?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(row.nodes).toEqual([first, injected, answer])
+    expect(row.sourceIds).toEqual(['first', 'context:entry:0', 'answer'])
+    expect(row.answer).toBe(answer)
+    expect(row.foldable).toBe(true)
+  })
+
+  it('absorbs a step with no Turn coordinate so the finished Turn still folds', () => {
+    const first = { ...message('first', 1), turnCompleted: false }
+    const untracked = {
+      kind: 'tool',
+      id: 'untracked',
+      tool: {
+        id: 'untracked',
+        name: 'run_code',
+        category: 'execution',
+        title: 'Run code',
+        status: 'completed',
+        metadata: {},
+      },
+    } as unknown as DisplayTimelineNode
+    const answer = message('answer', 1)
+    const rows = createFocusedTimelineProjector()([first, untracked, answer])
+    expect(rows).toHaveLength(1)
+    if (rows[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(rows[0].foldable).toBe(true)
+    expect(rows[0].answer).toBe(answer)
+    expect(rows[0].nodes).toContain(untracked)
+    // A running Turn absorbs it too: the step stays hidden behind the live
+    // header until the reader opens the process.
+    const running = createFocusedTimelineProjector()([{ ...first, streaming: true }, untracked])
+    expect(running.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (running[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(running[0].nodes).toContain(untracked)
+  })
+
+  it('absorbs context into the Turn row that owns it, finished or still running', () => {
+    const before = { ...message('before', 1), turnCompleted: false }
+    const after = message('after', 1)
+    for (const orphan of [injection('unturned', undefined), injection('empty', 1, 0)]) {
+      const rows = createFocusedTimelineProjector()([before, orphan, after])
+      expect(rows).toHaveLength(1)
+      if (rows[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+      expect(rows[0].nodes).toContain(orphan)
+      // A running Turn owns the context beside it too: at the start of a
+      // conversation the injection must not stand above the working step.
+      const running = createFocusedTimelineProjector()([before, orphan])
+      expect(running.map((row) => row.kind)).toEqual(['focused-turn'])
+      if (running[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+      expect(running[0].nodes).toContain(orphan)
+    }
+    // Context injected before the Turn's first step joins that Turn's row.
+    const leading = injection('leading', 1)
+    const first = { ...message('first', 1), turnCompleted: false }
+    const rows = createFocusedTimelineProjector()([leading, first])
+    expect(rows.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (rows[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(rows[0].nodes).toEqual([leading, first])
+  })
+
+  it('keeps a running Turn on one row across the steps between its tools', () => {
+    const first = { ...message('first', 1), turnCompleted: false }
+    const second = { ...message('second', 1), turnCompleted: false, step: 2 }
+    const untracked = {
+      kind: 'tool',
+      id: 'untracked',
+      tool: {
+        id: 'untracked',
+        name: 'run_code',
+        category: 'execution',
+        title: 'Run code',
+        status: 'completed',
+        metadata: {},
+      },
+    } as unknown as DisplayTimelineNode
+    const rows = createFocusedTimelineProjector()([first, untracked, second])
+    expect(rows).toHaveLength(1)
+    if (rows[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(rows[0].live).toBe(true)
+    expect(rows[0].nodes).toEqual([first, untracked, second])
+  })
+
+  it('keeps context injected mid-Turn inside the running Turn row', () => {
+    const first = { ...message('first', 1), turnCompleted: false }
+    const injected = injection('context', 1)
+    const second = { ...message('second', 1), turnCompleted: false, step: 2 }
+    const rows = createFocusedTimelineProjector()([first, injected, second])
+    expect(rows.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (rows[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(rows[0].nodes).toEqual([first, injected, second])
+    expect(rows[0].foldable).toBe(false)
+  })
+
+  it('folds compaction records into the finished Turn that provoked them', () => {
+    const compaction = (id: string): DisplayTimelineNode => ({
+      kind: 'compaction',
+      id,
+      compaction: { id, phase: 'end', replacedCount: 1, estimatedTokens: 3_700 },
+    })
+    const record = compaction('c1')
+    const first = message('first', 1)
+    const second = message('second', 2)
+    const rows = createFocusedTimelineProjector()([first, record, second])
+    expect(rows.map((row) => row.kind)).toEqual(['focused-turn', 'focused-turn'])
+    if (rows[0]?.kind !== 'focused-turn' || rows[1]?.kind !== 'focused-turn')
+      throw new Error('Expected focused turns')
+    expect(rows[0].nodes).toContain(record)
+    expect(rows[1].nodes).not.toContain(record)
+    // A record between two Turns follows the preceding one, never both.
+    const reused = createFocusedTimelineProjector()([first, record, second])
+    expect(reused.map((row) => row.kind)).toEqual(['focused-turn', 'focused-turn'])
+    // A trailing record still folds into the Turn it followed.
+    expect(createFocusedTimelineProjector()([first, record]).map((row) => row.kind)).toEqual(['focused-turn'])
+    // A record with no Turn before it joins the Turn that absorbed it instead of
+    // standing on its own.
+    const leading = createFocusedTimelineProjector()([record, first])
+    expect(leading.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (leading[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(leading[0].nodes).toContain(record)
+    // A running Turn absorbs its record too, so the live header stays the only
+    // line while the process streams.
+    const live = message('live', 3, false)
+    const streaming = createFocusedTimelineProjector()([live, compaction('c2')])
+    expect(streaming.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (streaming[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(streaming[0].nodes).toContain(live)
   })
 
   it('keeps live, interrupted, failed and tool-ending process open', () => {

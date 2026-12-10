@@ -165,6 +165,24 @@
   overflow-wrap: anywhere;
 }
 
+/* A summary carrying the newest reasoning claim needs the full row. */
+.dsh-focused-turn__summary[data-preview] {
+  width: 100%;
+}
+
+/* The label keeps its own line length; only the reasoning claim truncates,
+   so a short label never collapses into one character per line. */
+.dsh-focused-turn__summary[data-preview] > span:not(.dsh-timeline__reasoning-summary) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.dsh-focused-turn__summary > .dsh-timeline__reasoning-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .dsh-focused-tools__summary > span {
   min-width: 0;
   overflow: hidden;
@@ -277,6 +295,16 @@
   box-shadow:
     0 -1px 0 var(--dsh-bg),
     0 1px 0 var(--dsh-bg);
+}
+
+/* The finished header introduces the log instead of living inside it, so it
+ * stays in the transcript flow even while its body scrolls. */
+.dsh-timeline .dsh-focused-turn__finish-summary[aria-expanded='true'] {
+  position: static;
+  inline-size: fit-content;
+  border-radius: var(--dsh-radius-md);
+  background: transparent;
+  box-shadow: none;
 }
 
 .dsh-timeline

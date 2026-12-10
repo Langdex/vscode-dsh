@@ -8,7 +8,7 @@ import {
 } from './timeline-shared.js'
 import { renderTimelineNode } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
-import { turnDurationLabel } from './timeline-labels.js'
+import { TurnDurationLine } from './TurnDurationLine.js'
 import { isTaskNotice } from './timeline-user-text-facts.js'
 import type { PresentedTimelineNode } from './focused-timeline-projection.js'
 
@@ -21,20 +21,23 @@ export const TimelineRow = memo(
     readonly durationMs?: number | undefined
   }): ReactElement {
     const { node, context, footerInTail, interrupted, durationMs } = props
-    const content =
-      node.kind === 'focused-turn' ? (
-        <FocusedTurn node={node} context={context} footerInTail={footerInTail} />
-      ) : (
-        renderTimelineNode(node, context, footerInTail)
+    // A focused Turn owns its own timing: the finished header carries it once the
+    // Turn folds, so the row must never stack a second duration line above it.
+    if (node.kind === 'focused-turn')
+      return (
+        <FocusedTurn
+          node={node}
+          context={context}
+          footerInTail={footerInTail}
+          durationMs={durationMs}
+          interrupted={interrupted}
+        />
       )
+    const content = renderTimelineNode(node, context, footerInTail)
     if (durationMs === undefined && !interrupted) return content
     return (
       <div>
-        <div className="dsh-timeline__turn-duration">
-          {durationMs === undefined ? null : turnDurationLabel(durationMs, context.t)}
-          {durationMs !== undefined && interrupted ? <span aria-hidden="true"> · </span> : null}
-          {interrupted ? <span>{context.t('timeline.interrupted')}</span> : null}
-        </div>
+        <TurnDurationLine durationMs={durationMs} interrupted={interrupted} t={context.t} />
         {content}
       </div>
     )
