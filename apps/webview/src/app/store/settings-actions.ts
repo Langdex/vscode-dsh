@@ -27,6 +27,7 @@ export type SettingsActionMethods = Pick<
   AppActions,
   | 'readSettings'
   | 'setAutoCheckUpdates'
+  | 'setSessionFilter'
   | 'readDshSettings'
   | 'openDshSettingsDocument'
   | 'openKeyboardShortcuts'
@@ -63,6 +64,15 @@ export function createSettingsActions(host: SettingsActionHost): SettingsActionM
         payload: { enabled },
       })
       if (typeof value !== 'boolean') throw new Error(translate('settings.autoCheckUpdatesError'))
+      return value
+    },
+    setSessionFilter: async (filter) => {
+      const value = await client.request<unknown>({
+        type: 'extensionSettings.setSessionFilter',
+        requestId: requestId(),
+        payload: { filter },
+      })
+      if (typeof value !== 'string') throw new Error(translate('settings.sessionFilter.error'))
       return value
     },
     readDshSettings: async () => {

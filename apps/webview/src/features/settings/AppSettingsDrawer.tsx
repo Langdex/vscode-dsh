@@ -125,6 +125,7 @@ export function AppSettingsDrawer({
       {...(store.setAutoCheckUpdates === undefined
         ? {}
         : { onSetAutoCheckUpdates: store.setAutoCheckUpdates })}
+      {...(store.setSessionFilter === undefined ? {} : { onSetSessionFilter: store.setSessionFilter })}
       onLoadDshSettings={readDshSettingsForUi}
       onOpenDshSettingsDocument={() => store.openDshSettingsDocument()}
       onOpenKeyboardShortcuts={() => store.openKeyboardShortcuts()}

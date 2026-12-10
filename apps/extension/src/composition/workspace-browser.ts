@@ -7,6 +7,13 @@ import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
 import { isWindowsFilePath } from '../backend/runtime-paths.js'
 import type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 import { hasLocalWorkspaceAuthority } from '../view/session-workspace-scope.js'
+import {
+  SESSION_FILTER_KEY,
+  SESSION_FILTER_NAMESPACE,
+  isFilteredSessionId,
+  parseSessionFilters,
+  visibleSessionCount,
+} from './session-visibility.js'
 import { sameWorkspacePath } from './workspace-state.js'
 
 export const WORKSPACE_HANDOFF = 'dsh.workspace.browserHandoff'
@@ -39,6 +46,12 @@ export async function workspaceBrowser(
   }
   const backend = deps.backendService.requireBackend()
   const local = hasLocalWorkspaceAuthority(backend.connection)
+  // The Plugin settings row owns this list; an empty value hides nothing. Only the
+  // actions that filter read it, so the rest stay a single hop.
+  const sessionFilters = (): readonly string[] =>
+    parseSessionFilters(
+      vscode.workspace.getConfiguration(SESSION_FILTER_NAMESPACE).get<string>(SESSION_FILTER_KEY),
+    )
   if (request.action === 'pathHint' && (!local || !vscode.workspace.isTrusted || !request.workspaceId))
     return {}
   const directory = await deps.readCurrentWorkspaceDirectory?.(signal)
@@ -100,7 +113,12 @@ export async function workspaceBrowser(
     )
     if (!workspace) return {}
     const page = await listWorkspaceSessions(workspace.id)
-    if (!page.items.some((item) => item.id === pending.sessionId)) return {}
+    if (
+      !page.items.some(
+        (item) => item.id === pending.sessionId && !isFilteredSessionId(item.id, sessionFilters()),
+      )
+    )
+      return {}
     await deps.context.globalState.update(WORKSPACE_HANDOFF, undefined)
     return { sessionId: pending.sessionId }
   }
@@ -114,7 +132,7 @@ export async function workspaceBrowser(
         return {
           id: item.id,
           name: item.name,
-          count: item.sessionIds?.length ?? item.sessionCount,
+          count: visibleSessionCount(item, sessionFilters()),
           current: current.some((entry) => entry.id === item.id),
           canOpen: local && item.path !== undefined,
           ...(child === undefined ? {} : { isChildFolder: true }),
@@ -131,7 +149,8 @@ export async function workspaceBrowser(
   if (request.action === 'sessions')
     return {
       items: page.items
-        .filter((item) => !item.blank)
+        // Scratch Sessions left by external automation are not this window's work.
+        .filter((item) => !item.blank && !isFilteredSessionId(item.id, sessionFilters()))
         .map((item) => ({
           id: item.id,
           title: item.title,
@@ -140,7 +159,9 @@ export async function workspaceBrowser(
           archived: archived.has(item.id),
         })),
     }
-  const session = page.items.find((item) => item.id === request.sessionId)
+  const session = page.items.find(
+    (item) => item.id === request.sessionId && !isFilteredSessionId(item.id, sessionFilters()),
+  )
   if (!session) throw denied()
   if (request.action === 'open') {
     if (!local || !vscode.workspace.isTrusted || workspace.path === undefined) throw denied()

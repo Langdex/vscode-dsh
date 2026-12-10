@@ -46,6 +46,8 @@ export interface ExtensionSettingsSummary {
   /** The installed VS Code extension version, sourced from its manifest. */
   readonly extensionVersion: string
   readonly autoCheckUpdates?: boolean
+  /** Comma-separated Session-id fragments the workspace browser hides. */
+  readonly sessionFilter?: string
   readonly connection: Pick<ConnectionSettings, 'mode' | 'awaitingCliStart'> & {
     /** The endpoint is deliberately not returned to the Webview. */
     readonly customEndpointConfigured: boolean

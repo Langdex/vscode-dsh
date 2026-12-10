@@ -418,6 +418,12 @@
           "scope": "application",
           "description": "%extension.autoCheckUpdates.description%"
         },
+        "dsh.sessions.filter": {
+          "type": "string",
+          "default": "mnemon-",
+          "scope": "application",
+          "markdownDescription": "Comma-separated fragments. A Session whose id contains any fragment stays out of the session list. Leave empty to list every Session."
+        },
         "dsh.editor.enabled": {
           "type": "boolean",
           "default": true,

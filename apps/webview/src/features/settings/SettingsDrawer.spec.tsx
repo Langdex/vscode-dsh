@@ -188,7 +188,12 @@ function rc2GeneralSettingsFixture(
 function drawerElement(
   overrides: Partial<Parameters<typeof SettingsDrawer>[0]> = {},
   localized = false,
+  /** An older Host exposes no writer for the Session filter. */
+  withoutSessionFilter = false,
 ): ReactElement {
+  const sessionFilterWriter = withoutSessionFilter
+    ? {}
+    : { onSetSessionFilter: vi.fn<(filter: string) => Promise<string>>().mockResolvedValue('mnemon-') }
   const drawer = (
     <SettingsDrawer
       open
@@ -227,6 +232,7 @@ function drawerElement(
       onRemovePreset={vi.fn().mockResolvedValue(undefined)}
       onOpenPresetDocument={vi.fn().mockResolvedValue(undefined)}
       onLoadPluginInventory={vi.fn().mockResolvedValue(undefined)}
+      {...sessionFilterWriter}
       {...overrides}
     />
   )
@@ -276,6 +282,71 @@ describe('SettingsDrawer', () => {
     fireEvent.click(toggle)
     expect(onSetAutoCheckUpdates).toHaveBeenCalledWith(false)
     await waitFor(() => expect(toggle.checked).toBe(false))
+  })
+
+  it('sends the comma separated Session filter to the Host and keeps typos out of it', async () => {
+    const onSetSessionFilter = vi
+      .fn<(filter: string) => Promise<string>>()
+      .mockResolvedValue('mnemon-,scratch')
+    renderDrawer({
+      onSetSessionFilter,
+      onLoadSettings: vi.fn().mockResolvedValue({ ...settingsFixture(), sessionFilter: 'mnemon-' }),
+    })
+    const input = (): HTMLInputElement =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Session filter' })
+    await waitFor(() => expect(input().disabled).toBe(false))
+    expect(input().value).toBe('mnemon-')
+    // A draft holding only separators or spaces is a typo, not a request to stop
+    // filtering, so it reverts instead of clearing the stored list.
+    fireEvent.change(input(), { target: { value: ' , ' } })
+    fireEvent.blur(input())
+    expect(onSetSessionFilter).not.toHaveBeenCalled()
+    expect(input().value).toBe('mnemon-')
+    // Fragments match case-insensitively on the Host, so a re-spelling writes nothing.
+    fireEvent.change(input(), { target: { value: 'MNEMON-' } })
+    fireEvent.blur(input())
+    expect(onSetSessionFilter).not.toHaveBeenCalled()
+    fireEvent.change(input(), { target: { value: ' mnemon- , scratch ' } })
+    fireEvent.blur(input())
+    expect(onSetSessionFilter).toHaveBeenCalledWith('mnemon-,scratch')
+
+    onSetSessionFilter.mockResolvedValue('')
+    await waitFor(() => expect(input().value).toBe('mnemon-,scratch'))
+    fireEvent.change(input(), { target: { value: '' } })
+    fireEvent.blur(input())
+    expect(onSetSessionFilter).toHaveBeenLastCalledWith('')
+  })
+
+  it('hides the Plugin settings section when the Host cannot store a Session filter', () => {
+    render(
+      drawerElement(
+        { onLoadSettings: vi.fn().mockResolvedValue({ ...settingsFixture(), sessionFilter: 'mnemon-' }) },
+        false,
+        true,
+      ),
+    )
+    expect(screen.queryByRole('region', { name: 'Plugin settings' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Session filter' })).toBeNull()
+  })
+
+  it('names the reason the Session filter is rejected and marks the input invalid', async () => {
+    const onSetSessionFilter = vi
+      .fn<(filter: string) => Promise<string>>()
+      .mockRejectedValue(new Error('unavailable'))
+    renderDrawer({
+      onSetSessionFilter,
+      onLoadSettings: vi.fn().mockResolvedValue({ ...settingsFixture(), sessionFilter: 'mnemon-' }),
+    })
+    const input = (): HTMLInputElement =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Session filter' })
+    await waitFor(() => expect(input().disabled).toBe(false))
+    fireEvent.change(input(), { target: { value: 'scratch' } })
+    fireEvent.blur(input())
+    await waitFor(() => expect(input().getAttribute('aria-invalid')).toBe('true'))
+    expect(input().getAttribute('aria-describedby')).toBe('dsh-session-filter-error')
+    expect(document.getElementById('dsh-session-filter-error')?.textContent).toBe(
+      'Could not save the session filter.',
+    )
   })
 
   it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', () => {
@@ -589,11 +660,14 @@ describe('SettingsDrawer', () => {
     expect(within(panel).queryByRole('region', { name: 'Editor integration' })).toBeNull()
     const about = within(panel).getByRole('region', { name: 'About' })
     const interfaceSettings = within(panel).getByRole('region', { name: 'Interface settings' })
+    const pluginSettings = within(panel).getByRole('region', { name: 'Plugin settings' })
     const preferences = within(panel).getByRole('region', { name: 'DSH preferences' })
     const position = (element: Element): number => Array.from(panel.children).indexOf(element)
 
     expect(position(interfaceSettings)).toBe(position(about) + 1)
-    expect(position(preferences)).toBe(position(interfaceSettings) + 1)
+    expect(position(pluginSettings)).toBe(position(interfaceSettings) + 1)
+    expect(position(preferences)).toBe(position(pluginSettings) + 1)
+    expect(within(pluginSettings).getByRole('textbox', { name: 'Session filter' })).toBeDefined()
     expect(within(interfaceSettings).getByRole('group', { name: 'Interface language' })).toBeDefined()
     expect(within(interfaceSettings).getByRole('group', { name: 'Appearance' })).toBeDefined()
     expect(

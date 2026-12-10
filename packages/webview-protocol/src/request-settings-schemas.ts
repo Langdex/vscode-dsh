@@ -107,6 +107,13 @@ export const settingsRequestSchemas = [
     .strict(),
   z
     .object({
+      type: z.literal('extensionSettings.setSessionFilter'),
+      ...requestBase,
+      payload: z.object({ filter: z.string().max(2000) }).strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('settings.update'),
       ...requestBase,
       payload: z

@@ -25,6 +25,13 @@ import type { RequestGatewayDependencies } from './request-gateway-dependencies.
 import { questionResponse } from './session-payload.js'
 import { createSessionRequestHandler, isSessionRequest } from './session-request-handler.js'
 import { requiresTrustedWorkspace } from './workspace-guards.js'
+import {
+  DEFAULT_SESSION_FILTER,
+  SESSION_FILTER_KEY,
+  SESSION_FILTER_NAMESPACE,
+  isSessionFilterTypo,
+  normalizeSessionFilter,
+} from './session-visibility.js'
 import { createSessionNavigation, type SessionNavigation } from './session-navigation.js'
 export type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 
@@ -691,6 +698,19 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       await settings.update(VSIX_UPDATE_SETTING, request.payload.enabled, vscode.ConfigurationTarget.Global)
       return vscode.workspace.getConfiguration().get<boolean>(VSIX_UPDATE_SETTING, true)
     }
+    if (request.type === 'extensionSettings.setSessionFilter') {
+      if (isSessionFilterTypo(request.payload.filter))
+        throw new AppError({
+          code: 'INVALID_CONFIGURATION',
+          message: 'The Session filter holds no entry.',
+          retryable: false,
+        })
+      const filter = normalizeSessionFilter(request.payload.filter)
+      await vscode.workspace
+        .getConfiguration(SESSION_FILTER_NAMESPACE)
+        .update(SESSION_FILTER_KEY, filter, vscode.ConfigurationTarget.Global)
+      return filter
+    }
     if (request.type === 'extensionSettings.read')
       return publicValue({
         ...publicExtensionSettings(
@@ -699,6 +719,9 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
           typeof context.workspaceState.get<unknown>('dsh.desktop.lastEndpoint') === 'string',
         ),
         autoCheckUpdates: vscode.workspace.getConfiguration().get<boolean>(VSIX_UPDATE_SETTING, true),
+        sessionFilter: vscode.workspace
+          .getConfiguration(SESSION_FILTER_NAMESPACE)
+          .get<string>(SESSION_FILTER_KEY, DEFAULT_SESSION_FILTER),
       })
     if (request.type === 'settings.update')
       return settingsUseCases.update(

@@ -950,6 +950,32 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   outline: none;
 }
 
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__filter-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__text-input {
+  width: 14rem;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--stg-line-soft);
+  border-radius: 7px;
+  background: var(--stg-card);
+  color: var(--dsh-text);
+  font-family: inherit;
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__text-input:focus-visible {
+  border-color: var(--stg-accent);
+  outline: 2px solid var(--dsh-focus-ring);
+  outline-offset: 1px;
+}
+
 .dsh-app .dsh-settings #dsh-settings-panel-general > .dsh-settings__document-action {
   justify-content: space-between;
   gap: 8px 16px;

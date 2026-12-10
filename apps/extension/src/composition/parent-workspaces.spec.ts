@@ -12,7 +12,7 @@ import { workspaceBrowser } from './workspace-browser.js'
 import { projectEditorSelectionLink, resolveLinkTarget } from '../navigation/link-target.js'
 
 vi.mock('vscode', () => ({
-  workspace: { isTrusted: true },
+  workspace: { isTrusted: true, getConfiguration: () => ({ get: () => undefined }) },
 }))
 
 it('pins proven local ancestors and descendants and persists them in workspace storage', async () => {

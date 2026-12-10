@@ -466,6 +466,8 @@ export interface AppActions {
   installDshVersion(version: string): Promise<DshUpdateSnapshot | undefined>
   readSettings(): Promise<ExtensionSettingsSummary | undefined>
   readonly setAutoCheckUpdates?: (enabled: boolean) => Promise<boolean>
+  /** Persist the Session-id filter and return the stored spelling. */
+  readonly setSessionFilter?: (filter: string) => Promise<string>
   readDshSettings(): Promise<DshSettingsSnapshot | undefined>
   openDshSettingsDocument(): Promise<void>
   openKeyboardShortcuts(): Promise<void>

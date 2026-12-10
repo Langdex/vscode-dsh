@@ -5,6 +5,7 @@ import { workspaceBrowser, WORKSPACE_HANDOFF, WORKSPACE_BROWSER_STARTED_AT } fro
 
 const native = vi.hoisted(() => ({
   trusted: true,
+  config: undefined as string | undefined,
   execute: vi.fn(),
   stat: vi.fn(),
 }))
@@ -13,6 +14,7 @@ vi.mock('vscode', () => ({
     get isTrusted() {
       return native.trusted
     },
+    getConfiguration: () => ({ get: () => native.config }),
   },
   commands: { executeCommand: native.execute },
   Uri: { file: (path: string) => ({ fsPath: path }) },
@@ -20,7 +22,11 @@ vi.mock('vscode', () => ({
 vi.mock('node:fs/promises', () => ({ stat: native.stat }))
 
 interface BrowserFixture {
-  readonly workspace: { path: string }
+  readonly workspace: {
+    path: string
+    sessionIds?: readonly string[]
+    sessionCount: number
+  }
   readonly session: { cwd: string }
   readonly backend: {
     connection: { endpoint: { host: string }; pid?: number; localDesktopPairing?: true }
@@ -88,6 +94,7 @@ function fixture(withSnapshot = false): BrowserFixture {
 beforeEach(() => {
   vi.clearAllMocks()
   native.trusted = true
+  native.config = undefined
   native.stat.mockResolvedValue({ isDirectory: () => true })
 })
 
@@ -135,6 +142,54 @@ describe('workspace browser Host boundary', () => {
       workspaceSnapshot: { archivedSessionIds: new Set(['s2']) },
     })
     expect(f.backend.workspaces.listArchivedSessionIds).not.toHaveBeenCalled()
+  })
+
+  it('hides external scratch sessions from another workspace list and its count', async () => {
+    const f = fixture(true)
+    f.workspace.sessionIds = ['s1', 'mnemon-review-v1-aa94ed74']
+    f.workspace.sessionCount = 2
+    const listed = (await f.request({ action: 'list' })) as {
+      items: { id: string; count: number }[]
+    }
+    expect(listed.items.find((item) => item.id === 'w1')?.count).toBe(1)
+    f.backend.sessions.list.mockResolvedValueOnce({
+      items: [
+        { id: 'mnemon-run-v1-0ebfc150', title: 'Mnemon skill review', blank: false },
+        { id: 's2', title: 'Other task', blank: false },
+      ],
+    })
+    expect(await f.request({ action: 'sessions', workspaceId: 'w2' })).toMatchObject({
+      items: [{ id: 's2', title: 'Other task' }],
+    })
+    await expect(
+      f.request({ action: 'preview', workspaceId: 'w2', sessionId: 'mnemon-run-v1-0ebfc150' }),
+    ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
+  })
+
+  it('hides Sessions matching the configured fragments and lists every Session when it is empty', async () => {
+    const f = fixture(true)
+    f.workspace.sessionIds = ['s1', 'task.mnemon-run', 'scratch-123']
+    f.workspace.sessionCount = 3
+    native.config = ' Mnemon , scratch '
+    const listed = (await f.request({ action: 'list' })) as {
+      items: { id: string; count: number }[]
+    }
+    expect(listed.items.find((item) => item.id === 'w1')?.count).toBe(1)
+    f.backend.sessions.list.mockResolvedValueOnce({
+      items: [
+        { id: 'task.mnemon-run', title: 'Scratch run', blank: false },
+        { id: 'scratch-123', title: 'Scratch note', blank: false },
+        { id: 's2', title: 'Other task', blank: false },
+      ],
+    })
+    expect(await f.request({ action: 'sessions', workspaceId: 'w2' })).toMatchObject({
+      items: [{ id: 's2', title: 'Other task' }],
+    })
+    native.config = ''
+    const unfiltered = (await f.request({ action: 'list' })) as {
+      items: { id: string; count: number }[]
+    }
+    expect(unfiltered.items.find((item) => item.id === 'w1')?.count).toBe(3)
   })
 
   it('returns directory metadata without paths and previews without activating a session', async () => {

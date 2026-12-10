@@ -10,6 +10,8 @@ import {
   GeneralSettingRow,
   hasPreferencesContent,
   renderFontSizeControl,
+  renderSessionFilterControl,
+  SESSION_FILTER_ERROR_ID,
   visibleGeneralRows,
   type DshSettingsState,
   type RiskPending,
@@ -30,6 +32,9 @@ export interface GeneralSettingsTabProps {
   readonly savingAutoCheckUpdates: boolean
   readonly autoCheckUpdatesError: boolean
   readonly changeAutoCheckUpdates: (enabled: boolean) => void
+  readonly savingSessionFilter: boolean
+  readonly sessionFilterError: boolean
+  readonly changeSessionFilter: (filter: string) => void
   readonly connectionChoice: 'auto' | 'custom' | 'unchanged'
   readonly setConnectionChoice: Dispatch<SetStateAction<'auto' | 'custom' | 'unchanged'>>
   readonly connectionEndpoint: string
@@ -71,6 +76,9 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     savingAutoCheckUpdates,
     autoCheckUpdatesError,
     changeAutoCheckUpdates,
+    savingSessionFilter,
+    sessionFilterError,
+    changeSessionFilter,
 
     dshState,
     dshSettingsSnapshotFresh,
@@ -161,6 +169,29 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
           control={renderFontSizeControl(props.conversationFontSize, props.onConversationFontSizeChange, t)}
         />
       </SettingCard>
+      {props.onSetSessionFilter === undefined ? null : (
+        <SettingCard ariaLabel={t('settings.pluginSettings')} title={t('settings.pluginSettings')}>
+          <SettingRow
+            title={t('settings.sessionFilter.label')}
+            description={t('settings.sessionFilter.hint')}
+            control={renderSessionFilterControl({
+              value: settingsState?.value?.sessionFilter ?? '',
+              disabled: settingsState?.value === undefined || savingSessionFilter,
+              saving: savingSessionFilter,
+              invalid: sessionFilterError,
+              onCommit: changeSessionFilter,
+              translate: t,
+            })}
+            footer={
+              sessionFilterError ? (
+                <span className="dsh-settings__error" id={SESSION_FILTER_ERROR_ID} role="alert">
+                  {t('settings.sessionFilter.error')}
+                </span>
+              ) : undefined
+            }
+          />
+        </SettingCard>
+      )}
       <SettingCard ariaLabel={t('settings.preferences')} title={t('settings.preferences')}>
         {dshState.status === 'loading' ? (
           <p className="dsh-settings__empty" role="status">

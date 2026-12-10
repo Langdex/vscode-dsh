@@ -38,6 +38,9 @@ export function parseExtensionSettings(value: unknown): ExtensionSettingsSummary
     ...(typeof settings?.autoCheckUpdates === 'boolean'
       ? { autoCheckUpdates: settings.autoCheckUpdates }
       : {}),
+    ...(typeof settings?.sessionFilter === 'string' && settings.sessionFilter.length <= 2000
+      ? { sessionFilter: settings.sessionFilter }
+      : {}),
     connection: {
       mode: connection.mode,
       ...(connection.awaitingCliStart === true ? { awaitingCliStart: true } : {}),

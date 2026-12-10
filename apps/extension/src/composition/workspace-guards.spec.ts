@@ -24,6 +24,7 @@ const routesAllowedWhileUntrusted = [
   'diagnostics.snapshot',
   'extensionSettings.read',
   'extensionSettings.setAutoCheckUpdates',
+  'extensionSettings.setSessionFilter',
   'extension.update.dismiss',
   'models.discover',
   'models.list',

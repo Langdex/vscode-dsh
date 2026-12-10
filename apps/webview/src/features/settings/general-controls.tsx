@@ -158,6 +158,81 @@ function FontSizeSettingControl(props: FontSizeSettingControlProps): ReactElemen
   )
 }
 
+/** Id of the error line, so the input can name the reason it is rejected. */
+export const SESSION_FILTER_ERROR_ID = 'dsh-session-filter-error'
+
+/** The protocol payload cap, so an over-long list fails while typing. */
+const SESSION_FILTER_MAX_LENGTH = 2000
+
+export interface SessionFilterControlOptions {
+  readonly value: string
+  readonly disabled: boolean
+  readonly saving: boolean
+  readonly invalid: boolean
+  readonly onCommit: (filter: string) => void
+  readonly translate: Translate
+}
+
+export function renderSessionFilterControl(options: SessionFilterControlOptions): ReactElement {
+  return <SessionFilterControl key={options.value} {...options} />
+}
+
+/**
+ * Comma-separated fragments in the spelling the Host stores. Returns undefined
+ * when the draft holds only separators or spaces: that is a typo, and committing
+ * it would silently drop every fragment the user had.
+ */
+function normalizeFilterDraft(raw: string): string | undefined {
+  const fragments = raw
+    .split(',')
+    .map((fragment) => fragment.trim().toLowerCase())
+    .filter((fragment) => fragment !== '')
+  // An empty box is the reader asking to list every Session. A box left holding
+  // only spaces or separators is a typo: committing it would silently drop every
+  // fragment that was there.
+  if (fragments.length === 0) return raw === '' ? '' : undefined
+  return fragments.join(',')
+}
+
+function SessionFilterControl(props: SessionFilterControlOptions): ReactElement {
+  const [draft, setDraft] = useState(props.value)
+
+  const commit = (): void => {
+    const next = normalizeFilterDraft(draft)
+    if (next === undefined) {
+      setDraft(props.value)
+      return
+    }
+    if (next === props.value) return
+    props.onCommit(next)
+  }
+
+  return (
+    <div className="dsh-settings__filter-control">
+      <input
+        className="dsh-settings__text-input"
+        type="text"
+        aria-label={props.translate('settings.sessionFilter.label')}
+        aria-invalid={props.invalid || undefined}
+        aria-describedby={props.invalid ? SESSION_FILTER_ERROR_ID : undefined}
+        maxLength={SESSION_FILTER_MAX_LENGTH}
+        value={draft}
+        disabled={props.disabled}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+      {props.saving ? (
+        <span className="dsh-setting-row__status-saving" role="status">
+          {props.translate('settings.saving')}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
 interface GeneralSettingRowProps {
   readonly row: {
     readonly path: string

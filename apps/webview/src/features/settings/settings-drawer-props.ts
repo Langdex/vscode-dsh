@@ -51,6 +51,8 @@ export interface SettingsDrawerProps {
   readonly models: readonly ModelDescriptor[]
   readonly onLoadSettings: () => Promise<ExtensionSettingsSummary | undefined>
   readonly onSetAutoCheckUpdates?: (enabled: boolean) => Promise<boolean>
+  /** Persist the Session-id filter; the resolved value is what the Host stored. */
+  readonly onSetSessionFilter?: (filter: string) => Promise<string>
   readonly onLoadDshSettings: () => Promise<DshSettingsSnapshot | undefined>
   readonly onOpenDshSettingsDocument: () => Promise<void>
   readonly onOpenKeyboardShortcuts: () => Promise<void>

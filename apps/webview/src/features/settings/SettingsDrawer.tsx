@@ -71,6 +71,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const [settingsState, setSettingsState] = useState<LoadedSettings | undefined>(undefined)
   const [savingAutoCheckUpdates, setSavingAutoCheckUpdates] = useState(false)
   const [autoCheckUpdatesError, setAutoCheckUpdatesError] = useState(false)
+  const [savingSessionFilter, setSavingSessionFilter] = useState(false)
+  const [sessionFilterError, setSessionFilterError] = useState(false)
   const [dshState, setDshState] = useState<DshSettingsState>({ status: 'loading' })
   const [dshSettingsSnapshotFresh, setDshSettingsSnapshotFresh] = useState(false)
   const dshSettingsOpenedRef = useRef(false)
@@ -593,22 +595,46 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
           (modelsByProvider.get(provider.id)?.length ?? 0) > 0),
     )
     .sort((left, right) => providerRowOrder(left) - providerRowOrder(right))
-  const changeAutoCheckUpdates = (enabled: boolean): void => {
-    if (savingAutoCheckUpdates || props.onSetAutoCheckUpdates === undefined) return
+  /** Persist one single-value extension setting and adopt the value the Host stored. */
+  const commitExtensionSetting = <T,>(
+    request: () => Promise<T>,
+    adopt: (value: T) => Partial<ExtensionSettingsSummary>,
+    setSaving: (saving: boolean) => void,
+    setError: (visible: boolean) => void,
+  ): void => {
     const epoch = openEpochRef.current
-    setSavingAutoCheckUpdates(true)
-    setAutoCheckUpdatesError(false)
-    void props
-      .onSetAutoCheckUpdates(enabled)
-      .then((autoCheckUpdates) => {
+    setSaving(true)
+    setError(false)
+    void request()
+      .then((value) => {
         setSettingsState((current) =>
-          current?.value === undefined ? current : { value: { ...current.value, autoCheckUpdates } },
+          current?.value === undefined ? current : { value: { ...current.value, ...adopt(value) } },
         )
       })
       .catch(() => {
-        if (openEpochRef.current === epoch) setAutoCheckUpdatesError(true)
+        if (openEpochRef.current === epoch) setError(true)
       })
-      .finally(() => setSavingAutoCheckUpdates(false))
+      .finally(() => setSaving(false))
+  }
+  const changeAutoCheckUpdates = (enabled: boolean): void => {
+    const set = props.onSetAutoCheckUpdates
+    if (savingAutoCheckUpdates || set === undefined) return
+    commitExtensionSetting(
+      () => set(enabled),
+      (autoCheckUpdates) => ({ autoCheckUpdates }),
+      setSavingAutoCheckUpdates,
+      setAutoCheckUpdatesError,
+    )
+  }
+  const changeSessionFilter = (filter: string): void => {
+    const set = props.onSetSessionFilter
+    if (savingSessionFilter || set === undefined) return
+    commitExtensionSetting(
+      () => set(filter),
+      (sessionFilter) => ({ sessionFilter }),
+      setSavingSessionFilter,
+      setSessionFilterError,
+    )
   }
   const generalView = {
     props,
@@ -617,6 +643,9 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     savingAutoCheckUpdates,
     autoCheckUpdatesError,
     changeAutoCheckUpdates,
+    savingSessionFilter,
+    sessionFilterError,
+    changeSessionFilter,
     connectionChoice,
     setConnectionChoice,
     connectionEndpoint,
