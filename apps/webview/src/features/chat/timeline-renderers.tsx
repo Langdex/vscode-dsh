@@ -325,7 +325,7 @@ export function renderTimelineNode(
             node.sourceSummary &&
             node.subagentSettlementReason !== 'completed' &&
             node.sourceSummary !== node.markdown ? (
-              <p>{node.sourceSummary}</p>
+              <p className="dsh-subagent-source-summary">{node.sourceSummary}</p>
             ) : null}
           </TaskMessageDisclosure>
         )

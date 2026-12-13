@@ -1,7 +1,7 @@
 import { DraftDestination } from './features/sessions/DraftDestination.js'
 import { SessionStartupView } from './features/sessions/SessionStartupView.js'
 import { ConversationBody } from './features/sessions/ConversationBody.js'
-import { useCallback, useState, type ReactElement } from 'react'
+import { useCallback, useMemo, useState, type ReactElement } from 'react'
 import { AppErrorBoundary } from './features/errors/AppErrorBoundary.js'
 import { AppSettingsDrawer } from './features/settings/AppSettingsDrawer.js'
 import { ScheduleDrawer } from './features/schedules/ScheduleDrawer.js'
@@ -165,13 +165,37 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           state.models,
           active?.modelLabel,
         )
-  const runningChildren =
-    !activeRunning && active && !activeSubagent
-      ? state.subagents.entries.filter(
-          (child) =>
-            child.kind === 'child' && child.parentSessionId === active.id && child.activity === 'running',
-        ).length
-      : 0
+  const { sessions: sessionList, subagents: subagentCatalog } = state
+  const runningChildren = useMemo(() => {
+    if (activeRunning || active === undefined || activeSubagent !== undefined) return 0
+    const runningIds = new Set<string>()
+    const knownDirectIds = new Set<string>()
+    for (const child of subagentCatalog.entries) {
+      if (child.kind !== 'child' || child.parentSessionId !== active.id) continue
+      knownDirectIds.add(child.id)
+      if (child.activity === 'running') runningIds.add(child.id)
+    }
+    const childrenByParent = new Map<string, (typeof sessionList)[number][]>()
+    for (const summary of sessionList) {
+      if (summary.origin !== 'subagent' || summary.parentSessionId === undefined) continue
+      const siblings = childrenByParent.get(summary.parentSessionId)
+      if (siblings === undefined) childrenByParent.set(summary.parentSessionId, [summary])
+      else siblings.push(summary)
+    }
+    const visited = new Set<string>([active.id])
+    const queue = [active.id]
+    for (const parentId of queue) {
+      for (const child of childrenByParent.get(parentId) ?? []) {
+        if (visited.has(child.id)) continue
+        visited.add(child.id)
+        queue.push(child.id)
+        // Prefer the authoritative direct-child catalog when present for direct children.
+        if (child.parentSessionId === active.id && knownDirectIds.has(child.id)) continue
+        if (child.status === 'running') runningIds.add(child.id)
+      }
+    }
+    return runningIds.size
+  }, [active, activeRunning, activeSubagent, sessionList, subagentCatalog.entries])
   const conversationInputDisabled = subagentReadOnlyReason !== undefined
   const quoteSessionId = active?.id
   const quoteConnectionEpoch = state.connectionEpoch
@@ -547,8 +571,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         aria-selected={conversationView === 'chat'}
                         aria-controls={CONVERSATION_VIEW_IDS.chat.panel}
                         tabIndex={conversationView === 'chat' ? 0 : -1}
-                        onKeyDown={onConversationTabKeyDown}
-                        onClick={() => setConversationView('chat')}
+                        onKeyDown={(event) => {
+                          setRetryTarget(undefined)
+                          onConversationTabKeyDown(event)
+                        }}
+                        onClick={() => {
+                          setRetryTarget(undefined)
+                          setConversationView('chat')
+                        }}
                       >
                         {t('app.chat')}
                       </button>
@@ -563,7 +593,10 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         aria-selected={conversationView === 'trajectory'}
                         aria-controls={CONVERSATION_VIEW_IDS.trajectory.panel}
                         tabIndex={conversationView === 'trajectory' ? 0 : -1}
-                        onKeyDown={onConversationTabKeyDown}
+                        onKeyDown={(event) => {
+                          setRetryTarget(undefined)
+                          onConversationTabKeyDown(event)
+                        }}
                         onClick={() => {
                           setRetryTarget(undefined)
                           setConversationView('trajectory')

@@ -34,6 +34,11 @@ export const TrajectoryView = memo(function TrajectoryView(props: TrajectoryView
   const previousSessionRef = useRef(props.sessionId)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | undefined>(props.initialRecordId)
+  const [previousInitialRecordId, setPreviousInitialRecordId] = useState(props.initialRecordId)
+  if (previousInitialRecordId !== props.initialRecordId) {
+    setPreviousInitialRecordId(props.initialRecordId)
+    if (props.initialRecordId !== undefined) setSelectedId(props.initialRecordId)
+  }
   /** The row button that opened the inspector; it takes the keyboard back. */
   const selectedRowRef = useRef<HTMLButtonElement | null>(null)
   const selectRecord = useCallback((recordId: string, opener?: HTMLButtonElement): void => {
@@ -62,13 +67,13 @@ export const TrajectoryView = memo(function TrajectoryView(props: TrajectoryView
 
   const ledgerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!props.initialRecordId) return
+    if (!props.initialRecordId || selectedId !== props.initialRecordId) return
     const row = ledgerRef.current?.querySelector<HTMLButtonElement>('.dsh-trajectory__row--selected')
     if (row) {
       selectedRowRef.current = row
       row.scrollIntoView?.({ block: 'center' })
     }
-  }, [props.initialRecordId])
+  }, [props.initialRecordId, selectedId])
   const lastRecord = projection.sections.at(-1)?.records.at(-1)
   const tailSignature = lastRecord === undefined ? '' : `${lastRecord.id}:${lastRecord.text.length}`
 

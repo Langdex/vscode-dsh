@@ -163,7 +163,8 @@
   border-color: var(--dsh-info);
 }
 
-.dsh-trajectory__marker--tool {
+.dsh-trajectory__marker--tool,
+.dsh-trajectory__marker--retry {
   border-color: var(--dsh-warning);
 }
 
@@ -209,7 +210,8 @@
   color: var(--dsh-info);
 }
 
-.dsh-trajectory__kind--tool {
+.dsh-trajectory__kind--tool,
+.dsh-trajectory__kind--retry {
   color: var(--dsh-warning);
 }
 

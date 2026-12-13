@@ -1380,6 +1380,14 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-child-progress {
   color: var(--vscode-textLink-foreground, var(--dsh-text));
 }
+.dsh-subagent-source-summary {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: var(--dsh-border);
+  font-size: var(--dsh-font-size-xs);
+  color: var(--dsh-muted);
+  overflow-wrap: anywhere;
+}
 
 .dsh-retry-actions,
 .dsh-compaction-actions {
