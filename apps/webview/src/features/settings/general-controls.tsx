@@ -119,7 +119,7 @@ export function renderFontSizeControl(
   t: Translate,
 ): ReactElement {
   const pixels = legacyConversationFontSizePx(localFontSize)
-  return <FontSizeSettingControl key={pixels} value={pixels} onCommit={onLocalChange} translate={t} />
+  return <FontSizeSettingControl value={pixels} onCommit={onLocalChange} translate={t} />
 }
 
 interface FontSizeSettingControlProps {
@@ -129,15 +129,16 @@ interface FontSizeSettingControlProps {
 }
 
 function FontSizeSettingControl(props: FontSizeSettingControlProps): ReactElement {
-  const [draft, setDraft] = useState(String(props.value))
+  const [draft, setDraft] = useState<string>()
 
-  const commit = (): void => {
-    const value = Number(draft)
-    if (isConversationFontSizePx(value)) {
-      if (value !== props.value) props.onCommit(value)
+  const change = (raw: string): void => {
+    const value = Number(raw)
+    if (!isConversationFontSizePx(value)) {
+      setDraft(raw)
       return
     }
-    setDraft(String(props.value))
+    setDraft(undefined)
+    if (value !== props.value) props.onCommit(value)
   }
 
   return (
@@ -149,9 +150,9 @@ function FontSizeSettingControl(props: FontSizeSettingControlProps): ReactElemen
         max={MAX_CONVERSATION_FONT_SIZE_PX}
         step={1}
         aria-label={props.translate('settings.conversationFontSize')}
-        value={draft}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={commit}
+        value={draft ?? String(props.value)}
+        onChange={(event) => change(event.currentTarget.value)}
+        onBlur={() => setDraft(undefined)}
       />
       <span>{props.translate('settings.pixels')}</span>
     </div>
@@ -215,6 +216,7 @@ function SessionFilterControl(props: SessionFilterControlOptions): ReactElement 
         aria-label={props.translate('settings.sessionFilter.label')}
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.invalid ? SESSION_FILTER_ERROR_ID : undefined}
+        data-commit-on-close=""
         maxLength={SESSION_FILTER_MAX_LENGTH}
         value={draft}
         disabled={props.disabled}

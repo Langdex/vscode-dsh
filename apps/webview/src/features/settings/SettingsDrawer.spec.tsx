@@ -588,6 +588,38 @@ describe('SettingsDrawer', () => {
     expect(field).toHaveProperty('value', '')
   })
 
+  it('applies valid sizes immediately and keeps the input focused across updates', async () => {
+    const onConversationFontSizeChange = vi.fn()
+    const view = renderDrawer({ onConversationFontSizeChange })
+    const input = await screen.findByRole('spinbutton', { name: 'Conversation font size' })
+    input.focus()
+    fireEvent.change(input, { target: { value: '1' } })
+    expect(onConversationFontSizeChange).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '12' } })
+    expect(onConversationFontSizeChange).toHaveBeenCalledWith(12)
+    view.rerender(drawerElement({ conversationFontSize: 12, onConversationFontSizeChange }))
+    expect(document.activeElement).toBe(input)
+    fireEvent.change(input, { target: { value: '99' } })
+    fireEvent.blur(input)
+    expect(input).toHaveProperty('value', '12')
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
+    expect(onConversationFontSizeChange).toHaveBeenCalledOnce()
+  })
+
+  it('commits the focused session filter before closing settings', async () => {
+    const onSetSessionFilter = vi.fn().mockResolvedValue('scratch')
+    const onOpenChange = vi.fn()
+    renderDrawer({ onSetSessionFilter, onOpenChange })
+    const input = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Session filter' })
+    await waitFor(() => expect(input.disabled).toBe(false))
+    input.focus()
+    fireEvent.change(input, { target: { value: ' Scratch ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }))
+    expect(onSetSessionFilter).toHaveBeenCalledWith('scratch')
+    expect(onSetSessionFilter).toHaveBeenCalledOnce()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('changes local pixel size without writing shared DSH settings', async () => {
     const onConversationFontSizeChange = vi.fn()
     const onUpdateDshSetting = vi.fn()

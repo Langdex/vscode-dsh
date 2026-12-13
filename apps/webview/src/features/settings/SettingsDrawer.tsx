@@ -388,6 +388,12 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       .finally(() => setConnectionBusy(false))
   })
 
+  const closeDrawer = (): void => {
+    // A focused field can be unmounted without receiving its normal blur.
+    sectionRef.current?.querySelector<HTMLInputElement>('[data-commit-on-close]:focus')?.blur()
+    onOpenChange(false)
+  }
+
   // The drawer is the modal focus trap: Tab stays inside it and everything
   // behind it goes inert. Layers opened inside the drawer (provider dropdowns,
   // the remove-provider confirmation) stack on top, so Escape and Tab reach
@@ -395,8 +401,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   useDismissibleLayer({
     open,
     refs: [sectionRef],
-    onDismiss: () => onOpenChange(false),
-    onEscape: () => onOpenChange(false),
+    onDismiss: closeDrawer,
+    onEscape: closeDrawer,
     trapFocus: true,
   })
   const closeRemoval = (): void => setPendingRemoval(undefined)
@@ -713,7 +719,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       className="dsh-settings__backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget) props.onOpenChange(false)
+        if (event.target === event.currentTarget) closeDrawer()
       }}
     >
       <section
@@ -746,7 +752,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
               type="button"
               aria-label={t('settings.close')}
               title={t('settings.close')}
-              onClick={() => props.onOpenChange(false)}
+              onClick={closeDrawer}
             >
               <Icon name="close" />
             </button>
