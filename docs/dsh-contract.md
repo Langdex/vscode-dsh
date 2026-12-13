@@ -6,7 +6,7 @@
 
 官方 Desktop 的 `0.2.1-rc.2` 安装包与同名 tag 使用同一 Host 启动契约：`apps/desktop-host/src/index.ts` 通过 `--host 127.0.0.1 --port 0` 启动，再调用 `connection.authenticatedUrl` 向 Electron 提交地址。连接配套复用该版本 `connection.fetch.register` 的已认证 owner-only 精确路由，界面使用 `settings.general.item` 与 `plugins.bundle.config`。Windows 同机发现通过配套插件登记和命名管道配对，运行时身份仍由 Adapter Probe 验证。现场双端验收独立记录。
 
-最新核对的发布包为 `@deepseek-ai/dsh@0.3.0-rc.1`，已注册独立适配器 `rc301`，其他能力仍有下述限制。扩展引导安装默认包为 `@deepseek-ai/dsh@latest`，由 npm 在执行命令时解析。设置中的指定版本安装使用用户选择的精确版本。发布版本与安装标签分别由 `LATEST_PUBLISHED_DSH_VERSION`、`DEFAULT_INSTALL_DSH_TAG` 维护，连接时按实际安装版本探测协议。
+最新发布包为 `@deepseek-ai/dsh@0.3.0-rc.1`，已注册独立适配器 `rc301`，其他能力仍有下述限制。扩展引导安装默认包为 `@deepseek-ai/dsh@latest`，由 npm 在执行命令时解析。设置中的指定版本安装使用用户选择的精确版本。发布版本与安装标签分别由 `LATEST_PUBLISHED_DSH_VERSION`、`DEFAULT_INSTALL_DSH_TAG` 维护，连接时按实际安装版本探测协议。
 
 历史 Host API 的固定基线是提交 [`47f943859bef60e4160492346772ded9b24f765a`](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a)：[RPC map](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/host/apiproxy/src/api/rpc-map.ts)、[events](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/host/apiproxy/src/api/events.ts)、[tool catalog](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a/packages/core/tools)。它只证明该 Host API 家族；较新的 Connection/Gateway、typed Remote 和 Session Controller 必须从**目标版本自己的 tag/commit 和实际存在的接口文件**核对。尤其 `0.1.5-rc.2` 与 `0.1.5-rc.3` 的 wire 比较不能引用上述已不存在的旧 RPC 文件；两者被适配器消费的 Session Controller、typed Remote、Connection/Gateway 与工具运行时源码相同，仍保留各自精确身份。
 
@@ -71,6 +71,7 @@ rc.2 尚未做 Windows 隔离现场运行，也未验证真实模型回复、插
 | `0.2.2-rc.5`                                                                        | `rc225`                                         | 精确入口沿用 rc.4 协议，搜索默认值由 DSH 选择                                                                                                                     |
 | `0.2.3-alpha.3`                                                                     | `alpha233`                                      | 支持可续聊子代理选择模型，目录仍由 `session/modelCatalog` 提供                                                                                                    |
 | `0.2.3-alpha.4`                                                                     | `alpha234`                                      | 模型目录迁至 `models/catalog`，设置与会话模型选择器共用新版入口                                                                                                   |
+| `0.3.0-rc.1`                                                                        | `rc301`                                         | 沿用 `models/catalog` 与 `session/follow`；支持工作区归档全部会话、内置 `chat` 预设、显式打开旧会话迁移及 `sessionStatus/follow` / `sessionStatus/mark` 已读状态  |
 
 `0.1.7-rc.2` 的固定源码是 [tag `dsh-v0.1.7-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.1.7-rc.2)，提交 `477b4f420553e8a52c2fbccc464d7561b239c443`。其他新增版本也必须在 fixture 注明 tag、commit、文件和类型；版本身份、schema、错误词汇、启动参数与能力声明一起核对。
 
