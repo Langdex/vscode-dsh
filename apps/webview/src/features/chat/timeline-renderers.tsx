@@ -182,6 +182,16 @@ export function renderTimelineNode(
         </article>
       )
     case 'notice':
+      if (node.inheritedBoundary)
+        return (
+          <div
+            role="separator"
+            className="dsh-inherited-boundary"
+            aria-label={t('timeline.inheritedBoundary')}
+          >
+            {t('timeline.inheritedBoundary')}
+          </div>
+        )
       if (node.commandName === 'compact')
         return (
           <p
@@ -306,6 +316,12 @@ export function renderTimelineNode(
             {images}
             {attachments}
             <MarkdownContent markdown={node.markdown} onOpenLink={onOpenLink} />
+            {!receivedTask &&
+            node.sourceSummary &&
+            node.subagentSettlementReason !== 'completed' &&
+            node.sourceSummary !== node.markdown ? (
+              <p>{node.sourceSummary}</p>
+            ) : null}
           </TaskMessageDisclosure>
         )
       }

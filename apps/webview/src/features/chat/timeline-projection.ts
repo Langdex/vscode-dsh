@@ -138,7 +138,7 @@ export function isHiddenTranscriptNode(
 ): boolean {
   switch (node.kind) {
     case 'notice':
-      return node.commandName !== 'compact'
+      return !node.inheritedBoundary && node.commandName !== 'compact'
     case 'compaction':
       return (
         node.compaction.phase === 'end' &&

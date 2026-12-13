@@ -493,6 +493,7 @@ type BackendEventPayload =
   | { readonly type: 'connection.restored' }
   | {
       readonly type: 'notice'
+      readonly inheritedBoundary?: true
       /** Host-generated transport reminder, cleared when its session resubscribes. */
       readonly transient?: 'connection'
       readonly sessionId?: string

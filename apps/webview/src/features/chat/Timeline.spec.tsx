@@ -16,6 +16,26 @@ import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
 import { Timeline } from './Timeline.js'
 
 describe('Timeline', () => {
+  it('shows the inherited history boundary without displaying raw notice text', () => {
+    const state = reduceTimeline(
+      { sessionId: 'child', nodes: [], lastSequence: -1 },
+      {
+        sequence: 0,
+        event: {
+          type: 'notice',
+          sessionId: 'child',
+          level: 'info',
+          inheritedBoundary: true,
+          text: 'source marker',
+        },
+      },
+    )
+    expect(transcriptNodeSchema.safeParse(state.nodes[0]).success).toBe(true)
+    render(<Timeline sessionId="child" nodes={state.nodes} streaming={false} />)
+    expect(screen.getByRole('separator', { name: 'Inherited history ends here' })).toBeDefined()
+    expect(screen.queryByText('source marker')).toBeNull()
+  })
+
   afterEach(() => {
     cleanup()
     vi.useRealTimers()

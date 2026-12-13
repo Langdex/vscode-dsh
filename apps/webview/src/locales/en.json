@@ -1,4 +1,6 @@
 {
+  "subagents.stillRunning": "{count} subagent(s) still working. Results will appear here.",
+  "timeline.inheritedBoundary": "Inherited history ends here",
   "sessions.markFailed": "Could not update reading status. Reopen the session list and try again.",
   "sessions.markUnread": "Mark as unread",
   "sessions.markRead": "Mark as read",

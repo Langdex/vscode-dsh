@@ -165,6 +165,13 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           state.models,
           active?.modelLabel,
         )
+  const runningChildren =
+    !activeRunning && active && !activeSubagent
+      ? state.subagents.entries.filter(
+          (child) =>
+            child.kind === 'child' && child.parentSessionId === active.id && child.activity === 'running',
+        ).length
+      : 0
   const conversationInputDisabled = subagentReadOnlyReason !== undefined
   const quoteSessionId = active?.id
   const quoteConnectionEpoch = state.connectionEpoch
@@ -759,6 +766,12 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         sessionId={active.id}
                         featureRequest={store.featureRequest}
                       />
+                    ) : null}
+                    {runningChildren > 0 ? (
+                      <div role="status" className="dsh-child-progress">
+                        <Icon name="clock" />
+                        {t('subagents.stillRunning', { count: runningChildren })}
+                      </div>
                     ) : null}
                     <QueuePanel
                       key={state.activeSessionId}

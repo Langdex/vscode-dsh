@@ -160,6 +160,10 @@ export const rc6Mapper = {
         return { type: 'unknown', sessionId, name, payload: safePayload(value) }
     }
     switch (name) {
+      case 'session/end-seed':
+        return data.inherited === true
+          ? { type: 'notice', sessionId, level: 'info', inheritedBoundary: true, text: 'Inherited history' }
+          : { type: 'session.system', sessionId }
       case 'session/status':
         return {
           type: 'session.status',

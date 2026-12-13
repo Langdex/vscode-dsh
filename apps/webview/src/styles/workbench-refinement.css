@@ -1361,3 +1361,22 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   overflow-wrap: anywhere;
   color: var(--dsh-text);
 }
+
+.dsh-inherited-boundary,
+.dsh-child-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: var(--dsh-font-size-xs);
+  color: var(--dsh-text);
+}
+.dsh-inherited-boundary::before,
+.dsh-inherited-boundary::after {
+  content: '';
+  flex: 1;
+  border-top: var(--dsh-border);
+}
+.dsh-child-progress {
+  color: var(--vscode-textLink-foreground, var(--dsh-text));
+}

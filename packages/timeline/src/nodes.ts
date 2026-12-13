@@ -126,6 +126,7 @@ export type TimelineNode =
   | { readonly kind: 'team'; readonly id: string; readonly activity: TeamActivityView }
   | {
       readonly kind: 'notice'
+      readonly inheritedBoundary?: true
       readonly transient?: 'connection'
       readonly commandName?: 'compact'
       readonly id: string

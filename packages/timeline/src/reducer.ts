@@ -953,7 +953,8 @@ export function reduceTimeline(
       )
         upsert(nodes, {
           kind: 'notice',
-          id: `notice:${input.sequence}`,
+          id: event.inheritedBoundary ? 'notice:inherited-boundary' : `notice:${input.sequence}`,
+          ...(event.inheritedBoundary ? { inheritedBoundary: true as const } : {}),
           ...(event.transient === undefined ? {} : { transient: event.transient }),
           ...(compact ? { commandName: command } : {}),
           level: event.level,

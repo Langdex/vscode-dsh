@@ -433,6 +433,7 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('notice'),
+      inheritedBoundary: z.literal(true).optional(),
       ...base,
       commandName: z.literal('compact').optional(),
       level: z.enum(['info', 'warning', 'error']),
