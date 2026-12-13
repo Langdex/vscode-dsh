@@ -245,15 +245,17 @@ export function WorkspaceBrowserGroups(props: {
     setPinTarget(undefined)
     setPinError(undefined)
   }
-  const defaultWorkspace =
-    props.workspaces.find(({ id }) => id === props.activeWorkspaceId) ??
-    props.workspaces.find(({ pinnedFolder }) => pinnedFolder === undefined) ??
-    props.workspaces[0]
+  // An empty workspace ID explicitly selects Ungrouped. Only a missing or
+  // unknown selection should fall back to the current window's workspace.
+  const defaultGroupId =
+    props.activeWorkspaceId === '' || props.workspaces.some(({ id }) => id === props.activeWorkspaceId)
+      ? props.activeWorkspaceId
+      : (props.workspaces.find(({ pinnedFolder }) => pinnedFolder === undefined)?.id ??
+        props.workspaces[0]?.id ??
+        '')
   const isCurrentGroupOpen = (id: string): boolean =>
-    currentGroupOverrides.get(id) ?? (props.query !== '' || id === defaultWorkspace?.id)
-  const ungroupedOpen =
-    currentGroupOverrides.get('') ??
-    (props.query !== '' || props.activeWorkspaceId === '' || !props.workspaces.length)
+    currentGroupOverrides.get(id) ?? (props.query !== '' || id === defaultGroupId)
+  const ungroupedOpen = isCurrentGroupOpen('')
   const pathHintAnchor = visiblePathHint?.target.anchor.getBoundingClientRect()
   const showPathHintAbove = pathHintAnchor !== undefined && pathHintAnchor.bottom > window.innerHeight / 2
   const pathHintLeft = Math.max(10, pathHintAnchor?.left ?? 0)

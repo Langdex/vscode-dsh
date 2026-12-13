@@ -9,6 +9,43 @@ import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
 
 afterEach(cleanup)
 
+it('opens only Ungrouped for an ungrouped session and keeps manual toggles and search available', async () => {
+  const request = vi.fn<AppStore['workspaceBrowser']>(() => Promise.resolve({ items: [] }))
+  const groups = (activeWorkspaceId?: string, query = ''): ReactElement => (
+    <WorkspaceBrowserGroups
+      open
+      request={request}
+      activeWorkspaceId={activeWorkspaceId}
+      workspaces={[{ id: 'current', name: 'Project', sessionCount: 1, createdAt: '', updatedAt: '' }]}
+      query={query}
+      archiveFilter="hide"
+      renderHeader={(workspace, disclosure) => (
+        <button aria-expanded={disclosure.expanded} onClick={disclosure.onToggle}>
+          {workspace.name}
+        </button>
+      )}
+      renderCurrent={() => null}
+      renderUngrouped={() => null}
+      onCreate={() => undefined}
+    />
+  )
+  const view = render(groups())
+  await waitFor(() => expect(request).toHaveBeenCalledWith('list'))
+  const project = screen.getByRole('button', { name: 'Project' })
+  const loose = screen.getByRole('button', { name: 'Ungrouped' })
+  expect(project.getAttribute('aria-expanded')).toBe('true')
+  view.rerender(groups(''))
+  expect(project.getAttribute('aria-expanded')).toBe('false')
+  expect(loose.getAttribute('aria-expanded')).toBe('true')
+  view.rerender(groups('', 'match'))
+  expect(project.getAttribute('aria-expanded')).toBe('true')
+  view.rerender(groups('current'))
+  expect(loose.getAttribute('aria-expanded')).toBe('false')
+  view.rerender(groups(''))
+  fireEvent.click(project)
+  expect(project.getAttribute('aria-expanded')).toBe('true')
+})
+
 it('switches the ungrouped folder icon when collapsed and reopened', async () => {
   render(
     <WorkspaceBrowserGroups
