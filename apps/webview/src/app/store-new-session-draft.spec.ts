@@ -391,3 +391,40 @@ describe('New Session draft', () => {
     },
   )
 })
+
+it('keeps an upgraded ungrouped session current after switching and refreshing a stale list', async () => {
+  const row = (id: string): Record<string, unknown> => ({ ...session(id), workspaceId: '', blank: false })
+  const store = createAppStore({
+    subscribe: () => () => undefined,
+    dispose: () => undefined,
+    request: async (request: WebviewRequest) => {
+      await Promise.resolve()
+      if (request.type === 'workspace.list') return { items: [] }
+      if (request.type === 'session.list')
+        return {
+          items: ['old', 'unopened', 'other'].map((id) => ({
+            ...row(id),
+            formatStatus: 'migration-required',
+          })),
+        }
+      if (request.type === 'session.open')
+        return { ...row(request.payload.sessionId), formatStatus: 'current' }
+      return []
+    },
+  } as unknown as ProtocolClient)
+  const status = (id: string): string | undefined =>
+    store.getState().sessions.find((item) => item.id === id)?.formatStatus
+  try {
+    await store.refreshSessions()
+    expect(status('old')).toBe('migration-required')
+    await store.openSession('old')
+    await store.refreshSessions()
+    expect(status('old')).toBe('current')
+    await store.openSession('other')
+    await store.refreshSessions()
+    expect(status('old')).toBe('current')
+    expect(status('unopened')).toBe('migration-required')
+  } finally {
+    store.dispose()
+  }
+})
