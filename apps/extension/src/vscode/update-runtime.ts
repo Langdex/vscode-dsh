@@ -41,7 +41,7 @@ export interface DshRuntimeUpdaterDependencies {
 }
 
 export function nodeCompatibility(raw?: string): Pick<DshUpdateSnapshot, 'nodeVersion' | 'nodeWarningFor'> {
-  const nodeVersion = raw?.replace(/^v/u, '')
+  const nodeVersion = raw?.trim().replace(/^v/u, '')
   if (!nodeVersion || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/u.test(nodeVersion)) return {}
   const supported =
     (nodeVersion.startsWith('24.') && compareVersions(nodeVersion, '24.22.3') >= 0) ||
@@ -117,14 +117,20 @@ export class DshRuntimeUpdater {
     })
     if (signal?.aborted) throw cancelledError(signal.reason)
     const npm = this.dependencies.npmExecutable(runtime)
-    const node = nodeCompatibility(
-      await this.dependencies.nodeVersion?.(runtime, signal).catch(() => undefined),
-    )
-    if (signal?.aborted) throw cancelledError(signal.reason)
-    const [metadataResult, globalResult] =
+    const nodeVersionTask =
+      this.dependencies.nodeVersion?.(runtime, signal).catch(() => undefined) ?? Promise.resolve(undefined)
+    const [nodeRaw, settled] = await Promise.all([
+      nodeVersionTask,
       npm === undefined
-        ? []
-        : await Promise.allSettled([this.readMetadata(npm, signal), this.readGlobalVersion(npm, signal)])
+        ? Promise.resolve<
+            readonly [
+              PromiseSettledResult<RegistryMetadata> | undefined,
+              PromiseSettledResult<string | undefined> | undefined,
+            ]
+          >([undefined, undefined])
+        : Promise.allSettled([this.readMetadata(npm, signal), this.readGlobalVersion(npm, signal)]),
+    ])
+    const [metadataResult, globalResult] = settled
     if (
       signal?.aborted ||
       [metadataResult, globalResult].some(
@@ -132,6 +138,7 @@ export class DshRuntimeUpdater {
       )
     )
       throw cancelledError(signal?.reason)
+    const node = nodeCompatibility(nodeRaw)
 
     const globalVersion = globalResult?.status === 'fulfilled' ? globalResult.value : undefined
     if (metadataResult?.status !== 'fulfilled') {

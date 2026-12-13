@@ -39,6 +39,12 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
     setSelectedDshVersion,
   } = input
   const { onCheckDshUpdates, onInstallDshVersion, dshUpdate } = props
+  const incompatibleDshVersion =
+    dshUpdate?.nodeWarningFor === undefined
+      ? undefined
+      : [effectiveSelectedDshVersion, dshUpdate.currentVersion].find((candidate) =>
+          versionAtLeast(candidate, dshUpdate.nodeWarningFor!),
+        )
   return (
     <div
       className="dsh-settings__body dsh-settings__connection-panel"
@@ -313,10 +319,9 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
             <p className="dsh-settings__empty">{t('settings.dshUpdateLoading')}</p>
           ) : null}
           <div role="status">
-            {dshUpdate?.nodeWarningFor &&
-            [dshUpdate.currentVersion, effectiveSelectedDshVersion].includes(dshUpdate.nodeWarningFor) ? (
+            {incompatibleDshVersion !== undefined ? (
               <p className="dsh-settings__error">
-                {t('settings.nodeRequirement', { version: dshUpdate.nodeWarningFor })}
+                {t('settings.nodeRequirement', { version: incompatibleDshVersion })}
               </p>
             ) : null}
             {dshUpdate?.status === 'unavailable' ? (
@@ -430,4 +435,52 @@ function ConnectionDisclosure(props: {
       </SettingsDisclosure>
     </div>
   )
+}
+
+function versionAtLeast(candidate: string | undefined, minimum: string): boolean {
+  if (candidate === undefined) return false
+  const left = parseSemver(candidate)
+  const right = parseSemver(minimum)
+  if (left === undefined || right === undefined) return candidate === minimum
+  if (left.major !== right.major) return left.major > right.major
+  if (left.minor !== right.minor) return left.minor > right.minor
+  if (left.patch !== right.patch) return left.patch > right.patch
+  if (left.prerelease.length === 0 && right.prerelease.length === 0) return true
+  if (left.prerelease.length === 0) return true
+  if (right.prerelease.length === 0) return false
+  const count = Math.max(left.prerelease.length, right.prerelease.length)
+  for (let index = 0; index < count; index += 1) {
+    const l = left.prerelease[index]
+    const r = right.prerelease[index]
+    if (l === undefined) return false
+    if (r === undefined) return true
+    if (l === r) continue
+    const ln = /^\d+$/u.test(l) ? Number(l) : undefined
+    const rn = /^\d+$/u.test(r) ? Number(r) : undefined
+    if (ln !== undefined && rn !== undefined) return ln > rn
+    if (ln !== undefined) return false
+    if (rn !== undefined) return true
+    return l > r
+  }
+  return true
+}
+
+function parseSemver(value: string):
+  | {
+      readonly major: number
+      readonly minor: number
+      readonly patch: number
+      readonly prerelease: readonly string[]
+    }
+  | undefined {
+  const match = value
+    .trim()
+    .match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/u)
+  if (match === null) return undefined
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] === undefined ? [] : match[4].split('.'),
+  }
 }
