@@ -117,8 +117,6 @@ export interface TimelineNodeRenderContext {
   readonly onOpenRetry?: ((id: string) => void) | undefined
   readonly onPreviewCompaction?:
     ((compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']) => void) | undefined
-  readonly onPreviewCompaction?:
-    ((compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']) => void) | undefined
   readonly onOpenSession: ((sessionId: string) => void) | undefined
   readonly userTextFacts: ReadonlyMap<string, UserTextFacts>
   readonly onBranch: ((atSeq: number) => void) | undefined
