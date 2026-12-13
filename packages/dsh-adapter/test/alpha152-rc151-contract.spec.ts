@@ -137,7 +137,6 @@ describe('DSH 0.1.5-alpha.2 and 0.1.5-rc.1/rc.2 contract seams', () => {
       'hook/invoked',
       'hook/result',
       'schedule/change',
-      'session/end-seed',
       'session/title-llm-request',
       'subagent/descriptor',
     ])
@@ -146,6 +145,20 @@ describe('DSH 0.1.5-alpha.2 and 0.1.5-rc.1/rc.2 contract seams', () => {
         name,
         sessionId: 'session-1',
       })
+    // Non-inherited seed boundaries map to a silent session.system frame without
+    // leaking their payload; inherited child seeds surface the boundary notice.
+    const endSeed = rc6Mapper.event('session/end-seed', {
+      sessionId: 'session-1',
+      data: { secretSeedDetail: 'hidden' },
+    })
+    expect(endSeed).toEqual({ type: 'session.system', sessionId: 'session-1' })
+    expect(JSON.stringify(endSeed)).not.toContain('secretSeedDetail')
+    expect(
+      rc6Mapper.event('session/end-seed', {
+        sessionId: 'session-1',
+        data: { inherited: true, secretSeedDetail: 'hidden' },
+      }),
+    ).toMatchObject({ type: 'notice', sessionId: 'session-1', inheritedBoundary: true })
     // The audit payload still crosses the adapter boundary, so the redaction
     // has to be the thing that keeps prompt material out of a raw row.
     const titleRequest = rc6Mapper.event('session/title-llm-request', {

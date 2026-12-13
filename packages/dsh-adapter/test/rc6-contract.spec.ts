@@ -616,9 +616,10 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
         id: 'call-structured-error',
         status: 'failed',
         error: 'The selected DSH model does not support image input.',
+        errorIdentity: 'AttachmentError: MODEL_DOES_NOT_SUPPORT_IMAGES',
       },
     })
-    expect(JSON.stringify(mapped)).not.toContain('AttachmentError')
+    expect(mapped.type === 'tool.updated' ? mapped.tool.error : '').not.toContain('AttachmentError')
   })
 
   it('projects only the exact Auto review denial from the matching error result block', () => {

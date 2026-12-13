@@ -386,7 +386,7 @@ describe('DSH 0.1.6-alpha.1 contract seams', () => {
     }
   })
 
-  it('maps the alpha.1 tool failure reason without exposing the structured identity', () => {
+  it('maps the alpha.1 tool failure reason alongside its structured identity', () => {
     const mapped = rc6Mapper.event('tool/result', {
       sessionId: 'session-1',
       data: {
@@ -404,9 +404,13 @@ describe('DSH 0.1.6-alpha.1 contract seams', () => {
 
     expect(mapped).toMatchObject({
       type: 'tool.updated',
-      tool: { id: 'call-1', status: 'failed', error: '工具输出无法保存' },
+      tool: {
+        id: 'call-1',
+        status: 'failed',
+        error: '工具输出无法保存',
+        errorIdentity: 'ToolOutputError: INVALID_TOOL_OUTPUT',
+      },
     })
-    expect(JSON.stringify(mapped)).not.toContain('ToolOutputError')
   })
 })
 
