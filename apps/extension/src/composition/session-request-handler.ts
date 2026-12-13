@@ -107,6 +107,7 @@ export function createSessionRequestHandler(
     }
 
     if (request.type === 'session.open') {
+      const openingBackend = backendService.requireBackend()
       const generation = deps.transcript.begin(request.payload.sessionId)
       try {
         let detail = await requireCurrentWorkspaceSession(request.payload.sessionId, signal, { fresh: true })
@@ -125,6 +126,23 @@ export function createSessionRequestHandler(
             message: 'Open subagents from the parent session.',
             retryable: false,
           })
+        let migration: SessionSummary['formatStatus']
+        if (openingBackend.sessions.activateForMigration !== undefined) {
+          signal.throwIfAborted()
+          if (
+            openingBackend !== backendService.requireBackend() ||
+            detail.id !== request.payload.sessionId ||
+            !vscode.workspace.isTrusted
+          )
+            throw new AppError({
+              code: 'PERMISSION_DENIED',
+              message: 'The session target changed.',
+              retryable: false,
+            })
+          migration = await openingBackend.sessions.activateForMigration(detail.id, signal)
+          signal.throwIfAborted()
+        }
+        if (migration !== undefined) detail = { ...detail, formatStatus: migration }
         const transcript = await deps.transcript.installWithContext(detail, generation, signal)
         return publicValue(
           withSessionWorkspaceScope({

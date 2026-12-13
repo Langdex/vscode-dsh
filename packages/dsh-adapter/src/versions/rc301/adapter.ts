@@ -4,6 +4,9 @@ import type {
   BackendEndpoint,
   PresetRepository,
 } from '@dsh-vscode/domain'
+import type { Rc6SessionRepositoryOptions } from '../../repositories/session-repository.js'
+import type { Rc6WorkspaceRepository } from '../../repositories/workspace-repository.js'
+import { Rc301SessionRepository } from './session-repository.js'
 import type { VersionAdapterIdentity } from '../../adapter-base.js'
 import { Rc172PresetRepository } from '../rc172/preset-repository.js'
 import type { AlphaLoopbackApiClient, AlphaLoopbackApiClientOptions } from '../alpha/transport.js'
@@ -17,6 +20,14 @@ export class Rc301VersionAdapter extends Alpha234VersionAdapter {
     protocolVersion: 'rc301',
     compatibilityPriority: 420,
     fallback: false,
+  }
+
+  protected override createSessionRepository(
+    transport: AlphaLoopbackApiClient,
+    workspaces: Rc6WorkspaceRepository,
+    options: Rc6SessionRepositoryOptions,
+  ): Rc301SessionRepository {
+    return new Rc301SessionRepository(transport, workspaces, this.options.samePath, options)
   }
 
   protected override createPresetRepository(transport: AlphaLoopbackApiClient): PresetRepository {

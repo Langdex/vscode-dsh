@@ -76,7 +76,7 @@ export class Alpha212SessionRepository extends Rc172SessionRepository {
   }
 
   public override async get(sessionId: string, signal?: AbortSignal): Promise<SessionDetail> {
-    // A successfully decoded V4 history is authoritative after an explicit open.
+    // This describes the decoded history. The catalog tracks the format on disk separately.
     return { ...(await super.get(sessionId, signal)), formatStatus: 'current' }
   }
 
