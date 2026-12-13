@@ -161,6 +161,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
   const openFilePickerRequestRef = useRef(0)
   const attachmentGenerationRef = useRef(0)
   const pendingAttachments = useRef(0)
+  const previousEpochRef = useRef(epoch)
   useEffect(
     () =>
       registerDraftAttachments(
@@ -355,11 +356,20 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       setAttachments((items) => items.map((item) => (item.owner === from ? { ...item, owner: to } : item)))
       return
     }
-    removeAttachmentDrafts(
-      drafts.filter((item) => item.owner === from).map(({ attachment }) => attachment.uri),
-      true,
-    )
+    const uris: string[] = []
+    for (const [uri, entry] of attachmentDraftKeysRef.current) if (entry.owner === from) uris.push(uri)
+    removeAttachmentDrafts(uris, true)
   })
+  const clearAllAttachmentDrafts = useStableCallback((): void => {
+    setOpenFilePickerOpen(false)
+    attachmentGenerationRef.current += 1
+    removeAttachmentDrafts([...attachmentDraftKeysRef.current.keys()], true)
+  })
+  useEffect(() => {
+    if (previousEpochRef.current === epoch) return
+    previousEpochRef.current = epoch
+    clearAllAttachmentDrafts()
+  }, [clearAllAttachmentDrafts, epoch])
   const ingestFiles = (files: readonly File[]): void => {
     if (!owner) return
     const pendingImages = pendingImageStatsRef.current.get(owner) ?? { count: 0, bytes: 0 }

@@ -2806,6 +2806,19 @@ describe('App connected rendering', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }))
     expect(releaseAttachments).toHaveBeenCalledWith([uri])
     expect(releaseAttachments).toHaveBeenCalledOnce()
+
+    const uri2 = 'dsh-attachment:00000000-0000-4000-8000-000000000012'
+    vi.spyOn(currentStore, 'pickAttachment').mockResolvedValue({
+      uri: uri2,
+      name: 'reconnect.txt',
+      mimeType: 'text/plain',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Editor context' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Attach file' }))
+    await screen.findByRole('button', { name: 'Remove reconnect.txt' })
+    updateState({ ...state, connectionEpoch: (state.connectionEpoch ?? 0) + 1 })
+    await waitFor(() => expect(releaseAttachments).toHaveBeenCalledWith([uri2]))
+    expect(screen.queryByRole('button', { name: 'Remove reconnect.txt' })).toBeNull()
   })
 
   it('applies the selected interface language from Settings across the conversation', async () => {
