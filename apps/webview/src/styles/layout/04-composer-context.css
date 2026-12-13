@@ -160,7 +160,7 @@
   font-size: inherit;
   line-height: inherit;
   text-align: start;
-  transition: background-color 80ms ease;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
 }
 
 .dsh-composer__extra-action > .dsh-icon,
@@ -218,7 +218,7 @@
   font-size: inherit;
   line-height: inherit;
   text-align: start;
-  transition: background-color 80ms ease;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
 }
 
 .dsh-composer__command-summary:hover,
@@ -294,7 +294,7 @@
   color: var(--dsh-text);
   background: transparent;
   text-align: start;
-  transition: background-color 80ms ease;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
 }
 
 .dsh-composer__command-item:hover:not(:disabled),

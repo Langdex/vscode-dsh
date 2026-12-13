@@ -43,7 +43,7 @@
   background: transparent;
   line-height: 1.35;
   text-align: start;
-  transition: background-color 80ms ease;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
 }
 
 .dsh-command-palette li button.dsh-command-palette__item:hover:not(:disabled),
