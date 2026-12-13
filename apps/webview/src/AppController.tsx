@@ -522,7 +522,7 @@ const useAppControllerImpl = () => {
       .openSession(sessionId)
       .then(() => {
         const latest = store.getState()
-        const reading = state.sessions.find((row) => row.id === sessionId)?.reading
+        const reading = latest.sessions.find((row) => row.id === sessionId)?.reading
         if (latest.activeSessionId === sessionId && reading?.unread)
           sessionOnMarkReading(sessionId, false, reading.throughTurn)
       })

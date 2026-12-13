@@ -80,15 +80,17 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
       })
       setState((current) => {
         if (before.connectionEpoch !== current.connectionEpoch) return current
+        const currentRow = current.sessions.find((row) => row.id === sessionId)
+        const currentTurn = currentRow?.reading?.throughTurn ?? throughTurn
+        const newerTurnArrived = currentTurn > throughTurn
         const unreadCompletedSessionIds = new Set(current.unreadCompletedSessionIds)
-        if (before.unreadCompletedSessionIds === current.unreadCompletedSessionIds)
-          unreadCompletedSessionIds.delete(sessionId)
+        if (!newerTurnArrived || unread) unreadCompletedSessionIds.delete(sessionId)
         return {
           ...current,
           unreadCompletedSessionIds,
           sessions: current.sessions.map((row) =>
-            row.id === sessionId && row.reading?.throughTurn === throughTurn
-              ? { ...row, reading: { throughTurn, unread } }
+            row.id === sessionId && (unread || !newerTurnArrived)
+              ? { ...row, reading: { throughTurn: Math.max(currentTurn, throughTurn), unread } }
               : row,
           ),
         }
