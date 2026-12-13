@@ -382,6 +382,22 @@ export function createRuntimeAssembly(deps: RuntimeAssemblyDependencies): Runtim
     locateRuntime: async (signal) => (await runtimeLocator.locate(signal)).runtime,
     onProgress: (progress) => onRuntimeUpdateProgress(progress),
     execute: executeRuntimeCommand,
+    nodeVersion: async (runtime, signal) => {
+      const shim =
+        runtime &&
+        resolveWindowsShim(
+          runtime.executable,
+          platform(),
+          readTextFile,
+          windowsShimOptions(platform(), process.env),
+        )
+      const result = await executeRuntimeCommand(shim?.executable ?? 'node', ['--version'], {
+        timeout: 2000,
+        maxBuffer: 1024,
+        ...(signal ? { signal } : {}),
+      })
+      return result.stdout.trim()
+    },
     openInstallTerminal: (version, npm) => runtimeInstaller.install(version, npm),
     environment: () => runtimeEnvironment(),
   })

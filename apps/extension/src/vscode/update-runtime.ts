@@ -29,6 +29,7 @@ export type ExecuteRuntimeCommand = (
 ) => Promise<RuntimeCommandResult>
 
 export interface DshRuntimeUpdaterDependencies {
+  readonly nodeVersion?: (runtime: DshRuntime | undefined, signal?: AbortSignal) => Promise<string>
   readonly npmExecutable: (runtime: DshRuntime | undefined) => string | undefined
   readonly locateRuntime: (signal?: AbortSignal) => Promise<DshRuntime | undefined>
   readonly execute: ExecuteRuntimeCommand
@@ -37,6 +38,15 @@ export interface DshRuntimeUpdaterDependencies {
   readonly environment?: () => NodeJS.ProcessEnv
   readonly now?: () => Date
   readonly openInstallTerminal: (version: string, npm: string) => Promise<void>
+}
+
+export function nodeCompatibility(raw?: string): Pick<DshUpdateSnapshot, 'nodeVersion' | 'nodeWarningFor'> {
+  const nodeVersion = raw?.replace(/^v/u, '')
+  if (!nodeVersion || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/u.test(nodeVersion)) return {}
+  const supported =
+    (nodeVersion.startsWith('24.') && compareVersions(nodeVersion, '24.22.3') >= 0) ||
+    compareVersions(nodeVersion, '26.13.1') >= 0
+  return supported ? { nodeVersion } : { nodeVersion, nodeWarningFor: '0.3.0-rc.1' }
 }
 
 interface RuntimeUpdateCheck {
@@ -107,6 +117,10 @@ export class DshRuntimeUpdater {
     })
     if (signal?.aborted) throw cancelledError(signal.reason)
     const npm = this.dependencies.npmExecutable(runtime)
+    const node = nodeCompatibility(
+      await this.dependencies.nodeVersion?.(runtime, signal).catch(() => undefined),
+    )
+    if (signal?.aborted) throw cancelledError(signal.reason)
     const [metadataResult, globalResult] =
       npm === undefined
         ? []
@@ -123,6 +137,7 @@ export class DshRuntimeUpdater {
     if (metadataResult?.status !== 'fulfilled') {
       const snapshot: DshUpdateSnapshot = {
         status: 'unavailable',
+        ...node,
         ...(runtime === undefined ? {} : { currentVersion: runtime.version, currentSource: runtime.source }),
         ...(globalVersion === undefined ? {} : { globalVersion }),
         availableVersions: [],
@@ -135,7 +150,10 @@ export class DshRuntimeUpdater {
       return this.cached
     }
 
-    const snapshot = this.snapshot('ready', runtime, globalVersion, metadataResult.value, checkedAt)
+    const snapshot = {
+      ...this.snapshot('ready', runtime, globalVersion, metadataResult.value, checkedAt),
+      ...node,
+    }
     this.cached = { snapshot, npm }
     this.emitProgress({ phase: 'completed' })
     return this.cached

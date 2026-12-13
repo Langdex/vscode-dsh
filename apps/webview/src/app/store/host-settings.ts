@@ -91,6 +91,8 @@ export function parseDshUpdateSnapshot(value: unknown): DshUpdateSnapshot | unde
   }
   const currentSource = optionalString('currentSource')
   const currentVersion = optionalString('currentVersion')
+  const nodeVersion = optionalString('nodeVersion')
+  const nodeWarningFor = optionalString('nodeWarningFor')
   const globalVersion = optionalString('globalVersion')
   const latestVersion = optionalString('latestVersion')
   const latestTagVersion = optionalString('latestTagVersion')
@@ -117,6 +119,8 @@ export function parseDshUpdateSnapshot(value: unknown): DshUpdateSnapshot | unde
     status: snapshot.status,
     ...(currentVersion === undefined ? {} : { currentVersion }),
     ...(currentSource === undefined ? {} : { currentSource }),
+    ...(nodeVersion === undefined ? {} : { nodeVersion }),
+    ...(nodeWarningFor === undefined ? {} : { nodeWarningFor }),
     ...(globalVersion === undefined ? {} : { globalVersion }),
     ...(latestVersion === undefined ? {} : { latestVersion }),
     ...(latestTagVersion === undefined ? {} : { latestTagVersion }),

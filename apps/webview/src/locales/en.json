@@ -974,6 +974,7 @@
   "settings.dshUpdateNpmMissing": "Could not run npm in the extension environment to check online versions. Check Node.js and npm, or copy the command to install manually.",
   "settings.dshUpdateRegistryUnavailable": "Could not reach the npm registry to check online versions. Check your network and npm registry settings, then retry.",
   "settings.dshUpdateInvalidResponse": "The npm registry returned an invalid version list. Check the configured registry, then retry.",
+  "settings.nodeRequirement": "DSH {version} requires Node.js 24.x from 24.22.3, or 26.13.1 or later. Upgrade Node.js and check again.",
   "settings.dshUpdateCurrent": "Local DSH CLI",
   "settings.dshUpdateGlobal": "Global DSH CLI version",
   "settings.dshUpdateLatest": "Latest online version",

@@ -38,6 +38,8 @@ export interface DshUpdateSnapshot {
   readonly status: 'ready' | 'unavailable'
   readonly currentVersion?: string
   readonly currentSource?: DshRuntime['source']
+  readonly nodeVersion?: string
+  readonly nodeWarningFor?: string
   readonly globalVersion?: string
   readonly latestVersion?: string
   readonly latestTagVersion?: string

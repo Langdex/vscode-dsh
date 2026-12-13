@@ -974,6 +974,7 @@
   "settings.dshUpdateNpmMissing": "无法在扩展所在环境中运行 npm 来查询在线版本。请检查 Node.js 和 npm，或复制命令手动安装。",
   "settings.dshUpdateRegistryUnavailable": "无法连接 npm 软件源查询在线版本，请检查网络和软件源设置后重试。",
   "settings.dshUpdateInvalidResponse": "npm 软件源返回的版本列表无效，请检查软件源设置后重试。",
+  "settings.nodeRequirement": "DSH {version} 需要 Node.js 24.22.3 及以上的 24.x 版本，或 26.13.1 及以上版本。请升级后重新检测。",
   "settings.dshUpdateCurrent": "本地 DSH CLI",
   "settings.dshUpdateGlobal": "全局 DSH CLI 版本",
   "settings.dshUpdateLatest": "最新在线版本",

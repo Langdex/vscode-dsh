@@ -288,6 +288,12 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
             <dl className="dsh-settings__runtime-update-facts">
               <dt>{t('settings.dshUpdateCurrent')}</dt>
               <dd>{dshUpdate.currentVersion ?? t(CLI_NOT_DETECTED[runtimeEnvironment()])}</dd>
+              {dshUpdate.nodeVersion && (
+                <>
+                  <dt>Node.js</dt>
+                  <dd>{dshUpdate.nodeVersion}</dd>
+                </>
+              )}
               {dshUpdate.globalVersion !== undefined &&
               dshUpdate.globalVersion !== dshUpdate.currentVersion ? (
                 <>
@@ -307,6 +313,12 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
             <p className="dsh-settings__empty">{t('settings.dshUpdateLoading')}</p>
           ) : null}
           <div role="status">
+            {dshUpdate?.nodeWarningFor &&
+            [dshUpdate.currentVersion, effectiveSelectedDshVersion].includes(dshUpdate.nodeWarningFor) ? (
+              <p className="dsh-settings__error">
+                {t('settings.nodeRequirement', { version: dshUpdate.nodeWarningFor })}
+              </p>
+            ) : null}
             {dshUpdate?.status === 'unavailable' ? (
               <>
                 <p className="dsh-settings__error">{dshUpdateFailureMessage(dshUpdate.failure, t)}</p>

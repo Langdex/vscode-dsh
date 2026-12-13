@@ -3,6 +3,7 @@ import type { DshRuntime } from '@dsh-vscode/domain'
 
 import {
   compareVersions,
+  nodeCompatibility,
   DshRuntimeUpdater,
   isDshPackageVersion,
   parseNpmMetadata,
@@ -233,4 +234,12 @@ describe('DshRuntimeUpdater', () => {
       context: { operation: 'runtime.update', reason: 'metadata-unavailable' },
     })
   })
+})
+
+it('checks the Node engine boundaries without blocking unknown installations', () => {
+  for (const version of ['v24.14.1', '25.0.0', '26.13.0'])
+    expect(nodeCompatibility(version).nodeWarningFor).toBe('0.3.0-rc.1')
+  for (const version of ['24.22.3', '24.24.0', '26.13.1', '27.0.0'])
+    expect(nodeCompatibility(version)).toEqual({ nodeVersion: version })
+  expect(nodeCompatibility('unknown')).toEqual({})
 })
