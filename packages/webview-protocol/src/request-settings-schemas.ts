@@ -100,13 +100,6 @@ export const settingsRequestSchemas = [
   z.object({ type: z.literal('extensionSettings.read'), ...requestBase }).strict(),
   z
     .object({
-      type: z.literal('extensionSettings.setAutoCheckUpdates'),
-      ...requestBase,
-      payload: z.object({ enabled: z.boolean() }).strict(),
-    })
-    .strict(),
-  z
-    .object({
       type: z.literal('extensionSettings.setSessionFilter'),
       ...requestBase,
       payload: z.object({ filter: z.string().max(2000) }).strict(),

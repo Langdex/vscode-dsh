@@ -69,8 +69,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     onOpenChange,
   } = props
   const [settingsState, setSettingsState] = useState<LoadedSettings | undefined>(undefined)
-  const [savingAutoCheckUpdates, setSavingAutoCheckUpdates] = useState(false)
-  const [autoCheckUpdatesError, setAutoCheckUpdatesError] = useState(false)
   const [savingSessionFilter, setSavingSessionFilter] = useState(false)
   const [sessionFilterError, setSessionFilterError] = useState(false)
   const [dshState, setDshState] = useState<DshSettingsState>({ status: 'loading' })
@@ -216,7 +214,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     setWasOpen(open)
     if (!open) {
       setSettingsState(undefined)
-      setAutoCheckUpdatesError(false)
       setRiskPending(undefined)
       setRiskAcknowledged(false)
       setRecentUpdatesOpen(false)
@@ -622,16 +619,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       })
       .finally(() => setSaving(false))
   }
-  const changeAutoCheckUpdates = (enabled: boolean): void => {
-    const set = props.onSetAutoCheckUpdates
-    if (savingAutoCheckUpdates || set === undefined) return
-    commitExtensionSetting(
-      () => set(enabled),
-      (autoCheckUpdates) => ({ autoCheckUpdates }),
-      setSavingAutoCheckUpdates,
-      setAutoCheckUpdatesError,
-    )
-  }
   const changeSessionFilter = (filter: string): void => {
     const set = props.onSetSessionFilter
     if (savingSessionFilter || set === undefined) return
@@ -646,9 +633,6 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     props,
     t,
     settingsState,
-    savingAutoCheckUpdates,
-    autoCheckUpdatesError,
-    changeAutoCheckUpdates,
     savingSessionFilter,
     sessionFilterError,
     changeSessionFilter,

@@ -12,7 +12,6 @@ import { EditorChatSurfaceManager } from '../view/editor-chat-surface-manager.js
 import { WebviewMessageRouter } from '../view/message-router.js'
 import { publicWorkspaceSummary } from '../view/public-value.js'
 import { normalizeOptionalProviderApiKey, requestProviderSecret } from '../vscode/credential-input.js'
-import { VSIX_UPDATE_SETTING } from '../vscode/extension-updates.js'
 import { createAttachmentRequestHandler, isAttachmentRequest } from './attachment-request-handler.js'
 import { CustomProviderRequests } from './custom-provider-requests.js'
 import {
@@ -374,10 +373,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       return reconnect(signal)
     }
     if (request.type === 'view.openLink') return openMarkdownLink(request.payload.href)
-    if (request.type === 'extension.update.dismiss') {
-      await deps.extensionUpdates?.dismiss(request.payload.version)
-      return undefined
-    }
     if (request.type === 'view.showInFolder') return openMarkdownLink(request.payload.href, true)
     if (request.type === 'runtime.action') {
       if (request.payload.action === 'connect-desktop') {
@@ -674,11 +669,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       await vscode.commands.executeCommand('workbench.action.openGlobalKeybindings')
       return undefined
     }
-    if (request.type === 'extensionSettings.setAutoCheckUpdates') {
-      const settings = vscode.workspace.getConfiguration()
-      await settings.update(VSIX_UPDATE_SETTING, request.payload.enabled, vscode.ConfigurationTarget.Global)
-      return vscode.workspace.getConfiguration().get<boolean>(VSIX_UPDATE_SETTING, true)
-    }
     if (request.type === 'extensionSettings.setSessionFilter') {
       if (isSessionFilterTypo(request.payload.filter))
         throw new AppError({
@@ -699,7 +689,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
           extensionVersion,
           typeof context.workspaceState.get<unknown>('dsh.desktop.lastEndpoint') === 'string',
         ),
-        autoCheckUpdates: vscode.workspace.getConfiguration().get<boolean>(VSIX_UPDATE_SETTING, true),
         sessionFilter: vscode.workspace
           .getConfiguration(SESSION_FILTER_NAMESPACE)
           .get<string>(SESSION_FILTER_KEY, DEFAULT_SESSION_FILTER),
@@ -963,10 +952,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     await postEventTo(surfaceId, 'ui.surface.assigned', assigned, isCurrent)
     await postEventTo(surfaceId, 'ui.surface.handoff', { editorChats: surfaces.editorCount }, isCurrent)
   }
-  const replayExtensionUpdate = (surfaceId: string): void => {
-    const update = deps.extensionUpdates?.snapshot()
-    if (update != null) void postEventTo(surfaceId, 'extension.update', update).catch(() => undefined)
-  }
   const provider = new DshWebviewViewProvider({
     extensionUri: context.extensionUri,
     onMessage: (message) => router.handle(message, SIDEBAR_SURFACE_ID),
@@ -984,7 +969,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     onBecameReady: () => {
       diagnostics.log('info', 'webview-ready', { requestType: 'app.ready', surfaceKind: 'sidebar' })
       deps.transcript.setVisible(SIDEBAR_SURFACE_ID, provider.visible)
-      replayExtensionUpdate(SIDEBAR_SURFACE_ID)
     },
     onViewDisposed: () => {
       openingConnection?.abort.abort()
@@ -1003,7 +987,6 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     onBecameReady: (surface) => {
       diagnostics.log('info', 'webview-ready', { requestType: 'app.ready', surfaceKind: surface.kind })
       deps.transcript.setVisible(surface.surfaceId, surface.visible)
-      replayExtensionUpdate(surface.surfaceId)
     },
     onDisposed: (surface) => onSurfaceWorkCancelled(surface.surfaceId),
     onVisibilityChanged: (surface) =>

@@ -31,9 +31,6 @@ export interface GeneralSettingsTabProps {
   readonly props: SettingsDrawerProps
   readonly t: Translate
   readonly settingsState: { readonly value: ExtensionSettingsSummary | undefined } | undefined
-  readonly savingAutoCheckUpdates: boolean
-  readonly autoCheckUpdatesError: boolean
-  readonly changeAutoCheckUpdates: (enabled: boolean) => void
   readonly savingSessionFilter: boolean
   readonly sessionFilterError: boolean
   readonly changeSessionFilter: (filter: string) => void
@@ -75,9 +72,6 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     props,
     t,
     settingsState,
-    savingAutoCheckUpdates,
-    autoCheckUpdatesError,
-    changeAutoCheckUpdates,
     savingSessionFilter,
     sessionFilterError,
     changeSessionFilter,
@@ -108,14 +102,6 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
       <AboutSection
         t={t}
         extensionVersion={settingsState?.value?.extensionVersion}
-        autoCheckUpdates={settingsState?.value?.autoCheckUpdates ?? true}
-        autoCheckUpdatesDisabled={
-          settingsState?.value === undefined ||
-          savingAutoCheckUpdates ||
-          props.onSetAutoCheckUpdates === undefined
-        }
-        autoCheckUpdatesError={autoCheckUpdatesError}
-        onChangeAutoCheckUpdates={changeAutoCheckUpdates}
         onOpenRecentUpdates={openRecentUpdates}
       />
       <SettingCard

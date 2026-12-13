@@ -412,12 +412,6 @@
     "configuration": {
       "title": "DSH Coding For Vscode",
       "properties": {
-        "dsh.extension.autoCheckUpdates": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "description": "%extension.autoCheckUpdates.description%"
-        },
         "dsh.sessions.filter": {
           "type": "string",
           "default": "",

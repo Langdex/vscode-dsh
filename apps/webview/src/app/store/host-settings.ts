@@ -35,9 +35,6 @@ export function parseExtensionSettings(value: unknown): ExtensionSettingsSummary
     return undefined
   return {
     extensionVersion,
-    ...(typeof settings?.autoCheckUpdates === 'boolean'
-      ? { autoCheckUpdates: settings.autoCheckUpdates }
-      : {}),
     ...(typeof settings?.sessionFilter === 'string' && settings.sessionFilter.length <= 2000
       ? { sessionFilter: settings.sessionFilter }
       : {}),

@@ -8,7 +8,6 @@ export const STATE_VIEW_KEYS_B = [
   'subagentFollowUpWithoutLiveParent',
   'dshCompatibilityWarning',
   'dshUpdate',
-  'extensionUpdate',
   'dshUpdateProgress',
   'sessions',
   'unreadCompletedSessionIds',

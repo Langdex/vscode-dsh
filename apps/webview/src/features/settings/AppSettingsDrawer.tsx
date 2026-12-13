@@ -122,9 +122,6 @@ export function AppSettingsDrawer({
       providers={state.providers}
       models={state.models}
       onLoadSettings={() => store.readSettings()}
-      {...(store.setAutoCheckUpdates === undefined
-        ? {}
-        : { onSetAutoCheckUpdates: store.setAutoCheckUpdates })}
       {...(store.setSessionFilter === undefined ? {} : { onSetSessionFilter: store.setSessionFilter })}
       onLoadDshSettings={readDshSettingsForUi}
       onOpenDshSettingsDocument={() => store.openDshSettingsDocument()}

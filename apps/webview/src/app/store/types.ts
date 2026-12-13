@@ -12,7 +12,6 @@ import type {
   AccountLifecycleSnapshotDto,
   AccountSignOutImpactDto,
   AccountProfileDetailsSnapshotDto,
-  ExtensionUpdate,
   TranscriptIndexPage,
   TranscriptWindow,
   WebviewRequest,
@@ -190,7 +189,6 @@ export interface AppState extends SessionModelDirectoryState {
   readonly dshCompatibilityWarning: string | undefined
   /** Latest Host-owned npm registry snapshot for the DSH runtime. */
   readonly dshUpdate: DshUpdateSnapshot | undefined
-  readonly extensionUpdate?: ExtensionUpdate | undefined
   /** Latest phase emitted by the Host while an update request is running. */
   readonly dshUpdateProgress: DshRuntimeUpdateProgress | undefined
   readonly sessions: readonly SessionSummary[]
@@ -297,7 +295,6 @@ export interface DshSettingsSnapshot {
 }
 
 export interface AppActions {
-  dismissExtensionUpdate?(version: string): Promise<void>
   featureRequest<T>(this: void, request: FeatureRequest): Promise<T>
   subscribeFeature(this: void, listener: (message: FeatureHostEvent) => void): () => void
   loadAccountLifecycle(): Promise<void>
@@ -477,7 +474,6 @@ export interface AppActions {
   checkDshUpdates(force?: boolean): Promise<DshUpdateSnapshot | undefined>
   installDshVersion(version: string): Promise<DshUpdateSnapshot | undefined>
   readSettings(): Promise<ExtensionSettingsSummary | undefined>
-  readonly setAutoCheckUpdates?: (enabled: boolean) => Promise<boolean>
   /** Persist the Session-id filter and return the stored spelling. */
   readonly setSessionFilter?: (filter: string) => Promise<string>
   readDshSettings(): Promise<DshSettingsSnapshot | undefined>

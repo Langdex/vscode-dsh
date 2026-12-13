@@ -269,22 +269,6 @@ function expectActiveTabControlsMountedPanel(): void {
 }
 
 describe('SettingsDrawer', () => {
-  it('lets the user turn off automatic VSIX update checks from the about section', async () => {
-    const onSetAutoCheckUpdates = vi.fn<(enabled: boolean) => Promise<boolean>>().mockResolvedValue(false)
-    renderDrawer({ onSetAutoCheckUpdates })
-    const aboutToggle = screen.getByRole('button', { name: 'About', expanded: false })
-    fireEvent.click(aboutToggle)
-    expect(aboutToggle.getAttribute('aria-expanded')).toBe('true')
-    const toggle = screen.getByRole<HTMLInputElement>('switch', {
-      name: 'Automatically check for updates',
-    })
-    await waitFor(() => expect(toggle.disabled).toBe(false))
-    expect(toggle.checked).toBe(true)
-    fireEvent.click(toggle)
-    expect(onSetAutoCheckUpdates).toHaveBeenCalledWith(false)
-    await waitFor(() => expect(toggle.checked).toBe(false))
-  })
-
   it('sends the comma separated Session filter to the Host and keeps typos out of it', async () => {
     const onSetSessionFilter = vi
       .fn<(filter: string) => Promise<string>>()

@@ -7,7 +7,6 @@ import { budgetFailure } from './protocol-budget.js'
 import { webviewRequestSchema } from './webview-request-schema.js'
 import { transcriptWindowSchema } from './transcript.js'
 import { projectionBaselinePartSchema } from './projection-baseline-transfer.js'
-import { extensionUpdateSchema } from './extension-update.js'
 
 const hostError = z
   .object({
@@ -226,7 +225,6 @@ const genericHostEventSchema = z
           name !== 'queue.updated' &&
           name !== 'ui.surface.move' &&
           name !== 'tool.preparing' &&
-          name !== 'extension.update' &&
           name !== 'session.transcript' &&
           name !== 'session.projection.baseline.part',
       ),
@@ -281,14 +279,6 @@ export const hostEventSchema = z.union([
       name: z.literal('ui.surface.move'),
       sequence: jobFollowSafeOffsetSchema,
       payload: surfaceMovePayloadSchema,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('event'),
-      name: z.literal('extension.update'),
-      sequence: z.number().int().nonnegative(),
-      payload: extensionUpdateSchema.nullable(),
     })
     .strict(),
   z

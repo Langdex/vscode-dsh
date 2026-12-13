@@ -26,24 +26,11 @@ function persistStarDismissed(): void {
 export interface AboutSectionProps {
   readonly t: Translate
   readonly extensionVersion: string | undefined
-  readonly autoCheckUpdates: boolean
-  readonly autoCheckUpdatesDisabled: boolean
-  readonly autoCheckUpdatesError: boolean
-  readonly onChangeAutoCheckUpdates: (enabled: boolean) => void
   readonly onOpenRecentUpdates: () => void
 }
 
-export function AboutSection({
-  t,
-  extensionVersion,
-  autoCheckUpdates,
-  autoCheckUpdatesDisabled,
-  autoCheckUpdatesError,
-  onChangeAutoCheckUpdates,
-  onOpenRecentUpdates,
-}: AboutSectionProps): ReactElement {
+export function AboutSection({ t, extensionVersion, onOpenRecentUpdates }: AboutSectionProps): ReactElement {
   const panelId = useId()
-  const switchId = useId()
   const [open, setOpen] = useState(false)
   const [starDismissed, setStarDismissed] = useState(readStarDismissed)
   const formattedVersion = extensionVersion === undefined ? t('settings.unavailable') : `v${extensionVersion}`
@@ -75,32 +62,6 @@ export function AboutSection({
               {t('settings.about.versionLabel', { version: formattedVersion })}
             </span>
           </div>
-
-          <div className="dsh-settings__about-row">
-            <div className="dsh-settings__about-row-copy">
-              <label className="dsh-settings__about-row-title" htmlFor={switchId}>
-                {t('settings.autoCheckUpdates')}
-              </label>
-              <span className="dsh-settings__about-row-hint">{t('settings.about.autoCheckHint')}</span>
-            </div>
-            <label className="dsh-settings__switch dsh-settings__about-switch">
-              <input
-                id={switchId}
-                type="checkbox"
-                role="switch"
-                checked={autoCheckUpdates}
-                disabled={autoCheckUpdatesDisabled}
-                aria-label={t('settings.autoCheckUpdates')}
-                onChange={(event) => onChangeAutoCheckUpdates(event.currentTarget.checked)}
-              />
-              <span aria-hidden="true" />
-            </label>
-          </div>
-          {autoCheckUpdatesError ? (
-            <p className="dsh-settings__error dsh-settings__about-error" role="alert">
-              {t('settings.autoCheckUpdatesError')}
-            </p>
-          ) : null}
 
           <div className="dsh-settings__about-actions">
             {starDismissed ? (

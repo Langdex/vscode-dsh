@@ -26,10 +26,8 @@ import type { ParentWorkspaces } from './parent-workspaces.js'
 import type { FeatureContext } from './feature-context.js'
 import type { PostHostMessage, PostHostMessageTo, PostSurfaceEvent } from './host-event-pipeline.js'
 import type { TranscriptWindowRegistry } from '../view/transcript-window-registry.js'
-import type { ExtensionUpdates } from '../vscode/extension-updates.js'
 
 export interface RequestGatewayDependencies {
-  readonly extensionUpdates?: ExtensionUpdates
   readonly startChatBackgroundWork?: () => void
   readonly prepareEditorSession?: (sessionId: string, signal: AbortSignal) => Promise<void>
   readonly transcript: TranscriptWindowRegistry
