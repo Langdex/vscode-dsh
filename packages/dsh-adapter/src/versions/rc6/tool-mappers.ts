@@ -54,9 +54,10 @@ export function tool(
     // dispatch calls too, so this one is not gated on the tree.
     (phase === 'call' ? projectToolShellCall(name, value.arguments) : undefined)
   const error = objectOrUndefined(value.error)
-  const identity = [error?.name, error?.code]
-    .filter((part): part is string => typeof part === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/u.test(part))
-    .join(': ')
+  const identityParts = [error?.name, error?.code].filter(
+    (part): part is string => typeof part === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/u.test(part),
+  )
+  const identity = [...new Set(identityParts)].join(': ')
   const input =
     value.inputSummary ??
     value.arguments ??
@@ -127,7 +128,9 @@ export function tool(
     ...(value.completedAt === undefined ? {} : { completedAt: date(value.completedAt) }),
     ...(input === undefined ? {} : { inputSummary: fullText(input) }),
     ...(output === undefined ? {} : { outputSummary: fullText(output) }),
-    ...(phase === 'result' && identity && (status === 'failed' || status === 'cancelled')
+    ...(phase === 'result' &&
+    identity &&
+    (status === 'failed' || (status === 'cancelled' && identity !== 'interrupted'))
       ? { errorIdentity: identity }
       : {}),
     ...(errorText === undefined || errorText === '' ? {} : { error: errorText }),
