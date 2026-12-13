@@ -410,7 +410,7 @@ const useAppControllerImpl = () => {
     attachingOpenFileId,
     visibleReferenceCandidates,
     visibleReferenceLoading,
-    discardAttachmentDrafts,
+    leaveAttachmentDraft,
     removeAttachmentDrafts,
     composerOnReferenceQueryChange,
     composerOnPickAttachment,
@@ -461,15 +461,15 @@ const useAppControllerImpl = () => {
     return store.subscribe(rememberPending)
   }, [store])
   useEffect(() => {
-    // Superseded navigation resolves without switching the store. Clear the
-    // handles only when the displayed conversation actually changes, so a
-    // delayed completion cannot discard the new conversation's attachments.
     if (composerOwner === undefined || previousComposerOwner.current === composerOwner) return
     const pending = pendingComposerDraft.current
     const isFirstSendHandoff =
       state.pendingSession === undefined &&
       pending?.createdSessionId === composerOwner &&
       previousComposerOwner.current === `pending:${pending.revision}`
+    const previousOwner = previousComposerOwner.current
+    if (previousOwner !== undefined)
+      leaveAttachmentDraft(previousOwner, isFirstSendHandoff ? sessionDraftKey(composerOwner) : undefined)
     previousComposerOwner.current = composerOwner
     if (isFirstSendHandoff) {
       // This is the same composition acquiring its real session, not a user
@@ -477,10 +477,9 @@ const useAppControllerImpl = () => {
       pendingComposerDraft.current = undefined
       return
     }
-    discardAttachmentDrafts()
     // The failure belonged to the conversation that just left the screen.
     setComposerSubmitError(undefined)
-  }, [composerOwner, discardAttachmentDrafts, state.pendingSession])
+  }, [composerOwner, leaveAttachmentDraft, state.pendingSession])
   // Runtime status and explicit Turn boundaries come from DSH. A settled
   // assistant step alone never closes a Turn while tools/later steps are active.
   const streaming = activeRunning
@@ -514,14 +513,6 @@ const useAppControllerImpl = () => {
         setError(reason instanceof Error ? reason.message : t('app.error.openLink')),
       )
   })
-  /**
-   * Leaving the current session must not cost the user the prompt they were
-   * writing. The text stays with its session. Release the attachment handles
-   * only after the Host confirms navigation, so a failed open leaves the
-   * current composition intact.
-   *
-   * Declared here, ahead of `timelineOnOpenSession`, because both echo it.
-   */
   const sessionOnOpen = useStableCallback((sessionId: string): void => {
     setError(undefined)
     void store
@@ -999,7 +990,6 @@ const useAppControllerImpl = () => {
     conversationFontSize,
     conversationFontStyle,
     conversationView,
-    discardAttachmentDrafts,
     error,
     estimatedContextTokens,
     getScheduleLinkedSession,

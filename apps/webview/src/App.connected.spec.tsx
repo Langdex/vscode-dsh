@@ -2778,7 +2778,7 @@ describe('App connected rendering', () => {
     expect(screen.getByRole('button', { name: 'Remove later.txt' })).toBeDefined()
   })
 
-  it('releases the previous attachment handles only when the displayed draft changes', async () => {
+  it('restores attachment handles only in the owning session after switching drafts', async () => {
     const state = connectedState(true)
     const { updateState } = renderWithMutableState(state)
     const uri = 'dsh-attachment:00000000-0000-4000-8000-000000000011'
@@ -2798,14 +2798,13 @@ describe('App connected rendering', () => {
       activeSessionId: undefined,
       pendingSession: { revision: 1, workspaceId: 'w1', configuration: state.configuration! },
     })
-    await waitFor(() => expect(releaseAttachments).toHaveBeenCalledWith([uri]))
     expect(screen.queryByRole('button', { name: 'Remove notes.txt' })).toBeNull()
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' }).value).toBe('')
-    updateState({
-      ...state,
-      activeSessionId: undefined,
-      pendingSession: { revision: 1, workspaceId: 'w1', configuration: state.configuration! },
-    })
+    updateState(state)
+    await screen.findByRole('button', { name: 'Remove notes.txt' })
+    expect(releaseAttachments).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }))
+    expect(releaseAttachments).toHaveBeenCalledWith([uri])
     expect(releaseAttachments).toHaveBeenCalledOnce()
   })
 

@@ -69,7 +69,7 @@ export interface ComposerAttachments {
   readonly visibleReferenceCandidates: readonly ReferenceCandidate[]
   readonly visibleReferenceLoading: boolean
   readonly awaitingFirstPrompt: boolean
-  readonly discardAttachmentDrafts: () => void
+  readonly leaveAttachmentDraft: (from: string, to?: string) => void
   readonly removeAttachmentDrafts: (uris: readonly string[], release: boolean) => void
   readonly composerOnReferenceQueryChange: (query: string | undefined, quoted: boolean) => void
   readonly composerOnPickAttachment: () => void
@@ -109,7 +109,13 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     timeline,
   } = deps
   const mountedRef = deps.mountedRef
-  const [attachments, setAttachments] = useState<PromptAttachment[]>([])
+  const owner = selectDraftKey(store.getState())
+  const epoch = store.getState().connectionEpoch
+  const [drafts, setAttachments] = useState<{ owner: string; attachment: PromptAttachment }[]>([])
+  const attachments = useMemo(
+    () => drafts.filter((item) => item.owner === owner).map((item) => item.attachment),
+    [drafts, owner],
+  )
   const [firstPromptHandoff, setFirstPromptHandoff] = useState<{ readonly sessionId: string }>()
   const firstPromptVisible =
     firstPromptHandoff !== undefined && transcriptShowsPrompt(timeline, firstPromptHandoff.sessionId)
@@ -144,11 +150,11 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
   const [referenceQuoted, setReferenceQuoted] = useState(false)
   const [attachingOpenFileId, setAttachingOpenFileId] = useState<string | undefined>()
   const [openFileAttachmentIds, setOpenFileAttachmentIds] = useState<Record<string, string>>({})
-  const attachmentDraftKeysRef = useRef<Map<string, string>>(new Map())
+  const attachmentDraftKeysRef = useRef(new Map<string, { owner: string; key: string }>())
   /** Decoded bytes of pasted image drafts still tracked in the composer, by uri. */
   const imageBytesByUriRef = useRef<Map<string, number>>(new Map())
   /** Image count/bytes of pastes whose read or ingest has not settled yet. */
-  const pendingImageStatsRef = useRef<{ count: number; bytes: number }>({ count: 0, bytes: 0 })
+  const pendingImageStatsRef = useRef(new Map<string, { count: number; bytes: number }>())
   const attachingOpenFileRef = useRef<string | undefined>(undefined)
   const referenceRequestRef = useRef(0)
   const openFileRequestRef = useRef(0)
@@ -217,10 +223,13 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     openFilePickerSessionId !== undefined &&
     openFilePickerSessionId === activeSessionId
   const attachedOpenFileIds = useMemo(
-    // Domain editor context refs are data handles, not React refs.
-    // eslint-disable-next-line react-hooks/refs
-    () => [...Object.values(openFileAttachmentIds), ...contextOpenFileIds(deps.editorContext)],
-    [deps.editorContext, openFileAttachmentIds],
+    () => [
+      ...attachments.flatMap(({ uri }) => openFileAttachmentIds[uri] ?? []),
+      // Domain editor context refs are data handles, not React refs.
+      // eslint-disable-next-line react-hooks/refs
+      ...contextOpenFileIds(deps.editorContext),
+    ],
+    [attachments, deps.editorContext, openFileAttachmentIds],
   )
   const updateReferenceQuery = (query: string | undefined, quoted: boolean): void => {
     const sessionId = active?.id
@@ -284,13 +293,19 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
     generation = attachmentGenerationRef.current,
     origin?: AttachmentDraftOrigin,
   ): void => {
-    if (generation !== attachmentGenerationRef.current) {
+    if (
+      owner === undefined ||
+      store.getState().connectionEpoch !== epoch ||
+      (owner.startsWith('pending:') && generation !== attachmentGenerationRef.current)
+    ) {
       void store.releaseAttachments([attachment.uri]).catch(() => undefined)
       return
     }
     if (attachmentDraftKeysRef.current.has(attachment.uri)) return
     const draftKey = attachmentDraftKey(attachment, origin)
-    const existingUri = [...attachmentDraftKeysRef.current.entries()].find(([, key]) => key === draftKey)?.[0]
+    const existingUri = [...attachmentDraftKeysRef.current.entries()].find(
+      ([, entry]) => entry.owner === owner && entry.key === draftKey,
+    )?.[0]
     if (existingUri !== undefined) {
       if (existingUri !== attachment.uri)
         void store
@@ -300,9 +315,11 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
           )
       return
     }
-    attachmentDraftKeysRef.current.set(attachment.uri, draftKey)
+    attachmentDraftKeysRef.current.set(attachment.uri, { owner, key: draftKey })
     setAttachments((current) =>
-      current.some((item) => item.uri === attachment.uri) ? current : [...current, attachment],
+      current.some((item) => item.attachment.uri === attachment.uri)
+        ? current
+        : [...current, { owner, attachment }],
     )
     if (openFileId !== undefined)
       setOpenFileAttachmentIds((current) => ({ ...current, [attachment.uri]: openFileId }))
@@ -314,7 +331,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       attachmentDraftKeysRef.current.delete(uri)
       imageBytesByUriRef.current.delete(uri)
     }
-    setAttachments((current) => current.filter((attachment) => !removed.has(attachment.uri)))
+    setAttachments((current) => current.filter(({ attachment }) => !removed.has(attachment.uri)))
     setAttachmentPreviews((current) =>
       Object.fromEntries(Object.entries(current).filter(([uri]) => !removed.has(uri))),
     )
@@ -329,25 +346,32 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
           setError(reason instanceof Error ? reason.message : t('app.error.releaseAttachment')),
         )
   }
-  const discardAttachmentDrafts = useStableCallback((): void => {
+  const leaveAttachmentDraft = useStableCallback((from: string, to?: string): void => {
+    setOpenFilePickerOpen(false)
     attachmentGenerationRef.current += 1
+    if (!from.startsWith('pending:')) return
+    if (to !== undefined) {
+      for (const entry of attachmentDraftKeysRef.current.values()) if (entry.owner === from) entry.owner = to
+      setAttachments((items) => items.map((item) => (item.owner === from ? { ...item, owner: to } : item)))
+      return
+    }
     removeAttachmentDrafts(
-      attachments.map((attachment) => attachment.uri),
+      drafts.filter((item) => item.owner === from).map(({ attachment }) => attachment.uri),
       true,
     )
-    setOpenFilePickerOpen(false)
   })
   const ingestFiles = (files: readonly File[]): void => {
+    if (!owner) return
+    const pendingImages = pendingImageStatsRef.current.get(owner) ?? { count: 0, bytes: 0 }
     const imageFiles = files.filter((file) => file.type.startsWith('image/'))
     if (imageLimits !== undefined && imageFiles.length > 0) {
       const existingImages = attachments.filter((attachment) =>
         attachment.mimeType?.startsWith('image/'),
       ).length
-      const existingImageBytes = [...imageBytesByUriRef.current.values()].reduce(
-        (sum, bytes) => sum + bytes,
+      const existingImageBytes = attachments.reduce(
+        (sum, item) => sum + (imageBytesByUriRef.current.get(item.uri) ?? 0),
         0,
       )
-      const pendingImages = pendingImageStatsRef.current
       // Checks run before any read starts, so a batch can never push the
       // composer past what DSH will admit for the message.
       if (existingImages + pendingImages.count + imageFiles.length > imageLimits.maxImagesPerMessage) {
@@ -380,8 +404,9 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       const origin = browserFileOrigin(file)
       const isImage = file.type.startsWith('image/')
       if (isImage) {
-        pendingImageStatsRef.current.count += 1
-        pendingImageStatsRef.current.bytes += file.size
+        pendingImageStatsRef.current.set(owner, pendingImages)
+        pendingImages.count += 1
+        pendingImages.bytes += file.size
       }
       pendingAttachments.current++
       void readFileAsBase64(file, t, imageLimits)
@@ -404,8 +429,9 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
         .finally(() => {
           pendingAttachments.current--
           if (isImage) {
-            pendingImageStatsRef.current.count -= 1
-            pendingImageStatsRef.current.bytes -= file.size
+            pendingImages.count -= 1
+            if (pendingImages.count === 0) pendingImageStatsRef.current.delete(owner)
+            pendingImages.bytes -= file.size
           }
         })
     }
@@ -554,14 +580,13 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       // or transform the displayed text, so timeline matching is only useful
       // before this receipt, when an exact ID can confirm earlier delivery.
       clearSubmittedDraft()
-      if (selectDraftKey(admitted) !== submittedDraftKey()) return
       // The Extension Host consumes only the handles admitted by this send;
       // keep any draft attachments the user added while it was in flight.
       removeAttachmentDrafts(
         attachmentSnapshot.map((attachment) => attachment.uri),
         false,
       )
-      setOpenFilePickerOpen(false)
+      if (selectDraftKey(admitted) === submittedDraftKey()) setOpenFilePickerOpen(false)
     })()
       .catch((reason: unknown) => {
         if (Boolean(signal?.aborted) || (reason instanceof DOMException && reason.name === 'AbortError'))
@@ -707,7 +732,7 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
       firstPromptHandoff !== undefined &&
       firstPromptHandoff.sessionId === activeSessionId &&
       !firstPromptVisible,
-    discardAttachmentDrafts,
+    leaveAttachmentDraft,
     removeAttachmentDrafts,
     composerOnReferenceQueryChange,
     composerOnPickAttachment,
