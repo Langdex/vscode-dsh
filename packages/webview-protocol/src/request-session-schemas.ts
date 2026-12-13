@@ -141,6 +141,15 @@ export const sessionRequestSchemas = [
       payload: z.object({ sessionId: id, title: z.string().min(1).max(512) }).strict(),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal('session.markReading'),
+      ...requestBase,
+      payload: z
+        .object({ sessionId: id, unread: z.boolean(), throughTurn: z.number().int().nonnegative() })
+        .strict(),
+    })
+    .strict(),
   z.object({ type: z.literal('session.deletionCapability'), ...requestBase }).strict(),
   z
     .object({ type: z.literal('session.remove'), ...requestBase, payload: z.object(session).strict() })

@@ -919,6 +919,17 @@ describe('SessionDrawer', () => {
     expect(onOpen).toHaveBeenCalledWith('s1')
   })
 
+  it('marks a session through the last observed turn', () => {
+    const onMarkReading = vi.fn()
+    renderDrawer({
+      onMarkReading,
+      sessions: sessions.map((row) => ({ ...row, reading: { unread: true, throughTurn: 3 } })),
+    })
+    openActions('Fix login bug')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as read' }))
+    expect(onMarkReading).toHaveBeenCalledWith('s1', false, 3)
+  })
+
   it('opens a session rename dialog, warns about a duplicate, and saves the edited title', async () => {
     const onRename = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onRename })

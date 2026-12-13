@@ -1,4 +1,7 @@
 {
+  "sessions.markFailed": "无法更新会话已读状态，请重新打开列表后重试。",
+  "sessions.markUnread": "标为未读",
+  "sessions.markRead": "标为已读",
   "sessions.unavailable.removed": "此会话已被删除",
   "sessions.unavailable.archived": "此会话已归档",
   "sessions.unavailable.workspace-removed": "此工作区已被移除",

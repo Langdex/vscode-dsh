@@ -1,4 +1,7 @@
 {
+  "sessions.markFailed": "Could not update reading status. Reopen the session list and try again.",
+  "sessions.markUnread": "Mark as unread",
+  "sessions.markRead": "Mark as read",
   "sessions.unavailable.removed": "This conversation was deleted",
   "sessions.unavailable.archived": "This conversation was archived",
   "sessions.unavailable.workspace-removed": "This workspace was removed",

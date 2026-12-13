@@ -36,6 +36,7 @@ export function requiresTrustedWorkspace(type: WebviewRequest['type']): boolean 
     case 'workspace.move':
     case 'session.move':
     case 'session.create':
+    case 'session.markReading':
     case 'session.rename':
     case 'session.deletionCapability':
     case 'session.remove':

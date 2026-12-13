@@ -25,7 +25,12 @@ interface MenuProps {
 
 type SessionActionsMenuProps = MenuProps &
   (
-    | { readonly sessionId: string; readonly actions: RowActions | undefined; readonly archived: boolean }
+    | {
+        readonly sessionId: string
+        readonly reading?: { unread: boolean; toggle: () => void }
+        readonly actions: RowActions | undefined
+        readonly archived: boolean
+      }
     | { readonly onReveal: (() => void) | undefined }
   )
 
@@ -202,6 +207,12 @@ export function SessionActionsMenu(props: SessionActionsMenuProps): ReactElement
           >
             <Icon name="edit" />
             {t(workspace ? 'sessions.workspaceRenameAction' : 'sessions.renameTitle')}
+          </button>
+        )}
+        {!workspace && props.reading && (
+          <button type="button" tabIndex={-1} role="menuitem" onClick={() => choose(props.reading!.toggle)}>
+            <Icon name={props.reading.unread ? 'check' : 'bell'} />
+            {t(props.reading.unread ? 'sessions.markRead' : 'sessions.markUnread')}
           </button>
         )}
         {actions?.canFork && (

@@ -336,6 +336,7 @@ export interface AppActions {
     parentAvailable: boolean,
     ancestors?: readonly SubagentLocation[],
   ): Promise<void>
+  markReading?(sessionId: string, unread: boolean, throughTurn: number): Promise<void>
   renameSession(sessionId: string, title: string): Promise<void>
   archiveWorkspaceSessions(workspaceId: string): Promise<void>
   renameWorkspace(workspaceId: string, name: string): Promise<void>

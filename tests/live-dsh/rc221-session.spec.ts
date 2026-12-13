@@ -53,6 +53,12 @@ describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.include
             { timeout: 5_000 },
           )
           if (version === '0.3.0-rc.1') {
+            const signal = AbortSignal.timeout(5000)
+            for (const unread of [true, false]) {
+              await backend.sessions.markReading?.(session.id, unread, 0, signal)
+              const marks = await backend.sessions.readMarks?.(signal)
+              expect(marks?.get(session.id)).toEqual({ throughTurn: 0, unread })
+            }
             expect(backend.connection.capabilities.workspaceArchiveAll).toBe(true)
             if (!backend.workspaces.archiveAllSessions) throw new Error('Missing workspace archive')
             await backend.workspaces.archiveAllSessions(workspace.id)

@@ -63,6 +63,9 @@ export function isSessionSummary(value: unknown): value is SessionSummary {
       (typeof item.workspaceFolderId === 'string' && item.workspaceFolderId.trim() !== '')) &&
     (item.parentSessionId === undefined ||
       (typeof item.parentSessionId === 'string' && item.parentSessionId.trim() !== '')) &&
+    (item.reading === undefined ||
+      (typeof object(item.reading)?.unread === 'boolean' &&
+        Number.isSafeInteger(object(item.reading)?.throughTurn))) &&
     (item.openedLegacySession === undefined || item.openedLegacySession === true) &&
     (item.formatStatus === undefined ||
       item.formatStatus === 'current' ||

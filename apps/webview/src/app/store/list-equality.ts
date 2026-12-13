@@ -94,6 +94,8 @@ export function sameSessionSummary(left: SessionSummary, right: SessionSummary):
     left.parentSessionId === right.parentSessionId &&
     left.origin === right.origin &&
     left.agentAvailable === right.agentAvailable &&
+    left.reading?.unread === right.reading?.unread &&
+    left.reading?.throughTurn === right.reading?.throughTurn &&
     left.openedLegacySession === right.openedLegacySession &&
     left.formatStatus === right.formatStatus &&
     left.status === right.status &&

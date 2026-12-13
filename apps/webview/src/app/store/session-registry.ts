@@ -95,6 +95,12 @@ export async function refreshSessions(
         : listedSessions,
     ).map((session) => {
       const live = liveRows.get(session.id)
+      if (
+        live?.reading &&
+        live.reading !== rowsAtRead.get(session.id)?.reading &&
+        live.reading.throughTurn >= (session.reading?.throughTurn ?? 0)
+      )
+        session = { ...session, reading: live.reading }
       // A stale list must not repeat the open hint or override a confirmed migration.
       if (session.formatStatus === 'migration-required' && !session.openedLegacySession) {
         if (live?.openedLegacySession) session = { ...session, openedLegacySession: true }

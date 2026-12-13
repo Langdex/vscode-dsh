@@ -513,10 +513,19 @@ const useAppControllerImpl = () => {
         setError(reason instanceof Error ? reason.message : t('app.error.openLink')),
       )
   })
+  const sessionOnMarkReading = useStableCallback((id: string, unread: boolean, throughTurn: number): void => {
+    void store.markReading?.(id, unread, throughTurn).catch(() => setError(t('sessions.markFailed')))
+  })
   const sessionOnOpen = useStableCallback((sessionId: string): void => {
     setError(undefined)
     void store
       .openSession(sessionId)
+      .then(() => {
+        const latest = store.getState()
+        const reading = state.sessions.find((row) => row.id === sessionId)?.reading
+        if (latest.activeSessionId === sessionId && reading?.unread)
+          sessionOnMarkReading(sessionId, false, reading.throughTurn)
+      })
       .catch((reason: unknown) =>
         setError(reason instanceof Error ? reason.message : t('app.error.openSession')),
       )
@@ -812,6 +821,7 @@ const useAppControllerImpl = () => {
         onRestore={sessionOnRestore}
         canDeleteSessions={canDeleteSessions}
         onDelete={sessionOnDelete}
+        onMarkReading={sessionOnMarkReading}
         onRename={sessionOnRename}
         onRenameWorkspace={sessionOnRenameWorkspace}
         onAddWorkspace={sessionOnAddWorkspace}
@@ -840,6 +850,7 @@ const useAppControllerImpl = () => {
       sessionOnArchiveWorkspace,
       sessionOnRevealWorkspace,
       sessionOnRemoveWorkspace,
+      sessionOnMarkReading,
       sessionOnRename,
       sessionOnRenameWorkspace,
       sessionOnRestore,

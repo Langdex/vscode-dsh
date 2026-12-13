@@ -42,6 +42,7 @@ export interface SessionSummary {
   readonly formatStatus?: 'current' | 'migration-required'
   /** Presentation only. Opening a legacy session does not prove DSH saved its migration. */
   readonly openedLegacySession?: true
+  readonly reading?: { readonly throughTurn: number; readonly unread: boolean }
   readonly id: string
   /** DSH workspace registry identity; it is not a VS Code folder id. */
   readonly workspaceId: string

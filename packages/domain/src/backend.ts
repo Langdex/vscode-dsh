@@ -77,6 +77,8 @@ export interface SessionRepository {
    * process-local follow stream after the authoritative history read.
    */
   open?(sessionId: string, signal?: AbortSignal): Promise<SessionDetail>
+  readMarks?(signal: AbortSignal): Promise<ReadonlyMap<string, { throughTurn: number; unread: boolean }>>
+  markReading?(sessionId: string, unread: boolean, throughTurn: number, signal: AbortSignal): Promise<void>
   /** Request durable migration only after the Host has authorized an explicit root session open. */
   activateForMigration?(
     sessionId: string,

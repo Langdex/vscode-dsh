@@ -116,12 +116,22 @@ export function createSessionRequestHandler(
         },
         signal,
       )
+      const marks =
+        archived || search || page.items.length === 0
+          ? undefined
+          : await backendService
+              .requireBackend()
+              .sessions.readMarks?.(AbortSignal.any([signal, AbortSignal.timeout(1500)]))
+              .catch(() => undefined)
+      signal.throwIfAborted()
       const items = page.items.map((item) => {
         const row = withSessionWorkspaceScope(item)
+        const reading = marks ? (marks.get(item.id) ?? { throughTurn: 0, unread: false }) : undefined
+        const marked = reading ? { ...row, reading } : row
         return row.formatStatus === 'migration-required' &&
           deps.context.workspaceState.get<boolean>(legacyOpenKey(row.id)) === true
-          ? { ...row, openedLegacySession: true }
-          : row
+          ? { ...marked, openedLegacySession: true }
+          : marked
       })
       return publicValue({ ...page, items })
     }
@@ -260,6 +270,20 @@ export function createSessionRequestHandler(
           ),
         ),
       )
+    }
+
+    if (request.type === 'session.markReading') {
+      const { sessionId, unread, throughTurn } = request.payload
+      const backend = backendService.requireBackend()
+      await requireCurrentWorkspaceSession(sessionId, signal)
+      if (backend !== backendService.requireBackend() || !backend.sessions.markReading)
+        throw new AppError({
+          code: 'INVALID_CONFIGURATION',
+          message: 'Session reading state is unavailable.',
+          retryable: false,
+        })
+      await backend.sessions.markReading(sessionId, unread, throughTurn, signal)
+      return {}
     }
 
     if (request.type === 'session.rename') {

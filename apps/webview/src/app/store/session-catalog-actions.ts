@@ -25,6 +25,7 @@ export interface SessionCatalogActionHost {
 export type SessionCatalogActionMethods = Pick<
   AppActions,
   | 'searchSessions'
+  | 'markReading'
   | 'renameSession'
   | 'addWorkspaceFolder'
   | 'archiveWorkspaceSessions'
@@ -69,6 +70,29 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
         items: deduplicateSessionSummaries(items),
         ...(typeof record?.searchHasMore === 'boolean' ? { searchHasMore: record.searchHasMore } : {}),
       }
+    },
+    markReading: async (sessionId, unread, throughTurn) => {
+      const before = getState()
+      await client.request<unknown>({
+        type: 'session.markReading',
+        requestId: requestId(),
+        payload: { sessionId, unread, throughTurn },
+      })
+      setState((current) => {
+        if (before.connectionEpoch !== current.connectionEpoch) return current
+        const unreadCompletedSessionIds = new Set(current.unreadCompletedSessionIds)
+        if (before.unreadCompletedSessionIds === current.unreadCompletedSessionIds)
+          unreadCompletedSessionIds.delete(sessionId)
+        return {
+          ...current,
+          unreadCompletedSessionIds,
+          sessions: current.sessions.map((row) =>
+            row.id === sessionId && row.reading?.throughTurn === throughTurn
+              ? { ...row, reading: { throughTurn, unread } }
+              : row,
+          ),
+        }
+      })
     },
     renameSession: async (sessionId, title) => {
       const result = object(

@@ -7,7 +7,7 @@ import type { AlphaLoopbackApiClient } from '../alpha/transport.js'
 import { readAlpha171SessionSnapshot } from '../alpha171/session-wire.js'
 import { Rc222SessionRepository } from '../rc222/agent-team.js'
 import { rc222SessionProfile } from '../rc222/session-wire.js'
-import { unwrapRpcResultValue } from '../rc6/rpc.js'
+import { unwrapOptionalRpcResultValue, unwrapRpcResultValue } from '../rc6/rpc.js'
 
 export class Rc301SessionRepository extends Rc222SessionRepository {
   public constructor(
@@ -17,6 +17,50 @@ export class Rc301SessionRepository extends Rc222SessionRepository {
     options: Rc6SessionRepositoryOptions,
   ) {
     super(client, workspaces, samePath, options)
+  }
+
+  public async readMarks(
+    signal: AbortSignal,
+  ): Promise<ReadonlyMap<string, { throughTurn: number; unread: boolean }>> {
+    for await (const frame of this.client.openRemoteStream('sessionStatus/follow', {}, signal)) {
+      const base = recordOrUndefined(frame)
+      if (base?.type !== 'baseline' || !Array.isArray(base.items)) break
+      const marks = new Map<string, { throughTurn: number; unread: boolean }>()
+      for (const raw of base.items) {
+        const item = recordOrUndefined(raw)
+        if (
+          !item ||
+          typeof item.sessionId !== 'string' ||
+          typeof item.completedTurn !== 'number' ||
+          !Number.isSafeInteger(item.completedTurn) ||
+          item.completedTurn < 0 ||
+          typeof item.readTurn !== 'number' ||
+          !Number.isSafeInteger(item.readTurn) ||
+          item.readTurn < 0 ||
+          typeof item.manualUnread !== 'boolean'
+        )
+          throw malformedResponse('sessionStatus/follow')
+        marks.set(item.sessionId, {
+          throughTurn: item.completedTurn,
+          unread: item.manualUnread || item.completedTurn > item.readTurn,
+        })
+      }
+      return marks
+    }
+    throw malformedResponse('sessionStatus/follow')
+  }
+
+  public async markReading(
+    sessionId: string,
+    unread: boolean,
+    throughTurn: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const action = unread ? { type: 'unread' } : { type: 'read', throughTurn }
+    unwrapOptionalRpcResultValue(
+      await this.client.remoteRequest('sessionStatus/mark', { sessionId, action }, signal),
+      'sessionStatus/mark',
+    )
   }
 
   public async activateForMigration(

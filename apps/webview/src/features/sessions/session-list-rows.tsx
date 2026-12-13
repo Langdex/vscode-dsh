@@ -25,6 +25,7 @@ import { displaySessionTitle } from './session-title.js'
 export interface SessionRowProps {
   readonly actions?: RowActions
   readonly session: SessionSummary
+  readonly onMarkReading?: (unread: boolean) => void
   readonly unreadCompleted: boolean
   readonly active: boolean
   readonly archived: boolean
@@ -51,6 +52,7 @@ export interface SessionRowProps {
 export function SessionRow({
   actions,
   session,
+  onMarkReading,
   unreadCompleted,
   active,
   archived,
@@ -280,6 +282,9 @@ export function SessionRow({
           trigger={moreRef}
           anchor={menu}
           sessionId={session.id}
+          {...(!archived && onMarkReading
+            ? { reading: { unread: unreadCompleted, toggle: () => onMarkReading(!unreadCompleted) } }
+            : {})}
           title={title}
           onClose={() => setMenu(null)}
           onRename={archived ? undefined : (trigger) => onRename(session, trigger)}
