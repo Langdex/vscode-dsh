@@ -7,6 +7,7 @@ import type {
   MessageFeedbackRating,
   MessageImageReference,
 } from '@dsh-vscode/domain'
+import { ModalDialog } from '../../components/common/ModalDialog.js'
 import { MarkdownContent } from './MarkdownContent.js'
 import { MessageImages } from './MessageImages.js'
 import { CodeContextAttachment } from './CodeContextAttachment.js'
@@ -997,6 +998,7 @@ function CompactionDisclosure({
   readonly onOpenLink?: TimelineNodeRenderContext['requestOpenLink']
 }): ReactElement {
   const contentId = useId()
+  const [preview, setPreview] = useState(false)
   const summary = compaction.summary
   const meta = compactionMeta(compaction, t)
   const label = (
@@ -1014,19 +1016,37 @@ function CompactionDisclosure({
     )
   return (
     <div className="dsh-timeline__compaction">
-      <button
-        className="dsh-timeline__turn-usage-toggle dsh-timeline__compaction-toggle"
-        type="button"
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={(event) => {
-          preserveDisclosurePosition(event.currentTarget)
-          onOpenChange(!open)
-        }}
-      >
-        <DisclosureChevron expanded={open} />
-        {label}
-      </button>
+      <div className="dsh-compaction-actions">
+        <button
+          className="dsh-timeline__turn-usage-toggle dsh-timeline__compaction-toggle"
+          type="button"
+          aria-expanded={open}
+          aria-controls={contentId}
+          onClick={(event) => {
+            preserveDisclosurePosition(event.currentTarget)
+            onOpenChange(!open)
+          }}
+        >
+          <DisclosureChevron expanded={open} />
+          {label}
+        </button>
+        <button
+          className="dsh-timeline-inspect"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setPreview(true)}
+        >
+          {t('timeline.previewSummary')}
+        </button>
+      </div>
+      {preview && (
+        <ModalDialog title={t('timeline.summaryTitle')} onClose={() => setPreview(false)}>
+          <div className="dsh-compaction-preview">
+            {meta && <small>{meta}</small>}
+            <MarkdownContent markdown={summary} onOpenLink={onOpenLink} />
+          </div>
+        </ModalDialog>
+      )}
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__compaction-detail">
           <MarkdownContent markdown={summary} onOpenLink={onOpenLink} />

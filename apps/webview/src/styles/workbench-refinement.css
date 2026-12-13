@@ -1399,3 +1399,13 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-timeline-inspect:hover {
   text-decoration: underline;
 }
+
+.dsh-modal-dialog:has(.dsh-compaction-preview) {
+  width: min(48rem, 100%);
+}
+.dsh-compaction-preview {
+  overflow: auto;
+  max-height: 68dvh;
+  overflow-wrap: anywhere;
+  padding: 0 6px;
+}

@@ -1,4 +1,6 @@
 {
+  "timeline.summaryTitle": "上下文压缩摘要",
+  "timeline.previewSummary": "预览摘要",
   "timeline.openRetry": "查看轨迹",
   "subagents.stillRunning": "仍有 {count} 个子智能体在运行，完成后会在此显示结果。",
   "timeline.inheritedBoundary": "以上为继承的历史消息",
