@@ -1303,11 +1303,26 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-size: var(--dsh-font-size-xs);
 }
 .dsh-project-preview__notice {
-  padding: 8px 16px;
-  margin: 0;
+  margin: 10px 16px 4px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--dsh-accent-line);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsh-accent-line) 10%, var(--dsh-widget-bg));
   color: var(--dsh-text);
   font-size: var(--dsh-font-size-sm);
   line-height: 1.5;
+}
+.dsh-project-preview__pin-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+.dsh-project-preview__pin-hint > svg {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--vscode-textLink-foreground, var(--dsh-accent-line));
 }
 .dsh-project-preview__messages {
   flex: 1;

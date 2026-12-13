@@ -190,7 +190,9 @@ it('previews history with the normal chat cards and keeps reading separate from 
   })
   const request = vi.fn<AppStore['workspaceBrowser']>((action, _workspaceId, _sessionId, before) => {
     if (action === 'list')
-      return Promise.resolve({ items: [{ id: 'other', name: 'Other project', count: 1, canOpen: true }] })
+      return Promise.resolve({
+        items: [{ id: 'other', name: 'Other project', count: 1, canOpen: true, canPin: true }],
+      })
     if (action === 'sessions') return sessions
     if (action === 'preview')
       return Promise.resolve(
@@ -242,6 +244,9 @@ it('previews history with the normal chat cards and keeps reading separate from 
   expect(request.mock.calls.filter(([action]) => action === 'sessions')).toHaveLength(1)
   fireEvent.click(await screen.findByRole('button', { name: /Review changes/ }))
   const dialog = await screen.findByRole('dialog', { name: 'Review changes' })
+  const notice = document.getElementById(dialog.getAttribute('aria-describedby') ?? '')
+  expect(notice?.textContent).toContain('Read-only preview')
+  expect(notice?.textContent).toContain('Pin to This Window')
   await within(dialog).findByText('Please review the changes.')
 
   const user = within(dialog).getByRole('article', { name: 'Your message' })

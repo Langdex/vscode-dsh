@@ -586,6 +586,7 @@ function ProjectPreview({
 }): ReactElement {
   const { t } = useI18n()
   const conversationLayout = useConversationLayout()?.layout ?? 'focused'
+  const noticeId = useId()
   const panel = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
@@ -653,20 +654,27 @@ function ProjectPreview({
         role="dialog"
         aria-modal="true"
         aria-label={session.title}
+        aria-describedby={noticeId}
         tabIndex={-1}
       >
         <header>
           <div>
             <strong>{session.title}</strong>
-            <small>
-              {project.name} · {t('sessions.browser.readonly')}
-            </small>
+            <small>{project.name}</small>
           </div>
           <button className="dsh-icon-button" aria-label={t('sessions.browser.close')} onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
-        <p className="dsh-project-preview__notice">{t('sessions.browser.readonlyHint')}</p>
+        <div id={noticeId} className="dsh-project-preview__notice">
+          <strong>{t('sessions.browser.readonly')}</strong> {t('sessions.browser.readonlyHint')}
+          {project.canPin && !session.archived ? (
+            <div className="dsh-project-preview__pin-hint">
+              <Icon name="pin" />
+              <span>{t('sessions.browser.pinHint')}</span>
+            </div>
+          ) : null}
+        </div>
         <div
           ref={scroll}
           className="dsh-project-preview__messages dsh-timeline"
