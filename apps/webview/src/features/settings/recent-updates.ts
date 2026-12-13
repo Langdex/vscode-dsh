@@ -9,6 +9,27 @@ export interface RecentUpdateEntry {
 /** Curated concise highlights for the latest releases shown in the What's New dialog. */
 export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
   {
+    version: '0.2.1',
+    title: {
+      zh: 'DSH 0.3.0-rc.1 适配、工作区管理与对话体验升级',
+      en: 'DSH 0.3.0-rc.1 support, workspace management, and chat polish',
+    },
+    highlights: {
+      zh: [
+        '全面适配 DSH 0.3.0-rc.1：支持内置「聊天模式」、旧对话迁移升级、工作区一键归档全部会话，以及连接设置中的本机 Node.js 兼容检测。',
+        '重构工作区与会话列表：新增未分组对话、固定其他本机项目、工作区操作菜单、会话置顶与已读/未读状态同步，并支持切换会话保留草稿附件。',
+        '统一聚焦布局并独立提供「思考过程」折叠/摘要/详细设置；新增上下文压缩摘要预览弹窗、模型重试轨迹直达与 PTC 嵌套子调用摘要动画。',
+        '优化斜杠命令、`@` 引用与「+」菜单的图标、高亮和键盘补全体验，修复重载窗口未滚动到底部的问题，并移除旧版 GitHub 自动检测更新功能（改由扩展商城统一更新）。',
+      ],
+      en: [
+        'Added DSH 0.3.0-rc.1 support including the built-in Chat mode, legacy session upgrades, archive-all-sessions for workspaces, and local Node.js compatibility checks.',
+        'Upgraded workspace and session management with ungrouped sessions, pinning unrelated local projects, workspace action menus, session pinning, read/unread syncing, and retained draft attachments across switches.',
+        'Unified the focused layout with independent folded/summary/detailed reasoning preferences; added context compaction summary previews, retry trajectory jumps, and animated PTC nested subcall summaries.',
+        'Refined slash command, @ reference, and plus menus with icons, match highlights, and Enter/Tab completion; fixed reload scroll-to-bottom alignment and removed legacy GitHub update checks in favor of Marketplace updates.',
+      ],
+    },
+  },
+  {
     version: '0.2.0',
     title: {
       zh: '重上架扩展商城、设置页焕新与对话阅读优化',
@@ -47,25 +68,6 @@ export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
         'Added quote-from-selection into the composer, cleaner context compaction summaries, and smoother streaming reveal.',
         'Consolidated Goals, Plans, and attachment actions into the plus menu, with Agent Teams toggle in the model picker.',
         'Deferred desktop discovery and update checks until the chat view opens for a faster startup.',
-      ],
-    },
-  },
-  {
-    version: '0.1.90',
-    title: {
-      zh: '桌面连接、对话顺序与 Agent Teams',
-      en: 'Desktop connection, turn ordering, and Agent Teams',
-    },
-    highlights: {
-      zh: [
-        '聚焦对话严格按原始顺序展示正文、思考与工具调用，折叠过程时正文保持可见。',
-        '根会话支持在模型菜单中开关智能体团队协作，并同步 DSH 持久化状态。',
-        '加快 Windows 本机桌面端不可用时的反馈速度，优化 Remote WSL 下的 DSH CLI 与 npm 检测。',
-      ],
-      en: [
-        'Preserved the original order of text, reasoning, and tool calls in focused view so answers stay visible when work logs collapse.',
-        'Added an Agent Teams toggle in the model menu for root sessions, synced with DSH state.',
-        'Improved Windows desktop fallback speed and Remote WSL DSH CLI and npm discovery.',
       ],
     },
   },
