@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { DynamicCommand } from '@dsh-vscode/domain'
 import { useI18n } from '../../i18n.js'
+import { Icon, type IconName } from '../../ui/Icon.js'
 import { commandDispatchKind, type PopupSelectRegistry } from './popupSelectRegistry.js'
 
 export interface CommandPaletteProps {
@@ -17,6 +18,8 @@ export interface CommandPaletteProps {
   readonly dismissedFor?: string
   /** Highlighted row index driven by the composer's keyboard arbitration. */
   readonly highlight?: number
+  /** Syncs pointer hover with the active row so only one row appears selected. */
+  readonly onHighlightChange?: (index: number) => void
 }
 
 export interface CommandArgumentOption {
@@ -124,6 +127,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       argument,
       props.argumentOptions ?? [],
       props.highlight,
+      props.onHighlightChange,
       props.onExecute,
       t,
       rankedOptions,
@@ -152,34 +156,48 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
         <p role="status">{t('commands.noMatch', { query: props.query })}</p>
       ) : (
         <ul id={COMMAND_MENU_ID} role="listbox" aria-label={t('commands.aria')}>
-          {matches.map(({ command }, index) => (
-            <li key={command.name} ref={scrollHighlighted(index, props.highlight)}>
-              <button
-                id={commandMenuOptionId(index)}
-                className={`dsh-command-palette__item${
-                  index === props.highlight ? ' dsh-command-palette__item--highlighted' : ''
-                }`}
-                type="button"
-                role="option"
-                aria-selected={index === props.highlight}
-                // Official combobox: rows pick on mousedown and the textarea
-                // keeps focus (preventDefault stops the native focus shift).
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  if (
-                    commandDispatchKind(command, props.popupSelects) === 'popupSelect' &&
-                    props.onPopupSelect !== undefined
-                  )
-                    props.onPopupSelect(command.name)
-                  else props.onExecute(command.name)
-                }}
-              >
-                <strong>/{command.name}</strong>
-                <span>{command.description}</span>
-                {command.input === undefined ? null : <small>{command.input.hint}</small>}
-              </button>
-            </li>
-          ))}
+          {matches.map(({ command }, index) => {
+            const matchIndices = fuzzyMatchIndices(command.name, query)
+            return (
+              <li key={command.name} ref={scrollHighlighted(index, props.highlight)}>
+                <button
+                  id={commandMenuOptionId(index)}
+                  className={`dsh-command-palette__item${
+                    index === props.highlight ? ' dsh-command-palette__item--highlighted' : ''
+                  }`}
+                  type="button"
+                  role="option"
+                  aria-selected={index === props.highlight}
+                  onMouseEnter={() => props.onHighlightChange?.(index)}
+                  // Official combobox: rows pick on mousedown and the textarea
+                  // keeps focus (preventDefault stops the native focus shift).
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    if (
+                      commandDispatchKind(command, props.popupSelects) === 'popupSelect' &&
+                      props.onPopupSelect !== undefined
+                    )
+                      props.onPopupSelect(command.name)
+                    else props.onExecute(command.name)
+                  }}
+                >
+                  <span className="dsh-command-palette__icon" aria-hidden="true">
+                    <Icon name={commandIconName(command)} />
+                  </span>
+                  <strong className="dsh-command-palette__name">
+                    <span className="dsh-command-palette__slash">/</span>
+                    {renderHighlightedName(command.name, matchIndices)}
+                  </strong>
+                  <span className="dsh-command-palette__desc">{command.description}</span>
+                  {command.input === undefined ? null : (
+                    <small className="dsh-command-palette__hint" title={command.input.hint}>
+                      {command.input.hint}
+                    </small>
+                  )}
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
       {selected?.source === 'skill' &&
@@ -214,21 +232,33 @@ function renderArgumentPalette(
   argument: string,
   options: readonly CommandArgumentOption[],
   highlight: number | undefined,
+  onHighlightChange: ((index: number) => void) | undefined,
   onExecute: (command: string, argument?: string) => void,
   t: (key: string, params?: Readonly<Record<string, string | number>>) => string,
   rankedOptions?: readonly CommandArgumentOption[],
 ): ReactElement {
   const matches = rankedOptions ?? rankArgumentOptions(options, argument)
+  const normalizedArgument = argument.trim().toLocaleLowerCase()
 
   return (
     <section className="dsh-command-palette" aria-label={t('commands.arguments', { command: command.name })}>
       {options.length === 0 ? (
-        <p role="status">
-          <strong>/{command.name}</strong>
-          <span>{command.input?.hint ?? t('commands.typeArgument')}</span>
+        <p className="dsh-command-palette__status" role="status">
+          <span className="dsh-command-palette__icon" aria-hidden="true">
+            <Icon name={commandIconName(command)} />
+          </span>
+          <strong className="dsh-command-palette__name">
+            <span className="dsh-command-palette__slash">/</span>
+            {command.name}
+          </strong>
+          <span className="dsh-command-palette__desc">
+            {command.input?.hint ?? t('commands.typeArgument')}
+          </span>
         </p>
       ) : matches.length === 0 ? (
-        <p role="status">{t('commands.noArguments')}</p>
+        <p className="dsh-command-palette__status" role="status">
+          {t('commands.noArguments')}
+        </p>
       ) : (
         <ul
           id={COMMAND_MENU_ID}
@@ -246,13 +276,16 @@ function renderArgumentPalette(
                 role="option"
                 aria-selected={index === highlight}
                 aria-label={t('commands.use', { command: command.name, argument: option.value })}
+                onMouseEnter={() => onHighlightChange?.(index)}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   onExecute(command.name, option.value)
                 }}
               >
-                <strong>{option.label}</strong>
-                <span>/{command.name}</span>
+                <strong className="dsh-command-palette__name">
+                  {renderHighlightedName(option.label, fuzzyMatchIndices(option.label, normalizedArgument))}
+                </strong>
+                <span className="dsh-command-palette__desc">/{command.name}</span>
               </button>
             </li>
           ))}
@@ -262,9 +295,66 @@ function renderArgumentPalette(
   )
 }
 
+export function commandIconName(command: DynamicCommand): IconName {
+  if (command.source === 'skill') return 'code'
+  if (command.source === 'plugin') return 'box'
+  return 'terminal'
+}
+
+export function fuzzyMatchIndices(text: string, query: string): ReadonlySet<number> {
+  if (query === '') return EMPTY_MATCH_INDICES
+  const lower = text.toLocaleLowerCase()
+  const needle = query.toLocaleLowerCase()
+  const direct = lower.indexOf(needle)
+  if (direct >= 0) {
+    const indices = new Set<number>()
+    for (let offset = 0; offset < needle.length; offset += 1) indices.add(direct + offset)
+    return indices
+  }
+  const indices = new Set<number>()
+  let cursor = 0
+  for (const character of needle) {
+    const index = lower.indexOf(character, cursor)
+    if (index < 0) return EMPTY_MATCH_INDICES
+    indices.add(index)
+    cursor = index + 1
+  }
+  return indices
+}
+
+const EMPTY_MATCH_INDICES: ReadonlySet<number> = new Set()
+
+export function renderHighlightedName(
+  text: string,
+  matched: ReadonlySet<number>,
+): readonly ReactElement[] | string {
+  if (matched.size === 0) return text
+  const parts: ReactElement[] = []
+  let segmentStart = 0
+  let segmentMatched = matched.has(0)
+  for (let index = 1; index <= text.length; index += 1) {
+    const isMatched = index < text.length && matched.has(index)
+    if (index === text.length || isMatched !== segmentMatched) {
+      const slice = text.slice(segmentStart, index)
+      parts.push(
+        segmentMatched ? (
+          <mark key={segmentStart} className="dsh-command-palette__match">
+            {slice}
+          </mark>
+        ) : (
+          <span key={segmentStart}>{slice}</span>
+        ),
+      )
+      segmentStart = index
+      segmentMatched = isMatched
+    }
+  }
+  return parts
+}
+
 export function parsePaletteQuery(value: string): { readonly name: string; readonly argument?: string } {
   const query = value.trimStart()
-  const match = /^\/([a-z][a-z0-9_-]*)(?:[ \t]+(.*))?$/u.exec(query)
+  const match = /^\/([a-zA-Z][a-zA-Z0-9_-]*)(?:[ \t]+(.*))?$/u.exec(query)
   if (match === null || match[1] === undefined) return { name: query.replace(/^\//, '').toLocaleLowerCase() }
   return {
     name: match[1].toLocaleLowerCase(),
@@ -290,9 +380,23 @@ function rankArgumentOptions(
     .map((entry) => entry.option)
 }
 
+function isWordBoundary(value: string, index: number): boolean {
+  if (index === 0) return true
+  const previous = value.charAt(index - 1)
+  return previous === '-' || previous === '_' || previous === '/' || previous === ' '
+}
+
 function fuzzyScore(name: string, query: string): number | undefined {
   if (query === '') return 0
   const value = name.toLocaleLowerCase()
+  const direct = value.indexOf(query)
+  if (direct >= 0) {
+    let score = direct * 4 + value.length
+    if (direct === 0) score -= 200
+    else if (isWordBoundary(value, direct)) score -= 80
+    else score -= 20
+    return score
+  }
   let cursor = 0
   let score = 0
   let previous = -1
@@ -300,11 +404,11 @@ function fuzzyScore(name: string, query: string): number | undefined {
     const index = value.indexOf(character, cursor)
     if (index < 0) return undefined
     if (index === 0) score -= 100
+    else if (isWordBoundary(value, index)) score -= 25
     if (index !== previous + 1) score += 10 + index
-    else score -= 2
+    else score -= 4
     cursor = index + 1
     previous = index
   }
-  if (value.startsWith(query)) score -= 50
   return score + value.length
 }

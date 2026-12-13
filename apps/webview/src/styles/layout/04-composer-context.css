@@ -64,12 +64,12 @@
 
 .dsh-composer__extras-trigger {
   position: relative;
-  width: 2.25rem;
-  min-width: 2.25rem;
-  min-height: 2.25rem;
-  padding: var(--dsh-space-2);
+  width: 1.875rem;
+  min-width: 1.875rem;
+  min-height: 1.875rem;
+  padding: 0;
   border-color: transparent;
-  border-radius: var(--dsh-radius-md);
+  border-radius: 7px;
   color: var(--dsh-muted);
   background: transparent;
 }
@@ -102,7 +102,7 @@
   bottom: calc(100% + var(--dsh-space-2));
   z-index: 50;
   display: grid;
-  width: min(var(--dsh-menu-width), calc(100vw - var(--dsh-menu-viewport-inset)));
+  width: min(21rem, calc(100vw - var(--dsh-menu-viewport-inset)));
   max-width: calc(100vw - var(--dsh-menu-viewport-inset));
   max-height: min(
     24rem,
@@ -111,9 +111,11 @@
   );
   align-content: start;
   gap: 0;
-  padding: var(--dsh-space-2);
-  font-size: var(--dsh-menu-font-size);
-  line-height: var(--dsh-menu-line-height);
+  padding: 5px;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 26%);
+  font-size: var(--dsh-font-size-sm);
+  line-height: 1.35;
   /* This surface is a scrollport. The shared scale animation would establish
    * a containing block for fixed picker menus and clip them at the panel edge.
    * Keep the panel's fade while leaving viewport-positioned menus unconfined. */
@@ -131,15 +133,15 @@
 }
 
 .dsh-composer__extras-section + .dsh-composer__extras-section {
-  margin-top: var(--dsh-space-2);
-  padding-top: var(--dsh-space-2);
-  border-top: 1px solid color-mix(in srgb, var(--dsh-border-color) 72%, transparent);
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--dsh-border-color) 65%, transparent);
 }
 
 .dsh-composer__attachment-actions {
   display: grid;
   min-width: 0;
-  gap: var(--dsh-space-1);
+  gap: 1px;
 }
 
 .dsh-composer__extra-action {
@@ -148,15 +150,29 @@
   justify-content: flex-start;
   width: 100%;
   min-width: 0;
-  min-height: var(--dsh-menu-item-height);
-  gap: var(--dsh-space-2);
-  padding: var(--dsh-space-2);
+  min-height: 30px;
+  gap: 8px;
+  padding: 5px 8px;
   border-color: transparent;
+  border-radius: 6px;
   color: var(--dsh-text);
   background: transparent;
   font-size: inherit;
   line-height: inherit;
   text-align: start;
+  transition: background-color 80ms ease;
+}
+
+.dsh-composer__extra-action > .dsh-icon,
+.dsh-composer__command-summary > .dsh-icon:first-child {
+  width: 14px;
+  height: 14px;
+  color: var(--dsh-muted);
+}
+
+.dsh-composer__extra-action:hover:not(:disabled) > .dsh-icon,
+.dsh-composer__command-summary:hover > .dsh-icon:first-child {
+  color: var(--dsh-text);
 }
 
 .dsh-composer__extra-description {
@@ -164,14 +180,15 @@
   margin-inline-start: auto;
   overflow: hidden;
   color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-sm);
+  font-size: var(--dsh-font-size-xs);
+  opacity: 0.85;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dsh-composer__extra-action:hover:not(:disabled),
 .dsh-composer__extra-action:focus-visible {
-  background: var(--dsh-surface-hover);
+  background: color-mix(in srgb, var(--dsh-text) 8%, transparent);
 }
 
 .dsh-composer__extra-action > span {
@@ -190,22 +207,23 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: var(--dsh-menu-item-height);
-  gap: var(--dsh-space-2);
-  padding: var(--dsh-space-2);
+  min-height: 30px;
+  gap: 8px;
+  padding: 5px 8px;
   border: 0;
-  border-radius: var(--dsh-radius-md);
+  border-radius: 6px;
   background: transparent;
   color: var(--dsh-text);
   cursor: pointer;
   font-size: inherit;
   line-height: inherit;
   text-align: start;
+  transition: background-color 80ms ease;
 }
 
 .dsh-composer__command-summary:hover,
 .dsh-composer__command-summary:focus-visible {
-  background: var(--dsh-surface-hover);
+  background: color-mix(in srgb, var(--dsh-text) 8%, transparent);
 }
 
 .dsh-composer__command-summary > span {
@@ -216,7 +234,10 @@
 }
 
 .dsh-composer__command-summary > .dsh-icon:last-child {
+  width: 14px;
+  height: 14px;
   margin-inline-start: auto;
+  color: var(--dsh-muted);
   transition: transform var(--dsh-motion-duration-disclosure) var(--dsh-motion-ease-disclosure);
 }
 
@@ -228,64 +249,93 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: var(--dsh-space-2);
-  margin-top: var(--dsh-space-1);
-  padding: 0 var(--dsh-space-2);
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 4px;
   color: var(--dsh-muted);
-  font-size: inherit;
+  font-size: var(--dsh-font-size-xs);
   line-height: inherit;
+}
+
+.dsh-composer__command-filter > .dsh-icon {
+  width: 13px;
+  height: 13px;
 }
 
 .dsh-composer__command-filter input {
   min-width: 0;
   flex: 1 1 auto;
-  min-height: 1.9rem;
-  padding: var(--dsh-space-1) var(--dsh-space-2);
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: var(--dsh-font-size-xs);
 }
 
 .dsh-composer__command-list {
   display: grid;
   max-block-size: min(12rem, 30dvh);
-  gap: var(--dsh-space-1);
-  margin: var(--dsh-space-1) 0 0;
-  padding: 0 var(--dsh-space-1);
+  gap: 1px;
+  margin: 4px 0 0;
+  padding: 0;
   overflow: auto;
   list-style: none;
 }
 
 .dsh-composer__command-item {
-  display: grid;
-  grid-template-columns: fit-content(34%) minmax(0, 1fr) fit-content(34%);
+  display: flex;
   align-items: center;
+  width: 100%;
   min-width: 0;
-  gap: var(--dsh-space-2);
-  padding: var(--dsh-space-1) var(--dsh-space-2);
+  min-height: 28px;
+  gap: 8px;
+  padding: 4px 8px;
   border-color: transparent;
+  border-radius: 6px;
   color: var(--dsh-text);
   background: transparent;
   text-align: start;
+  transition: background-color 80ms ease;
 }
 
 .dsh-composer__command-item:hover:not(:disabled),
 .dsh-composer__command-item:focus-visible {
-  background: var(--dsh-surface-hover);
+  background: color-mix(in srgb, var(--dsh-text) 8%, transparent);
 }
 
-.dsh-composer__command-item strong,
-.dsh-composer__command-item > small {
+.dsh-composer__command-item > strong {
+  flex: 0 0 auto;
+  max-width: 48%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-composer__command-item > span:not(.dsh-command-palette__icon) {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.dsh-composer__command-item > span {
+.dsh-composer__command-item > small {
+  flex: 0 1 auto;
+  max-width: 7rem;
   min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
+  padding: 1px 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsh-text) 6%, transparent);
+  font-family: var(--dsh-font-mono);
+  font-size: var(--dsh-font-size-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dsh-composer__command-item > span,
+.dsh-composer__command-item > span:not(.dsh-command-palette__icon),
 .dsh-composer__command-item > small,
 .dsh-composer__command-empty {
   color: var(--dsh-muted);
@@ -294,20 +344,27 @@
 
 .dsh-composer__command-empty {
   display: block;
-  padding: var(--dsh-space-2);
+  padding: 6px 8px;
 }
 
 .dsh-session-controls--secondary {
   display: grid;
   min-width: 0;
-  gap: var(--dsh-space-2);
+  gap: 2px;
 }
 
 .dsh-session-controls--secondary .dsh-session-controls__selectors {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   min-width: 0;
-  gap: var(--dsh-space-1);
+  gap: 2px;
+}
+
+.dsh-composer__extras-panel .dsh-session-controls--secondary .dsh-select-menu__trigger {
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: var(--dsh-font-size-sm);
 }
 
 .dsh-session-controls--secondary .dsh-session-controls__selectors > .dsh-select-menu {
@@ -375,17 +432,8 @@
 }
 
 @container dsh-composer (max-width: 28rem) {
-  .dsh-composer__command-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--dsh-space-1);
-  }
-
-  .dsh-composer__command-item > strong {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-    white-space: normal;
+  .dsh-composer__command-item > small {
+    display: none;
   }
 
   .dsh-open-file-picker__option {

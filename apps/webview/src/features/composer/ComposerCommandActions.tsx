@@ -4,6 +4,7 @@ import type { DynamicCommand } from '@dsh-vscode/domain'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { commandIconName, fuzzyMatchIndices, renderHighlightedName } from '../commands/CommandPalette.js'
 
 export interface ComposerCommandActionsProps {
   readonly commands: readonly DynamicCommand[]
@@ -21,7 +22,7 @@ export function ComposerCommandActions(props: ComposerCommandActionsProps): Reac
   }, [])
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const normalizedQuery = query.trim().toLocaleLowerCase()
+  const normalizedQuery = query.trim().replace(/^\//u, '').toLocaleLowerCase()
   const commands = useMemo(
     () =>
       props.commands.filter((command) => {
@@ -73,9 +74,17 @@ export function ComposerCommandActions(props: ComposerCommandActionsProps): Reac
                   disabled={props.disabled}
                   onClick={() => props.onPick(command)}
                 >
-                  <strong>/{command.name}</strong>
+                  <span className="dsh-command-palette__icon" aria-hidden="true">
+                    <Icon name={commandIconName(command)} />
+                  </span>
+                  <strong>
+                    <span className="dsh-command-palette__slash">/</span>
+                    {renderHighlightedName(command.name, fuzzyMatchIndices(command.name, normalizedQuery))}
+                  </strong>
                   <span>{command.description}</span>
-                  {command.input === undefined ? null : <small>{command.input.hint}</small>}
+                  {command.input === undefined ? null : (
+                    <small title={command.input.hint}>{command.input.hint}</small>
+                  )}
                 </button>
               </li>
             ))}

@@ -159,11 +159,18 @@ export function useComposerMenuState(
     setReferenceHighlightFor(referenceKey)
     setReferenceHighlight(undefined)
   }
-  const highlight = menuHighlight !== undefined && menuHighlight < menuRows.length ? menuHighlight : undefined
+  const highlight =
+    menuRows.length === 0
+      ? undefined
+      : menuHighlight !== undefined && menuHighlight < menuRows.length
+        ? menuHighlight
+        : 0
   const referenceHighlightValue =
-    referenceHighlight !== undefined && referenceHighlight < (props.references?.length ?? 0)
-      ? referenceHighlight
-      : undefined
+    (props.references?.length ?? 0) === 0
+      ? undefined
+      : referenceHighlight !== undefined && referenceHighlight < (props.references?.length ?? 0)
+        ? referenceHighlight
+        : 0
   const commandListboxOpen = menuOpen && menuRows.length > 0
   const referenceListboxOpen =
     referenceMenuOpen && props.referenceLoading !== true && (props.references?.length ?? 0) > 0

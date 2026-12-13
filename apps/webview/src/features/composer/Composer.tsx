@@ -522,7 +522,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           event.preventDefault()
           const step = event.key === 'ArrowDown' ? 1 : -1
           setReferenceHighlight((current) => {
-            const base = current === undefined ? (step > 0 ? -1 : 0) : current
+            const base = current ?? 0
             return (base + step + candidates.length) % candidates.length
           })
         }
@@ -555,7 +555,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           event.preventDefault()
           const step = event.key === 'ArrowDown' ? 1 : -1
           setMenuHighlight((current) => {
-            const base = current === undefined ? -1 : current
+            const base = current ?? 0
             return (base + step + menuRows.length) % menuRows.length
           })
         }
@@ -568,15 +568,17 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         return
       }
       if (event.key === 'Enter' && !event.shiftKey && !event.repeat) {
-        const highlighted = menuHighlight === undefined ? undefined : menuRows[menuHighlight]
-        if (highlighted !== undefined) {
+        const explicitRow = menuHighlight === undefined ? undefined : menuRows[menuHighlight]
+        if (explicitRow !== undefined) {
           event.preventDefault()
-          pickMenuRow(highlighted)
+          pickMenuRow(explicitRow)
           return
         }
         const line = leadingSlashCommandLine(props.draft)
         const command =
-          line === undefined ? undefined : props.commands?.find((entry) => entry.name === line.name)
+          line === undefined
+            ? undefined
+            : props.commands?.find((entry) => entry.name.toLocaleLowerCase() === line.name)
         if (
           line !== undefined &&
           command !== undefined &&
@@ -586,21 +588,30 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           adjudicateCommandLine(command, line.args)
           return
         }
+        const defaultRow = highlight === undefined ? undefined : menuRows[highlight]
+        if (defaultRow !== undefined) {
+          event.preventDefault()
+          pickMenuRow(defaultRow)
+          return
+        }
         // Unknown commands and bare-token commands carrying args answer
         // undefined in the official enter adjudication: the line falls to
         // the default sink (the ordinary Enter submit below).
       }
     }
-    if (
-      menuOpen &&
-      commandPaletteSelection !== undefined &&
-      event.key === 'Tab' &&
-      !composing.current &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault()
-      applyCommandSelection(commandPaletteSelection, false)
-      return
+    if (menuOpen && event.key === 'Tab' && !composing.current && !event.nativeEvent.isComposing) {
+      const activeRow = highlight === undefined ? undefined : menuRows[highlight]
+      const selection =
+        activeRow === undefined
+          ? commandPaletteSelection
+          : activeRow.kind === 'argument'
+            ? { command: activeRow.command, argument: activeRow.option.value }
+            : { command: activeRow.command }
+      if (selection !== undefined) {
+        event.preventDefault()
+        applyCommandSelection(selection, false)
+        return
+      }
     }
     if (event.key !== 'Enter') return
     // Shift+Enter is the native newline UNCONDITIONALLY — decided before the
@@ -813,6 +824,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             candidates={props.references}
             loading={props.referenceLoading === true}
             {...(referenceHighlightValue === undefined ? {} : { highlight: referenceHighlightValue })}
+            onHighlightChange={setReferenceHighlight}
             onSelect={selectReference}
           />
         )}
@@ -831,6 +843,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             argumentOptions={commandArgumentOptions}
             {...(menuDismissed === undefined ? {} : { dismissedFor: menuDismissed })}
             {...(highlight === undefined ? {} : { highlight })}
+            onHighlightChange={setMenuHighlight}
             onExecute={(name, argument) => {
               const command = props.commands?.find((entry) => entry.name === name)
               if (command === undefined) return

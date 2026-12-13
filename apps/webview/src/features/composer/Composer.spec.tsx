@@ -957,7 +957,6 @@ describe('Composer', () => {
     expect(suggestionStatus?.textContent).toBe(
       `Command suggestions are open. Available options: ${optionCount}. Use Up or Down Arrow to highlight, then press Enter to choose; press Escape to close.`,
     )
-    fireEvent.keyDown(textarea, { key: 'ArrowDown' })
     expect(textarea.getAttribute('aria-activedescendant')).toBe('dsh-command-option-0')
     fireEvent.keyDown(textarea, { key: 'ArrowDown' })
     expect(textarea.getAttribute('aria-activedescendant')).toBe('dsh-command-option-1')
@@ -970,8 +969,9 @@ describe('Composer', () => {
   it('ignores menu arrow arbitration while an IME composition is open', () => {
     render(<Composer {...baseProps()} draft="/p" commands={commandFixtures()} onCommand={vi.fn()} />)
     const textarea = screen.getByRole('textbox', { name: 'Prompt' })
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('dsh-command-option-0')
     fireEvent.keyDown(textarea, { key: 'ArrowDown', isComposing: true })
-    expect(textarea.getAttribute('aria-activedescendant')).toBeNull()
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('dsh-command-option-0')
   })
 
   it('announces an open command menu with no matching candidates', () => {
@@ -1043,7 +1043,6 @@ describe('Composer', () => {
     const props = baseProps()
     render(<Composer {...props} draft="/p" commands={commandFixtures()} onCommand={vi.fn()} />)
     const textarea = screen.getByRole('textbox', { name: 'Prompt' })
-    fireEvent.keyDown(textarea, { key: 'ArrowDown' })
     expect(textarea.getAttribute('aria-activedescendant')).toBe('dsh-command-option-0')
 
     fireEvent.keyDown(textarea, { key: 'Enter', keyCode: 229 })
@@ -1085,9 +1084,27 @@ describe('Composer', () => {
     const textarea = screen.getByRole('textbox', { name: 'Prompt' })
     fireEvent.keyDown(textarea, { key: 'ArrowDown' })
     fireEvent.keyDown(textarea, { key: 'Enter' })
-    // plan takes input, so the pick fills the draft instead of executing.
+    // Moving to /permission and pressing Enter fills its argument prefix.
     expect(onCommand).not.toHaveBeenCalled()
-    expect(onDraftChange).toHaveBeenCalledWith('/plan ')
+    expect(onDraftChange).toHaveBeenCalledWith('/permission ')
+  })
+
+  it('picks the top matching command directly on Enter for an incomplete prefix and supports uppercase queries', () => {
+    const onCommand = vi.fn()
+    const onSubmit = vi.fn()
+    render(
+      <Composer
+        {...baseProps()}
+        draft="/Com"
+        commands={[{ name: 'compact', description: 'Compact context' }]}
+        onCommand={onCommand}
+        onSubmit={onSubmit}
+      />,
+    )
+    const textarea = screen.getByRole('textbox', { name: 'Prompt' })
+    fireEvent.keyDown(textarea, { key: 'Enter' })
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith('/compact', [], expect.any(AbortSignal))
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('closes /model suggestions as soon as it opens the model picker', () => {
@@ -1394,13 +1411,15 @@ describe('Composer', () => {
     expect(onSubmit).toHaveBeenCalledWith('queue', expect.any(AbortSignal))
   })
 
-  it('completes the top command match on Tab', () => {
+  it('completes the highlighted command match on Tab', () => {
     const onDraftChange = vi.fn()
     render(
-      <Composer {...baseProps()} draft="/go" commands={commandFixtures()} onDraftChange={onDraftChange} />,
+      <Composer {...baseProps()} draft="/p" commands={commandFixtures()} onDraftChange={onDraftChange} />,
     )
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), { key: 'Tab' })
-    expect(onDraftChange).toHaveBeenCalledWith('/goal ')
+    const textarea = screen.getByRole('textbox', { name: 'Prompt' })
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' })
+    fireEvent.keyDown(textarea, { key: 'Tab' })
+    expect(onDraftChange).toHaveBeenCalledWith('/permission ')
   })
 })
 

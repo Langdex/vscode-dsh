@@ -11,18 +11,18 @@
   max-width: min(var(--dsh-menu-width), calc(100vw - var(--dsh-space-4)));
   max-height: min(var(--dsh-menu-max-height), calc(100vh - var(--dsh-menu-viewport-inset)));
   display: grid;
-  gap: var(--dsh-space-1);
+  gap: 2px;
   overflow: auto;
-  padding: var(--dsh-space-2);
+  padding: 5px;
   border: var(--dsh-border);
-  border-radius: var(--dsh-radius-md);
+  border-radius: 10px;
   background: var(--dsh-widget-bg);
-  box-shadow: var(--dsh-shadow);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 26%);
 }
 
 .dsh-command-palette ul {
   display: grid;
-  gap: var(--dsh-space-1);
+  gap: 1px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -30,40 +30,58 @@
 }
 
 .dsh-command-palette li button.dsh-command-palette__item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: var(--dsh-menu-item-height);
-  gap: var(--dsh-space-2);
-  padding: var(--dsh-space-1) var(--dsh-space-2);
-  border: var(--dsh-border);
-  border-color: transparent;
-  border-radius: var(--dsh-radius-sm);
+  min-height: 28px;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   color: var(--dsh-widget-foreground);
   background: transparent;
-  line-height: var(--dsh-line-height-tight);
+  line-height: 1.35;
   text-align: start;
+  transition: background-color 80ms ease;
 }
 
 .dsh-command-palette li button.dsh-command-palette__item:hover:not(:disabled),
 .dsh-command-palette li button.dsh-command-palette__item:focus-visible {
-  border-color: var(--dsh-control-border);
   color: var(--dsh-widget-foreground);
-  background: var(--dsh-control-hover);
+  background: color-mix(in srgb, var(--dsh-text) 7%, transparent);
   outline: none;
 }
 
-.dsh-command-palette li button.dsh-command-palette__item--highlighted {
-  border-color: var(--dsh-control-border);
+.dsh-command-palette li button.dsh-command-palette__item--highlighted,
+.dsh-command-palette li button.dsh-command-palette__item--highlighted:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsh-border-color) 65%, transparent);
   color: var(--dsh-widget-foreground);
-  background: var(--dsh-selection-bg);
+  background: color-mix(in srgb, var(--dsh-text) 10%, transparent);
   outline: none;
+}
+
+.dsh-command-palette__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--dsh-muted);
+}
+
+.dsh-command-palette__icon > .dsh-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dsh-command-palette li button.dsh-command-palette__item--highlighted .dsh-command-palette__icon {
+  color: var(--dsh-text);
 }
 
 .dsh-command-palette li button.dsh-command-palette__item > strong,
-.dsh-command-palette li button.dsh-command-palette__item > span,
+.dsh-command-palette li button.dsh-command-palette__item > span:not(.dsh-command-palette__icon),
 .dsh-command-palette li button.dsh-command-palette__item > small {
   min-width: 0;
   overflow: hidden;
@@ -71,69 +89,86 @@
   white-space: nowrap;
 }
 
-.dsh-command-palette li button.dsh-command-palette__item > strong {
-  color: var(--dsh-selection-text);
+.dsh-command-palette li button.dsh-command-palette__item > strong,
+.dsh-command-palette__status > strong {
+  flex: 0 0 auto;
+  max-width: 48%;
+  color: var(--dsh-text);
   font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
 }
 
-.dsh-command-palette li button.dsh-command-palette__item > span {
+.dsh-command-palette__slash {
+  opacity: 0.55;
+  margin-inline-end: 1px;
+}
+
+.dsh-command-palette__match {
+  background: transparent;
+  color: var(--vscode-textLink-foreground, var(--dsh-primary));
+  font-weight: 600;
+}
+
+.dsh-command-palette li button.dsh-command-palette__item > span:not(.dsh-command-palette__icon),
+.dsh-command-palette__status > span:not(.dsh-command-palette__icon) {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
 }
 
 .dsh-command-palette li button.dsh-command-palette__item > small {
-  max-width: 30%;
+  flex: 0 1 auto;
+  max-width: 9rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsh-text) 6%, transparent);
+  color: var(--dsh-muted);
+  font-family: var(--dsh-font-mono);
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-command-palette__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 8px;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
 }
 
-.dsh-command-palette li button.dsh-command-palette__item--argument {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.dsh-command-palette li button.dsh-command-palette__item--argument > span {
-  justify-self: end;
+.dsh-command-palette li button.dsh-command-palette__item--argument > span:not(.dsh-command-palette__icon) {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  text-align: end;
 }
 
 .dsh-reference-palette__group {
   display: grid;
-  gap: var(--dsh-space-1);
-  padding: var(--dsh-space-1) var(--dsh-space-2);
+  gap: 2px;
+  padding: 4px 8px 2px;
   color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-xs);
+  font-size: var(--dsh-font-size-2xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-align: start;
 }
 
 .dsh-command-palette > .dsh-button {
   min-width: 0;
   height: auto;
+  margin-top: 2px;
   overflow-wrap: anywhere;
   white-space: normal;
   line-height: var(--dsh-line-height-body);
   text-align: start;
 }
 
-/* In a sidebar, the name and its explanation need the same reading width.
- * Argument choices keep their compact value/action arrangement. */
-@container dsh-composer (max-width: 28rem) {
-  .dsh-command-palette li button.dsh-command-palette__item:not(.dsh-command-palette__item--argument) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--dsh-space-1);
-  }
-
-  .dsh-command-palette
-    li
-    button.dsh-command-palette__item:not(.dsh-command-palette__item--argument)
-    > :is(strong, span) {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    line-height: var(--dsh-line-height-body);
-  }
-
+/* In a narrow sidebar, keep command rows single-line with full space for name
+ * and explanation, dropping only the optional trailing hint pill. */
+@container dsh-composer (max-width: 24rem) {
   .dsh-command-palette li button.dsh-command-palette__item > small {
-    max-width: 100%;
+    display: none;
   }
 }

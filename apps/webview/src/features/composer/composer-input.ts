@@ -106,7 +106,7 @@ export function slashCommandQuery(value: string): string | undefined {
   const firstLine = value.split('\n', 1)[0] ?? ''
   // `/<client command>:<target>` is rewritten before the grammar sees it.
   const normalized = normalizeClientCommandText(firstLine)
-  return /^\/(?:[a-z][a-z0-9_-]*(?:[ \t]+[^\n]*)?)?$/u.test(normalized) ? normalized : undefined
+  return /^\/(?:[a-zA-Z][a-zA-Z0-9_-]*(?:[ \t]+[^\n]*)?)?$/u.test(normalized) ? normalized : undefined
 }
 
 /** Official enter adjudication parses the full trimmed draft — exactly one
@@ -116,9 +116,9 @@ export function leadingSlashCommandLine(
   value: string,
 ): { readonly name: string; readonly args: string } | undefined {
   if (value.includes('\n')) return undefined
-  const match = /^\/([a-z][a-z0-9_-]*)(?:[ \t]+(.*))?$/u.exec(normalizeClientCommandText(value).trim())
+  const match = /^\/([a-zA-Z][a-zA-Z0-9_-]*)(?:[ \t]+(.*))?$/u.exec(normalizeClientCommandText(value).trim())
   if (match === null || match[1] === undefined) return undefined
-  return { name: match[1], args: match[2] === undefined ? '' : match[2].trim() }
+  return { name: match[1].toLocaleLowerCase(), args: match[2] === undefined ? '' : match[2].trim() }
 }
 
 export function commandInputOptions(
@@ -127,10 +127,10 @@ export function commandInputOptions(
   permissionPresets: readonly string[],
 ): readonly CommandArgumentOption[] {
   if (query === undefined) return []
-  const match = /^\/([a-z][a-z0-9_-]*)(?:[ \t]+.*)?$/u.exec(query)
-  const commandName = match?.[1]
+  const match = /^\/([a-zA-Z][a-zA-Z0-9_-]*)(?:[ \t]+.*)?$/u.exec(query)
+  const commandName = match?.[1]?.toLocaleLowerCase()
   if (commandName === undefined) return []
-  const command = commands.find((entry) => entry.name === commandName)
+  const command = commands.find((entry) => entry.name.toLocaleLowerCase() === commandName)
   if (command === undefined || command.input === undefined) return []
 
   // Permission ids come from DSH's session detail/projection. They are the

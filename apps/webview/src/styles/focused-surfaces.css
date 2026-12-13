@@ -14,17 +14,26 @@
   font-weight: 400;
 }
 
-.dsh-app[data-conversation-layout='focused']
-  :is(.dsh-select-menu__menu, .dsh-command-palette, .dsh-composer__extras-panel, .dsh-open-file-picker) {
-  padding: 8px;
-  border-radius: 12px;
+.dsh-app[data-conversation-layout='focused'] :is(.dsh-select-menu__menu, .dsh-open-file-picker) {
+  padding: 6px;
+  border-radius: 10px;
 }
 
-.dsh-app[data-conversation-layout='focused']
-  :is(.dsh-select-menu__option, .dsh-command-palette__item, .dsh-open-file-picker__option) {
-  min-height: 32px;
-  padding: 6px 8px;
-  border-radius: 8px;
+.dsh-app[data-conversation-layout='focused'] :is(.dsh-command-palette, .dsh-composer__extras-panel) {
+  padding: 5px;
+  border-radius: 10px;
+}
+
+.dsh-app[data-conversation-layout='focused'] :is(.dsh-select-menu__option, .dsh-open-file-picker__option) {
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.dsh-app[data-conversation-layout='focused'] .dsh-command-palette__item {
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 6px;
 }
 
 .dsh-app[data-conversation-layout='focused']

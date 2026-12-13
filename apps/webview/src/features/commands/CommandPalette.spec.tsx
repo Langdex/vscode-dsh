@@ -43,8 +43,8 @@ describe('CommandPalette', () => {
     const suppliedRows: readonly CommandMenuRow[] = [{ kind: 'command', command: commands[0]! }]
     render(<CommandPalette commands={commands} query="/p" rows={suppliedRows} onExecute={vi.fn()} />)
 
-    expect(screen.getByText('/goal')).toBeDefined()
-    expect(screen.queryByText('/plan')).toBeNull()
+    expect(screen.getByRole('option', { name: /\/goal/u })).toBeDefined()
+    expect(screen.queryByRole('option', { name: /\/plan/u })).toBeNull()
   })
 
   it('reports status when no command matches the query', () => {
@@ -114,11 +114,24 @@ describe('CommandPalette', () => {
     expect(highlighted.className).toContain('dsh-command-palette__item--highlighted')
   })
 
-  it('executes a command row on mousedown', () => {
+  it('executes a command row on mousedown and highlights matched characters and hovered rows', () => {
     const onExecute = vi.fn()
-    render(<CommandPalette commands={commands} query="/p" onExecute={onExecute} />)
+    const onHighlightChange = vi.fn()
+    render(
+      <CommandPalette
+        commands={commands}
+        query="/p"
+        highlight={0}
+        onHighlightChange={onHighlightChange}
+        onExecute={onExecute}
+      />,
+    )
     const menu = screen.getByRole('listbox', { name: 'Commands' })
-    const planRow = within(menu).getByText('/plan').closest('button') as HTMLButtonElement
+    const planRow = within(menu).getByRole('option', { name: /\/plan/u })
+    const permissionRow = within(menu).getByRole('option', { name: /\/permission/u })
+    expect(planRow.querySelector('mark')?.textContent).toBe('p')
+    fireEvent.mouseEnter(permissionRow)
+    expect(onHighlightChange).toHaveBeenCalledWith(1)
     fireEvent.mouseDown(planRow)
     expect(onExecute).toHaveBeenCalledTimes(1)
     expect(onExecute).toHaveBeenCalledWith('plan')

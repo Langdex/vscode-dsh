@@ -232,7 +232,7 @@
   }
 
   .dsh-composer__extras-panel {
-    width: min(var(--dsh-menu-width), calc(100vw - var(--dsh-menu-viewport-inset)));
+    width: min(21rem, calc(100vw - var(--dsh-menu-viewport-inset)));
     max-width: calc(100vw - var(--dsh-menu-viewport-inset));
   }
 }

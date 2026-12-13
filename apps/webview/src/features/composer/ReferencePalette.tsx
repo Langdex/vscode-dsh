@@ -1,6 +1,7 @@
 import { useMemo, type ReactElement } from 'react'
 import type { ReferenceCandidate } from '../../app/store.js'
 import { useI18n } from '../../i18n.js'
+import { Icon } from '../../ui/Icon.js'
 
 export const REFERENCE_MENU_ID = 'dsh-reference-menu'
 
@@ -12,6 +13,7 @@ export interface ReferencePaletteProps {
   readonly candidates: readonly ReferenceCandidate[]
   readonly loading: boolean
   readonly highlight?: number
+  readonly onHighlightChange?: (index: number) => void
   readonly onSelect: (candidate: ReferenceCandidate) => void
 }
 
@@ -67,14 +69,28 @@ export function ReferencePalette(props: ReferencePaletteProps): ReactElement {
                       type="button"
                       role="option"
                       aria-selected={index === props.highlight}
+                      onMouseEnter={() => props.onHighlightChange?.(index)}
                       onMouseDown={(event) => {
                         event.preventDefault()
                         props.onSelect(candidate)
                       }}
                     >
-                      <strong>{candidate.label}</strong>
-                      <span>{candidate.description}</span>
-                      <small>{mention}</small>
+                      <span className="dsh-command-palette__icon" aria-hidden="true">
+                        <Icon
+                          name={
+                            candidate.kind === 'session'
+                              ? 'session'
+                              : candidate.kind === 'directory'
+                                ? 'folder'
+                                : 'file'
+                          }
+                        />
+                      </span>
+                      <strong className="dsh-command-palette__name">{candidate.label}</strong>
+                      <span className="dsh-command-palette__desc">{candidate.description}</span>
+                      <small className="dsh-command-palette__hint" title={mention}>
+                        {mention}
+                      </small>
                     </button>
                   </li>,
                 )
