@@ -70,6 +70,7 @@ function timelineRowContextEqual(
     previous.requestOpenLink !== next.requestOpenLink ||
     previous.onLoadImage !== next.onLoadImage ||
     previous.onShowInFolder !== next.onShowInFolder ||
+    previous.onOpenRetry !== next.onOpenRetry ||
     previous.onOpenSession !== next.onOpenSession ||
     previous.userTextFacts !== next.userTextFacts ||
     previous.onBranch !== next.onBranch ||

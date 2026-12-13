@@ -13,6 +13,7 @@ import { transcriptNodeSchema, type TranscriptIndexPage } from '@dsh-vscode/webv
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { I18nProvider, setActiveLocale } from '../../i18n.js'
 import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
+import { TrajectoryView } from '../trajectory/TrajectoryView.js'
 import { Timeline } from './Timeline.js'
 
 describe('Timeline', () => {
@@ -2873,6 +2874,34 @@ describe('Timeline', () => {
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Branch into a new conversation' })).toBeDefined()
+  })
+
+  it('opens the matching retry in the trajectory inspector', () => {
+    const nodes: TimelineNode[] = [
+      { kind: 'user-message', id: 'user', markdown: 'Run' },
+      {
+        kind: 'retry',
+        id: 'retry:abc',
+        turn: 1,
+        step: 2,
+        attempt: 1,
+        state: 'scheduled',
+        message: 'Unavailable',
+      },
+    ]
+    const openRetry = vi.fn<(id: string) => void>()
+    const view = render(<Timeline sessionId="s1" nodes={nodes} streaming={false} onOpenRetry={openRetry} />)
+    fireEvent.click(screen.getByRole('button', { name: 'View retry in trajectory' }))
+    expect(openRetry).toHaveBeenCalledWith('retry:abc')
+    view.rerender(
+      <TrajectoryView
+        sessionId="s1"
+        nodes={nodes}
+        streaming={false}
+        initialRecordId={openRetry.mock.calls[0]?.[0]}
+      />,
+    )
+    expect(screen.getByLabelText('Record #2 details').textContent).toContain('Unavailable')
   })
 
   it('shows compact results inline with expandable summaries and keeps retries in toolbar notifications', () => {

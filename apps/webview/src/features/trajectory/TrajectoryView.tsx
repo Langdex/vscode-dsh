@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon.js'
 
 export interface TrajectoryViewProps {
   readonly sessionId: string | undefined
+  readonly initialRecordId?: string | undefined
   readonly nodes: readonly TimelineNode[]
   /** Optional tabpanel semantics supplied when the trajectory is tabbed. */
   readonly panelId?: string
@@ -32,7 +33,7 @@ export const TrajectoryView = memo(function TrajectoryView(props: TrajectoryView
   const { t } = useI18n()
   const previousSessionRef = useRef(props.sessionId)
   const [query, setQuery] = useState('')
-  const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
+  const [selectedId, setSelectedId] = useState<string | undefined>(props.initialRecordId)
   /** The row button that opened the inspector; it takes the keyboard back. */
   const selectedRowRef = useRef<HTMLButtonElement | null>(null)
   const selectRecord = useCallback((recordId: string, opener?: HTMLButtonElement): void => {
@@ -59,6 +60,15 @@ export const TrajectoryView = memo(function TrajectoryView(props: TrajectoryView
     return undefined
   }, [projection, selectedId])
 
+  const ledgerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!props.initialRecordId) return
+    const row = ledgerRef.current?.querySelector<HTMLButtonElement>('.dsh-trajectory__row--selected')
+    if (row) {
+      selectedRowRef.current = row
+      row.scrollIntoView?.({ block: 'center' })
+    }
+  }, [props.initialRecordId])
   const lastRecord = projection.sections.at(-1)?.records.at(-1)
   const tailSignature = lastRecord === undefined ? '' : `${lastRecord.id}:${lastRecord.text.length}`
 
@@ -78,6 +88,7 @@ export const TrajectoryView = memo(function TrajectoryView(props: TrajectoryView
 
   return (
     <div
+      ref={ledgerRef}
       id={props.panelId}
       role={props.panelId === undefined ? undefined : 'tabpanel'}
       aria-labelledby={props.panelLabelledBy}

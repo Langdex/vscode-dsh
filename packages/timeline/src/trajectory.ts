@@ -15,7 +15,7 @@ import type { TimelineNode } from './nodes.js'
  */
 
 /** Closed set of trajectory record kinds, matching the upstream ledger. */
-export type TrajectoryRecordKind = 'user' | 'context' | 'compacted' | 'message' | 'tool'
+export type TrajectoryRecordKind = 'user' | 'context' | 'compacted' | 'message' | 'tool' | 'retry'
 
 export interface TrajectoryRecord {
   /** Stable identity surviving prepend of older projected records. */
@@ -220,6 +220,22 @@ function trajectoryRecordForNode(node: TimelineNode): TrajectoryRecordData | und
         ...(node.tool.outputSummary === undefined ? {} : { outputDetail: node.tool.outputSummary }),
         isError: node.tool.status === 'failed',
         streaming: running,
+      }
+      break
+    }
+    case 'retry': {
+      const detail = [node.message, node.delayMs === undefined ? undefined : `${node.delayMs} ms`]
+        .filter(Boolean)
+        .join('\n')
+      record = {
+        id: node.id,
+        kind: 'retry',
+        text: `#${node.turn}.${node.step} · ${node.attempt}${node.maxRetries ? '/' + String(node.maxRetries) : ''} · ${node.state}`,
+        opensTurn: false,
+        timeSeconds: null,
+        ...(detail ? { outputDetail: detail } : {}),
+        isError: node.state === 'cancelled',
+        streaming: node.state === 'scheduled',
       }
       break
     }

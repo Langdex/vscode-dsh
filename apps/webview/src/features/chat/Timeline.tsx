@@ -87,6 +87,7 @@ export interface TimelineProps {
   readonly onOpenLink?: (href: string) => void | Promise<void>
   readonly onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>
   readonly onShowInFolder?: (href: string) => void
+  readonly onOpenRetry?: (id: string) => void
   readonly onOpenSession?: (sessionId: string) => void
   readonly onQuoteText?: (text: string) => boolean
   /** Fork the active session at a durable assistant-message sequence. */
@@ -252,6 +253,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const stableOnOpenLink = useStableOptionalCallback(props.onOpenLink)
   const stableOnLoadImage = useStableOptionalCallback(props.onLoadImage)
   const stableOnShowInFolder = useStableOptionalCallback(props.onShowInFolder)
+  const stableOnOpenRetry = useStableOptionalCallback(props.onOpenRetry)
   const stableOnOpenSession = useStableOptionalCallback(props.onOpenSession)
   const stableOnBranch = useStableOptionalCallback(props.onBranch)
   const stableOnFeedback = useStableOptionalCallback(props.onFeedback)
@@ -798,6 +800,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
 
   const hasLoadImage = props.onLoadImage !== undefined
   const hasShowInFolder = props.onShowInFolder !== undefined
+  const hasOpenRetry = props.onOpenRetry !== undefined
   const hasOpenSession = props.onOpenSession !== undefined
   const hasBranch = props.onBranch !== undefined
   const hasFeedback = props.onFeedback !== undefined || props.onFeedbackSubmit !== undefined
@@ -812,6 +815,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       onOpenLink: hasOpenLink ? requestOpenLink : undefined,
       onLoadImage: hasLoadImage ? stableOnLoadImage : undefined,
       onShowInFolder: hasShowInFolder ? stableOnShowInFolder : undefined,
+      onOpenRetry: hasOpenRetry ? stableOnOpenRetry : undefined,
       onOpenSession: hasOpenSession ? stableOnOpenSession : undefined,
       userTextFacts,
       onBranch: hasBranch ? stableOnBranch : undefined,
@@ -852,6 +856,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       stableOnFeedbackSubmit,
       stableOnFeedbackPrepare,
       stableOnLoadImage,
+      stableOnOpenRetry,
+      hasOpenRetry,
       stableOnOpenSession,
       stableOnShowInFolder,
       transcriptView,

@@ -1380,3 +1380,22 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-child-progress {
   color: var(--vscode-textLink-foreground, var(--dsh-text));
 }
+
+.dsh-retry-actions,
+.dsh-compaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.dsh-timeline-inspect {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  color: var(--vscode-textLink-foreground, var(--dsh-text));
+  font-size: var(--dsh-font-size-xs);
+  cursor: pointer;
+}
+.dsh-timeline-inspect:hover {
+  text-decoration: underline;
+}

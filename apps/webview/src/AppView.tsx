@@ -196,6 +196,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const [timelineNavigationOpen, setTimelineNavigationOpen] = useState(readTimelineNavigationOpen)
   const showTimelineNavigation = conversationView === 'chat' && timelineNavigationOpen
   const timelineNavigationId = 'dsh-conversation-timeline-navigation'
+  const [retryTarget, setRetryTarget] = useState<{ sessionKey: string; id: string }>()
   const [inspectorReveal, setInspectorReveal] = useState<{
     readonly sessionKey: string
     readonly nodeId: string
@@ -563,7 +564,10 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         aria-controls={CONVERSATION_VIEW_IDS.trajectory.panel}
                         tabIndex={conversationView === 'trajectory' ? 0 : -1}
                         onKeyDown={onConversationTabKeyDown}
-                        onClick={() => setConversationView('trajectory')}
+                        onClick={() => {
+                          setRetryTarget(undefined)
+                          setConversationView('trajectory')
+                        }}
                       >
                         {t('app.trajectory')}
                       </button>
@@ -640,6 +644,10 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   )}
                   {conversationView === 'chat' ? (
                     <Timeline
+                      onOpenRetry={(id) => {
+                        setRetryTarget({ sessionKey: `${state.connectionEpoch}:${active.id}`, id })
+                        setConversationView('trajectory')
+                      }}
                       sessionId={active.id}
                       navigationSessionKey={`${state.connectionEpoch}:${active.id}`}
                       readTranscriptIndex={store.readTranscriptIndex}
@@ -698,6 +706,11 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                     />
                   ) : (
                     <TrajectoryView
+                      initialRecordId={
+                        retryTarget?.sessionKey === `${state.connectionEpoch}:${active.id}`
+                          ? retryTarget.id
+                          : undefined
+                      }
                       sessionId={active.id}
                       panelId={CONVERSATION_VIEW_IDS.trajectory.panel}
                       panelLabelledBy={CONVERSATION_VIEW_IDS.trajectory.tab}

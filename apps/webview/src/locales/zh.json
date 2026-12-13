@@ -1,4 +1,5 @@
 {
+  "timeline.openRetry": "查看轨迹",
   "subagents.stillRunning": "仍有 {count} 个子智能体在运行，完成后会在此显示结果。",
   "timeline.inheritedBoundary": "以上为继承的历史消息",
   "sessions.markFailed": "无法更新会话已读状态，请重新打开列表后重试。",

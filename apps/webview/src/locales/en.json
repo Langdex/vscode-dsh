@@ -1,4 +1,5 @@
 {
+  "timeline.openRetry": "View retry in trajectory",
   "subagents.stillRunning": "{count} subagent(s) still working. Results will appear here.",
   "timeline.inheritedBoundary": "Inherited history ends here",
   "sessions.markFailed": "Could not update reading status. Reopen the session list and try again.",

@@ -159,6 +159,7 @@ export function renderTimelineNode(
     case 'retry':
       return (
         <RetryDisclosure
+          onOpenRetry={context.onOpenRetry}
           node={node}
           translate={t}
           open={expanded.has(node.id)}
@@ -868,6 +869,7 @@ export function renderAnswerUsage(
 }
 
 function RetryDisclosure(props: {
+  readonly onOpenRetry: TimelineNodeRenderContext['onOpenRetry']
   readonly node: Extract<TimelineNode, { readonly kind: 'retry' }>
   readonly translate: Translate
   readonly open: boolean
@@ -895,7 +897,7 @@ function RetryDisclosure(props: {
   )
   return (
     <div className="dsh-timeline__retry">
-      <div role="status">
+      <div role="status" className="dsh-retry-actions">
         {node.delayMs === undefined && node.message === undefined ? (
           <span className="dsh-timeline__retry-summary">{label}</span>
         ) : (
@@ -911,6 +913,11 @@ function RetryDisclosure(props: {
           >
             {label}
             <DisclosureChevron expanded={open} />
+          </button>
+        )}
+        {props.onOpenRetry && (
+          <button type="button" className="dsh-timeline-inspect" onClick={() => props.onOpenRetry?.(node.id)}>
+            {t('timeline.openRetry')}
           </button>
         )}
       </div>
