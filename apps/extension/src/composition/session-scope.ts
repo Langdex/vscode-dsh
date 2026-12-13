@@ -224,7 +224,7 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
   // Retain only the identity of explicitly opened pins for stop, deny and
   // queue removal. No history, prompt or approval route consumes this grant.
   const openedPins = new WeakMap<DshBackend, Set<string>>()
-  const externalApprovals = new WeakMap<DshBackend, Map<string, string>>()
+  const openedUngrouped = new WeakMap<DshBackend, Map<string, string>>()
   const currentWorkspaceSessionDetails = new Map<
     string,
     { readonly generation: number; readonly detail: SessionDetail }
@@ -445,28 +445,24 @@ export function createSessionScope(deps: SessionScopeDependencies): SessionScope
         hasLocalWorkspaceAuthority(backend.connection)
       ) {
         const cwd = await realpath(detail.cwd)
-        const approvals = externalApprovals.get(backend) ?? new Map<string, string>()
-        externalApprovals.set(backend, approvals)
+        // Explicit opens establish session scope only. Never grant a folder to
+        // editor tools, or let a background request silently follow a cwd change.
+        const opened = openedUngrouped.get(backend) ?? new Map<string, string>()
         const managed =
           deps.managedDirectory !== undefined && path.relative(deps.managedDirectory, cwd) === ''
-        if (!managed && approvals.get(sessionId) !== cwd && (options.fresh || options.allowArchived)) {
-          const allow = vscode.l10n.t('Allow this session')
-          const accepted = await vscode.window.showWarningMessage(
-            vscode.l10n.t('This ungrouped session runs outside the open folders.'),
-            { modal: true, detail: cwd },
-            allow,
-          )
-          if (accepted === allow) approvals.set(sessionId, cwd)
-        }
-        loadSignal.throwIfAborted()
         if (
-          (managed || approvals.get(sessionId) === cwd) &&
+          detail.id === sessionId &&
+          (managed || options.fresh || options.allowArchived || opened.get(sessionId) === cwd) &&
           (await stat(cwd)).isDirectory() &&
           (await realpath(detail.cwd)) === cwd &&
           backendService.requireBackend() === backend &&
           vscode.workspace.isTrusted
-        )
+        ) {
+          loadSignal.throwIfAborted()
+          opened.set(sessionId, cwd)
+          openedUngrouped.set(backend, opened)
           return detail
+        }
       }
       if (ownership === undefined)
         throw sessionOpenFailure(

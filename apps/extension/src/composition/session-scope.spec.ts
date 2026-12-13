@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { DshBackend, SessionDetail, WorkspaceSummary } from '@dsh-vscode/domain'
 
@@ -207,3 +208,34 @@ it.each(['parent', 'child', 'other'] as const)(
     })
   },
 )
+
+it('opens local ungrouped history directly and keeps its scope bound to the session and directory', async () => {
+  let cwd = process.cwd()
+  const backend = {
+    connection: {
+      ownership: 'managed',
+      endpoint: { host: '127.0.0.1', port: 1234, baseUrl: 'http://127.0.0.1:1234' },
+    },
+    workspaces: {
+      listWithArchiveState: () => Promise.resolve({ items: [], archivedSessionIds: new Set<string>() }),
+    },
+    sessions: { get: (id: string) => Promise.resolve({ id, workspaceId: '', cwd }) },
+    subagents: {},
+  }
+  const scope = createSessionScope({
+    backendService: { requireBackend: () => backend } as never,
+    workspaceUseCases: {} as never,
+    currentWorkspaceFolders: () => [],
+    currentWorkspaceFolder: () => undefined,
+  })
+  const read = (id: string, fresh = false): Promise<SessionDetail> =>
+    scope.requireCurrentWorkspaceSession(id, new AbortController().signal, { fresh })
+  await expect(read('old', true)).resolves.toMatchObject({ id: 'old' })
+  await expect(read('old')).resolves.toMatchObject({ id: 'old' })
+  await expect(read('other')).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
+  cwd = path.dirname(cwd)
+  await expect(read('old')).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
+  await expect(read('old', true)).resolves.toMatchObject({ cwd })
+  backend.connection.endpoint.host = 'example.com'
+  await expect(read('old', true)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
+})
