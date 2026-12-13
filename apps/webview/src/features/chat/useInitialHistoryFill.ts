@@ -12,6 +12,7 @@ export function useInitialHistoryFill(props: {
   readonly viewport: RefObject<HTMLDivElement | null>
   readonly content: RefObject<HTMLDivElement | null>
   readonly reveal: boolean
+  readonly onFilled?: () => void
 }): void {
   const [settled, setSettled] = useState(0)
   const progress = useRef({ sessionId: props.sessionId, attempts: 0, busy: false, stopped: false, key: '' })
@@ -42,6 +43,7 @@ export function useInitialHistoryFill(props: {
   useLayoutEffect(() => {
     const viewport = props.viewport.current
     const load = props.load
+    const onFilled = props.onFilled
     if (viewport === null || load === undefined || props.hasMore !== true) return
     const current = progress.current
     if (props.reveal) {
@@ -72,6 +74,7 @@ export function useInitialHistoryFill(props: {
       void (async () => {
         try {
           await load()
+          if (progress.current === current && !current.stopped) onFilled?.()
         } catch {
           current.stopped = true
         } finally {
@@ -99,6 +102,7 @@ export function useInitialHistoryFill(props: {
     props.viewport,
     props.content,
     props.load,
+    props.onFilled,
     props.hasMore,
     props.loading,
     hasNodes,

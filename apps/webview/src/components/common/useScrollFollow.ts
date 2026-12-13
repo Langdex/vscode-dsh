@@ -6,8 +6,9 @@ const USER_SCROLL_IDLE_MS = 220
 const LAYOUT_SETTLE_MS = 220
 const STREAM_FOLLOW_DAMPING_MS = 36
 const MAX_FOLLOW_SPEED_PX_PER_MS = 2
-const INITIAL_PLACEMENT_STABLE_FRAMES = 2
-const INITIAL_PLACEMENT_MAX_FRAMES = 8
+const INITIAL_PLACEMENT_STABLE_FRAMES = 3
+const INITIAL_PLACEMENT_MAX_FRAMES = 24
+const BOTTOM_VISIBILITY_EPSILON = 2
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
 const SCROLL_DISCLOSURE_EVENT = 'dsh:scroll-disclosure'
 
@@ -163,11 +164,13 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
   const scrollHandlerRef = useRef<() => void>(() => undefined)
   const itemCountRef = useRef(options.itemCount)
   const [isPinnedToBottom, setIsPinnedToBottom] = useState(true)
+  const pinnedVisibilityRef = useRef(isPinnedToBottom)
   const [showJumpToLatest, setShowJumpToLatest] = useState(false)
   const jumpVisibilityRef = useRef(showJumpToLatest)
   useLayoutEffect(() => {
+    pinnedVisibilityRef.current = isPinnedToBottom
     jumpVisibilityRef.current = showJumpToLatest
-  }, [showJumpToLatest])
+  }, [isPinnedToBottom, showJumpToLatest])
   const bottomThreshold = options.bottomThreshold ?? DEFAULT_BOTTOM_THRESHOLD
 
   const updateJumpVisibility = useCallback((): void => {
@@ -180,7 +183,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       itemCountRef.current > 0 &&
       element !== null &&
       element.clientHeight > 0 &&
-      element.scrollHeight - element.clientHeight - element.scrollTop > 1
+      element.scrollHeight - element.clientHeight - element.scrollTop > BOTTOM_VISIBILITY_EPSILON
     // A no-op state update from a layout/resize callback can still schedule a
     // synchronous render while another update is pending. Avoid entering
     // React at all for the common pinned streaming path.
@@ -298,26 +301,28 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     if (element === null) return
 
     stickToBottomRef.current = true
-    setIsPinnedToBottom(true)
+    if (element.clientHeight > 0 && document.visibilityState !== 'hidden') positionedSessionRef.current = true
+    if (!pinnedVisibilityRef.current) {
+      pinnedVisibilityRef.current = true
+      setIsPinnedToBottom(true)
+    }
     const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight)
     measuredTailRef.current = maxScrollTop
     // Retain ownership even if layout already clamped to this offset. Chromium
     // can still deliver the pending scroll event after the resize callback.
     writeScrollTop(element, maxScrollTop, true)
     viewportHeightRef.current = element.clientHeight
-    setShowJumpToLatest(false)
+    if (jumpVisibilityRef.current) {
+      jumpVisibilityRef.current = false
+      setShowJumpToLatest(false)
+    }
   }, [cancelScheduledFollow, cancelTailMotion, clearUserScrollLock, writeScrollTop])
-
-  const reconcileDisclosureTail = useCallback((): void => {
-    if (disclosureTailGenerationRef.current === interactionGenerationRef.current) scrollToLatest()
-  }, [scrollToLatest])
 
   const settleInitialPlacement = useCallback((): void => {
     const element = scrollRef.current
     if (
       element === null ||
       element.clientHeight === 0 ||
-      !smoothTailGrowth ||
       document.visibilityState === 'hidden' ||
       typeof window.requestAnimationFrame !== 'function'
     )
@@ -345,7 +350,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
         initialPlacementFrameRef.current = window.requestAnimationFrame(check)
     }
     initialPlacementFrameRef.current = window.requestAnimationFrame(check)
-  }, [isUserScrollActive, scrollToLatest, smoothTailGrowth])
+  }, [isUserScrollActive, scrollToLatest])
 
   const followGrowth = useCallback((): void => {
     if (
@@ -414,8 +419,30 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     tailMotionRef.current = { frame: window.requestAnimationFrame(tick), target, position: scrollTop }
   }, [cancelTailMotion, isUserScrollActive, scrollToLatest, smoothTailGrowth, writeScrollTop])
 
+  const reconcileDisclosureTail = useCallback((): void => {
+    if (
+      disclosureTailGenerationRef.current === interactionGenerationRef.current ||
+      (stickToBottomRef.current &&
+        !isUserScrollActive() &&
+        (initialPlacementFrameRef.current !== undefined ||
+          layoutProtectionRef.current.snapTailUntil > window.performance.now()))
+    ) {
+      scrollToLatest()
+      return
+    }
+    if (stickToBottomRef.current && !isUserScrollActive() && itemCountRef.current > 0) {
+      const element = scrollRef.current
+      if (
+        element !== null &&
+        Math.max(0, element.scrollHeight - element.clientHeight) - element.scrollTop > 1
+      )
+        followGrowth()
+    }
+  }, [followGrowth, isUserScrollActive, scrollToLatest])
+
   const userScrollToLatest = useCallback((): void => {
     interactionGenerationRef.current += 1
+    positionedSessionRef.current = true
     cancelInitialPlacement()
     clearLayoutProtection()
     scrollToLatest()
@@ -424,6 +451,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
   const userScrollToOffset = useCallback(
     (offset: number): void => {
       if (!Number.isFinite(offset)) return
+      positionedSessionRef.current = true
       cancelInitialPlacement()
       clearLayoutProtection()
       clearUserScrollLock()
@@ -477,6 +505,10 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
         // returns to eased motion when the viewport has settled.
         cancelScheduledFollow()
         reconcileTail()
+        if (scheduleOptions?.snap === true) {
+          cancelInitialPlacement()
+          settleInitialPlacement()
+        }
         return
       }
       const shouldFollow =
@@ -515,12 +547,14 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     },
     [
       autoFollow,
+      cancelInitialPlacement,
       cancelScheduledFollow,
       followGrowth,
       isUserScrollActive,
       preserveTailDuringLayout,
       restoreReaderPosition,
       scrollToLatest,
+      settleInitialPlacement,
       updateJumpVisibility,
     ],
   )
@@ -596,6 +630,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
 
   const armUserScrollLock = useCallback(
     (awaitingScroll: boolean): void => {
+      positionedSessionRef.current = true
       cancelScheduledFollow()
       cancelInitialPlacement()
       cancelTailMotion()
@@ -699,10 +734,19 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     stickToBottomRef.current = atLatest
     setIsPinnedToBottom((current) => (current === atLatest ? current : atLatest))
     if (!atLatest) cancelScheduledFollow()
-    if ((isLayoutScroll || (isInternalFollowScroll && distanceFromBottom > 1)) && itemCountRef.current > 0)
+    if (
+      (isLayoutScroll ||
+        (isInternalFollowScroll && distanceFromBottom > 1) ||
+        (atLatest &&
+          !isUserScrollActive() &&
+          distanceFromBottom > 1 &&
+          tailMotionRef.current === undefined)) &&
+      itemCountRef.current > 0
+    )
       scheduleScrollToLatest({
         preserveBottom: true,
         immediate: isTailClamp || distanceFromBottom > 1,
+        ...(isTailClamp || isViewportLayoutScroll ? { snap: true } : {}),
       })
     updateJumpVisibility()
   }, [
@@ -941,14 +985,17 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       return
     }
     if (stickToBottomRef.current && options.itemCount > 0) {
-      const initialPlacement = sessionChanged || (smoothTailGrowth && !positionedSessionRef.current)
-      positionedSessionRef.current = true
+      const element = scrollRef.current
+      const canPlaceNow =
+        element !== null && element.clientHeight > 0 && document.visibilityState !== 'hidden'
+      const initialPlacement = sessionChanged || !positionedSessionRef.current
+      if (canPlaceNow) positionedSessionRef.current = true
       scheduleScrollToLatest({
         preserveBottom: true,
         immediate: initialPlacement,
         snap: initialPlacement,
       })
-      if (initialPlacement) settleInitialPlacement()
+      if (initialPlacement && canPlaceNow) settleInitialPlacement()
     }
   }, [
     autoFollow,
@@ -969,6 +1016,37 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
 
   useLayoutEffect(() => {
     const element = scrollRef.current
+    if (!autoFollow || element === null) return
+    const generation = interactionGenerationRef.current
+    let active = true
+    const snapIfPinned = (): void => {
+      if (!active || scrollRef.current !== element || document.visibilityState === 'hidden') return
+      if (element.clientHeight === 0 || itemCountRef.current === 0) return
+      if (!stickToBottomRef.current || isUserScrollActive()) return
+      const needsInitial = !positionedSessionRef.current
+      if (needsInitial) positionedSessionRef.current = true
+      const gap = Math.max(0, element.scrollHeight - element.clientHeight) - element.scrollTop
+      if (needsInitial || gap > 1) {
+        scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+        if (needsInitial) settleInitialPlacement()
+      }
+    }
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') snapIfPinned()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const fonts = 'fonts' in document ? document.fonts : undefined
+    void fonts?.ready.then(() => {
+      if (generation === interactionGenerationRef.current) snapIfPinned()
+    })
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [autoFollow, isUserScrollActive, options.sessionId, scheduleScrollToLatest, settleInitialPlacement])
+
+  useLayoutEffect(() => {
+    const element = scrollRef.current
     if (!autoFollow || element === null || typeof ResizeObserver === 'undefined') return
 
     const content = contentRef.current
@@ -976,6 +1054,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     const viewportSizes = { width: 0, height: 0 }
     const observer = new ResizeObserver((entries) => {
       let resized = false
+      let firstVisiblePlacement = false
       for (const entry of entries) {
         if (entry.target === element) {
           const { width, height } = entry.contentRect
@@ -985,6 +1064,24 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
           viewportSizes.width = width
           viewportSizes.height = height
           if (viewportHeightRef.current <= 0) viewportHeightRef.current = element.clientHeight
+          if (
+            !measured &&
+            width > 0 &&
+            height > 0 &&
+            document.visibilityState !== 'hidden' &&
+            stickToBottomRef.current &&
+            !isUserScrollActive() &&
+            itemCountRef.current > 0 &&
+            (!positionedSessionRef.current ||
+              Math.max(0, element.scrollHeight - element.clientHeight) - element.scrollTop > 1) &&
+            Math.abs(element.scrollTop - (lastReaderScrollTopRef.current ?? 0)) <= 1
+          ) {
+            positionedSessionRef.current = true
+            firstVisiblePlacement = true
+            resized = true
+            layoutProtectionRef.current.snapTailUntil = window.performance.now() + LAYOUT_SETTLE_MS
+            continue
+          }
           // Notifications and in-flow helpers resize the scroll owner without
           // changing its content. Reconcile only through the existing intent
           // guard: a free reader or an active gesture always keeps control.
@@ -998,12 +1095,26 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
         if (entry.target !== content) continue
         const { height } = entry.contentRect
         const heightChanged =
-          contentHeight === undefined ? smoothTailGrowth : Math.abs(height - contentHeight) >= 0.5
+          contentHeight === undefined
+            ? smoothTailGrowth ||
+              (stickToBottomRef.current &&
+                !isUserScrollActive() &&
+                itemCountRef.current > 0 &&
+                element.clientHeight > 0 &&
+                Math.max(0, element.scrollHeight - element.clientHeight) - element.scrollTop > 1 &&
+                Math.abs(element.scrollTop - (lastReaderScrollTopRef.current ?? 0)) <= 1)
+            : Math.abs(height - contentHeight) >= 0.5
         if (heightChanged) resized = true
         contentHeight = height
       }
-      if (resized && !isUserScrollActive()) scheduleScrollToLatest({ preserveBottom: true, immediate: true })
-      else updateJumpVisibility()
+      if (resized && !isUserScrollActive()) {
+        scheduleScrollToLatest({
+          preserveBottom: true,
+          immediate: true,
+          ...(firstVisiblePlacement ? { snap: true } : {}),
+        })
+        if (firstVisiblePlacement) settleInitialPlacement()
+      } else updateJumpVisibility()
     })
     observer.observe(element)
     if (options.observeContentSize !== false && content !== null && content !== element)
@@ -1019,6 +1130,7 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     options.observeContentSize,
     options.sessionId,
     scheduleScrollToLatest,
+    settleInitialPlacement,
     smoothTailGrowth,
     updateJumpVisibility,
   ])

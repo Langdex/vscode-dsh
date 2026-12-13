@@ -158,7 +158,7 @@ export function useVirtualizedCollection<T>(
       const next = instance.getTotalSize()
       const previous = reportedCanvasSize.current
       reportedCanvasSize.current = next
-      if (previous !== undefined && previous !== next) onCanvasResize()
+      if (previous !== next && next > 0) onCanvasResize()
     },
   })
   const virtualItems = virtualizer.getVirtualItems()

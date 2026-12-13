@@ -217,6 +217,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     setRetainedNavigation(undefined)
   const navigationId = openNavigationId ?? retainedId
   const shellRef = useRef<HTMLDivElement>(null)
+  const historyMoreRef = useRef<HTMLDivElement>(null)
   const navigationRailRef = useRef<HTMLElement>(null)
   const scrollbarProbeRef = useRef<HTMLDivElement>(null)
   const navigationIndexState = useTranscriptNavigationIndex({
@@ -445,7 +446,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     itemCount: displayNodes.length,
     sessionId: props.sessionId,
     layoutMeasurementsActive: virtualizeTimeline,
-    smoothTailGrowth: true,
+    smoothTailGrowth: props.streaming || running || keepsTail,
     keyboardNavigation: true,
   })
   useLayoutEffect(() => {
@@ -467,7 +468,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     if (shell === null || viewport === null) return
     const { scrollTop, scrollHeight, clientHeight } = viewport
     const fadeTop = clientHeight > 0 && scrollTop > 1 ? 'true' : 'false'
-    const fadeBottom = clientHeight > 0 && scrollHeight - clientHeight - scrollTop > 1 ? 'true' : 'false'
+    const fadeBottom = clientHeight > 0 && scrollHeight - clientHeight - scrollTop > 2 ? 'true' : 'false'
     if (shell.dataset.fadeTop !== fadeTop) shell.dataset.fadeTop = fadeTop
     if (shell.dataset.fadeBottom !== fadeBottom) shell.dataset.fadeBottom = fadeBottom
   }, [scrollRef])
@@ -569,6 +570,20 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     navigationIndex,
     revealIndex,
   ])
+  const handleCanvasResize = useCallback((): void => {
+    if (!props.streaming && !running && isPinnedToBottom && !isUserScrollActive())
+      scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+    else reconcileDisclosureTail()
+    syncEdgeFades()
+  }, [
+    isPinnedToBottom,
+    isUserScrollActive,
+    props.streaming,
+    reconcileDisclosureTail,
+    running,
+    scheduleScrollToLatest,
+    syncEdgeFades,
+  ])
   const virtualized = useVirtualizedCollection({
     items: displayNodes,
     scrollRef,
@@ -578,12 +593,13 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     getItemKey: timelineNodeKey,
     getPinnedItemIndex: getPinnedTimelineIndex,
     onScrollAdjustment: applyScrollAdjustment,
-    onCanvasResize: reconcileDisclosureTail,
+    onCanvasResize: handleCanvasResize,
   })
   const virtualizedReady = virtualized.enabled && virtualized.ready
   useLayoutEffect(syncEdgeFades, [
     conversationLayout,
     displayNodes.length,
+    isPinnedToBottom,
     props.hasMoreHistory,
     syncEdgeFades,
     transcriptView,
@@ -680,26 +696,91 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const unmeasuredRowStart = Math.max(0, displayNodes.length - DEFAULT_UNMEASURED_ROW_WINDOW)
   const enteredId = useTailEntrance(latestNode?.id, props.sessionId, props.streaming || running)
   const measuredSessionRef = useRef<string | undefined>(undefined)
+  const pendingInitialFillSnapRef = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
-    if (!virtualized.enabled) {
-      if (displayNodes.length > 0) measuredSessionRef.current = props.sessionId
-      return
-    }
+    if (!virtualized.enabled) return
     if (navigationIndex >= 0 || !virtualizedReady || virtualized.totalSize <= 0) return
     const firstMeasurement = measuredSessionRef.current !== props.sessionId
     measuredSessionRef.current = props.sessionId
     // Virtual rows refine the canvas height as they enter the measurement
     // cache. Reconcile that estimate only through the shared scroll owner;
     // native reader input cancels it before it can move the viewport.
-    scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: firstMeasurement })
+    scheduleScrollToLatest({
+      preserveBottom: true,
+      immediate: true,
+      snap: firstMeasurement || (!props.streaming && !running),
+    })
+    syncEdgeFades()
   }, [
     displayNodes.length,
     navigationIndex,
     props.sessionId,
+    props.streaming,
+    running,
     scheduleScrollToLatest,
+    syncEdgeFades,
     virtualized.enabled,
     virtualizedReady,
     virtualized.totalSize,
+  ])
+  // `.dsh-timeline__history-more` renders above `contentRef`, so mounting or
+  // resizing it increases `scrollHeight` without changing `contentRef`'s size.
+  // Keep a pinned reader aligned to the true bottom when it appears or settles,
+  // and after React commits an automatic initial history fill.
+  const showHistoryMore = props.hasMoreHistory === true && props.onLoadOlderHistory !== undefined
+  useLayoutEffect(() => {
+    const historyMore = historyMoreRef.current
+    if (!showHistoryMore || historyMore === null || typeof ResizeObserver === 'undefined') return
+    let previousHeight: number | undefined
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry === undefined) return
+      const nextHeight = entry.contentRect.height
+      const changed = previousHeight === undefined || Math.abs(nextHeight - previousHeight) >= 0.5
+      previousHeight = nextHeight
+      if (!changed) return
+      if (navigationIndex < 0 && !isUserScrollActive() && displayNodes.length > 0)
+        scheduleScrollToLatest({
+          preserveBottom: true,
+          immediate: true,
+          snap: !props.streaming && !running,
+        })
+      syncEdgeFades()
+    })
+    observer.observe(historyMore)
+    return () => observer.disconnect()
+  }, [
+    displayNodes.length,
+    isUserScrollActive,
+    navigationIndex,
+    props.streaming,
+    running,
+    scheduleScrollToLatest,
+    showHistoryMore,
+    syncEdgeFades,
+  ])
+  useLayoutEffect(() => {
+    const initialFillPending = pendingInitialFillSnapRef.current === props.sessionId
+    if (initialFillPending) pendingInitialFillSnapRef.current = undefined
+    if (navigationIndex >= 0 || !isPinnedToBottom || isUserScrollActive() || displayNodes.length === 0) return
+    scheduleScrollToLatest({
+      preserveBottom: true,
+      immediate: true,
+      snap: initialFillPending || (!props.streaming && !running),
+    })
+    syncEdgeFades()
+  }, [
+    displayNodes.length,
+    isPinnedToBottom,
+    isUserScrollActive,
+    navigationIndex,
+    props.loadingOlderHistory,
+    props.sessionId,
+    props.streaming,
+    running,
+    scheduleScrollToLatest,
+    showHistoryMore,
+    syncEdgeFades,
   ])
   const captureHistoryAnchor = useCallback((): boolean => {
     const anchor = captureScrollAnchor()
@@ -786,6 +867,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     props.pagedHistory,
   ])
 
+  const handleInitialHistoryFilled = useCallback((): void => {
+    pendingInitialFillSnapRef.current = props.sessionId
+    scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+  }, [props.sessionId, scheduleScrollToLatest])
+
   useInitialHistoryFill({
     sessionId: props.sessionId,
     nodes: props.nodes,
@@ -796,6 +882,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     viewport: scrollRef,
     content: contentRef,
     reveal: props.revealTarget !== undefined,
+    onFilled: handleInitialHistoryFilled,
   })
 
   const [compactionPreview, setCompactionPreview] = useState<{
@@ -962,7 +1049,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
         onScroll={handleScroll}
       >
         {props.hasMoreHistory && props.onLoadOlderHistory !== undefined ? (
-          <div className="dsh-timeline__history-more">
+          <div ref={historyMoreRef} className="dsh-timeline__history-more">
             <button
               type="button"
               className="dsh-timeline__history-more-button"

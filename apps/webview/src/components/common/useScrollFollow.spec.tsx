@@ -824,6 +824,92 @@ describe('useScrollFollow user jump', () => {
     expect(viewport.scrollTop).toBe(500)
     expect(screen.getByTestId('jump-state').getAttribute('data-visible')).toBe('true')
   })
+
+  it('snaps to the tail once a reloaded viewport gains its first measured height or becomes visible', () => {
+    vi.useFakeTimers()
+    stubReducedMotion(true)
+    const resize = stubViewportResize()
+    let hidden = true
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (hidden ? 'hidden' : 'visible'),
+    })
+    try {
+      function ReloadedStream(): ReactElement {
+        const follow = useScrollFollow({
+          contentKey: 'reloaded',
+          itemCount: 4,
+          sessionId: 'reloaded-session',
+          smoothTailGrowth: true,
+        })
+        return (
+          <div ref={follow.scrollRef} data-testid="reloaded-viewport" onScroll={follow.handleScroll}>
+            <div ref={follow.contentRef} data-testid="reloaded-content" />
+            <output data-testid="reloaded-jump" data-visible={follow.showJumpToLatest} />
+          </div>
+        )
+      }
+      render(<ReloadedStream />)
+      const viewport = screen.getByTestId<HTMLDivElement>('reloaded-viewport')
+      // Mount occurred while hidden with 0 height (window reload before layout).
+      setScrollMetrics(viewport, 0, 0, 0)
+      act(() => resize(viewport, 0, 0))
+      expect(viewport.scrollTop).toBe(0)
+
+      // Once visible and laid out, the viewport snaps directly to the bottom.
+      hidden = false
+      setScrollMetrics(viewport, 0, 1_800, 500)
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        resize(viewport, 500, 420)
+      })
+      expect(viewport.scrollTop).toBe(1_300)
+      expect(screen.getByTestId('reloaded-jump').getAttribute('data-visible')).toBe('false')
+    } finally {
+      if (originalVisibility !== undefined)
+        Object.defineProperty(document, 'visibilityState', originalVisibility)
+      else delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState
+    }
+  })
+
+  it('snaps a pinned viewport on first ResizeObserver when layout shrinks clientHeight after mount', () => {
+    const resize = stubViewportResize()
+    function Stream(): ReactElement {
+      const follow = useScrollFollow({
+        contentKey: 'tail',
+        itemCount: 40,
+        sessionId: 'session-shrink',
+        smoothTailGrowth: false,
+      })
+      return (
+        <>
+          <div ref={follow.scrollRef} data-testid="shrink-viewport" onScroll={follow.handleScroll}>
+            <div ref={follow.contentRef} />
+          </div>
+          <button type="button" onClick={follow.scrollToLatest}>
+            Place tail
+          </button>
+        </>
+      )
+    }
+    render(<Stream />)
+    const viewport = screen.getByTestId<HTMLDivElement>('shrink-viewport')
+    setScrollMetrics(viewport, 0, 1_800, 600)
+    fireEvent.click(screen.getByRole('button', { name: 'Place tail' }))
+    expect(viewport.scrollTop).toBe(1_200)
+
+    // Simulate first ResizeObserver delivery after Composer/topbar shrunk viewport by 36px.
+    setScrollMetrics(viewport, 1_200, 1_800, 564)
+    act(() => resize(viewport, 564, 420))
+    expect(viewport.scrollTop).toBe(1_236)
+
+    // First content ResizeObserver delivery when content grew by 3px after mount also snaps.
+    const content = viewport.firstElementChild as HTMLDivElement
+    setScrollMetrics(viewport, 1_236, 1_803, 564)
+    act(() => resize(content, 1_751, 420))
+    expect(viewport.scrollTop).toBe(1_239)
+  })
 })
 
 function stubViewportResize(): (target: Element, height: number, width?: number) => void {
