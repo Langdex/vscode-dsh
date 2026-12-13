@@ -95,9 +95,11 @@ export async function refreshSessions(
         : listedSessions,
     ).map((session) => {
       const live = liveRows.get(session.id)
-      // A decoded current history outranks a stale cold-storage list, even after switching sessions.
-      if (live?.formatStatus === 'current' && session.formatStatus === 'migration-required')
-        session = { ...session, formatStatus: 'current' }
+      // A stale list must not repeat the open hint or override a confirmed migration.
+      if (session.formatStatus === 'migration-required' && !session.openedLegacySession) {
+        if (live?.openedLegacySession) session = { ...session, openedLegacySession: true }
+        else if (live?.formatStatus === 'current') session = { ...session, formatStatus: 'current' }
+      }
       // A late advisory list cannot roll back a newer runtime/Turn event.
       return live !== undefined && live !== rowsAtRead.get(session.id) && live.status !== session.status
         ? { ...session, status: live.status }

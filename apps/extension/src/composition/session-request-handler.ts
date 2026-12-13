@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { resolveFolder } from './session-targets.js'
 import * as vscode from 'vscode'
 import { AppError, type SessionSummary } from '@dsh-vscode/domain'
@@ -78,6 +79,18 @@ export function createSessionRequestHandler(
     const folderId = workspaceFolderIdForSession(session)
     return folderId === undefined ? session : { ...session, workspaceFolderId: folderId }
   }
+  // Remember the open hint independently of the backend's migration state.
+  // Desktop and managed CLI ports can change on every window reload.
+  const legacyOpenKey = (sessionId: string): string => {
+    const { ownership, connectionSource, localDesktopPairing, endpoint, capabilities } =
+      backendService.requireBackend().connection
+    const origin =
+      localDesktopPairing || connectionSource === 'desktop' || ownership === 'managed'
+        ? undefined
+        : endpoint.baseUrl
+    const identity = [ownership, connectionSource, origin, capabilities.adapterId, sessionId]
+    return 'dsh.openedLegacy.' + createHash('sha256').update(JSON.stringify(identity)).digest('hex')
+  }
   return async (request: SessionRequest, signal: AbortSignal): Promise<unknown> => {
     if (request.type === 'session.move') {
       await requireCurrentWorkspaceId(request.payload.workspaceId, signal)
@@ -103,7 +116,14 @@ export function createSessionRequestHandler(
         },
         signal,
       )
-      return publicValue({ ...page, items: page.items.map(withSessionWorkspaceScope) })
+      const items = page.items.map((item) => {
+        const row = withSessionWorkspaceScope(item)
+        return row.formatStatus === 'migration-required' &&
+          deps.context.workspaceState.get<boolean>(legacyOpenKey(row.id)) === true
+          ? { ...row, openedLegacySession: true }
+          : row
+      })
+      return publicValue({ ...page, items })
     }
 
     if (request.type === 'session.open') {
@@ -142,8 +162,14 @@ export function createSessionRequestHandler(
           migration = await openingBackend.sessions.activateForMigration(detail.id, signal)
           signal.throwIfAborted()
         }
-        if (migration !== undefined) detail = { ...detail, formatStatus: migration }
         const transcript = await deps.transcript.installWithContext(detail, generation, signal)
+        if (migration !== undefined && openingBackend === backendService.requireBackend()) {
+          signal.throwIfAborted()
+          const key = legacyOpenKey(detail.id)
+          if (deps.context.workspaceState.get<boolean>(key) !== true)
+            await Promise.resolve(deps.context.workspaceState.update(key, true)).catch(() => undefined)
+          detail = { ...detail, formatStatus: migration, openedLegacySession: true }
+        }
         return publicValue(
           withSessionWorkspaceScope({
             ...detail,

@@ -63,6 +63,7 @@ export function isSessionSummary(value: unknown): value is SessionSummary {
       (typeof item.workspaceFolderId === 'string' && item.workspaceFolderId.trim() !== '')) &&
     (item.parentSessionId === undefined ||
       (typeof item.parentSessionId === 'string' && item.parentSessionId.trim() !== '')) &&
+    (item.openedLegacySession === undefined || item.openedLegacySession === true) &&
     (item.formatStatus === undefined ||
       item.formatStatus === 'current' ||
       item.formatStatus === 'migration-required') &&

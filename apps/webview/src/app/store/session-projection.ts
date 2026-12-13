@@ -37,6 +37,7 @@ export function upsertOpenedSession(
     ...(opened.workspaceFolderId === undefined ? {} : { workspaceFolderId: opened.workspaceFolderId }),
     ...(opened.parentSessionId === undefined ? {} : { parentSessionId: opened.parentSessionId }),
     ...(opened.origin === undefined ? {} : { origin: opened.origin }),
+    ...(opened.openedLegacySession === true ? { openedLegacySession: true } : {}),
     ...(opened.formatStatus === undefined ? {} : { formatStatus: opened.formatStatus }),
     ...(opened.agentAvailable === undefined ? {} : { agentAvailable: opened.agentAvailable }),
     ...(opened.modelLabel === undefined ? {} : { modelLabel: opened.modelLabel }),

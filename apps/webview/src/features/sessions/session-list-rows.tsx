@@ -218,7 +218,7 @@ export function SessionRow({
               </time>
             )}
           </span>
-          {session.formatStatus === 'migration-required' ? (
+          {session.formatStatus === 'migration-required' && !session.openedLegacySession ? (
             <small className="dsh-session-item__migration">
               <Icon name="arrow-up" />
               {t('sessions.migrationRequired')}

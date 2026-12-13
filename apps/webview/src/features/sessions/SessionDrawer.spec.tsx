@@ -97,6 +97,23 @@ describe('DSH workspace navigation posture', () => {
     vi.unstubAllGlobals()
   })
 
+  it('only asks to open untouched legacy rows after restoring the ungrouped list', async () => {
+    const legacy = { workspaceId: '', formatStatus: 'migration-required' } as const
+    renderDrawer({
+      browseWorkspaces: vi.fn().mockResolvedValue({ items: [] }),
+      activeSessionId: 'other',
+      sessions: [
+        session({ ...legacy, id: 'old', title: 'Previously opened', openedLegacySession: true }),
+        session({ ...legacy, id: 'unread', title: 'Not opened yet' }),
+        session({ workspaceId: '', id: 'other', title: 'Active conversation' }),
+      ],
+    })
+    const opened = (await screen.findByText('Previously opened')).closest('button')!
+    expect(within(opened).queryByText('Open to upgrade this conversation')).toBeNull()
+    const untouched = screen.getByText('Not opened yet').closest('button')!
+    expect(within(untouched).getByText('Open to upgrade this conversation')).toBeDefined()
+  })
+
   it('shows Archive Manager installation help even when deletion is unavailable', () => {
     renderDrawer({ canDeleteSessions: false })
 
