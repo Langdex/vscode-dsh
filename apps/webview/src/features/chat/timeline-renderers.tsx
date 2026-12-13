@@ -154,6 +154,9 @@ export function renderTimelineNode(
           translate={t}
           open={expanded.has(node.id)}
           onOpenChange={reasoningExpandedChange(setExpanded, node.id)}
+          {...(context.onPreviewCompaction === undefined
+            ? {}
+            : { onPreview: () => context.onPreviewCompaction?.(node.compaction) })}
           {...(onOpenLink === undefined ? {} : { onOpenLink })}
         />
       )
@@ -984,17 +987,43 @@ function TurnFailureDisclosure(props: {
   )
 }
 
+export function CompactionSummaryDialog({
+  compaction,
+  translate: t,
+  onClose,
+  onOpenLink,
+}: {
+  readonly compaction: Extract<TimelineNode, { kind: 'compaction' }>['compaction']
+  readonly translate: Translate
+  readonly onClose: () => void
+  readonly onOpenLink?: TimelineNodeRenderContext['requestOpenLink']
+}): ReactElement | null {
+  const summary = compaction.summary
+  if (!summary?.trim()) return null
+  const meta = compactionMeta(compaction, t)
+  return (
+    <ModalDialog title={t('timeline.summaryTitle')} onClose={onClose}>
+      <div className="dsh-compaction-preview">
+        {meta && <small>{meta}</small>}
+        <MarkdownContent markdown={summary} onOpenLink={onOpenLink} />
+      </div>
+    </ModalDialog>
+  )
+}
+
 function CompactionDisclosure({
   compaction,
   translate: t,
   open,
   onOpenChange,
+  onPreview,
   onOpenLink,
 }: {
   readonly compaction: Extract<TimelineNode, { kind: 'compaction' }>['compaction']
   readonly translate: Translate
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  readonly onPreview?: () => void
   readonly onOpenLink?: TimelineNodeRenderContext['requestOpenLink']
 }): ReactElement {
   const contentId = useId()
@@ -1034,18 +1063,21 @@ function CompactionDisclosure({
           className="dsh-timeline-inspect"
           type="button"
           aria-haspopup="dialog"
-          onClick={() => setPreview(true)}
+          onClick={() => {
+            if (onPreview !== undefined) onPreview()
+            else setPreview(true)
+          }}
         >
           {t('timeline.previewSummary')}
         </button>
       </div>
-      {preview && (
-        <ModalDialog title={t('timeline.summaryTitle')} onClose={() => setPreview(false)}>
-          <div className="dsh-compaction-preview">
-            {meta && <small>{meta}</small>}
-            <MarkdownContent markdown={summary} onOpenLink={onOpenLink} />
-          </div>
-        </ModalDialog>
+      {onPreview === undefined && preview && (
+        <CompactionSummaryDialog
+          compaction={compaction}
+          translate={t}
+          onClose={() => setPreview(false)}
+          {...(onOpenLink === undefined ? {} : { onOpenLink })}
+        />
       )}
       <AnimatedDisclosure id={contentId} open={open}>
         <div className="dsh-timeline__compaction-detail">

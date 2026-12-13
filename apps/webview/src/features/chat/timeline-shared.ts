@@ -115,6 +115,10 @@ export interface TimelineNodeRenderContext {
   readonly onLoadImage: ((image: MessageImageReference) => Promise<string | undefined>) | undefined
   readonly onShowInFolder: ((href: string) => void) | undefined
   readonly onOpenRetry?: ((id: string) => void) | undefined
+  readonly onPreviewCompaction?:
+    ((compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']) => void) | undefined
+  readonly onPreviewCompaction?:
+    ((compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']) => void) | undefined
   readonly onOpenSession: ((sessionId: string) => void) | undefined
   readonly userTextFacts: ReadonlyMap<string, UserTextFacts>
   readonly onBranch: ((atSeq: number) => void) | undefined

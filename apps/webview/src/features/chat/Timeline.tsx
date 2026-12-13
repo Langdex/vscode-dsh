@@ -38,7 +38,7 @@ import {
   type TimelineNodeRenderContext,
 } from './timeline-shared.js'
 import { StreamingActivity } from './StreamingActivity.js'
-import { renderAnswerActions, renderAnswerUsage } from './timeline-renderers.js'
+import { CompactionSummaryDialog, renderAnswerActions, renderAnswerUsage } from './timeline-renderers.js'
 import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
@@ -798,6 +798,19 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     reveal: props.revealTarget !== undefined,
   })
 
+  const [compactionPreview, setCompactionPreview] = useState<{
+    readonly sessionId: string
+    readonly compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']
+  }>()
+  const onPreviewCompaction = useCallback(
+    (compaction: Extract<TimelineNode, { readonly kind: 'compaction' }>['compaction']): void => {
+      setCompactionPreview({ sessionId: props.sessionId, compaction })
+    },
+    [props.sessionId],
+  )
+  const activeCompactionPreview =
+    compactionPreview?.sessionId === props.sessionId ? compactionPreview.compaction : undefined
+
   const hasLoadImage = props.onLoadImage !== undefined
   const hasShowInFolder = props.onShowInFolder !== undefined
   const hasOpenRetry = props.onOpenRetry !== undefined
@@ -816,6 +829,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       onLoadImage: hasLoadImage ? stableOnLoadImage : undefined,
       onShowInFolder: hasShowInFolder ? stableOnShowInFolder : undefined,
       onOpenRetry: hasOpenRetry ? stableOnOpenRetry : undefined,
+      onPreviewCompaction,
       onOpenSession: hasOpenSession ? stableOnOpenSession : undefined,
       userTextFacts,
       onBranch: hasBranch ? stableOnBranch : undefined,
@@ -858,6 +872,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       stableOnLoadImage,
       stableOnOpenRetry,
       hasOpenRetry,
+      onPreviewCompaction,
       stableOnOpenSession,
       stableOnShowInFolder,
       transcriptView,
@@ -1085,6 +1100,14 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
           }}
         />
       ) : null}
+      {activeCompactionPreview === undefined ? null : (
+        <CompactionSummaryDialog
+          compaction={activeCompactionPreview}
+          translate={t}
+          onClose={() => setCompactionPreview(undefined)}
+          {...(hasOpenLink ? { onOpenLink: requestOpenLink } : {})}
+        />
+      )}
       {openLinkError === undefined ? null : (
         <ToolLinkErrorDialog
           href={openLinkError.href}

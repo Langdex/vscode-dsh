@@ -149,7 +149,7 @@ describe('focused conversation interactions', () => {
       reasoning: { markdown: 'Checking details', streaming: false },
     }
     const view = render(session('standard', [{ ...message, streaming: true, turnCompleted: false }]))
-    const reasoning = () => view.container.querySelector('.dsh-timeline__reasoning-toggle')!
+    const reasoning = (): Element => view.container.querySelector('.dsh-timeline__reasoning-toggle')!
     expect(reasoning().getAttribute('aria-expanded')).toBe('true')
     view.rerender(session('standard', [{ ...message, streaming: false, turnCompleted: true }]))
     fireEvent.click(view.container.querySelector('.dsh-focused-turn__finish-summary')!)
@@ -378,8 +378,8 @@ describe('focused conversation interactions', () => {
     expect(canvas.querySelector('.dsh-focused-turn__process')).toBeNull()
   })
 
-  it('folds a settled context compaction into the finished Turn that provoked it', () => {
-    const finished: readonly TimelineNode[] = [
+  it('keeps settled context compactions directly visible both between Turns and mid-Turn', () => {
+    const betweenTurns: readonly TimelineNode[] = [
       { kind: 'user-message', id: 'prompt', markdown: 'Investigate the project' },
       {
         kind: 'tool',
@@ -427,19 +427,54 @@ describe('focused conversation interactions', () => {
         sequence: 6,
       },
     ]
-    const view = render(session('standard', finished))
-    // The record no longer stands as a line of its own between two Turns.
+    const view = render(session('standard', betweenTurns))
     expect(view.container.querySelectorAll('.dsh-focused-turn')).toHaveLength(2)
-    expect(screen.queryByText('Context compaction')).toBeNull()
-
-    fireEvent.click(view.container.querySelector<HTMLElement>('.dsh-focused-turn__finish-summary')!)
-    fireEvent.click(
-      view.container.querySelector<HTMLElement>(
-        '.dsh-focused-turn__summary:not(.dsh-focused-turn__finish-summary)',
-      )!,
-    )
-
     expect(screen.getByText('Context compaction')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Preview summary' })).toBeDefined()
+
+    // Mid-turn compaction stays visible outside the collapsed process fold too.
+    const midTurn: readonly TimelineNode[] = [
+      { kind: 'user-message', id: 'prompt-mid', markdown: 'Continue' },
+      {
+        kind: 'tool',
+        id: 'read-mid',
+        tool: {
+          id: 'read-mid',
+          name: 'read',
+          title: 'Read source',
+          category: 'read',
+          turn: 1,
+          step: 1,
+          status: 'completed',
+          metadata: {},
+        },
+      },
+      {
+        kind: 'compaction',
+        id: 'compaction:mid',
+        compaction: {
+          id: 'compaction:mid',
+          phase: 'end',
+          summary: 'Compacted mid-turn context',
+          replacedCount: 8,
+          estimatedTokens: 12_000,
+        },
+      },
+      {
+        kind: 'assistant-message',
+        id: 'answered-mid',
+        markdown: 'Done after compaction',
+        streaming: false,
+        turn: 1,
+        step: 2,
+        turnCompleted: true,
+        sequence: 4,
+      },
+    ]
+    view.rerender(session('standard', midTurn))
+    expect(view.container.querySelectorAll('.dsh-focused-turn')).toHaveLength(1)
+    expect(screen.getByText('Context compaction')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Preview summary' })).toBeDefined()
   })
 
   it.each([
