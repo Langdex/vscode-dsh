@@ -26,6 +26,9 @@ export function toolFailureText(tool: ToolCallView, t?: PresentationTranslate): 
       'tool.sandbox.windowsAccessDenied',
       'The Windows sandbox could not set folder permissions, so the command was not run. Check the workspace and temporary folder permissions; if you cannot change them, contact an administrator or the folder owner.',
     )
+  if (tool.errorIdentity && tool.errorIdentity !== tool.error) {
+    return tool.error ? `${tool.error}\n${tool.errorIdentity}` : tool.errorIdentity
+  }
   return tool.error
 }
 
