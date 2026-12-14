@@ -9,6 +9,27 @@ export interface RecentUpdateEntry {
 /** Curated concise highlights for the latest releases shown in the What's New dialog. */
 export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
   {
+    version: '0.2.2',
+    title: {
+      zh: 'DSH 0.3.0-rc.2 适配、兼容模式与会话管理优化',
+      en: 'DSH 0.3.0-rc.2 support, compatibility mode, and session management',
+    },
+    highlights: {
+      zh: [
+        '支持 DSH 0.3.0-rc.2。遇到更新版本时，自动用最新已适配的协议进行只读检查，通过后以兼容模式连接。',
+        '未分组的本机旧对话可直接归档和恢复。空的「未分组」自动隐藏，选好目标工作区即可移动会话。',
+        '最后一条消息的操作栏始终可见，悬停时间即可查看完整日期和时间。压缩摘要预览移到统计信息旁。',
+        '点击单行文件链接只定位光标，链接明确指定范围时才选中对应内容。',
+      ],
+      en: [
+        'Added support for DSH 0.3.0-rc.2. For newer releases, the extension tries the latest supported protocol and connects in compatibility mode if read-only checks pass.',
+        'Archive or restore older ungrouped local sessions without opening them. The Ungrouped section hides when empty, and choosing a destination workspace moves the session immediately.',
+        'The latest message keeps its actions visible. Hover over a timestamp for the full date and time, and preview compaction summaries next to the statistics.',
+        'Single-line file links now place the cursor without selecting text. Links with explicit ranges still select the specified text.',
+      ],
+    },
+  },
+  {
     version: '0.2.1',
     title: {
       zh: 'DSH 0.3.0-rc.1 适配、工作区管理与对话体验升级',
@@ -47,27 +68,6 @@ export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
         'Unified the General, Connection, Models, and Plugins settings tabs with sliding segmented controls, flatter model cards, inline connection status, and a collapsible About section with What’s New.',
         'Tightened the conversation top chrome and timeline navigation rail while adding top and bottom scroll edge fades.',
         'Added expandable subagent task completion notices, workspace group folding, injected context inspection, Archive Manager permanent deletion, and DSH 0.2.3-alpha.4 catalog support.',
-      ],
-    },
-  },
-  {
-    version: '0.1.91',
-    title: {
-      zh: '聊天体验、模型设置与远程连接',
-      en: 'Chat polish, model settings, and remote connections',
-    },
-    highlights: {
-      zh: [
-        '新增右侧对话时间线快捷导航与悬停预览，长会话可按索引直接跳转。',
-        '支持选中对话文字加入输入框引用，优化上下文压缩结果行与流式正文渐显。',
-        '加号菜单整合「目标」「计划」和附件入口，支持在模型菜单开启智能体团队协作。',
-        '优化启动后的桌面端自动发现与扩展更新检查时机，提升侧栏交互流畅度。',
-      ],
-      en: [
-        'Added the conversation timeline navigation rail with hover previews and indexed jumping for long sessions.',
-        'Added quote-from-selection into the composer, cleaner context compaction summaries, and smoother streaming reveal.',
-        'Consolidated Goals, Plans, and attachment actions into the plus menu, with Agent Teams toggle in the model picker.',
-        'Deferred desktop discovery and update checks until the chat view opens for a faster startup.',
       ],
     },
   },
