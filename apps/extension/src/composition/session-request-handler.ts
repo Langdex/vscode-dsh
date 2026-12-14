@@ -6,6 +6,7 @@ import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
 import { publicList } from './public-projection.js'
 import { listScopedSessions } from './session-directory.js'
 import { pathExists } from './runtime.js'
+import { hasLocalWorkspaceAuthority } from '../view/session-workspace-scope.js'
 import { requireCatalogOwnedSession } from './session-scope.js'
 import type { RequestGatewayDependencies } from './request-gateway-dependencies.js'
 import type { TranscriptWindowService } from '../view/transcript-window.js'
@@ -339,15 +340,38 @@ export function createSessionRequestHandler(
     }
 
     if (request.type === 'session.archive') {
-      // Restoring is the one archiving direction that must reach an archived
-      // session; archiving an archived session stays refused like any other
-      // route to it.
-      await requireCurrentWorkspaceSession(
-        request.payload.sessionId,
-        signal,
-        request.payload.archived === false ? { allowArchived: true } : {},
-      )
-      return sessionUseCases.setArchived(request.payload.sessionId, request.payload.archived, signal)
+      const { sessionId, archived } = request.payload
+      const backend = backendService.requireBackend()
+      const directory = hasLocalWorkspaceAuthority(backend.connection)
+        ? await deps.readCurrentWorkspaceDirectory?.(signal)
+        : undefined
+      const registry = directory?.registry
+      // Archive state belongs to the catalog. An unopened ungrouped session
+      // has no editor scope and its original working directory may be gone.
+      if (registry && registry.items.every((w) => w.sessionIds && !w.sessionIds.includes(sessionId))) {
+        const matches = (row: SessionSummary): boolean =>
+          row.id === sessionId && row.workspaceId === '' && row.origin !== 'subagent'
+        const page = await backend.sessions.list({ archived: !archived }, signal, {
+          workspaceSnapshot: registry,
+          includeSession: matches,
+        })
+        if (registry.archivedSessionIds.has(sessionId) === archived || !page.items.some(matches))
+          throw new AppError({
+            code: 'PERMISSION_DENIED',
+            message: 'The ungrouped session is no longer available for this operation.',
+            retryable: false,
+          })
+      } else {
+        await requireCurrentWorkspaceSession(sessionId, signal, archived ? {} : { allowArchived: true })
+      }
+      signal.throwIfAborted()
+      if (!vscode.workspace.isTrusted || backendService.requireBackend() !== backend)
+        throw new AppError({
+          code: 'PERMISSION_DENIED',
+          message: 'The workspace or connection changed before updating the session archive.',
+          retryable: false,
+        })
+      return sessionUseCases.setArchived(sessionId, archived, signal)
     }
 
     if (request.type === 'session.sendPrompt') {

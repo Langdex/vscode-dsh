@@ -62,3 +62,51 @@ it('remembers an opened conversation across Desktop reloads without changing the
   })
   expect(migrate).toHaveBeenCalledTimes(1)
 })
+
+it('archives and restores unopened local ungrouped sessions without opening history or granting editor access', async () => {
+  const archivedSessionIds = new Set<string>()
+  const registry = { items: [{ id: 'project', sessionIds: ['other'] }], archivedSessionIds }
+  const rows = [
+    { id: 'old', workspaceId: '', formatStatus: 'migration-required' },
+    { id: 'child', workspaceId: '', origin: 'subagent' },
+    { id: 'foreign', workspaceId: 'another' },
+  ]
+  const backend = {
+    connection: {
+      ownership: 'external',
+      localDesktopPairing: true,
+      endpoint: { host: '127.0.0.1', port: 3210, baseUrl: 'http://127.0.0.1:3210' },
+    },
+    sessions: { list: vi.fn().mockResolvedValue({ items: rows }) },
+  }
+  const setArchived = vi.fn()
+  const requireCurrentWorkspaceSession = vi.fn().mockRejectedValue(new Error('outside scope'))
+  const handle = createSessionRequestHandler({
+    backendService: { requireBackend: () => backend },
+    readCurrentWorkspaceDirectory: () => Promise.resolve({ registry, workspaces: [] }),
+    requireCurrentWorkspaceSession,
+    sessionUseCases: { setArchived },
+  } as never)
+  const signal = new AbortController().signal
+  const archive = (sessionId: string, archived = true): Promise<unknown> =>
+    handle(
+      {
+        type: 'session.archive',
+        requestId: 'archive',
+        payload: { sessionId, archived },
+      },
+      signal,
+    )
+  await archive('old')
+  expect(setArchived).toHaveBeenCalledWith('old', true, signal)
+  archivedSessionIds.add('old')
+  for (const id of ['old', 'child', 'foreign', 'missing'])
+    await expect(archive(id)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
+  await archive('old', false)
+  expect(setArchived).toHaveBeenCalledWith('old', false, signal)
+  expect(requireCurrentWorkspaceSession).not.toHaveBeenCalled()
+  await expect(archive('other')).rejects.toThrow('outside scope')
+  backend.connection.localDesktopPairing = false
+  await expect(archive('old', false)).rejects.toThrow('outside scope')
+  expect(setArchived).toHaveBeenCalledTimes(2)
+})
