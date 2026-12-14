@@ -1033,7 +1033,11 @@ function CompactionDisclosure({
   const label = (
     <span className="dsh-timeline__compaction-result">
       <span>{t('timeline.contextCompaction')}</span>
-      {meta === '' ? null : <span>{meta}</span>}
+      {meta === '' ? null : (
+        <span className="dsh-timeline__compaction-meta" title={meta}>
+          {meta}
+        </span>
+      )}
     </span>
   )
   if (!summary?.trim())
@@ -1060,15 +1064,18 @@ function CompactionDisclosure({
           {label}
         </button>
         <button
-          className="dsh-timeline-inspect"
+          className="dsh-compaction-preview-button"
           type="button"
+          aria-label={t('timeline.previewSummary')}
+          title={t('timeline.previewSummary')}
           aria-haspopup="dialog"
           onClick={() => {
             if (onPreview !== undefined) onPreview()
             else setPreview(true)
           }}
         >
-          {t('timeline.previewSummary')}
+          <Icon name="eye" />
+          <span>{t('timeline.previewSummary')}</span>
         </button>
       </div>
       {onPreview === undefined && preview && (

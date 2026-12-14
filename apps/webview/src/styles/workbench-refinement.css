@@ -1390,8 +1390,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   overflow-wrap: anywhere;
 }
 
-.dsh-retry-actions,
-.dsh-compaction-actions {
+.dsh-retry-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

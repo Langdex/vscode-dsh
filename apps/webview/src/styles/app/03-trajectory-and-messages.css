@@ -491,18 +491,73 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   color: var(--dsh-danger);
 }
 
-.dsh-timeline__compaction-toggle {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  inline-size: 100%;
-  min-block-size: var(--dsh-work-header-size);
-  padding-block: var(--dsh-space-1);
+.dsh-compaction-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--dsh-space-2);
+  container: dsh-compaction / inline-size;
 }
 
-.dsh-timeline__compaction-toggle[aria-expanded='true'],
-.dsh-timeline__compaction-toggle:hover:not(:disabled) {
-  background: var(--dsh-work-header-background, var(--dsh-surface-raised));
+.dsh-timeline__compaction-toggle {
+  min-width: 0;
+  min-block-size: var(--dsh-work-header-size, 28px);
+}
+
+.dsh-timeline__compaction-toggle .dsh-timeline__compaction-result {
+  min-width: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.dsh-timeline__compaction-toggle .dsh-timeline__compaction-result > span:first-child {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsh-timeline__compaction-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--dsh-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsh-muted);
+}
+
+.dsh-timeline__compaction-toggle[aria-expanded='true'] {
+  color: var(--dsh-text);
+}
+
+.dsh-compaction-preview-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--dsh-space-1);
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--dsh-radius-sm);
+  background: transparent;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  white-space: nowrap;
+}
+
+.dsh-compaction-preview-button > .dsh-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dsh-compaction-preview-button:is(:hover, :focus-visible) {
+  background: var(--dsh-surface-hover);
+  color: var(--dsh-text);
+}
+
+@container dsh-compaction (max-width: 26rem) {
+  .dsh-compaction-preview-button > span {
+    display: none;
+  }
 }
 
 .dsh-timeline__compaction-detail {
