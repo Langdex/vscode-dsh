@@ -5,7 +5,10 @@ import { zstdCompressSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { LIVE_TIMEOUT_MS, startManagedRuntime } from './harness.js'
 
-describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || process.env.DSH_LIVE_RUNTIME_VERSION !== '0.3.0-rc.1')(
+const supportedVersions = ['0.3.0-rc.1', '0.3.0-rc.2']
+const version = process.env.DSH_LIVE_RUNTIME_VERSION ?? ''
+
+describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.includes(version))(
   'DSH legacy session migration',
   () => {
     it.each([0, 3])(

@@ -4,7 +4,15 @@ import { canConnect, LIVE_TIMEOUT_MS, startManagedRuntime } from './harness.js'
 
 // A disposable DSH home and workspace; no account, model request or package changes.
 const version = process.env.DSH_LIVE_RUNTIME_VERSION ?? ''
-const supportedVersions = ['0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.3.0-rc.1']
+const supportedVersions = [
+  '0.2.2-rc.1',
+  '0.2.2-rc.2',
+  '0.2.2-rc.3',
+  '0.2.2-rc.4',
+  '0.2.2-rc.5',
+  '0.3.0-rc.1',
+  '0.3.0-rc.2',
+]
 describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.includes(version))(
   'live DSH Session control',
   () => {
@@ -52,7 +60,7 @@ describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.include
               ).toBe(true),
             { timeout: 5_000 },
           )
-          if (version === '0.3.0-rc.1') {
+          if (version === '0.3.0-rc.1' || version === '0.3.0-rc.2') {
             const signal = AbortSignal.timeout(5000)
             for (const unread of [true, false]) {
               await backend.sessions.markReading?.(session.id, unread, 0, signal)

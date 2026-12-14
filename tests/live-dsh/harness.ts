@@ -39,6 +39,7 @@ import { Rc221VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc2
 import { Rc222VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc222/adapter.js'
 import { Rc223VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc223/adapter.js'
 import { Rc224VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc224/adapter.js'
+import { Rc302VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc302/adapter.js'
 import { Rc301VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc301/adapter.js'
 import { Rc225VersionAdapter } from '../../packages/dsh-adapter/src/versions/rc225/adapter.js'
 import { Alpha211VersionAdapter } from '../../packages/dsh-adapter/src/versions/alpha211/adapter.js'
@@ -212,6 +213,7 @@ export async function startManagedRuntime(options?: {
     steps.push(`managed start pid=${started.pid} endpoint=${started.endpoint.baseUrl}`)
 
     const adapters = [
+      new Rc302VersionAdapter(adapterOptions(endpointCookie, options?.exportFileSystem)),
       new Rc301VersionAdapter(adapterOptions(endpointCookie, options?.exportFileSystem)),
       new Rc225VersionAdapter(adapterOptions(endpointCookie, options?.exportFileSystem)),
       new Rc224VersionAdapter(adapterOptions(endpointCookie, options?.exportFileSystem)),

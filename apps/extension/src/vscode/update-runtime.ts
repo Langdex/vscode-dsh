@@ -5,7 +5,11 @@ import type {
   DshUpdateSnapshot,
 } from '@dsh-vscode/domain'
 import { AppError } from '@dsh-vscode/domain'
-import { DSH_PACKAGE_NAME, isDshPackageVersion as isDshSemVerVersion } from '@dsh-vscode/dsh-adapter'
+import {
+  LATEST_PUBLISHED_DSH_VERSION,
+  DSH_PACKAGE_NAME,
+  isDshPackageVersion as isDshSemVerVersion,
+} from '@dsh-vscode/dsh-adapter'
 
 const UPDATE_CHECK_TIMEOUT_MS = 30_000
 const UPDATE_MAX_BUFFER = 1024 * 1024
@@ -46,7 +50,7 @@ export function nodeCompatibility(raw?: string): Pick<DshUpdateSnapshot, 'nodeVe
   const supported =
     (nodeVersion.startsWith('24.') && compareVersions(nodeVersion, '24.22.3') >= 0) ||
     compareVersions(nodeVersion, '26.13.1') >= 0
-  return supported ? { nodeVersion } : { nodeVersion, nodeWarningFor: '0.3.0-rc.1' }
+  return supported ? { nodeVersion } : { nodeVersion, nodeWarningFor: LATEST_PUBLISHED_DSH_VERSION }
 }
 
 interface RuntimeUpdateCheck {

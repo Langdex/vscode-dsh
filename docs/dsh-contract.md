@@ -6,7 +6,7 @@
 
 官方 Desktop 的 `0.2.1-rc.2` 安装包与同名 tag 使用同一 Host 启动契约：`apps/desktop-host/src/index.ts` 通过 `--host 127.0.0.1 --port 0` 启动，再调用 `connection.authenticatedUrl` 向 Electron 提交地址。连接配套复用该版本 `connection.fetch.register` 的已认证 owner-only 精确路由，界面使用 `settings.general.item` 与 `plugins.bundle.config`。Windows 同机发现通过配套插件登记和命名管道配对，运行时身份仍由 Adapter Probe 验证。现场双端验收独立记录。
 
-最新发布包为 `@deepseek-ai/dsh@0.3.0-rc.1`，已注册独立适配器 `rc301`，其他能力仍有下述限制。扩展引导安装默认包为 `@deepseek-ai/dsh@latest`，由 npm 在执行命令时解析。设置中的指定版本安装使用用户选择的精确版本。发布版本与安装标签分别由 `LATEST_PUBLISHED_DSH_VERSION`、`DEFAULT_INSTALL_DSH_TAG` 维护，连接时按实际安装版本探测协议。
+最新发布包为 `@deepseek-ai/dsh@0.3.0-rc.2`，已注册独立适配器 `rc302`，其他能力仍有下述限制。扩展引导安装默认包为 `@deepseek-ai/dsh@latest`，由 npm 在执行命令时解析。设置中的指定版本安装使用用户选择的精确版本。发布版本与安装标签分别由 `LATEST_PUBLISHED_DSH_VERSION`、`DEFAULT_INSTALL_DSH_TAG` 维护，连接时按实际安装版本探测协议。
 
 历史 Host API 的固定基线是提交 [`47f943859bef60e4160492346772ded9b24f765a`](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a)：[RPC map](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/host/apiproxy/src/api/rpc-map.ts)、[events](https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/host/apiproxy/src/api/events.ts)、[tool catalog](https://github.com/deepseek-ai/deepseek-harness/tree/47f943859bef60e4160492346772ded9b24f765a/packages/core/tools)。它只证明该 Host API 家族；较新的 Connection/Gateway、typed Remote 和 Session Controller 必须从**目标版本自己的 tag/commit 和实际存在的接口文件**核对。尤其 `0.1.5-rc.2` 与 `0.1.5-rc.3` 的 wire 比较不能引用上述已不存在的旧 RPC 文件；两者被适配器消费的 Session Controller、typed Remote、Connection/Gateway 与工具运行时源码相同，仍保留各自精确身份。
 
@@ -72,6 +72,7 @@ rc.2 尚未做 Windows 隔离现场运行，也未验证真实模型回复、插
 | `0.2.3-alpha.3`                                                                     | `alpha233`                                      | 支持可续聊子代理选择模型，目录仍由 `session/modelCatalog` 提供                                                                                                    |
 | `0.2.3-alpha.4`                                                                     | `alpha234`                                      | 模型目录迁至 `models/catalog`，设置与会话模型选择器共用新版入口                                                                                                   |
 | `0.3.0-rc.1`                                                                        | `rc301`                                         | 沿用 `models/catalog` 与 `session/follow`；支持工作区归档全部会话、内置 `chat` 预设、显式打开旧会话迁移及 `sessionStatus/follow` / `sessionStatus/mark` 已读状态  |
+| `0.3.0-rc.2`                                                                        | `rc302`                                         | 沿用 rc.1 的会话、工作区和已读状态协议                                                                                            |
 
 `0.1.7-rc.2` 的固定源码是 [tag `dsh-v0.1.7-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.1.7-rc.2)，提交 `477b4f420553e8a52c2fbccc464d7561b239c443`。其他新增版本也必须在 fixture 注明 tag、commit、文件和类型；版本身份、schema、错误词汇、启动参数与能力声明一起核对。
 
@@ -221,6 +222,8 @@ Alpha Remote Event 的发起客户端在交互结算后可能不会收到取消�
 `session.models` 的 `{ current, routable, groups, failures }` 必须完整保留：Provider 部分枚举失败不使其他分组失效，`failures` 不是空目录；`routable` 是宿主的路由判定，不能由 `groups` 猜。推理强度显示宿主 `name`，提交其 `id`；未显式选择时只展示 `defaultEffort` 或“由提供方决定”，不把列表首项写回。目录中找不到 `current` 不能据此宣称模型不可用。
 
 Alpha `session/modelCatalog` 的部署默认、可路由 Provider、分组与失败须结合会话持久 `modelSelection`：`current` 取 `next ?? lastUsed`，仅投影没有选择时才整份回落部署默认；`next: null` 不等于重置默认。读不到会话选择时整次读取失败，不能用默认冒充用户选择。UI 展示的当前路由不写回 `configuration.model`。目录读取失败不显示“没有模型”；保留上次成功目录并提供重读，若退回全局目录须告知原因。
+
+[`dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee) 与 [rc.1 的差异](https://github.com/deepseek-ai/deepseek-harness/compare/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87...3c8592f5417a5cb74e52832ac656260f3a3b58ee) 已按固定提交核对。扩展使用的会话和工作区接口保持一致，Session Projection 与缓存入口仅变更注释。`rc302` 复用 `rc301` 的实现。自动测试见 `rc212-compatibility.spec.ts` 和 `alpha-contract.spec.ts`，桌面与 CLI 现场验收待补。
 
 [`dsh-v0.3.0-rc.1`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.1) 使用独立入口 `rc301`，沿用 `models/catalog` 和 `session/follow`。该版可只读解码旧格式历史，不能据此判断磁盘格式。普通会话通过归属校验后，若列表或缺少列表时的 `session/projections` 指示需要迁移，打开时单独请求 `session/follow` 的 `activate: true`。DSH 在首帧前启动后台激活，首帧本身不代表升级完成。通过 `session/projections` 有限次回读，未确认时保留旧格式标记。工作区仅记录已打开的提示状态，不阻止重新尝试升级。隔离 CLI 已验证 V0 和 V3 会话在重启后仍为当前格式。按该版本 `agent-preset-registry/src/display.ts` 的规则，预设列表和文档中未声明名称的 `chat` 属于内置模式。Windows 隔离 CLI 已验证 Web Profile 启动、登录、工作区与会话创建、打开、改名和投影事件。该版的 `workspace/archiveAllSessions` 接收 `{ request: { workspaceId } }`，返回全局归档列表及本次新增列表。工作区有活跃任务时返回 `workspace/sessions-active`。Desktop 双端联调待验收。Connect 的安装范围不代表扩展已适配该范围内的所有协议。
 

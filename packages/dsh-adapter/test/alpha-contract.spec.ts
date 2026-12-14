@@ -8,6 +8,7 @@ import { AlphaLoopbackApiClient, type AlphaWebSocket } from '../src/versions/alp
 import { Alpha1VersionAdapter } from '../src/versions/alpha/adapter.js'
 import { Alpha171VersionAdapter } from '../src/versions/alpha171/adapter.js'
 import { Rc301VersionAdapter } from '../src/versions/rc301/adapter.js'
+import { Rc302VersionAdapter } from '../src/versions/rc302/adapter.js'
 import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
 import { Alpha233VersionAdapter } from '../src/versions/alpha233/adapter.js'
 import { Rc171VersionAdapter } from '../src/versions/rc171/adapter.js'
@@ -849,6 +850,7 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
   it.each([
     ['0.2.3-alpha.3', Alpha233VersionAdapter],
     ['0.3.0-rc.1', Rc301VersionAdapter],
+    ['0.3.0-rc.2', Rc302VersionAdapter],
     ['0.2.3-alpha.4', Alpha234VersionAdapter],
   ] as const)(
     'enables model selection, image-only prompts and Stop after connecting to %s',
