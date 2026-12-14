@@ -927,8 +927,8 @@ describe('focused conversation interactions', () => {
   it.each(['detailed', 'compact'] as const)(
     'settles the live reply inside the existing %s tail footer',
     async (usageMode) => {
-      const sentAt = new Date(2026, 11, 3, 23, 33)
-      const completedAt = new Date(2026, 11, 3, 23, 34)
+      const sentAt = new Date(2026, 11, 3, 23, 33, 12)
+      const completedAt = new Date(2026, 11, 3, 23, 34, 45)
       const prompt: TimelineNode = {
         kind: 'user-message',
         id: 'user',
@@ -964,7 +964,16 @@ describe('focused conversation interactions', () => {
       const view = render(viewFor(true))
       const footer = view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!
       expect(within(footer).getByRole('status')).toBeDefined()
+      const fullTime = new Intl.DateTimeFormat(undefined, {
+        dateStyle: 'long',
+        timeStyle: 'medium',
+        hourCycle: 'h23',
+      })
       expect(screen.getByText('23:33').getAttribute('datetime')).toBe(sentAt.toISOString())
+      fireEvent.mouseEnter(screen.getByText('23:33'))
+      expect(screen.getByRole('tooltip').textContent).toBe(fullTime.format(sentAt))
+      fireEvent.mouseLeave(screen.getByText('23:33'))
+      expect(screen.queryByRole('tooltip')).toBeNull()
       expect(within(footer).queryByText('23:34')).toBeNull()
 
       view.rerender(viewFor(false))
@@ -980,6 +989,10 @@ describe('focused conversation interactions', () => {
       expect(within(footer).queryByText('Took 3s')).toBeNull()
       expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
       expect(within(footer).getByText('23:34').getAttribute('datetime')).toBe(completedAt.toISOString())
+      fireEvent.mouseEnter(within(footer).getByText('23:34'))
+      expect(screen.getByRole('tooltip').textContent).toBe(fullTime.format(completedAt))
+      fireEvent.mouseLeave(within(footer).getByText('23:34'))
+      expect(screen.queryByRole('tooltip')).toBeNull()
       expect(screen.getByText('The complete result').closest('[data-tail-message]')).not.toBeNull()
 
       const actions = footer.querySelector<HTMLElement>('.dsh-timeline__tail-actions')!

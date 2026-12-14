@@ -47,12 +47,62 @@ const messageTimeFormatter = new Intl.DateTimeFormat(undefined, {
   hourCycle: 'h23',
 })
 
+const messageDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'long',
+  timeStyle: 'medium',
+  hourCycle: 'h23',
+})
+
 export function MessageTimestamp({ time }: { readonly time: number }): ReactElement | null {
+  const [anchor, setAnchor] = useState<DOMRect>()
+  const hintId = useId()
+  useEffect(() => {
+    if (!anchor) return
+    const hide = (): void => setAnchor(undefined)
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') hide()
+    }
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [anchor])
   const date = new Date(time)
   if (Number.isNaN(date.getTime())) return null
   return (
-    <time className="dsh-message-actions__time" dateTime={date.toISOString()}>
+    <time
+      className="dsh-message-actions__time"
+      dateTime={date.toISOString()}
+      aria-describedby={anchor ? hintId : undefined}
+      onMouseEnter={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
+      onMouseLeave={() => setAnchor(undefined)}
+    >
       {messageTimeFormatter.format(date)}
+      {anchor &&
+        createPortal(
+          <span
+            id={hintId}
+            role="tooltip"
+            className="dsh-message-actions__time-hint"
+            style={{
+              maxWidth:
+                window.innerWidth - Math.max(8, Math.min(anchor.left, window.innerWidth - anchor.right)) - 8,
+              ...(anchor.left > window.innerWidth - anchor.right
+                ? { right: Math.max(8, window.innerWidth - anchor.right) }
+                : { left: Math.max(8, anchor.left) }),
+              ...(anchor.top > window.innerHeight / 2
+                ? { bottom: window.innerHeight - anchor.top + 4 }
+                : { top: anchor.bottom + 4 }),
+            }}
+          >
+            {messageDateTimeFormatter.format(date)}
+          </span>,
+          document.body,
+        )}
     </time>
   )
 }

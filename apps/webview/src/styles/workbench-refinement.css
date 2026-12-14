@@ -1124,6 +1124,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   width: 1em;
   height: 1em;
 }
+.dsh-message-actions__time-hint,
 .dsh-workspace-browser__path-hint {
   position: fixed;
   z-index: 4100;
