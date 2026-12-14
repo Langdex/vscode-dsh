@@ -4,7 +4,9 @@ import path from 'node:path'
 import {
   isCanonicalWorkspaceRelativePath,
   isSessionRelativeEditorPath,
+  isValidEditorContextPosition,
   isValidEditorContextRange,
+  type EditorContextPosition,
   type EditorContextRange,
 } from '@dsh-vscode/domain'
 
@@ -27,11 +29,31 @@ export interface LinkTargetRequest {
 
 export type LinkTarget =
   | { readonly kind: 'external'; readonly url: string }
-  | { readonly kind: 'file'; readonly path: string; readonly range?: EditorContextRange }
+  | {
+      readonly kind: 'file'
+      readonly path: string
+      /** A caret to place: the link named one line or one column, not text to select. */
+      readonly position?: EditorContextPosition
+      readonly range?: EditorContextRange
+    }
   | { readonly kind: 'rejected'; readonly message: string }
 
 const WORKSPACE_SELECTION_SCHEME = 'dsh-workspace-selection:'
-const SELECTION_FRAGMENT = /^#L(\d+)C(\d+)-L(\d+)C(\d+)$/u
+/**
+ * The line syntax a link may address: `#L14`, `#L14-L22`, the columned
+ * `#L14C3-L22C7`, and the mixed `#L14C3-L22`. GitHub's convention lets a link
+ * name whole lines, and that is how a model writes a source reference. A
+ * fragment with one endpoint names where to look; only a fragment with an end
+ * names text to select.
+ */
+const SELECTION_FRAGMENT = /^#L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?$/u
+/** Any fragment that names a line; one that then fails the syntax above is refused, not ignored. */
+const SELECTION_MARKER = /^#L\d/u
+/**
+ * The column the last line of a column-less range ends at: past its last
+ * character, so the editor clamps that range to the end of the line.
+ */
+export const LINE_END_COLUMN = Number.MAX_SAFE_INTEGER
 
 /** Rebase a saved selection for this window and bind it to its folder, independent of editor focus. */
 export function projectEditorSelectionLink(
@@ -168,16 +190,28 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
   if (!request.roots.some((root) => isOwnedPath(root, filePath)))
     return rejected('Only files inside the current workspace can be opened.')
   const fragment = target.includes('#') ? target.slice(target.indexOf('#')) : ''
-  if (!/^#L\d+C/u.test(fragment)) return { kind: 'file', path: filePath }
+  if (!SELECTION_MARKER.test(fragment)) return { kind: 'file', path: filePath }
   return selectionTarget(filePath, fragment)
 }
 
 function selectionTarget(filePath: string, fragment: string): LinkTarget {
   const match = SELECTION_FRAGMENT.exec(fragment)
   if (match === null) return rejected('The selected code range is not valid.')
+  const startLine = Number(match[1]) - 1
+  const startColumn = match[2] === undefined ? 0 : Number(match[2]) - 1
+  if (match[3] === undefined) {
+    // `file.ts#L14` says where to look, not what to select: selecting the whole
+    // line would paint text the link never named.
+    const position = { line: startLine, column: startColumn }
+    if (!isValidEditorContextPosition(position)) return rejected('The selected code range is not valid.')
+    return { kind: 'file', path: filePath, position }
+  }
   const range = {
-    start: { line: Number(match[1]) - 1, column: Number(match[2]) - 1 },
-    end: { line: Number(match[3]) - 1, column: Number(match[4]) - 1 },
+    start: { line: startLine, column: startColumn },
+    end: {
+      line: Number(match[3]) - 1,
+      column: match[4] === undefined ? LINE_END_COLUMN : Number(match[4]) - 1,
+    },
   }
   if (!isValidEditorContextRange(range)) return rejected('The selected code range is not valid.')
   return { kind: 'file', path: filePath, range }

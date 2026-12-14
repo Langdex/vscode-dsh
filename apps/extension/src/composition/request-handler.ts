@@ -159,15 +159,20 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
         return { opened: true }
       }
       const document = await vscode.workspace.openTextDocument(vscode.Uri.file(resolved.path))
+      // A link that names one line or one column only places the caret there;
+      // selecting it would paint text the link never named. A link that names a
+      // range selects exactly that range, and a column-less end is clamped to
+      // the end of its last line.
+      const anchor = resolved.range?.start ?? resolved.position
       const selection =
-        resolved.range === undefined
+        anchor === undefined
           ? undefined
           : document.validateRange(
               new vscode.Range(
-                resolved.range.start.line,
-                resolved.range.start.column,
-                resolved.range.end.line,
-                resolved.range.end.column,
+                anchor.line,
+                anchor.column,
+                resolved.range?.end.line ?? anchor.line,
+                resolved.range?.end.column ?? anchor.column,
               ),
             )
       const editor = await vscode.window.showTextDocument(document, {

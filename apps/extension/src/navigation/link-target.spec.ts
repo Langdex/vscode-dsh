@@ -28,7 +28,7 @@ vi.mock('../backend/path-safety.js', async (importOriginal) => {
   }
 })
 
-import { resolveLinkTarget, type LinkTarget } from './link-target.js'
+import { LINE_END_COLUMN, resolveLinkTarget, type LinkTarget } from './link-target.js'
 
 const workspace = path.resolve('/ws/root')
 
@@ -51,7 +51,35 @@ describe('link target resolution', () => {
       '../outside.ts#L1C1-L2C1',
     ])
       expect(open(href).kind).toBe('rejected')
-    expect(open('src/main.ts#L14')).toEqual({ kind: 'file', path: path.join(workspace, 'src/main.ts') })
+  })
+
+  it('places the caret on a named line and selects only the range a fragment names', () => {
+    // A model writes a reference as `file.ts#L14` or `file.ts#L14-L22`. The
+    // first says where to look, so the reader lands on that line without the
+    // whole line being painted; only the second names text to select.
+    const main = path.join(workspace, 'src', 'main.ts')
+    expect(open('src/main.ts#L14')).toEqual({
+      kind: 'file',
+      path: main,
+      position: { line: 13, column: 0 },
+    })
+    expect(open('src/main.ts#L14-L22')).toEqual({
+      kind: 'file',
+      path: main,
+      range: { start: { line: 13, column: 0 }, end: { line: 21, column: LINE_END_COLUMN } },
+    })
+    expect(open('src/main.ts#L14C3')).toEqual({
+      kind: 'file',
+      path: main,
+      position: { line: 13, column: 2 },
+    })
+    expect(open('src/main.ts#L14C3-L22')).toEqual({
+      kind: 'file',
+      path: main,
+      range: { start: { line: 13, column: 2 }, end: { line: 21, column: LINE_END_COLUMN } },
+    })
+    for (const href of ['src/main.ts#L0', 'src/main.ts#L3-L2', 'src/main.ts#L14C0', 'src/main.ts#L14-C3'])
+      expect(open(href).kind).toBe('rejected')
   })
 
   it('opens http(s) links externally and refuses any other scheme', () => {
@@ -93,6 +121,7 @@ describe('link target resolution', () => {
     expect(open('/src/main.ts#L10')).toEqual({
       kind: 'file',
       path: path.join(workspace, 'src', 'main.ts'),
+      position: { line: 9, column: 0 },
     })
   })
 
