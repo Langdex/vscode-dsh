@@ -255,6 +255,7 @@ export function WorkspaceBrowserGroups(props: {
         '')
   const isCurrentGroupOpen = (id: string): boolean =>
     currentGroupOverrides.get(id) ?? (props.query !== '' || id === defaultGroupId)
+  const ungrouped = props.renderUngrouped?.()
   const ungroupedOpen = isCurrentGroupOpen('')
   const pathHintAnchor = visiblePathHint?.target.anchor.getBoundingClientRect()
   const showPathHintAbove = pathHintAnchor !== undefined && pathHintAnchor.bottom > window.innerHeight / 2
@@ -361,7 +362,7 @@ export function WorkspaceBrowserGroups(props: {
           </section>
         )
       })}
-      {props.renderUngrouped && (
+      {ungrouped && (
         <section className="dsh-workspace-browser__group">
           <div className="dsh-workspace-browser__other-header">
             <button
@@ -379,7 +380,7 @@ export function WorkspaceBrowserGroups(props: {
             </button>
           </div>
           <AnimatedDisclosure id={disclosureId + '-ungrouped'} open={ungroupedOpen}>
-            {props.renderUngrouped()}
+            {ungrouped}
           </AnimatedDisclosure>
         </section>
       )}

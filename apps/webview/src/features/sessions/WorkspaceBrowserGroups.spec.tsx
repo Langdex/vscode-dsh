@@ -25,7 +25,7 @@ it('opens only Ungrouped for an ungrouped session and keeps manual toggles and s
         </button>
       )}
       renderCurrent={() => null}
-      renderUngrouped={() => null}
+      renderUngrouped={() => <span>Loose session</span>}
       onCreate={() => undefined}
     />
   )

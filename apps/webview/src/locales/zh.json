@@ -56,7 +56,6 @@
   "sessions.browser.assistant": "助手",
   "sessions.browser.welcome": "选择项目，开始对话",
   "sessions.ungrouped": "未分组",
-  "sessions.ungroupedEmpty": "暂无匹配的未分组会话",
   "sessions.target.isolated": "请在会话所属的项目中添加编辑器上下文。",
   "sessions.target.folder": "当前文件夹尚未关联 DSH 工作区，直接对话将保存到「未分组」。",
   "sessions.target.managed": "当前未打开文件夹。对话将保存到「未分组」，并在扩展管理的独立目录中运行。",

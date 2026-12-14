@@ -97,6 +97,12 @@ describe('DSH workspace navigation posture', () => {
     vi.unstubAllGlobals()
   })
 
+  it('hides the Ungrouped heading when all sessions belong to workspaces', async () => {
+    renderDrawer({ browseWorkspaces: vi.fn().mockResolvedValue({ items: [] }) })
+    expect(await screen.findByText('Fix login bug')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Ungrouped' })).toBeNull()
+  })
+
   it('only asks to open untouched legacy rows after restoring the ungrouped list', async () => {
     const legacy = { workspaceId: '', formatStatus: 'migration-required' } as const
     renderDrawer({

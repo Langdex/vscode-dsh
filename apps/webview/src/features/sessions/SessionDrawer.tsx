@@ -911,9 +911,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                       <ul className="dsh-session-switcher__list" aria-label={t('sessions.ungrouped')}>
                         {rows.map((session) => renderSessionRow(session))}
                       </ul>
-                    ) : (
-                      <p className="dsh-session-switcher__empty">{t('sessions.ungroupedEmpty')}</p>
-                    )
+                    ) : null
                   }}
                   renderCurrent={(workspace) => (
                     <ul className="dsh-session-switcher__list" aria-label={workspace.name}>

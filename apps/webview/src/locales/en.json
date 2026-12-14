@@ -56,7 +56,6 @@
   "sessions.browser.assistant": "Assistant",
   "sessions.browser.welcome": "Choose a project to start",
   "sessions.ungrouped": "Ungrouped",
-  "sessions.ungroupedEmpty": "No matching ungrouped sessions",
   "sessions.target.isolated": "Add editor context from the session’s own project.",
   "sessions.target.folder": "This folder has no DSH workspace. Chat directly to save this session under Ungrouped.",
   "sessions.target.managed": "No folder is open. This ungrouped session will run in a dedicated directory managed by the extension.",
