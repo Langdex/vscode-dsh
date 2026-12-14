@@ -110,16 +110,12 @@
   margin-top: var(--dsh-space-2);
 }
 
-/* The controls are part of the Turn footer: they stay visible instead of
- * appearing on hover, so no reserved row collapses into blank space. */
-
 .dsh-message-actions__feedback-status {
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
 }
 
 .dsh-message-actions__time {
-  visibility: hidden;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -135,12 +131,18 @@
   margin-inline: 0 var(--dsh-space-1);
 }
 
-.dsh-timeline__row:is(:hover, :focus-within) .dsh-message-actions__time,
-.dsh-timeline__tail-actions:is(:hover, :focus-within) .dsh-message-actions__time,
-.dsh-timeline__content:has(.dsh-timeline__row[data-tail-answer]:is(:hover, :focus-within))
-  > .dsh-timeline__tail-footer
-  .dsh-message-actions__time {
-  visibility: visible;
+/* The last message keeps its controls in the live footer or in the row
+ * itself when reopening history. Preserve measured heights and tab stops. */
+@media (hover: hover) {
+  .dsh-timeline__row:not([data-tail-message], :hover, :has(:focus-visible))
+    :is(
+      .dsh-message-actions,
+      .dsh-message-actions__time,
+      .dsh-timeline__turn-usage:not(:has([aria-expanded='true']))
+    ) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .dsh-todo-list {

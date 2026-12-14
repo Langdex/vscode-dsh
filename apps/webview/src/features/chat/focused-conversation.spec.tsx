@@ -980,7 +980,7 @@ describe('focused conversation interactions', () => {
       expect(within(footer).queryByText('Took 3s')).toBeNull()
       expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
       expect(within(footer).getByText('23:34').getAttribute('datetime')).toBe(completedAt.toISOString())
-      expect(screen.getByText('The complete result').closest('[data-tail-answer]')).not.toBeNull()
+      expect(screen.getByText('The complete result').closest('[data-tail-message]')).not.toBeNull()
 
       const actions = footer.querySelector<HTMLElement>('.dsh-timeline__tail-actions')!
       let finishTransition!: () => void
@@ -1001,6 +1001,26 @@ describe('focused conversation interactions', () => {
       })
       expect(actions.dataset.moving).toBe('false')
       expect(actions.querySelector('button')).toBeNull()
+
+      view.unmount()
+      const history = render(viewFor(false))
+      expect(history.container.querySelector('.dsh-timeline__tail-footer')).toBeNull()
+      expect(screen.getByText('23:34').closest('[data-tail-message]')).not.toBeNull()
+      expect(screen.getByText('23:33').closest('[data-tail-message]')).toBeNull()
+
+      history.rerender(
+        <ConversationLayoutProvider initialLayout="focused">
+          <Timeline
+            sessionId="fixture"
+            nodes={[prompt, answer(false), { ...prompt, id: 'next', markdown: 'Continue' }]}
+            streaming={false}
+          />
+        </ConversationLayoutProvider>,
+      )
+      const lastRow = screen.getByText('Continue').closest<HTMLElement>('[data-tail-message]')!
+      expect(within(lastRow).getByRole('button', { name: 'Copy' })).toBeDefined()
+      expect(within(lastRow).getByText('23:33')).toBeDefined()
+      expect(screen.getByText('23:34').closest('[data-tail-message]')).toBeNull()
     },
   )
 
