@@ -10,11 +10,10 @@ vi.mock('vscode', () => ({
     },
   },
   window: { showWarningMessage: native.confirm },
-  env: { language: 'en' },
 }))
 beforeEach(() => {
   native.trusted = true
-  native.confirm.mockReset().mockResolvedValue('Move session')
+  native.confirm.mockReset()
 })
 
 function fixture(): {
@@ -66,17 +65,21 @@ it('returns scoped marks and directory names without paths and checks mutations'
   expect(backend.workspaces.setSessionPinned).toHaveBeenCalledWith('s1', false, expect.anything())
   expect(backend.sessions.setFavorite).toHaveBeenCalledWith('s1', true, expect.anything())
 })
-it('moves only the confirmed source and target then retires cached ownership', async () => {
+it('moves directly to the selected workspace without prompting and retires cached ownership', async () => {
   const { move, relocate, deps } = fixture()
   await expect(move()).resolves.toEqual({ changed: true })
+  expect(native.confirm).not.toHaveBeenCalled()
   expect(relocate).toHaveBeenCalledWith('s1', 'dest', expect.anything())
   expect(deps.invalidateCurrentWorkspaceSessionDetails).toHaveBeenCalledOnce()
   expect(deps.postEvent).toHaveBeenCalledWith('workspace.changed', { movedSessionId: 's1' })
 })
-it('leaves the source intact when the native dialog is cancelled', async () => {
-  const { move, relocate } = fixture()
-  native.confirm.mockResolvedValue(undefined)
-  await expect(move()).resolves.toEqual({ changed: false })
+it('refuses a move if the session becomes busy while checking the target', async () => {
+  const { move, source, list, target, relocate } = fixture()
+  list.mockImplementation(() => {
+    source.status = 'awaiting-input'
+    return Promise.resolve([target])
+  })
+  await expect(move()).rejects.toMatchObject({ code: 'PERMISSION_DENIED' })
   expect(relocate).not.toHaveBeenCalled()
 })
 it.each(['changed path', 'busy source', 'trust revoked', 'invalid id'])(
@@ -86,9 +89,9 @@ it.each(['changed path', 'busy source', 'trust revoked', 'invalid id'])(
     if (reason === 'changed path') list.mockResolvedValue([{ ...target, path: '/other' }])
     if (reason === 'busy source') source.status = 'running'
     if (reason === 'trust revoked')
-      native.confirm.mockImplementation(() => {
+      list.mockImplementation(() => {
         native.trusted = false
-        return 'Move session'
+        return Promise.resolve([target])
       })
     await expect(
       request({

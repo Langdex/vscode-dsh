@@ -75,28 +75,9 @@ export async function organizeSession(
       source.status === 'awaiting-input'
     )
       throw unavailable()
-    const zh = vscode.env.language.startsWith('zh')
-    const confirm = zh ? '移动会话' : 'Move session'
-    const accepted = await vscode.window.showWarningMessage(
-      zh ? '将会话移动到其他工作区？' : 'Move this conversation to another workspace?',
-      {
-        modal: true,
-        detail: [
-          source.title,
-          zh
-            ? '归档管理器会移动会话记录。后续任务将在以下目录运行。'
-            : 'Archive Manager will move the session history. Future tasks will run in the following directory.',
-          target.name,
-          target.path,
-        ].join('\n'),
-      },
-      confirm,
-    )
-    if (accepted !== confirm) return { changed: false }
-    verify()
-    const current = await loadSource()
     const latest = (await workspaces.list(signal)).find((item) => item.id === target.id)
     verify()
+    const current = await loadSource()
     if (
       !latest ||
       latest.path !== target.path ||
