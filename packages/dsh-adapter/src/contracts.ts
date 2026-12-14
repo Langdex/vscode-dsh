@@ -95,7 +95,7 @@ export const LATEST_SUPPORTED_DSH_VERSION = '0.3.0-rc.2' as const
 export const DEFAULT_INSTALL_DSH_TAG = 'latest' as const
 
 /**
- * Newest adapter whose wire contract is safe to reuse for an unverified
+ * Legacy adapter whose wire contract can be checked for an unidentified
  * runtime. This is intentionally separate from the newest exact source
  * snapshot: alpha13/alpha132 use Session v2 fields and alpha151/alpha152/rc151/rc152/
  * alpha161 use Session v3 fields that cannot be inferred from session/list alone.
@@ -140,7 +140,7 @@ export interface DshVersionAdapter {
   readonly compatibilityPriority?: number
   /** Whether this adapter is eligible for unknown-runtime probing and factory fallback. */
   readonly fallback?: boolean
-  /** Admit a bounded modern wire family without enabling legacy fallback on rejection. */
+  /** Admit a modern wire family without enabling legacy fallback on rejection. */
   supportsCompatibilityVersion?(version: string): boolean
   probe(candidate: BackendCandidate, signal?: AbortSignal): Promise<BackendCapabilities | undefined>
   /**

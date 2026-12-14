@@ -120,6 +120,9 @@ describe('production version adapter registry', () => {
     // Published releases, exact adapter support, and the installer tag are tracked separately.
     expect(LATEST_PUBLISHED_DSH_VERSION).toBe('0.3.0-rc.2')
     expect(LATEST_SUPPORTED_DSH_VERSION).toBe('0.3.0-rc.2')
+    expect(
+      adapters.filter((a) => a.supportsCompatibilityVersion?.('1.0.0')).map((a) => a.supportedVersion),
+    ).toEqual([LATEST_SUPPORTED_DSH_VERSION])
     expect(DEFAULT_INSTALL_DSH_TAG).toBe('latest')
   })
 })

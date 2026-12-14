@@ -12,7 +12,7 @@
 
 ## 后续版本的连接范围
 
-对于尚未登记精确身份的合法版本，按协议家族选择基线。满足 `>=0.2.2-rc.2 <0.3.0-0` 的版本使用 `rc223`（沿用 rc.2 的会话与控制协议），满足 `>=0.2.1-rc.2 <0.2.2-rc.2` 的版本使用 `rc212`。两个范围均包含符合条件的预发布版本。先只读检查 `session.list` 的 Session V4 入口和 `workspace.list` 的 pinned Workspace 结构；通过后保留实际 DSH 版本及 `best-effort` 身份，不把它视作逐项完成验证。成功连接不自动弹出兼容警告，连接详情可查看兼容模式；实际连接或请求失败仍显示错误。检查失败时停止此家族的连接，不再尝试 Session v0 等历史回退。已有精确入口保持优先；范围之外不套用这两套基线，缺失版本的旧探测策略不变。
+对于尚未登记精确身份的合法版本，按协议家族选择基线。自 `0.3.0-rc.2` 起，未登记的新版本（含预发布版和跨主版本更新）只尝试 `LATEST_SUPPORTED_DSH_VERSION` 对应的适配器。满足 `>=0.2.2-rc.2 <0.3.0-0` 的版本使用 `rc223`（沿用 rc.2 的会话与控制协议），满足 `>=0.2.1-rc.2 <0.2.2-rc.2` 的版本使用 `rc212`。上述范围均包含符合条件的预发布版本。先只读检查 `session.list` 的 Session V4 入口和 `workspace.list` 的 pinned Workspace 结构；通过后保留实际 DSH 版本及 `best-effort` 身份，不把它视作逐项完成验证。成功连接不自动弹出兼容警告，连接详情可查看兼容模式；实际连接或请求失败仍显示错误。检查失败时停止此家族的连接，不再尝试 Session v0 等历史回退。已有精确入口保持优先；缺失版本的旧探测策略不变。
 
 `0.2.1-rc.4` 的 npm 发布包已核对：相对 rc.3，所消费的 Gateway、Host Webserver、Session、Workspace、Session Format Catalog、Session Projection、Typert Protocol/Registry、Client Locale/Renderer 和 Plugin Manager 的 JavaScript 与类型声明在归一化包版本后相同。此核对不等于 rc.4 的完整现场验收。Connect 的 `engines.dsh` 仍为 `>=0.2.1-rc.2 <0.3.0-0`，构建依赖仍固定 rc.2；不把未核对的 rc.1 或更早内核纳入 Connect 安装声明。
 
@@ -72,7 +72,7 @@ rc.2 尚未做 Windows 隔离现场运行，也未验证真实模型回复、插
 | `0.2.3-alpha.3`                                                                     | `alpha233`                                      | 支持可续聊子代理选择模型，目录仍由 `session/modelCatalog` 提供                                                                                                    |
 | `0.2.3-alpha.4`                                                                     | `alpha234`                                      | 模型目录迁至 `models/catalog`，设置与会话模型选择器共用新版入口                                                                                                   |
 | `0.3.0-rc.1`                                                                        | `rc301`                                         | 沿用 `models/catalog` 与 `session/follow`；支持工作区归档全部会话、内置 `chat` 预设、显式打开旧会话迁移及 `sessionStatus/follow` / `sessionStatus/mark` 已读状态  |
-| `0.3.0-rc.2`                                                                        | `rc302`                                         | 沿用 rc.1 的会话、工作区和已读状态协议                                                                                            |
+| `0.3.0-rc.2`                                                                        | `rc302`                                         | 沿用 rc.1 的会话、工作区和已读状态协议，作为当前未知新版的只读探测基线                                                                                            |
 
 `0.1.7-rc.2` 的固定源码是 [tag `dsh-v0.1.7-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.1.7-rc.2)，提交 `477b4f420553e8a52c2fbccc464d7561b239c443`。其他新增版本也必须在 fixture 注明 tag、commit、文件和类型；版本身份、schema、错误词汇、启动参数与能力声明一起核对。
 
@@ -137,7 +137,7 @@ rc.2 与 rc.1 的 Connection / Gateway、全部 API Remote、Session V4、Accoun
 
 ### 未知版本
 
-对非空但未识别的标签，先进行公共握手，再按显式优先级只读 `probeCompatibility`。旧 alpha.5 回退除 `session/list` 外，还须读取 `session/control` 的完整 `queues/jobs/projections` 基线；来源为 [tag `dsh-v0.1.2-alpha.5`](https://github.com/deepseek-ai/deepseek-harness/tree/db6bdc3576c2d4e7c965e8e3ed0c2a731eed87f5) 的 Session Controller 类型与控制流实现。全空旧基线仍可接受，现代 projection-only 基线必须拒绝，不能因会话列表可读而误选 Session v0。探测不打开任意会话，取消并关闭一次性流。候选拒绝、超时或契约不匹配时尝试下一个；全部失败才拒绝连接。成功后保留真实版本标签、所选 Adapter 和内部兼容状态，界面不主动报警。只可复用经过证明安全的基础 wire：Session v2/v3/V4、`delivery`、turn-window、目录/交付事件和其他版本专属字段不能通过相近版本号猜测；未知 Remote 或事件安全降级为 unknown 或 `CAPABILITY_UNAVAILABLE`。畸形 SemVer-like 身份在 wire probe 前拒绝。
+对未命中上述协议家族的历史版本或无版本标识的运行时，先进行公共握手，再按显式优先级只读 `probeCompatibility`。旧 alpha.5 回退除 `session/list` 外，还须读取 `session/control` 的完整 `queues/jobs/projections` 基线；来源为 [tag `dsh-v0.1.2-alpha.5`](https://github.com/deepseek-ai/deepseek-harness/tree/db6bdc3576c2d4e7c965e8e3ed0c2a731eed87f5) 的 Session Controller 类型与控制流实现。全空旧基线仍可接受，现代 projection-only 基线必须拒绝，不能因会话列表可读而误选 Session v0。探测不打开任意会话，取消并关闭一次性流。候选拒绝、超时或契约不匹配时尝试下一个；全部失败才拒绝连接。成功后保留真实版本标签、所选 Adapter 和内部兼容状态，界面不主动报警。只可复用经过证明安全的基础 wire：Session v2/v3/V4、`delivery`、turn-window、目录/交付事件和其他版本专属字段不能通过相近版本号猜测；未知 Remote 或事件安全降级为 unknown 或 `CAPABILITY_UNAVAILABLE`。畸形 SemVer-like 身份在 wire probe 前拒绝。
 
 ## 编辑器配套插件
 
@@ -223,7 +223,7 @@ Alpha Remote Event 的发起客户端在交互结算后可能不会收到取消�
 
 Alpha `session/modelCatalog` 的部署默认、可路由 Provider、分组与失败须结合会话持久 `modelSelection`：`current` 取 `next ?? lastUsed`，仅投影没有选择时才整份回落部署默认；`next: null` 不等于重置默认。读不到会话选择时整次读取失败，不能用默认冒充用户选择。UI 展示的当前路由不写回 `configuration.model`。目录读取失败不显示“没有模型”；保留上次成功目录并提供重读，若退回全局目录须告知原因。
 
-[`dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee) 与 [rc.1 的差异](https://github.com/deepseek-ai/deepseek-harness/compare/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87...3c8592f5417a5cb74e52832ac656260f3a3b58ee) 已按固定提交核对。扩展使用的会话和工作区接口保持一致，Session Projection 与缓存入口仅变更注释。`rc302` 复用 `rc301` 的实现。自动测试见 `rc212-compatibility.spec.ts` 和 `alpha-contract.spec.ts`，桌面与 CLI 现场验收待补。
+[`dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee) 与 [rc.1 的差异](https://github.com/deepseek-ai/deepseek-harness/compare/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87...3c8592f5417a5cb74e52832ac656260f3a3b58ee) 已按固定提交核对。扩展使用的会话和工作区接口保持一致，Session Projection 与缓存入口仅变更注释。`rc302` 复用 `rc301` 的实现。兼容模式保留实际版本，工作区批量归档仍限精确适配。自动测试见 `rc212-compatibility.spec.ts` 和 `alpha-contract.spec.ts`，桌面与 CLI 现场验收待补。
 
 [`dsh-v0.3.0-rc.1`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.1) 使用独立入口 `rc301`，沿用 `models/catalog` 和 `session/follow`。该版可只读解码旧格式历史，不能据此判断磁盘格式。普通会话通过归属校验后，若列表或缺少列表时的 `session/projections` 指示需要迁移，打开时单独请求 `session/follow` 的 `activate: true`。DSH 在首帧前启动后台激活，首帧本身不代表升级完成。通过 `session/projections` 有限次回读，未确认时保留旧格式标记。工作区仅记录已打开的提示状态，不阻止重新尝试升级。隔离 CLI 已验证 V0 和 V3 会话在重启后仍为当前格式。按该版本 `agent-preset-registry/src/display.ts` 的规则，预设列表和文档中未声明名称的 `chat` 属于内置模式。Windows 隔离 CLI 已验证 Web Profile 启动、登录、工作区与会话创建、打开、改名和投影事件。该版的 `workspace/archiveAllSessions` 接收 `{ request: { workspaceId } }`，返回全局归档列表及本次新增列表。工作区有活跃任务时返回 `workspace/sessions-active`。Desktop 双端联调待验收。Connect 的安装范围不代表扩展已适配该范围内的所有协议。
 

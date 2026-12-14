@@ -86,6 +86,11 @@ describe('rc.2 protocol family compatibility', () => {
 
   it.each([
     ['0.3.0-rc.2', 'exact', 'rc302', '0.3.0-rc.2'],
+    ['0.3.0-rc.3', 'best-effort', 'rc302', '0.3.0-rc.2'],
+    ['0.3.0-rc.10+local', 'best-effort', 'rc302', '0.3.0-rc.2'],
+    ['0.3.0', 'best-effort', 'rc302', '0.3.0-rc.2'],
+    ['0.4.0-alpha.1', 'best-effort', 'rc302', '0.3.0-rc.2'],
+    ['1.0.0', 'best-effort', 'rc302', '0.3.0-rc.2'],
     ['0.3.0-rc.1', 'exact', 'rc301', '0.3.0-rc.1'],
     ['0.2.3-alpha.4', 'exact', 'alpha234', '0.2.3-alpha.4'],
     ['0.2.3-alpha.3', 'exact', 'alpha233', '0.2.3-alpha.3'],
@@ -125,6 +130,13 @@ describe('rc.2 protocol family compatibility', () => {
     if (mode === 'exact') expect(result?.capabilities.compatibilityWarning).toBeUndefined()
     expect(fixture.methods).toEqual(['session.list', 'workspace.list'])
     expect(fixture.closeCalls).toBe(1)
+    if (protocolVersion === 'rc302') {
+      if (mode === 'exact') expect(result?.capabilities.workspaceArchiveAll).toBe(true)
+      else {
+        expect(result?.capabilities.workspaceArchiveAll).not.toBe(true)
+        expect(result?.capabilities.compatibilityWarning).toContain(adapterVersion)
+      }
+    }
     expect(older.methods).toEqual([])
   })
 
@@ -140,6 +152,15 @@ describe('rc.2 protocol family compatibility', () => {
         probeCompatibility: vi.fn(),
         createTransport: vi.fn(),
       }
+      const future = new ProbeFixtureTransport(mode)
+      class LatestAdapter extends Rc302VersionAdapter {
+        public override createTransport(): ProbeFixtureTransport {
+          return future
+        }
+      }
+      const latest = new LatestAdapter(transportOptions(globalThis.fetch))
+      expect(await new VersionedBackendProbe([legacy, latest]).probe(candidate('0.3.0-rc.3'))).toBeUndefined()
+      expect(future.closeCalls).toBe(1)
       expect(
         await new VersionedBackendProbe([adapterFor(fixture), legacy]).probe(candidate('0.2.1-rc.4')),
       ).toBeUndefined()
