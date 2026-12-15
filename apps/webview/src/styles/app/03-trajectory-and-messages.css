@@ -334,15 +334,16 @@
   width: 100%;
   min-width: 0;
   padding: var(--dsh-space-1) 0;
+  contain: layout style;
 }
 
-/* Skip layout and paint for off-screen historical turns when the timeline is
- * not using absolute-positioned virtualization, keeping sidebar resizes and
- * multi-turn streaming O(1) with respect to conversation length. */
-.dsh-timeline__canvas:not(.dsh-timeline__canvas--virtualized-ready)
-  > .dsh-timeline__row:not([data-tail-message]) {
+/* Skip layout and paint for off-screen settled turns and tables/code blocks
+ * while a newer reply is actively streaming. Timeline stamps each node's exact
+ * content-box height into contain-intrinsic-block-size first, so scrollHeight
+ * stays pixel-identical with zero jump on start, completion, or window reload. */
+.dsh-timeline__row[data-stream-contain='true'],
+.dsh-markdown__copy-region[data-stream-contain='true'] {
   content-visibility: auto;
-  contain-intrinsic-size: auto 240px;
 }
 
 .dsh-timeline__row > * {

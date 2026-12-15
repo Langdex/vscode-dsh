@@ -442,10 +442,12 @@ describe('Timeline', () => {
       <Timeline sessionId="session-1" nodes={[reply]} streaming activeTurn={1} />,
     )
     const canvas = container.querySelector('.dsh-timeline > .dsh-timeline__content > .dsh-timeline__canvas')
+    const shell = container.querySelector('.dsh-timeline-shell')
     const status = container.querySelector('.dsh-timeline__streaming-status')
     const footer = status?.closest('.dsh-timeline__tail-footer')
     expect(canvas?.nextElementSibling).toBe(footer)
     expect(footer?.getAttribute('data-running')).toBe('true')
+    expect(shell?.getAttribute('data-tail-footer-pinned')).toBe('true')
 
     rerender(<Timeline sessionId="session-1" nodes={[reply]} streaming running={false} />)
     expect(canvas?.nextElementSibling).toBe(footer)
@@ -474,6 +476,53 @@ describe('Timeline', () => {
     const expandedUsage = screen.getByRole('button', { name: 'Token usage', expanded: true })
     expect(canvas?.contains(expandedUsage)).toBe(true)
     expect(footer?.querySelector('.dsh-timeline__turn-usage')).toBeNull()
+  })
+
+  it('preserves mounted Markdown DOM and suppresses entrance flash when a durable ID replaces a live attempt ID', () => {
+    const liveReply: TimelineNode = {
+      kind: 'assistant-message',
+      id: 'live-attempt-1',
+      liveAttemptId: 'attempt-1',
+      markdown: 'First paragraph.\n\nSecond paragraph.',
+      turn: 1,
+      step: 1,
+      streaming: true,
+    }
+    const { container, rerender } = render(
+      <Timeline sessionId="session-1" nodes={[liveReply]} streaming running activeTurn={1} />,
+    )
+    const markdownBefore = container.querySelector('.dsh-markdown')
+    const paragraphBefore = container.querySelector('.dsh-markdown p')
+    expect(markdownBefore).not.toBeNull()
+
+    // Step 1: running ends while the transient attempt ID is still mounted.
+    rerender(
+      <Timeline
+        sessionId="session-1"
+        nodes={[{ ...liveReply, streaming: false }]}
+        streaming={false}
+        running={false}
+      />,
+    )
+    expect(container.querySelector('.dsh-markdown')).toBe(markdownBefore)
+
+    // Step 2: durable message replaces the attempt ID for the same turn/step.
+    const durableReply: TimelineNode = {
+      kind: 'assistant-message',
+      id: 'durable-seq-10',
+      markdown: liveReply.markdown,
+      turn: 1,
+      step: 1,
+      sequence: 10,
+      streaming: false,
+      turnCompleted: true,
+      turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    }
+    rerender(<Timeline sessionId="session-1" nodes={[durableReply]} streaming={false} running={false} />)
+    expect(container.querySelector('.dsh-markdown')).toBe(markdownBefore)
+    expect(container.querySelector('.dsh-markdown p')).toBe(paragraphBefore)
+    const row = container.querySelector('.dsh-timeline__row')
+    expect(row?.classList.contains('dsh-timeline__row--enter')).toBe(false)
   })
 
   it('opens sent selection references at their captured file and exact range without a code panel', () => {

@@ -22,7 +22,8 @@ export { createUserTextFactsProjector } from './timeline-user-text-facts.js'
 
 interface VirtualizationCache {
   readonly sourceNodes: readonly DisplayTimelineNode[]
-  readonly firstLargeNodeIndex: number
+  readonly prefixSizes: readonly number[]
+  readonly totalSize: number
 }
 
 export function createVirtualizationProjector(): (
@@ -34,28 +35,28 @@ export function createVirtualizationProjector(): (
   return (nodes, textSize = displayNodeTextSize, rowCount = nodes.length) => {
     const previousCache = previous
     if (previousCache?.sourceNodes === nodes) {
-      return rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD || previousCache.firstLargeNodeIndex >= 0
+      return (
+        rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD ||
+        previousCache.totalSize >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD
+      )
     }
 
     const commonPrefix =
       previousCache === undefined ? 0 : commonDisplayNodePrefixLength(previousCache.sourceNodes, nodes)
-    let firstLargeNodeIndex =
-      previousCache !== undefined &&
-      previousCache.firstLargeNodeIndex >= 0 &&
-      previousCache.firstLargeNodeIndex < commonPrefix
-        ? previousCache.firstLargeNodeIndex
-        : -1
+    const prefixSizes =
+      previousCache !== undefined && commonPrefix > 0 ? previousCache.prefixSizes.slice(0, commonPrefix) : []
+    let totalSize = commonPrefix > 0 ? (prefixSizes[commonPrefix - 1] ?? 0) : 0
 
     for (let index = commonPrefix; index < nodes.length; index += 1) {
       const node = nodes[index]
-      if (node !== undefined && textSize(node) >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD) {
-        firstLargeNodeIndex = firstLargeNodeIndex < 0 ? index : Math.min(firstLargeNodeIndex, index)
-        break
-      }
+      if (node !== undefined) totalSize += textSize(node)
+      prefixSizes.push(totalSize)
     }
 
-    previous = { sourceNodes: nodes, firstLargeNodeIndex }
-    return rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD || firstLargeNodeIndex >= 0
+    previous = { sourceNodes: nodes, prefixSizes, totalSize }
+    return (
+      rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD || totalSize >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD
+    )
   }
 }
 

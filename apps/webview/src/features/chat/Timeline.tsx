@@ -200,6 +200,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
         : transcriptRows.filter((node) => !turnLabels.inlineStopTerminals.has(node.id)),
     [transcriptRows, turnLabels.inlineStopTerminals],
   )
+  const stableRowKeys = useMemo(() => buildStableRowKeys(displayNodes), [displayNodes])
+  const getTimelineItemKey = useCallback(
+    (node: PresentedTimelineNode, index: number): string => stableRowKeys[index] ?? node.id,
+    [stableRowKeys],
+  )
   // The Webview's own "Copy" copies nothing without a selection; this fills it
   // with the addressed row's Markdown instead of an empty clipboard.
   const copyFallbackAnnounced = useTranscriptCopyFallback(displayNodes)
@@ -615,7 +620,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     enabled: virtualizeTimeline,
     directDomUpdates: true,
     overscan,
-    getItemKey: timelineNodeKey,
+    getItemKey: getTimelineItemKey,
     getPinnedItemIndex: getPinnedTimelineIndex,
     onScrollAdjustment: applyScrollAdjustment,
     onCanvasResize: handleCanvasResize,
@@ -719,7 +724,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   // has to cover a viewport for the measurement to be meaningful, and the
   // reader of a reopened long session is looking at the newest rows.
   const unmeasuredRowStart = Math.max(0, displayNodes.length - DEFAULT_UNMEASURED_ROW_WINDOW)
-  const enteredId = useTailEntrance(latestNode?.id, props.sessionId, props.streaming || running)
+  const latestRowKey = displayNodes.length > 0 ? stableRowKeys[displayNodes.length - 1] : undefined
+  const enteredRowKey = useTailEntrance(latestRowKey, props.sessionId, props.streaming || running)
   const measuredSessionRef = useRef<string | undefined>(undefined)
   const pendingInitialFillSnapRef = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
@@ -1030,6 +1036,69 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     virtualized.totalSize,
   ])
 
+  const isStreamingOrRunning = props.streaming || running
+  useLayoutEffect(() => {
+    const content = contentRef.current
+    if (content === null) return
+    const clearContained = (): void => {
+      for (const el of content.querySelectorAll<HTMLElement>('[data-stream-contain="true"]')) {
+        el.removeAttribute('data-stream-contain')
+        el.style.containIntrinsicBlockSize = ''
+      }
+    }
+    if (!isStreamingOrRunning) {
+      // Defer releasing containment slightly after streaming settles so the final
+      // streaming frame never stalls waking up off-screen history all at once.
+      const timer = window.setTimeout(clearContained, 120)
+      return () => window.clearTimeout(timer)
+    }
+    // Batch-read exact content-box heights of settled historical rows and
+    // tables/code blocks before activating content-visibility: auto so
+    // scrollHeight stays pixel-identical while off-screen prior turns skip
+    // Blink layout and paint from the very first frame of the next reply.
+    const rowTargets: HTMLElement[] = []
+    const regionTargets: HTMLElement[] = []
+    const rows = content.querySelectorAll<HTMLElement>('.dsh-timeline__row')
+    for (const row of rows) {
+      if (row.hasAttribute('data-tail-message')) {
+        if (row.hasAttribute('data-stream-contain')) {
+          row.removeAttribute('data-stream-contain')
+          row.style.containIntrinsicBlockSize = ''
+        }
+        continue
+      }
+      if (!virtualizedReady && !row.hasAttribute('data-stream-contain')) rowTargets.push(row)
+      for (const region of row.querySelectorAll<HTMLElement>('.dsh-markdown__copy-region')) {
+        if (!region.hasAttribute('data-stream-contain')) regionTargets.push(region)
+      }
+    }
+    if (rowTargets.length === 0 && regionTargets.length === 0) return
+    const rowHeights = rowTargets.map((row) => {
+      const style = window.getComputedStyle(row)
+      const padding =
+        (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0)
+      return Math.max(0, Math.round(row.clientHeight - padding))
+    })
+    const regionHeights = regionTargets.map((region) => region.clientHeight)
+    for (let i = 0; i < rowTargets.length; i += 1) {
+      const height = rowHeights[i] ?? 0
+      if (height <= 0) continue
+      const row = rowTargets[i]!
+      row.style.containIntrinsicBlockSize = `${height}px`
+      row.setAttribute('data-stream-contain', 'true')
+    }
+    for (let i = 0; i < regionTargets.length; i += 1) {
+      const height = regionHeights[i] ?? 0
+      if (height <= 0) continue
+      const region = regionTargets[i]!
+      region.style.containIntrinsicBlockSize = `${height}px`
+      region.setAttribute('data-stream-contain', 'true')
+    }
+    return undefined
+  }, [contentRef, displayNodes.length, isStreamingOrRunning, props.sessionId, virtualizedReady])
+
+  const tailFooterPinned = isPinnedToBottom && running
+
   return (
     <div
       ref={shellRef}
@@ -1039,6 +1108,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       tabIndex={props.panelId === undefined ? undefined : 0}
       className={`dsh-timeline-shell${navigationId === undefined ? '' : ' dsh-timeline-shell--navigating'}`}
       data-navigation-open={openNavigationId !== undefined}
+      data-tail-footer-pinned={tailFooterPinned ? 'true' : undefined}
       onClickCapture={handleTimelineClickCapture}
     >
       <div ref={scrollbarProbeRef} className="dsh-timeline-shell__scrollbar-probe" aria-hidden="true" />
@@ -1115,6 +1185,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
               ? virtualized.virtualItems.map((item) => {
                   const node = displayNodes[item.index]
                   if (node === undefined) return null
+                  const rowKey = stableRowKeys[item.index] ?? node.id
                   return (
                     <div
                       key={item.key}
@@ -1122,7 +1193,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       data-index={item.index}
                       data-node-id={node.id}
                       data-tail-message={node.id === latestRowId ? '' : undefined}
-                      className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
+                      className={`dsh-timeline__row${rowKey === enteredRowKey ? ' dsh-timeline__row--enter' : ''}`}
                     >
                       <TimelineRow
                         node={node}
@@ -1134,23 +1205,27 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                     </div>
                   )
                 })
-              : displayNodes.slice(unmeasuredRowStart).map((node, offset) => (
-                  <div
-                    key={node.id}
-                    data-index={unmeasuredRowStart + offset}
-                    data-node-id={node.id}
-                    data-tail-message={node.id === latestRowId ? '' : undefined}
-                    className={`dsh-timeline__row${node.id === enteredId ? ' dsh-timeline__row--enter' : ''}`}
-                  >
-                    <TimelineRow
-                      node={node}
-                      context={nodeRenderContext}
-                      footerInTail={node.id === footerRowId}
-                      interrupted={turnLabels.interrupted.has(node.id)}
-                      durationMs={turnLabels.durations.get(node.id)}
-                    />
-                  </div>
-                ))}
+              : displayNodes.slice(unmeasuredRowStart).map((node, offset) => {
+                  const index = unmeasuredRowStart + offset
+                  const rowKey = stableRowKeys[index] ?? node.id
+                  return (
+                    <div
+                      key={rowKey}
+                      data-index={index}
+                      data-node-id={node.id}
+                      data-tail-message={node.id === latestRowId ? '' : undefined}
+                      className={`dsh-timeline__row${rowKey === enteredRowKey ? ' dsh-timeline__row--enter' : ''}`}
+                    >
+                      <TimelineRow
+                        node={node}
+                        context={nodeRenderContext}
+                        footerInTail={node.id === footerRowId}
+                        interrupted={turnLabels.interrupted.has(node.id)}
+                        durationMs={turnLabels.durations.get(node.id)}
+                      />
+                    </div>
+                  )
+                })}
           </div>
           {running || keepsTail ? (
             <div className="dsh-timeline__tail-footer" data-running={running}>
@@ -1234,6 +1309,30 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   )
 })
 
-function timelineNodeKey(node: PresentedTimelineNode): string {
-  return node.id
+/**
+ * Keep React mount keys and virtualizer cache keys stable when a streaming
+ * assistant attempt settles into its durable message ID for the same turn/step,
+ * preventing a full TimelineRow + MarkdownContent unmount/remount flash.
+ */
+function buildStableRowKeys(nodes: readonly PresentedTimelineNode[]): readonly string[] {
+  const focusedTurnCounts = new Map<number, number>()
+  const stepCounts = new Map<string, number>()
+  return nodes.map((node) => {
+    if (node.kind === 'focused-turn') {
+      const occurrence = focusedTurnCounts.get(node.turn) ?? 0
+      focusedTurnCounts.set(node.turn, occurrence + 1)
+      return `focused-turn-span:${node.turn}:${occurrence}`
+    }
+    if (
+      (node.kind === 'assistant-message' || node.kind === 'assistant-turn') &&
+      node.turn !== undefined &&
+      node.step !== undefined
+    ) {
+      const coord = `${node.turn}:${node.step}`
+      const occurrence = stepCounts.get(coord) ?? 0
+      stepCounts.set(coord, occurrence + 1)
+      return `assistant-step:${coord}:${occurrence}`
+    }
+    return node.id
+  })
 }
