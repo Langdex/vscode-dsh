@@ -259,18 +259,16 @@ export function createSessionRequestHandler(
           message: 'The session target changed.',
           retryable: false,
         })
-      return publicValue(
-        withSessionWorkspaceScope(
-          await sessionUseCases.create(
-            {
-              ...target,
-              ...(request.payload.title === undefined ? {} : { title: request.payload.title }),
-              configuration: resolvedConfiguration,
-            },
-            signal,
-          ),
-        ),
+      const created = await sessionUseCases.create(
+        {
+          ...target,
+          ...(request.payload.title === undefined ? {} : { title: request.payload.title }),
+          configuration: resolvedConfiguration,
+        },
+        signal,
       )
+      const reading = backend.sessions.markReading ? { throughTurn: 0, unread: false } : undefined
+      return publicValue(withSessionWorkspaceScope(reading ? { ...created, reading } : created))
     }
 
     if (request.type === 'session.markReading') {

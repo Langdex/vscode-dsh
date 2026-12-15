@@ -22,6 +22,7 @@ export async function refreshSessions(
   refreshCatalogs: (isCurrent: () => boolean) => Promise<void>,
   isCurrent: () => boolean = () => true,
   awaitCatalogs = true,
+  getObservedCompletedTurn?: (sessionId: string, connectionEpoch: number | undefined) => number | undefined,
 ): Promise<void> {
   const rowsAtRead = new Map<string, SessionSummary>()
   if (isCurrent())
@@ -114,6 +115,25 @@ export async function refreshSessions(
     const stableSessions = sameSessionSummaryList(current.sessions, nextSessions)
       ? current.sessions
       : nextSessions
+    // If DSH (e.g. via DSH Desktop or another window) already marked a session
+    // read through the latest observed turn, clear any lingering local badge.
+    let unreadCompletedSessionIds = current.unreadCompletedSessionIds
+    if (rawSessions !== undefined && unreadCompletedSessionIds.size > 0) {
+      let nextUnread: Set<string> | undefined
+      for (const session of stableSessions) {
+        if (
+          session.reading !== undefined &&
+          !session.reading.unread &&
+          unreadCompletedSessionIds.has(session.id) &&
+          session.reading.throughTurn >=
+            (getObservedCompletedTurn?.(session.id, current.connectionEpoch) ?? 0)
+        ) {
+          nextUnread ??= new Set(unreadCompletedSessionIds)
+          nextUnread.delete(session.id)
+        }
+      }
+      if (nextUnread !== undefined) unreadCompletedSessionIds = nextUnread
+    }
     const stableTargets =
       rawWorkspaces === undefined || JSON.stringify(targets) === JSON.stringify(current.targets)
         ? current.targets
@@ -129,6 +149,7 @@ export async function refreshSessions(
     const hasVisibilitySnapshot = rawSessions !== undefined || archivedFromHost !== undefined
     if (
       stableSessions === current.sessions &&
+      unreadCompletedSessionIds === current.unreadCompletedSessionIds &&
       current.sessionDirectoryStatus === sessionDirectoryStatus &&
       archivedSessionIds === current.archivedSessionIds &&
       stableTargets === current.targets &&
@@ -139,6 +160,7 @@ export async function refreshSessions(
     return {
       ...current,
       sessions: stableSessions,
+      unreadCompletedSessionIds,
       sessionDirectoryStatus,
       archivedSessionIds,
       targets: stableTargets,

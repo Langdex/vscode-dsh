@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import type { SessionReadingMark } from '@dsh-vscode/domain'
 import type { Rc6SessionRepositoryOptions } from '../../repositories/session-repository.js'
 import type { Rc6WorkspaceRepository } from '../../repositories/workspace-repository.js'
 import { recordOrUndefined } from '../../repositories/shared/guards.js'
@@ -19,13 +20,11 @@ export class Rc301SessionRepository extends Rc222SessionRepository {
     super(client, workspaces, samePath, options)
   }
 
-  public async readMarks(
-    signal: AbortSignal,
-  ): Promise<ReadonlyMap<string, { throughTurn: number; unread: boolean }>> {
+  public async readMarks(signal: AbortSignal): Promise<ReadonlyMap<string, SessionReadingMark>> {
     for await (const frame of this.client.openRemoteStream('sessionStatus/follow', {}, signal)) {
       const base = recordOrUndefined(frame)
       if (base?.type !== 'baseline' || !Array.isArray(base.items)) break
-      const marks = new Map<string, { throughTurn: number; unread: boolean }>()
+      const marks = new Map<string, SessionReadingMark>()
       for (const raw of base.items) {
         const item = recordOrUndefined(raw)
         if (
@@ -43,6 +42,7 @@ export class Rc301SessionRepository extends Rc222SessionRepository {
         marks.set(item.sessionId, {
           throughTurn: item.completedTurn,
           unread: item.manualUnread || item.completedTurn > item.readTurn,
+          ...(item.manualUnread ? { manualUnread: true } : {}),
         })
       }
       return marks

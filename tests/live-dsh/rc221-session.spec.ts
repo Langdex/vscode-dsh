@@ -65,7 +65,11 @@ describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.include
             for (const unread of [true, false]) {
               await backend.sessions.markReading?.(session.id, unread, 0, signal)
               const marks = await backend.sessions.readMarks?.(signal)
-              expect(marks?.get(session.id)).toEqual({ throughTurn: 0, unread })
+              expect(marks?.get(session.id)).toEqual(
+                unread
+                  ? { throughTurn: 0, unread: true, manualUnread: true }
+                  : { throughTurn: 0, unread: false },
+              )
             }
             expect(backend.connection.capabilities.workspaceArchiveAll).toBe(true)
             if (!backend.workspaces.archiveAllSessions) throw new Error('Missing workspace archive')

@@ -38,11 +38,18 @@ export function isImageMediaType(value: string): boolean {
   return /^image\/[a-z0-9][a-z0-9.+-]*$/.test(value)
 }
 
+export interface SessionReadingMark {
+  readonly throughTurn: number
+  readonly unread: boolean
+  /** True when the user explicitly marked the session unread in DSH. */
+  readonly manualUnread?: boolean
+}
+
 export interface SessionSummary {
   readonly formatStatus?: 'current' | 'migration-required'
   /** Presentation only. Opening a legacy session does not prove DSH saved its migration. */
   readonly openedLegacySession?: true
-  readonly reading?: { readonly throughTurn: number; readonly unread: boolean }
+  readonly reading?: SessionReadingMark
   readonly id: string
   /** DSH workspace registry identity; it is not a VS Code folder id. */
   readonly workspaceId: string

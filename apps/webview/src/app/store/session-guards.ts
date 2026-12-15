@@ -65,7 +65,9 @@ export function isSessionSummary(value: unknown): value is SessionSummary {
       (typeof item.parentSessionId === 'string' && item.parentSessionId.trim() !== '')) &&
     (item.reading === undefined ||
       (typeof object(item.reading)?.unread === 'boolean' &&
-        Number.isSafeInteger(object(item.reading)?.throughTurn))) &&
+        Number.isSafeInteger(object(item.reading)?.throughTurn) &&
+        (object(item.reading)?.manualUnread === undefined ||
+          typeof object(item.reading)?.manualUnread === 'boolean'))) &&
     (item.openedLegacySession === undefined || item.openedLegacySession === true) &&
     (item.formatStatus === undefined ||
       item.formatStatus === 'current' ||

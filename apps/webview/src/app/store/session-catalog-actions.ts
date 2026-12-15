@@ -7,6 +7,7 @@ import { isSessionSummary } from './session-guards.js'
 import { nextForkTitle } from './subagent.js'
 import { clearedActiveSession } from './session-projection.js'
 import { object } from './unknown-record.js'
+import type { ReadingSyncController } from './reading-sync.js'
 import type { AppActions, AppState, StateSetter } from './types.js'
 
 export interface SessionCatalogActionHost {
@@ -14,6 +15,7 @@ export interface SessionCatalogActionHost {
   readonly client: ProtocolClient
   readonly getState: () => AppState
   readonly setState: StateSetter
+  readonly readingSync?: Pick<ReadingSyncController, 'beginManualMark' | 'isCurrentGeneration'>
   readonly refresh: () => Promise<void>
   readonly open: (sessionId: string) => Promise<void>
   readonly loadArchivedSessions: () => Promise<void>
@@ -44,7 +46,7 @@ export type SessionCatalogActionMethods = Pick<
 >
 
 export function createSessionCatalogActions(host: SessionCatalogActionHost): SessionCatalogActionMethods {
-  const { client, getState, setState, refresh, open, loadArchivedSessions } = host
+  const { client, getState, setState, readingSync, refresh, open, loadArchivedSessions } = host
   return {
     searchSessions: async (query, signal) => {
       const trimmed = query.trim()
@@ -73,6 +75,7 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
     },
     markReading: async (sessionId, unread, throughTurn) => {
       const before = getState()
+      const generation = readingSync?.beginManualMark(sessionId, unread, before.connectionEpoch)
       await client.request<unknown>({
         type: 'session.markReading',
         requestId: requestId(),
@@ -80,6 +83,12 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
       })
       setState((current) => {
         if (before.connectionEpoch !== current.connectionEpoch) return current
+        if (
+          generation !== undefined &&
+          readingSync !== undefined &&
+          !readingSync.isCurrentGeneration(sessionId, generation, current.connectionEpoch)
+        )
+          return current
         const currentRow = current.sessions.find((row) => row.id === sessionId)
         const currentTurn = currentRow?.reading?.throughTurn ?? throughTurn
         const newerTurnArrived = currentTurn > throughTurn
@@ -90,7 +99,14 @@ export function createSessionCatalogActions(host: SessionCatalogActionHost): Ses
           unreadCompletedSessionIds,
           sessions: current.sessions.map((row) =>
             row.id === sessionId && (unread || !newerTurnArrived)
-              ? { ...row, reading: { throughTurn: Math.max(currentTurn, throughTurn), unread } }
+              ? {
+                  ...row,
+                  reading: {
+                    throughTurn: Math.max(currentTurn, throughTurn),
+                    unread,
+                    ...(unread ? { manualUnread: true } : {}),
+                  },
+                }
               : row,
           ),
         }

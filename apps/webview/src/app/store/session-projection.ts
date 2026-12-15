@@ -25,7 +25,7 @@ export function upsertOpenedSession(
   const withoutOpened = sessions.filter((session) => session.id !== sessionId)
   // A detail also carries history/configuration/view data. Never retain that
   // object in the roster after switching sessions.
-  const reading = sessions.find((row) => row.id === sessionId)?.reading
+  const reading = opened.reading ?? sessions.find((row) => row.id === sessionId)?.reading
   const summary: SessionSummary = {
     ...(reading ? { reading } : {}),
     id: opened.id,

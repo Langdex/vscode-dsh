@@ -46,13 +46,22 @@ const opened: SessionDetail = {
 class SummaryClient {
   private readonly listeners = new Set<(message: HostMessage) => void>()
   private sequence = 0
+  public listedItem: SessionSummary = listed
+  public readonly markReadingCalls: Array<{ sessionId: string; unread: boolean; throughTurn: number }> = []
+  public failMarkReading = false
 
   public request<T>(request: WebviewRequest): Promise<T> {
     switch (request.type) {
       case 'session.list':
-        return Promise.resolve({ items: [listed] } as T)
+        return Promise.resolve({ items: [this.listedItem] } as T)
       case 'session.open':
         return Promise.resolve(opened as T)
+      case 'session.markReading': {
+        const payload = (request as { payload: { sessionId: string; unread: boolean; throughTurn: number } })
+          .payload
+        this.markReadingCalls.push(payload)
+        return this.failMarkReading ? Promise.reject(new Error('mark failed')) : Promise.resolve({} as T)
+      }
       case 'subagent.list':
         return Promise.resolve({ entries: [], parentAvailable: true } as T)
       default:
@@ -114,6 +123,134 @@ describe('Reopened session summaries in the Webview store', () => {
       } finally {
         visibility.mockRestore()
       }
+      expect(client.markReadingCalls).toEqual([])
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('syncs reading marks to DSH when watching a turn finish or returning to a visible session', async () => {
+    const client = new SummaryClient()
+    client.listedItem = { ...listed, reading: { throughTurn: 0, unread: false } }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.refreshSessions()
+      await store.openSession(SESSION)
+      expect(client.markReadingCalls).toEqual([])
+
+      // Watching turn 1 complete immediately acknowledges it locally and in DSH.
+      client.end(1, 'completed')
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+      expect(store.getState().sessions[0]?.reading).toEqual({ throughTurn: 1, unread: false })
+      expect(client.markReadingCalls).toEqual([{ sessionId: SESSION, unread: false, throughTurn: 1 }])
+
+      // Turn 2 completes while the webview is hidden: stays unread until the user returns.
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      try {
+        client.end(2, 'completed')
+        expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+        expect(store.getState().sessions[0]?.reading).toEqual({ throughTurn: 2, unread: true })
+        expect(client.markReadingCalls).toHaveLength(1)
+
+        visibility.mockReturnValue('visible')
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+        expect(store.getState().sessions[0]?.reading).toEqual({ throughTurn: 2, unread: false })
+        expect(client.markReadingCalls).toEqual([
+          { sessionId: SESSION, unread: false, throughTurn: 1 },
+          { sessionId: SESSION, unread: false, throughTurn: 2 },
+        ])
+      } finally {
+        visibility.mockRestore()
+      }
+
+      // Turn 3 completes while the Settings drawer covers the conversation; closing it syncs read.
+      store.setDrawer('settings')
+      client.end(3, 'completed')
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+      expect(client.markReadingCalls).toHaveLength(2)
+
+      store.setDrawer(undefined)
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+      expect(store.getState().sessions[0]?.reading).toEqual({ throughTurn: 3, unread: false })
+      expect(client.markReadingCalls).toEqual([
+        { sessionId: SESSION, unread: false, throughTurn: 1 },
+        { sessionId: SESSION, unread: false, throughTurn: 2 },
+        { sessionId: SESSION, unread: false, throughTurn: 3 },
+      ])
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('auto-clears unseen completion on refresh while preserving explicit manual unread marks', async () => {
+    const client = new SummaryClient()
+    client.listedItem = { ...listed, reading: { throughTurn: 2, unread: true } }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession(SESSION)
+      await store.refreshSessions()
+      expect(store.getState().sessions[0]?.reading).toEqual({ throughTurn: 2, unread: false })
+      expect(client.markReadingCalls).toEqual([{ sessionId: SESSION, unread: false, throughTurn: 2 }])
+
+      // Explicitly marking the currently visible session unread must stick across visibility and refreshes.
+      await store.markReading?.(SESSION, true, 2)
+      expect(store.getState().sessions[0]?.reading).toEqual({
+        throughTurn: 2,
+        unread: true,
+        manualUnread: true,
+      })
+      client.listedItem = { ...listed, reading: { throughTurn: 2, unread: true, manualUnread: true } }
+      await store.refreshSessions()
+      expect(store.getState().sessions[0]?.reading).toEqual({
+        throughTurn: 2,
+        unread: true,
+        manualUnread: true,
+      })
+      expect(client.markReadingCalls).toEqual([
+        { sessionId: SESSION, unread: false, throughTurn: 2 },
+        { sessionId: SESSION, unread: true, throughTurn: 2 },
+      ])
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('reconciles local unread badges when DSH reports a background session was read elsewhere', async () => {
+    const client = new SummaryClient()
+    client.listedItem = { ...listed, reading: { throughTurn: 0, unread: false } }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.refreshSessions()
+      // Turn 2 completes while no session is open in VS Code.
+      client.end(2, 'completed')
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+
+      // A stale list at turn 1 must not clear the turn 2 badge.
+      client.listedItem = { ...listed, reading: { throughTurn: 1, unread: false } }
+      await store.refreshSessions()
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(true)
+
+      // Once DSH reports turn 2 read (e.g. opened in DSH Desktop), clear the local badge too.
+      client.listedItem = { ...listed, reading: { throughTurn: 2, unread: false } }
+      await store.refreshSessions()
+      expect(store.getState().unreadCompletedSessionIds.has(SESSION)).toBe(false)
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('bounds auto-mark retries when DSH fails to clear an unseen completion', async () => {
+    const client = new SummaryClient()
+    client.failMarkReading = true
+    client.listedItem = { ...listed, reading: { throughTurn: 1, unread: true } }
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession(SESSION)
+      await store.refreshSessions()
+      await store.refreshSessions()
+      await store.refreshSessions()
+      expect(client.markReadingCalls).toHaveLength(2)
     } finally {
       store.dispose()
     }

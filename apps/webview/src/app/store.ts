@@ -51,6 +51,7 @@ import { refreshSessions, selectStartupSessionId } from './store/session-registr
 import { isSubagentView, parseSubagentCatalog } from './store/subagent.js'
 import { object } from './store/unknown-record.js'
 import { isStreamingTextAppend } from './store/streaming-notifications.js'
+import { createReadingSync } from './store/reading-sync.js'
 
 export type {
   ActiveSubagent,
@@ -106,31 +107,23 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     if (!disposed) for (const listener of listeners) listener()
   }
   const turnWatchers = createTurnWatchers({ isDisposed: () => disposed })
-  const acknowledgeVisibleSession = (current: AppState): AppState => {
-    const sessionId = current.activeSessionId
-    if (
-      sessionId === undefined ||
-      current.transcript?.sessionId !== sessionId ||
-      current.activeSubagent !== undefined ||
-      current.pendingSession !== undefined ||
-      current.drawer === 'settings' ||
-      document.visibilityState === 'hidden' ||
-      !current.unreadCompletedSessionIds.has(sessionId)
-    )
-      return current
-    const unreadCompletedSessionIds = new Set(current.unreadCompletedSessionIds)
-    unreadCompletedSessionIds.delete(sessionId)
-    return { ...current, unreadCompletedSessionIds }
-  }
+  const readingSync = createReadingSync({
+    client,
+    setState: (next) => setState(next),
+    isDisposed: () => disposed,
+  })
   const setState: StateSetter = (next): void => {
     if (disposed) return
-    const nextState = acknowledgeVisibleSession(typeof next === 'function' ? next(state) : next)
-    if (nextState === state) return
+    const candidate = typeof next === 'function' ? next(state) : next
+    const acknowledged = readingSync.acknowledgeVisibleSession(candidate)
+    const nextState = acknowledged.state
+    if (nextState === state && acknowledged.markRead === undefined) return
     const previousTranscript = state.transcript
     state =
       nextState.transcript !== undefined && nextState.transcript.sessionId !== nextState.activeSessionId
         ? { ...nextState, transcript: undefined }
         : nextState
+    if (acknowledged.markRead !== undefined) readingSync.syncAutoMarkRead(acknowledged.markRead)
     if (state.transcript !== undefined) {
       const active = state.activeSessionId
       const retained = Object.entries(state.projections).filter(([id]) => id === active)
@@ -462,6 +455,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
         globalCatalogs.refreshAll,
         () => !disposed && version === refreshVersion,
         false,
+        readingSync.observedCompletedTurn,
       )
       if (disposed || version !== refreshVersion || navigationIntent !== openIntent) return
       // A reconnect gap can miss the live archive event. The authoritative
@@ -828,6 +822,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     pendingOpenBuffer,
     pluginInstallRecovery,
     projectionSequences,
+    readingSync,
     refresh,
     refreshModelCatalog: globalCatalogs.refreshModels,
     refreshCommands,
@@ -907,6 +902,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     client,
     getState: () => state,
     setState,
+    readingSync,
     refresh,
     open: (sessionId) => openSession(sessionId),
     loadArchivedSessions,
@@ -1170,6 +1166,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       // Retire in-flight opens and release their bounded snapshots immediately.
       pendingOpenBuffer.clear()
       turnWatchers.disposeAll()
+      readingSync.dispose()
       pluginInstallRecovery.dispose()
       openVersion += 1
       sessionModelDirectoryGeneration += 1

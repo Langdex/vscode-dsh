@@ -11,6 +11,7 @@ import type { createFeatureActions } from './feature-actions.js'
 import type { createAccountActions } from './account-actions.js'
 import type { createTurnWatchers } from './turn-watchers.js'
 import type { createSurfaceActions } from './surface-actions.js'
+import type { ReadingSyncController } from './reading-sync.js'
 import { parseHostDomainEvent } from './event-parser.js'
 import { backendEventSessionId, applyHostMessage } from './host-message-reducers.js'
 import { object } from './unknown-record.js'
@@ -52,6 +53,7 @@ export interface HostEventSubscriptionDependencies {
   readonly pendingOpenBuffer: PendingOpenBuffer
   readonly pluginInstallRecovery: Pick<PluginInstallRecoveryController, 'progress'>
   readonly projectionSequences: ProjectionSequenceIndex
+  readonly readingSync: Pick<ReadingSyncController, 'recordCompletedTurn' | 'forgetSession'>
   readonly refresh: () => Promise<void>
   readonly refreshModelCatalog: () => Promise<void>
   readonly refreshCommands: (sessionId?: string, force?: boolean) => Promise<void>
@@ -78,6 +80,7 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
     pendingOpenBuffer,
     pluginInstallRecovery,
     projectionSequences,
+    readingSync,
     refresh,
     refreshCommands,
     refreshLiveGoals,
@@ -157,19 +160,40 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
       lifecycle.incrementGoalReadGeneration()
     if (parsedEvent?.type === 'turn.started' || parsedEvent?.type === 'turn.ended')
       turnWatchers.notify(parsedEvent)
+    if (parsedEvent?.type === 'session.removed') readingSync.forgetSession(parsedEvent.sessionId)
     if (parsedEvent?.type === 'turn.ended' && parsedEvent.reason === 'completed') {
       const { sessionId, turn } = parsedEvent
       setState((current) => {
         if (
-          current.unreadCompletedSessionIds.has(sessionId) ||
-          (current.activeSessionId === sessionId &&
-            current.timeline.activeTurn !== undefined &&
-            turn < current.timeline.activeTurn)
+          current.activeSessionId === sessionId &&
+          current.timeline.activeTurn !== undefined &&
+          turn < current.timeline.activeTurn
         )
           return current
+        readingSync.recordCompletedTurn(sessionId, turn, current.connectionEpoch)
+        const nextSessions = current.sessions.some(
+          (row) =>
+            row.id === sessionId &&
+            row.reading !== undefined &&
+            (turn > row.reading.throughTurn || !row.reading.unread),
+        )
+          ? current.sessions.map((row) =>
+              row.id === sessionId && row.reading !== undefined
+                ? {
+                    ...row,
+                    reading: { throughTurn: Math.max(row.reading.throughTurn, turn), unread: true },
+                  }
+                : row,
+            )
+          : current.sessions
+        const hasUnread = current.unreadCompletedSessionIds.has(sessionId)
+        if (hasUnread && nextSessions === current.sessions) return current
         return {
           ...current,
-          unreadCompletedSessionIds: new Set([...current.unreadCompletedSessionIds, sessionId]),
+          sessions: nextSessions,
+          unreadCompletedSessionIds: hasUnread
+            ? current.unreadCompletedSessionIds
+            : new Set([...current.unreadCompletedSessionIds, sessionId]),
         }
       })
     }
