@@ -60,76 +60,83 @@ const STREAMING_HIGHLIGHT_MIN_GROWTH = 256
  */
 const TRAILING_EMPTY_LINE = '<span class="line"></span></code></pre>'
 
-const markdownRenderer = new MarkdownIt({
-  // Model output often contains soft-wrapped source lines. Standard Markdown
-  // whitespace keeps those wraps from becoming accidental visual line breaks;
-  // explicit hard breaks and blank lines still retain their meaning.
-  breaks: false,
-  html: false,
-  linkify: false,
-  typographer: false,
-})
+function createMarkdownRenderer(options: { readonly breaks: boolean }): MarkdownIt {
+  const renderer = new MarkdownIt({
+    // Model output often contains soft-wrapped source lines. Standard Markdown
+    // whitespace keeps those wraps from becoming accidental visual line breaks;
+    // explicit hard breaks and blank lines still retain their meaning.
+    breaks: options.breaks,
+    html: false,
+    linkify: false,
+    typographer: false,
+  })
 
-// Markdown is model-authored content. Do not leave a native href in the
-// Webview: a browser navigation must never happen before the extension host
-// has received an explicit user gesture and applied its own policy.
-markdownRenderer.renderer.rules.link_open = (tokens, index, options, _env, self): string => {
-  const token = tokens[index]
-  const href = token?.attrGet('href')
-  if (token === undefined || href === null || href === undefined || href.startsWith('#')) {
-    return self.renderToken(tokens, index, options)
+  // Markdown is untrusted content. Do not leave a native href in the
+  // Webview: a browser navigation must never happen before the extension host
+  // has received an explicit user gesture and applied its own policy.
+  renderer.renderer.rules.link_open = (tokens, index, renderOptions, _env, self): string => {
+    const token = tokens[index]
+    const href = token?.attrGet('href')
+    if (token === undefined || href === null || href === undefined || href.startsWith('#')) {
+      return self.renderToken(tokens, index, renderOptions)
+    }
+
+    token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'href')
+    token.attrSet('data-dsh-link', href)
+    token.attrSet('role', 'link')
+    token.attrSet('tabindex', '0')
+    return self.renderToken(tokens, index, renderOptions)
   }
 
-  token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'href')
-  token.attrSet('data-dsh-link', href)
-  token.attrSet('role', 'link')
-  token.attrSet('tabindex', '0')
-  return self.renderToken(tokens, index, options)
+  // Model output is untrusted UI input. Keep raw HTML and remote images out of the
+  // webview while retaining the common Markdown used in conversations.
+  renderer.disable(['image'])
+  renderer.use(texmath, {
+    engine: katex,
+    delimiters: 'dollars',
+    katexOptions: {
+      // Model output is untrusted. KaTeX's generated markup is safe when macro
+      // expansion and HTML trust are disabled; malformed TeX falls back to a
+      // visible error instead of aborting the whole message.
+      throwOnError: false,
+      trust: false,
+      output: 'htmlAndMathml',
+    },
+  })
+
+  for (const name of ['math_inline', 'math_inline_double', 'math_block', 'math_block_eqno']) {
+    const renderMath = renderer.renderer.rules[name]
+    if (renderMath === undefined) continue
+    renderer.renderer.rules[name] = (tokens, index, renderOptions, env: MarkdownRenderEnvironment, self) => {
+      const cache = env.mathCache
+      const token = tokens[index]
+      if (cache === undefined || token === undefined)
+        return renderMath(tokens, index, renderOptions, env, self)
+
+      const key = JSON.stringify([name, token.content, token.info])
+      const previous = cache.entries.get(key)
+      if (previous !== undefined) return previous
+
+      const html = renderMath(tokens, index, renderOptions, env, self)
+      const length = cache.length + key.length + html.length
+      if (length <= MAX_STREAMING_MATH_CACHE_LENGTH) {
+        cache.entries.set(key, html)
+        cache.length = length
+      }
+      return html
+    }
+  }
+  return renderer
 }
 
-// Model output is untrusted UI input. Keep raw HTML and remote images out of the
-// webview while retaining the common Markdown used in conversations.
-markdownRenderer.disable(['image'])
-markdownRenderer.use(texmath, {
-  engine: katex,
-  delimiters: 'dollars',
-  katexOptions: {
-    // Model output is untrusted. KaTeX's generated markup is safe when macro
-    // expansion and HTML trust are disabled; malformed TeX falls back to a
-    // visible error instead of aborting the whole message.
-    throwOnError: false,
-    trust: false,
-    output: 'htmlAndMathml',
-  },
-})
+const markdownRenderer = createMarkdownRenderer({ breaks: false })
+
+// User-authored text keeps the line breaks its sender typed: a single newline
+// in a prompt is deliberate, unlike a soft-wrapped line of model output.
+const userMarkdownRenderer = createMarkdownRenderer({ breaks: true })
 
 interface MarkdownRenderEnvironment {
   readonly mathCache?: { readonly entries: Map<string, string>; length: number }
-}
-
-// A new paragraph can require re-rendering the prefix, and the last paragraph
-// can contain math while its prose is still growing. Only the exact same math
-// token can reuse its HTML, including whether it is inline or has a number.
-for (const name of ['math_inline', 'math_inline_double', 'math_block', 'math_block_eqno']) {
-  const renderMath = markdownRenderer.renderer.rules[name]
-  if (renderMath === undefined) continue
-  markdownRenderer.renderer.rules[name] = (tokens, index, options, env: MarkdownRenderEnvironment, self) => {
-    const cache = env.mathCache
-    const token = tokens[index]
-    if (cache === undefined || token === undefined) return renderMath(tokens, index, options, env, self)
-
-    const key = JSON.stringify([name, token.content, token.info])
-    const previous = cache.entries.get(key)
-    if (previous !== undefined) return previous
-
-    const html = renderMath(tokens, index, options, env, self)
-    const length = cache.length + key.length + html.length
-    if (length <= MAX_STREAMING_MATH_CACHE_LENGTH) {
-      cache.entries.set(key, html)
-      cache.length = length
-    }
-    return html
-  }
 }
 
 export interface MarkdownContentProps {
@@ -138,6 +145,8 @@ export interface MarkdownContentProps {
   readonly streaming?: boolean
   readonly smoothStreaming?: boolean
   readonly quoteSource?: boolean
+  /** User-authored text keeps the single newlines its sender typed. */
+  readonly preserveLineBreaks?: boolean
   readonly onOpenLink?: ((href: string) => void) | undefined
   /** Successful mutation paths from the closing assistant turn. */
   readonly producedFiles?: readonly string[]
@@ -148,12 +157,16 @@ export const MarkdownContent = memo(function MarkdownContent({
   streaming = false,
   smoothStreaming = false,
   quoteSource = false,
+  preserveLineBreaks = false,
   onOpenLink,
   producedFiles = EMPTY_PRODUCED_FILES,
 }: MarkdownContentProps): ReactElement {
   const { t } = useI18n()
   const contentRef = useRef<HTMLDivElement>(null)
-  const markdownProjector = useMemo(() => createMarkdownProjector(), [])
+  const markdownProjector = useMemo(
+    () => createMarkdownProjector(preserveLineBreaks ? userMarkdownRenderer : markdownRenderer),
+    [preserveLineBreaks],
+  )
   const renderPrimaryRegion = useMemo(createPrimaryRegionRenderer, [])
   const highlightMemory = useRef<HighlightMemory>(new Map())
   const [copyRegions, setCopyRegions] = useState<readonly MountedCopyRegion[]>([])
@@ -393,12 +406,14 @@ interface HighlightSlot {
  */
 type HighlightMemory = Map<string, HighlightSlot>
 
-function createMarkdownProjector(): (markdown: string, streaming: boolean) => MarkdownProjection {
+function createMarkdownProjector(
+  renderer: MarkdownIt,
+): (markdown: string, streaming: boolean) => MarkdownProjection {
   let mathCache: MarkdownRenderEnvironment['mathCache']
   // MarkdownIt populates reference definitions on the environment, so share
   // only the math cache between renders. Each parse still owns its definitions.
   const render = (markdown: string): string =>
-    markdownRenderer.render(markdown, mathCache === undefined ? {} : { mathCache })
+    renderer.render(markdown, mathCache === undefined ? {} : { mathCache })
   let previousFrozenSource: string | undefined
   let previousFrozenHtml: string | undefined
   let frozenParagraphsAreIndependent = false

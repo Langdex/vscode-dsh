@@ -123,6 +123,31 @@ describe('Timeline', () => {
   )
 
   it.each(['classic', 'focused'] as const)(
+    'keeps the newlines a user typed in the sent message in %s layout',
+    (layout) => {
+      render(
+        <ConversationLayoutProvider initialLayout={layout}>
+          <Timeline
+            sessionId="typed"
+            nodes={[
+              {
+                kind: 'user-message',
+                id: 'typed',
+                markdown: '1、第一行\n2、第二行\n3、第三行',
+              },
+            ]}
+            streaming={false}
+          />
+        </ConversationLayoutProvider>,
+      )
+
+      const card = screen.getByRole('article', { name: 'Your message' })
+      expect(card.querySelectorAll('br')).toHaveLength(2)
+      expect(card.textContent).toContain('2、第二行')
+    },
+  )
+
+  it.each(['classic', 'focused'] as const)(
     'shows a collapsed child result before the next reply in %s layout, live and after reopening',
     (layout) => {
       const initial: TimelineState = { sessionId: 'parent', nodes: [], lastSequence: -1 }
