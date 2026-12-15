@@ -43,7 +43,7 @@ import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
   createFocusedTimelineProjector,
-  turnLabelsForRows,
+  createTurnLabelsProjector,
   presentedSourceNodeIds,
   type PresentedTimelineNode,
 } from './focused-timeline-projection.js'
@@ -188,9 +188,10 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       ).filter((node) => !isHiddenTranscriptNode(node)),
     [conversationLayout, displayProjection.nodes, displayProjection.reusedPrefix, focusedProjector],
   )
+  const turnLabelsProjector = useMemo(() => createTurnLabelsProjector(), [])
   const turnLabels = useMemo(
-    () => turnLabelsForRows(transcriptRows, props.turnDurations),
-    [transcriptRows, props.turnDurations],
+    () => turnLabelsProjector(transcriptRows, props.turnDurations),
+    [turnLabelsProjector, transcriptRows, props.turnDurations],
   )
   const displayNodes = useMemo(
     () =>
@@ -445,6 +446,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     contentKey: canObserveTail ? latestSignature : `${running}:${latestSignature}`,
     itemCount: displayNodes.length,
     sessionId: props.sessionId,
+    observeContentSize: !virtualizeTimeline,
     layoutMeasurementsActive: virtualizeTimeline,
     smoothTailGrowth: props.streaming || running || keepsTail,
     keyboardNavigation: true,
@@ -453,8 +455,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     const probe = scrollbarProbeRef.current
     const shell = shellRef.current
     if (probe === null || shell === null) return
+    let previousWidth: number | undefined
     const measure = (): void => {
       const width = probe.offsetWidth - probe.clientWidth
+      if (width === previousWidth) return
+      previousWidth = width
       shell.style.setProperty('--dsh-timeline-scrollbar-width', `${width}px`)
     }
     measure()
@@ -462,6 +467,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     observer?.observe(probe)
     return () => observer?.disconnect()
   }, [])
+  const edgeFadeFrameRef = useRef<number | undefined>(undefined)
   const syncEdgeFades = useCallback((): void => {
     const shell = shellRef.current
     const viewport = scrollRef.current
@@ -472,6 +478,17 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     if (shell.dataset.fadeTop !== fadeTop) shell.dataset.fadeTop = fadeTop
     if (shell.dataset.fadeBottom !== fadeBottom) shell.dataset.fadeBottom = fadeBottom
   }, [scrollRef])
+  const scheduleEdgeFades = useCallback((): void => {
+    if (typeof window.requestAnimationFrame !== 'function') {
+      syncEdgeFades()
+      return
+    }
+    if (edgeFadeFrameRef.current !== undefined) return
+    edgeFadeFrameRef.current = window.requestAnimationFrame(() => {
+      edgeFadeFrameRef.current = undefined
+      syncEdgeFades()
+    })
+  }, [syncEdgeFades])
   useLayoutEffect(() => {
     const viewport = scrollRef.current
     const content = contentRef.current
@@ -480,12 +497,16 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     viewport.addEventListener('scroll', syncEdgeFades, { passive: true })
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(syncEdgeFades)
     observer?.observe(viewport)
-    if (content !== null) observer?.observe(content)
+    if (!virtualizeTimeline && content !== null) observer?.observe(content)
     return () => {
       viewport.removeEventListener('scroll', syncEdgeFades)
       observer?.disconnect()
+      if (edgeFadeFrameRef.current !== undefined) {
+        window.cancelAnimationFrame(edgeFadeFrameRef.current)
+        edgeFadeFrameRef.current = undefined
+      }
     }
-  }, [contentRef, props.sessionId, scrollRef, syncEdgeFades])
+  }, [contentRef, props.sessionId, scrollRef, syncEdgeFades, virtualizeTimeline])
   useLayoutEffect(() => {
     if (openNavigationId !== undefined || navigationId === undefined) return
     // Swap back to the native gutter after both the rail and the width have settled.
@@ -571,16 +592,20 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     revealIndex,
   ])
   const handleCanvasResize = useCallback((): void => {
-    if (!props.streaming && !running && isPinnedToBottom && !isUserScrollActive())
+    if (!props.streaming && !running && isPinnedToBottom && !isUserScrollActive()) {
       scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
-    else reconcileDisclosureTail()
-    syncEdgeFades()
+      syncEdgeFades()
+    } else {
+      reconcileDisclosureTail()
+      scheduleEdgeFades()
+    }
   }, [
     isPinnedToBottom,
     isUserScrollActive,
     props.streaming,
     reconcileDisclosureTail,
     running,
+    scheduleEdgeFades,
     scheduleScrollToLatest,
     syncEdgeFades,
   ])

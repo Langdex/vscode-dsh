@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -81,6 +82,7 @@ function nearestMarker(markers: readonly Marker[], rowIndex: number): string | u
 }
 
 function readingMarker(viewport: HTMLDivElement, markers: readonly Marker[]): string | undefined {
+  if (viewport.dataset.scrollFollow === 'pinned') return markers.at(-1)?.id
   const maxOffset = viewport.scrollHeight - viewport.clientHeight
   if (maxOffset > 1 && maxOffset - viewport.scrollTop <= 1) return markers.at(-1)?.id
   const fold = viewport.getBoundingClientRect().top + Math.min(READING_INSET, viewport.clientHeight / 2)
@@ -100,7 +102,19 @@ function estimateOverflowMarkerHeight(): number {
   return MIN_MARKER_HEIGHT
 }
 
-export function ConversationTimelineNavigation({
+function sameMarkers(left: readonly Marker[], right: readonly Marker[]): boolean {
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i += 1) {
+    const a = left[i]!
+    const b = right[i]!
+    if (a.id !== b.id || a.rowIndex !== b.rowIndex || a.prompt !== b.prompt || a.reply !== b.reply) {
+      return false
+    }
+  }
+  return true
+}
+
+export const ConversationTimelineNavigation = memo(function ConversationTimelineNavigation({
   id,
   open,
   railRef,
@@ -116,7 +130,15 @@ export function ConversationTimelineNavigation({
   onJump,
 }: Props): ReactElement {
   const { t } = useI18n()
-  const loadedMarkers = useMemo(() => collectMarkers(nodes), [nodes])
+  const stableLoadedMarkersRef = useRef<readonly Marker[]>([])
+  const loadedMarkers = useMemo(() => {
+    const next = collectMarkers(nodes)
+    if (sameMarkers(stableLoadedMarkersRef.current, next)) return stableLoadedMarkersRef.current
+    stableLoadedMarkersRef.current = next
+    return next
+  }, [nodes])
+  const loadedMarkersRef = useRef(loadedMarkers)
+  loadedMarkersRef.current = loadedMarkers
   const markers = useMemo(() => {
     if (indexEntries.length === 0) return loadedMarkers
     const seen = new Set(loadedMarkers.map((marker) => marker.id))
@@ -191,16 +213,31 @@ export function ConversationTimelineNavigation({
     }
   }, [])
 
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  const hasLoadedMarkers = loadedMarkers.length > 0
   useLayoutEffect(() => {
     const transcript = transcriptRef.current
     const content = contentRef.current
-    if (transcript === null || loadedMarkers.length === 0) return
+    if (transcript === null || !hasLoadedMarkers) return
     let frame: number | undefined
     const measure = (): void => {
+      if (transcript.dataset.scrollFollow === 'pinned') {
+        const latestId = loadedMarkersRef.current.at(-1)?.id
+        if (latestId === activeIdRef.current) return
+        activeIdRef.current = latestId
+        setActiveId(latestId)
+        return
+      }
       if (frame !== undefined) return
       frame = window.requestAnimationFrame(() => {
         frame = undefined
-        setActiveId(readingMarker(transcript, loadedMarkers))
+        const currentMarkers = loadedMarkersRef.current
+        if (currentMarkers.length > 0) {
+          const next = readingMarker(transcript, currentMarkers)
+          activeIdRef.current = next
+          setActiveId(next)
+        }
       })
     }
     measure()
@@ -213,7 +250,7 @@ export function ConversationTimelineNavigation({
       observer?.disconnect()
       if (frame !== undefined) window.cancelAnimationFrame(frame)
     }
-  }, [contentRef, loadedMarkers, transcriptRef])
+  }, [contentRef, hasLoadedMarkers, transcriptRef])
 
   const updateScrollHints = useCallback((): void => {
     const scroller = scrollRef.current
@@ -442,4 +479,4 @@ export function ConversationTimelineNavigation({
       )}
     </nav>
   )
-}
+})

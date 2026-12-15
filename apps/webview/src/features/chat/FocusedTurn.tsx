@@ -1,5 +1,5 @@
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { DisclosureChevron, ToolGroupIcon } from '@dsh-vscode/ui'
 import {
   preserveDisclosurePosition,
@@ -37,7 +37,8 @@ export function FocusedTurn(props: {
   readonly interrupted?: boolean
 }): ReactElement {
   const { node, context } = props
-  const content = useMemo(() => splitFocusedContent(node.nodes), [node.nodes])
+  const contentProjector = useMemo(() => createFocusedContentProjector(), [])
+  const content = useMemo(() => contentProjector(node.nodes), [contentProjector, node.nodes])
   const lastProcess = content.findLast((part) => part.kind === 'process')
   const live = node.live === true && props.interrupted !== true
   // The footer describes the original closing reply, regardless of display segments.
@@ -73,12 +74,13 @@ export function FocusedTurn(props: {
       {answerActions}
     </AnimatedDisclosure>
   )
+  const producedFilesProjector = useMemo(() => createProducedFilesProjector(), [])
+  const producedPaths = useMemo(
+    () => producedFilesProjector(node.nodes),
+    [producedFilesProjector, node.nodes],
+  )
   const produced = renderProducedFiles(
-    producedFilePaths(
-      node.nodes.flatMap((member) =>
-        member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
-      ),
-    ),
+    producedPaths,
     context.onOpenLink === undefined ? undefined : context.requestOpenLink,
     context.t,
   )
@@ -198,7 +200,7 @@ interface ProcessMember {
   readonly node: FocusedWorkNode
 }
 
-function FocusedProcess(props: {
+const FocusedProcess = memo(function FocusedProcess(props: {
   readonly processId: string
   readonly members: readonly ProcessMember[]
   readonly context: TimelineNodeRenderContext
@@ -382,7 +384,7 @@ function FocusedProcess(props: {
       </AnimatedDisclosure>
     </div>
   )
-}
+})
 
 /** The sentence a folded live run is producing now, so its summary still reads as progress. */
 function liveReasoningPreview(members: readonly ProcessMember[]): string {
@@ -408,6 +410,88 @@ type FocusedContent =
       readonly node: Extract<FocusedWorkNode, { readonly kind: 'compaction' }>
     }
   | { readonly kind: 'reply'; readonly key: string; readonly node: FocusedAnswerNode }
+
+function isStreamingTailMarkdownGrowth(
+  previous: readonly FocusedWorkNode[],
+  next: readonly FocusedWorkNode[],
+): boolean {
+  if (previous.length === 0 || previous.length !== next.length) return false
+  const lastIndex = next.length - 1
+  for (let i = 0; i < lastIndex; i += 1) {
+    if (previous[i] !== next[i]) return false
+  }
+  const before = previous[lastIndex]
+  const after = next[lastIndex]
+  return (
+    before?.kind === 'assistant-message' &&
+    after?.kind === 'assistant-message' &&
+    before.id === after.id &&
+    before.streaming &&
+    after.streaming &&
+    before.reasoning?.markdown === after.reasoning?.markdown &&
+    before.reasoning?.streaming === after.reasoning?.streaming &&
+    hasFocusedBody(before) &&
+    after.markdown.startsWith(before.markdown)
+  )
+}
+
+function createProducedFilesProjector(): (nodes: readonly FocusedWorkNode[]) => readonly string[] {
+  let previous: { readonly nodes: readonly FocusedWorkNode[]; readonly paths: readonly string[] } | undefined
+  return (nodes) => {
+    if (previous !== undefined && isStreamingTailMarkdownGrowth(previous.nodes, nodes)) {
+      previous = { nodes, paths: previous.paths }
+      return previous.paths
+    }
+    const paths = producedFilePaths(
+      nodes.flatMap((member) =>
+        member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
+      ),
+    )
+    previous = { nodes, paths }
+    return paths
+  }
+}
+
+/**
+ * Reuse unchanged earlier process/reply segments when only the final streaming
+ * reply's markdown grows so memoized FocusedProcess components skip re-renders.
+ */
+function createFocusedContentProjector(): (nodes: readonly FocusedWorkNode[]) => readonly FocusedContent[] {
+  let previousNodes: readonly FocusedWorkNode[] | undefined
+  let previousContent: readonly FocusedContent[] | undefined
+  return (nodes) => {
+    if (
+      previousNodes !== undefined &&
+      previousContent !== undefined &&
+      previousContent.length > 0 &&
+      isStreamingTailMarkdownGrowth(previousNodes, nodes)
+    ) {
+      const lastSegment = previousContent[previousContent.length - 1]
+      const updatedNode = nodes[nodes.length - 1]
+      if (
+        lastSegment?.kind === 'reply' &&
+        updatedNode?.kind === 'assistant-message' &&
+        lastSegment.key === `reply:${updatedNode.id}`
+      ) {
+        const { reasoning: _reasoning, ...body } = updatedNode
+        void _reasoning
+        const nextContent = previousContent.slice()
+        nextContent[nextContent.length - 1] = {
+          kind: 'reply',
+          key: lastSegment.key,
+          node: { ...body, turnUsage: undefined },
+        }
+        previousNodes = nodes
+        previousContent = nextContent
+        return nextContent
+      }
+    }
+    const content = splitFocusedContent(nodes)
+    previousNodes = nodes
+    previousContent = content
+    return content
+  }
+}
 
 /** A visible reply ends the preceding process and leaves later work in place. */
 function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly FocusedContent[] {

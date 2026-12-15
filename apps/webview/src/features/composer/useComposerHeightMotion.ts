@@ -54,7 +54,7 @@ export function useComposerHeightMotion(ref: RefObject<HTMLFormElement | null>):
       const scale = motionScale()
       if (from === undefined || widthChanged || scale === 0 || form.querySelector(POPUP) !== null) {
         cancel()
-        form.style.height = targetHeight
+        if (form.style.height !== targetHeight) form.style.height = targetHeight
         return
       }
       if (!changed) return

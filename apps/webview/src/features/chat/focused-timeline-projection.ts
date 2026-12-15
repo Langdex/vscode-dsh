@@ -30,6 +30,92 @@ export interface FocusedTurnNode {
 }
 export type PresentedTimelineNode = DisplayTimelineNode | FocusedTurnNode
 
+export type TurnLabelsResult = ReturnType<typeof turnLabelsForRows>
+
+/**
+ * Reuse turn labels across streaming text deltas when only the final streaming
+ * reply's markdown grew and no turn coordinates or interrupt flags changed.
+ */
+export function createTurnLabelsProjector(): (
+  nodes: readonly PresentedTimelineNode[],
+  turnDurations: TimelineState['turnDurations'],
+) => TurnLabelsResult {
+  let previous:
+    | {
+        readonly nodes: readonly PresentedTimelineNode[]
+        readonly turnDurations: TimelineState['turnDurations']
+        readonly result: TurnLabelsResult
+      }
+    | undefined
+  return (nodes, turnDurations) => {
+    if (previous !== undefined && previous.turnDurations === turnDurations) {
+      if (previous.nodes === nodes) return previous.result
+      if (nodes.length > 0 && previous.nodes.length === nodes.length) {
+        const last = nodes.length - 1
+        let prefixSame = true
+        for (let i = 0; i < last; i += 1) {
+          if (previous.nodes[i] !== nodes[i]) {
+            prefixSame = false
+            break
+          }
+        }
+        if (prefixSame && isTurnLabelPreservingStreamingDelta(previous.nodes[last], nodes[last])) {
+          previous = { nodes, turnDurations, result: previous.result }
+          return previous.result
+        }
+      }
+    }
+    const result = turnLabelsForRows(nodes, turnDurations)
+    previous = { nodes, turnDurations, result }
+    return result
+  }
+}
+
+function isTurnLabelPreservingStreamingDelta(
+  before: PresentedTimelineNode | undefined,
+  after: PresentedTimelineNode | undefined,
+): boolean {
+  if (before === undefined || after === undefined || before.kind !== after.kind || before.id !== after.id) {
+    return false
+  }
+  if (before.kind === 'assistant-message' && after.kind === 'assistant-message') {
+    return (
+      before.streaming &&
+      after.streaming &&
+      before.turn === after.turn &&
+      before.interrupted === after.interrupted &&
+      before.markdown.trim() !== '' &&
+      after.markdown.startsWith(before.markdown)
+    )
+  }
+  if (before.kind === 'focused-turn' && after.kind === 'focused-turn') {
+    if (
+      before.turn !== after.turn ||
+      before.nodes.length === 0 ||
+      before.nodes.length !== after.nodes.length
+    ) {
+      return false
+    }
+    const last = after.nodes.length - 1
+    for (let i = 0; i < last; i += 1) {
+      if (before.nodes[i] !== after.nodes[i]) return false
+    }
+    const bLast = before.nodes[last]
+    const aLast = after.nodes[last]
+    return (
+      bLast?.kind === 'assistant-message' &&
+      aLast?.kind === 'assistant-message' &&
+      bLast.id === aLast.id &&
+      bLast.streaming &&
+      aLast.streaming &&
+      bLast.interrupted === aLast.interrupted &&
+      bLast.markdown.trim() !== '' &&
+      aLast.markdown.startsWith(bLast.markdown)
+    )
+  }
+  return false
+}
+
 export function turnLabelsForRows(
   nodes: readonly PresentedTimelineNode[],
   turnDurations: TimelineState['turnDurations'],
