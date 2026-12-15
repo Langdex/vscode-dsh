@@ -499,7 +499,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 }
 
 .dsh-timeline__tail-activity {
-  transition: opacity var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard);
+  transition:
+    opacity var(--dsh-motion-duration-fast) var(--dsh-motion-ease-exit),
+    transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-exit);
 }
 
 :is(.dsh-timeline__tail-usage, .dsh-timeline__tail-actions)[data-open='true'][data-moving='false']
@@ -509,12 +511,34 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 
 .dsh-timeline__tail-footer[data-running='false'] .dsh-timeline__tail-activity {
   opacity: 0;
+  transform: translateY(-3px);
   pointer-events: none;
 }
 
 .dsh-timeline__tail-complete {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* Crossfade the completed usage and actions smoothly into the live status slot
+ * without center-origin scale wobble. */
+:is(.dsh-timeline__tail-usage, .dsh-timeline__tail-actions).dsh-scale-transition {
+  transform: translateY(4px);
+  transform-origin: left top;
+}
+
+:is(.dsh-timeline__tail-usage, .dsh-timeline__tail-actions).dsh-scale-transition[data-open='true'] {
+  transform: translateY(0);
+}
+
+.dsh-timeline__tail-usage.dsh-scale-transition[data-open='true'] {
+  transition-delay:
+    calc(var(--dsh-motion-duration-fast) * 0.35), calc(var(--dsh-motion-duration-fast) * 0.35), 0ms;
+}
+
+.dsh-timeline__tail-actions.dsh-scale-transition[data-open='true'] {
+  transition-delay:
+    calc(var(--dsh-motion-duration-fast) * 0.6), calc(var(--dsh-motion-duration-fast) * 0.6), 0ms;
 }
 
 .dsh-timeline__tail-usage[data-open='true']:has(+ .dsh-timeline__tail-actions[data-open='true']) {
@@ -538,11 +562,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   min-block-size: 24px;
 }
 
-/* Keep the disclosure in the scroll flow until it finishes closing. */
-.dsh-timeline[data-scroll-follow='pinned']
-  .dsh-timeline__tail-footer:not(
-    :has(.dsh-timeline__turn-usage > :is([data-open='true'], [data-moving='true']))
-  ) {
+/* Pin the live status strip while running; once settled, keep usage and actions
+ * in normal flow strictly below the reply so their growth never overlaps text. */
+.dsh-timeline[data-scroll-follow='pinned'] .dsh-timeline__tail-footer[data-running='true'] {
   position: sticky;
   inset-block-end: 0;
   z-index: 2;

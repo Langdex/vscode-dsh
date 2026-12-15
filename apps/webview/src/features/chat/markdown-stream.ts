@@ -758,9 +758,8 @@ export function createMarkdownProjector(): (
           (previousFrozen.kind === 'indented-code' && kind === 'indented-code'))
       ) {
         // Loose list or indented code continuation across a blank line:
-        // merge only the immediately preceding block instead of re-parsing the
-        // entire document before it.
-        needsFullTerminalParse = true
+        // merge directly into the immediately preceding frozen block so earlier
+        // blocks stay mounted and terminal handoff does not tear down the DOM.
         const mergedSource = `${previousFrozen.source}\n\n${raw.text}`
         const rendered = renderMarkdownBlock(mergedSource, streaming, highlightMemory)
         frozenBlocks = [
@@ -1094,21 +1093,44 @@ export function createMarkdownProjector(): (
               splitter.rawSource.slice(0, splitter.completedRawEnd)))
       if (canReuseFrozenPrefix) {
         splitter.update(markdown)
-        const frozenChanged = freezeCompletedBlocks(false, highlightMemory)
+        let frozenChanged = freezeCompletedBlocks(false, highlightMemory)
         const tailText = splitter.activeLines.join('\n')
-        const tailStartsCrossBoundary =
-          tailText !== '' &&
-          (REFERENCE_DEFINITION_RE.test(tailText) ||
-            (frozenBlocks.at(-1)?.kind === 'list' &&
+        const tailIsReference = tailText !== '' && REFERENCE_DEFINITION_RE.test(tailText)
+        if (!needsFullTerminalParse && !tailIsReference) {
+          const previousFrozen = frozenBlocks[frozenBlocks.length - 1]
+          const tailContinuesFrozen =
+            tailText !== '' &&
+            previousFrozen !== undefined &&
+            ((previousFrozen.kind === 'list' &&
               (LIST_MARKER_RE.test(tailText) || INDENTED_LINE_RE.test(tailText))) ||
-            (frozenBlocks.at(-1)?.kind === 'indented-code' && INDENTED_LINE_RE.test(tailText)))
-        if (!needsFullTerminalParse && !tailStartsCrossBoundary) {
+              (previousFrozen.kind === 'indented-code' && INDENTED_LINE_RE.test(tailText)))
           const highlightsChanged =
             highlightRevision !== lastHighlightRevision
               ? refreshPendingFrozenHighlights(completedHighlightKey, false, highlightMemory)
               : false
           const tailPendingKeys = new Set<string>()
-          const tail = buildActiveTail(false, highlightMemory, highlightRevision, tailPendingKeys)
+          let tail: TailProjection
+          if (tailContinuesFrozen) {
+            // Merge a trailing loose-list or indented-code continuation into
+            // the last frozen block instead of tearing down the entire message.
+            const mergedSource = `${previousFrozen.source}\n\n${tailText}`
+            const rendered = renderMarkdownBlock(mergedSource, false, highlightMemory)
+            frozenBlocks = [
+              ...frozenBlocks.slice(0, -1),
+              {
+                id: previousFrozen.id,
+                source: mergedSource,
+                html: rendered.html,
+                kind: previousFrozen.kind,
+                pendingHighlightKeys: rendered.pendingHighlightKeys,
+              },
+            ]
+            frozenChanged = true
+            tailRevision += 1
+            tail = { kind: 'empty', revision: tailRevision }
+          } else {
+            tail = buildActiveTail(false, highlightMemory, highlightRevision, tailPendingKeys)
+          }
           const pendingHighlightKeys = collectPendingKeys(frozenBlocks, tailPendingKeys)
           if (frozenChanged || highlightsChanged || tail.revision !== lastSplitProjection?.tailRevision) {
             domRevision += 1

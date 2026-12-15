@@ -471,7 +471,7 @@ function createFocusedContentProjector(): (nodes: readonly FocusedWorkNode[]) =>
       if (
         lastSegment?.kind === 'reply' &&
         updatedNode?.kind === 'assistant-message' &&
-        lastSegment.key === `reply:${updatedNode.id}`
+        lastSegment.node.id === updatedNode.id
       ) {
         const { reasoning: _reasoning, ...body } = updatedNode
         void _reasoning
@@ -496,6 +496,14 @@ function createFocusedContentProjector(): (nodes: readonly FocusedWorkNode[]) =>
 /** A visible reply ends the preceding process and leaves later work in place. */
 function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly FocusedContent[] {
   const content: FocusedContent[] = []
+  const replyStepCounts = new Map<string, number>()
+  const stableReplyKey = (id: string, turn: number | undefined, step: number | undefined): string => {
+    if (turn === undefined || step === undefined) return `reply:${id}`
+    const coord = `${turn}:${step}`
+    const occurrence = replyStepCounts.get(coord) ?? 0
+    replyStepCounts.set(coord, occurrence + 1)
+    return `reply-step:${coord}:${occurrence}`
+  }
   const appendProcess = (node: FocusedWorkNode, key: string): void => {
     const previous = content.at(-1)
     const member = { key, node }
@@ -530,7 +538,11 @@ function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly Focuse
           `reasoning:${node.id}`,
         )
       if (hasFocusedBody(node))
-        content.push({ kind: 'reply', key: `reply:${node.id}`, node: { ...body, turnUsage: undefined } })
+        content.push({
+          kind: 'reply',
+          key: stableReplyKey(node.id, node.turn, node.step),
+          node: { ...body, turnUsage: undefined },
+        })
       continue
     }
     const blocks = node.blocks.length === 0 ? assistantBlocksFromAggregates(node) : node.blocks
@@ -548,7 +560,7 @@ function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly Focuse
       } else if (block.markdown.trim() !== '' || (block.images?.length ?? 0) > 0) {
         content.push({
           kind: 'reply',
-          key: `reply:${block.id}`,
+          key: stableReplyKey(block.id, node.turn, node.step),
           node: { ...part, id: block.id, markdown: block.markdown },
         })
       }

@@ -543,11 +543,14 @@ describe('MarkdownContent', () => {
     expect(container.querySelectorAll('p')[2]?.textContent).toBe('Third paragraph is complete.')
   })
 
-  it('uses the complete Markdown structure when a list crosses the streaming split', () => {
-    const markdown = '- First item\n\n- Second item'
+  it('uses the complete Markdown structure when a list crosses the streaming split without rebuilding earlier blocks', () => {
+    const markdown = '## Summary\n\n- First item\n\n- Second item'
     const { container, rerender } = render(<MarkdownContent streaming markdown={markdown} />)
+    const heading = container.querySelector('h2')
+    expect(heading?.textContent).toBe('Summary')
 
     rerender(<MarkdownContent markdown={markdown} />)
+    expect(container.querySelector('h2')).toBe(heading)
     expect(container.querySelectorAll('ul')).toHaveLength(1)
     expect(container.querySelectorAll('ul > li')).toHaveLength(2)
   })

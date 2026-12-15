@@ -11,6 +11,8 @@
   --dsh-timeline-scrollbar-width: 0px;
   --dsh-timeline-fade-top-size: clamp(16px, 1.5em, 26px);
   --dsh-timeline-fade-bottom-size: clamp(24px, 2.4em, 40px);
+  --dsh-timeline-footer-row: max(28px, var(--dsh-font-size-xs) * 1.6 + 4px);
+  --dsh-timeline-footer-height: calc(var(--dsh-timeline-footer-row) + var(--dsh-space-2));
   position: relative;
   display: flex;
   flex: 1 1 0%;
@@ -54,6 +56,12 @@
     color-mix(in srgb, var(--dsh-bg) 22%, transparent) 78%,
     transparent 100%
   );
+}
+
+.dsh-timeline-shell[data-tail-footer-pinned='true']::after {
+  /* Keep the bottom scroll fade above the sticky live status bar so the
+   * scrolling reply dissolves cleanly into the bar without dimming it. */
+  inset-block-end: var(--dsh-timeline-footer-height);
 }
 
 .dsh-timeline-shell[data-fade-top='true']::before,
