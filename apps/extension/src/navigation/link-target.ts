@@ -50,6 +50,13 @@ const SELECTION_FRAGMENT = /^#L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?$/u
 /** Any fragment that names a line; one that then fails the syntax above is refused, not ignored. */
 const SELECTION_MARKER = /^#L\d/u
 /**
+ * The same line address in the `file:line` spelling editors use for compiler
+ * output: `file.ts:14`, `file.ts:14:3`, `file.ts:14-22` and
+ * `file.ts:14:3-22:7`. It is read from the end of the path, so a drive letter
+ * or a colon inside a directory name is not mistaken for a locator.
+ */
+const COLON_SELECTION = /:(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?$/u
+/**
  * The column the last line of a column-less range ends at: past its last
  * character, so the editor clamps that range to the end of the line.
  */
@@ -159,6 +166,13 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
   if (target === '' || target.startsWith('#'))
     return rejected('This Markdown link does not contain a file target.')
 
+  // A Markdown renderer percent-encodes every character a URL must escape, so a
+  // Windows separator arrives here as `%5C` and `D:\ws\a.ts` parses as a `d:`
+  // scheme. The decoded spelling is what says whether the target is a path.
+  const decodedTarget = decodeSpelling(target)
+  const separator = target.search(/[?#]/)
+  const decodedPath = decodeSpelling(separator === -1 ? target : target.slice(0, separator))
+  const colon = decodedPath === undefined ? undefined : splitColonSelection(decodedPath)
   let parsed: URL | undefined
   try {
     parsed = new URL(target)
@@ -166,7 +180,12 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
     parsed = undefined
   }
   if (parsed?.protocol === 'http:' || parsed?.protocol === 'https:') return { kind: 'external', url: target }
-  if (parsed?.protocol !== undefined && request.fileUrlPath === undefined && !isAbsoluteFilePath(target))
+  if (
+    parsed?.protocol !== undefined &&
+    request.fileUrlPath === undefined &&
+    colon === undefined &&
+    !isAbsoluteFilePath(decodedTarget ?? target)
+  )
     return rejected('Only workspace files and http(s) links can be opened.')
 
   const basePath = request.basePath
@@ -174,22 +193,21 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
 
   const fileUrlPath = request.fileUrlPath
   let filePath: string | undefined
+  let colonFragment: string | undefined
   if (fileUrlPath !== undefined) {
-    filePath = path.resolve(fileUrlPath)
+    // The editor decoded this fs path already; read the locator from it.
+    const located = splitColonSelection(fileUrlPath)
+    filePath = path.resolve(located?.path ?? fileUrlPath)
+    colonFragment = located?.fragment
   } else {
-    const separator = target.search(/[?#]/)
-    let decoded: string
-    try {
-      decoded = decodeURIComponent(separator === -1 ? target : target.slice(0, separator))
-    } catch {
-      return rejected('The file link is not valid.')
-    }
-    filePath = workspaceFilePath(decoded, basePath, request.roots)
+    if (decodedPath === undefined) return rejected('The file link is not valid.')
+    filePath = workspaceFilePath(colon?.path ?? decodedPath, basePath, request.roots)
     if (filePath === undefined) return rejected('The file link is empty.')
+    colonFragment = colon?.fragment
   }
   if (!request.roots.some((root) => isOwnedPath(root, filePath)))
     return rejected('Only files inside the current workspace can be opened.')
-  const fragment = target.includes('#') ? target.slice(target.indexOf('#')) : ''
+  const fragment = colonFragment ?? (target.includes('#') ? target.slice(target.indexOf('#')) : '')
   if (!SELECTION_MARKER.test(fragment)) return { kind: 'file', path: filePath }
   return selectionTarget(filePath, fragment)
 }
@@ -215,6 +233,27 @@ function selectionTarget(filePath: string, fragment: string): LinkTarget {
   }
   if (!isValidEditorContextRange(range)) return rejected('The selected code range is not valid.')
   return { kind: 'file', path: filePath, range }
+}
+
+/**
+ * Read the colon spelling of a line address from the end of a decoded path and
+ * translate it to the `#L` fragment the rest of this module validates:
+ * `file.ts:14`, `file.ts:14:3`, `file.ts:14-22` and `file.ts:14:3-22:7`.
+ * A colon only opens a locator when digits follow it at the end of the path,
+ * so a Windows drive letter stays a drive letter.
+ */
+function splitColonSelection(
+  decodedPath: string,
+): { readonly path: string; readonly fragment: string } | undefined {
+  const match = COLON_SELECTION.exec(decodedPath)
+  if (match === null) return undefined
+  let fragment = `#L${match[1] ?? ''}`
+  if (match[2] !== undefined) fragment += `C${match[2]}`
+  if (match[3] !== undefined) {
+    fragment += `-L${match[3]}`
+    if (match[4] !== undefined) fragment += `C${match[4]}`
+  }
+  return { path: decodedPath.slice(0, match.index), fragment }
 }
 
 /**
@@ -293,6 +332,19 @@ function isWithinWindowsPath(root: string, candidate: string): boolean {
     relative === '' ||
     (relative !== '..' && !relative.startsWith(`..${path.win32.sep}`) && !path.win32.isAbsolute(relative))
   )
+}
+
+/**
+ * One spelling with its percent-escapes resolved, or undefined when an escape is
+ * malformed. Callers that read a path from a target decode it first: a Markdown
+ * link carries what a URL may carry, not what the file system may.
+ */
+function decodeSpelling(value: string): string | undefined {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return undefined
+  }
 }
 
 function rejected(message: string): LinkTarget {
