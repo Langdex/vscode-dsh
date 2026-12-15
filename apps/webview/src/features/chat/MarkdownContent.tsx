@@ -40,6 +40,7 @@ export interface MarkdownContentProps {
   /** Streaming messages render completed blocks separately from the tail. */
   readonly streaming?: boolean
   readonly smoothStreaming?: boolean
+  readonly preserveLineBreaks?: boolean
   readonly quoteSource?: boolean
   readonly onOpenLink?: ((href: string) => void) | undefined
   /** Successful mutation paths from the closing assistant turn. */
@@ -50,13 +51,14 @@ export const MarkdownContent = memo(function MarkdownContent({
   markdown,
   streaming = false,
   smoothStreaming = false,
+  preserveLineBreaks = false,
   quoteSource = false,
   onOpenLink,
   producedFiles = EMPTY_PRODUCED_FILES,
 }: MarkdownContentProps): ReactElement {
   const { t } = useI18n()
   const contentRef = useRef<HTMLDivElement>(null)
-  const markdownProjector = useMemo(() => createMarkdownProjector(), [])
+  const markdownProjector = useMemo(() => createMarkdownProjector(preserveLineBreaks), [preserveLineBreaks])
   const highlightMemory = useRef<HighlightMemory>(new Map())
   const [highlightState, setHighlightState] = useState<{
     readonly revision: number

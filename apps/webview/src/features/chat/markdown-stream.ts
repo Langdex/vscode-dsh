@@ -67,6 +67,7 @@ interface MathCache {
 }
 
 interface MarkdownRenderEnvironment {
+  readonly preserveLineBreaks?: boolean
   readonly mathCache?: MathCache
   readonly streaming?: boolean
   readonly highlightMemory?: HighlightMemory
@@ -83,6 +84,10 @@ export const markdownRenderer = new MarkdownIt({
   linkify: false,
   typographer: false,
 })
+
+// A typed newline is intentional in a prompt. Keep model soft wraps as whitespace.
+markdownRenderer.renderer.rules.softbreak = (_tokens, _index, _options, env: MarkdownRenderEnvironment) =>
+  env.preserveLineBreaks ? '<br>\n' : '\n'
 
 // Markdown is model-authored content. Do not leave a native href in the
 // Webview: a browser navigation must never happen before the extension host
@@ -646,7 +651,9 @@ function classifyBlockKind(source: string): BlockKind {
   return 'standard'
 }
 
-export function createMarkdownProjector(): (
+export function createMarkdownProjector(
+  preserveLineBreaks = false,
+): (
   markdown: string,
   streaming: boolean,
   highlightMemory: HighlightMemory,
@@ -683,6 +690,7 @@ export function createMarkdownProjector(): (
   ): { readonly html: string; readonly pendingHighlightKeys: readonly string[] } => {
     const pending = new Set<string>()
     const env: MarkdownRenderEnvironment = {
+      preserveLineBreaks,
       ...(mathCache === undefined ? {} : { mathCache }),
       streaming,
       highlightMemory,
@@ -696,6 +704,7 @@ export function createMarkdownProjector(): (
   const renderInline = (text: string, streaming: boolean, highlightMemory: HighlightMemory): string => {
     if (text === '' || PLAIN_INLINE_TEXT_RE.test(text)) return text
     const env: MarkdownRenderEnvironment = {
+      preserveLineBreaks,
       ...(mathCache === undefined ? {} : { mathCache }),
       streaming,
       highlightMemory,

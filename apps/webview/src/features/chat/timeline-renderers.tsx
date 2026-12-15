@@ -390,6 +390,7 @@ export function renderTimelineNode(
                     markdown={part.text}
                     onOpenLink={onOpenLink}
                     quoteSource={quoteSource}
+                    preserveLineBreaks
                   />
                 )
               })

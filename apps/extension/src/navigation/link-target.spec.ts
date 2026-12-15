@@ -82,6 +82,66 @@ describe('link target resolution', () => {
       expect(open(href).kind).toBe('rejected')
   })
 
+  it('accepts a colon locator in the file:line spelling beside the #L fragment', () => {
+    // Compiler output names a line as `file.ts:14`; it addresses the same place
+    // as `file.ts#L14`, with an optional column and a range after the dash.
+    const main = path.join(workspace, 'src', 'main.ts')
+    expect(open('src/main.ts:14')).toEqual({
+      kind: 'file',
+      path: main,
+      position: { line: 13, column: 0 },
+    })
+    expect(open('src/main.ts:14:3')).toEqual({
+      kind: 'file',
+      path: main,
+      position: { line: 13, column: 2 },
+    })
+    expect(open('src/main.ts:14-22')).toEqual({
+      kind: 'file',
+      path: main,
+      range: { start: { line: 13, column: 0 }, end: { line: 21, column: LINE_END_COLUMN } },
+    })
+    expect(open('src/main.ts:14:3-22:7')).toEqual({
+      kind: 'file',
+      path: main,
+      range: { start: { line: 13, column: 2 }, end: { line: 21, column: 6 } },
+    })
+    // A bare filename parses as a URL scheme; the colon locator still names a
+    // workspace file, and a query after the locator does not hide it.
+    expect(open('main.ts:14')).toEqual({
+      kind: 'file',
+      path: path.join(workspace, 'main.ts'),
+      position: { line: 13, column: 0 },
+    })
+    expect(open('src/main.ts:14?plain=1')).toEqual({
+      kind: 'file',
+      path: main,
+      position: { line: 13, column: 0 },
+    })
+    const root = 'C:\\ws'
+    const target = 'C:\\ws\\src\\main.ts'
+    expect(resolveLinkTarget({ href: `${target}:14`, roots: [root], basePath: root })).toEqual({
+      kind: 'file',
+      path: target,
+      position: { line: 13, column: 0 },
+    })
+    expect(resolveLinkTarget({ href: 'C:%5Cws%5Csrc%5Cmain.ts:14', roots: [root], basePath: root })).toEqual({
+      kind: 'file',
+      path: target,
+      position: { line: 13, column: 0 },
+    })
+    expect(
+      resolveLinkTarget({
+        href: 'file:///ws/root/src/main.ts:14',
+        roots: [workspace],
+        basePath: workspace,
+        fileUrlPath: `${main}:14`,
+      }),
+    ).toEqual({ kind: 'file', path: main, position: { line: 13, column: 0 } })
+    for (const href of ['src/main.ts:0', 'src/main.ts:3-2', 'src/main.ts:14:0', 'src/main.ts:14-2:1'])
+      expect(open(href).kind).toBe('rejected')
+  })
+
   it('opens http(s) links externally and refuses any other scheme', () => {
     expect(open('https://example.test/page')).toEqual({
       kind: 'external',
@@ -175,6 +235,43 @@ describe('link target resolution', () => {
       path: path.join(workspace, 'src', 'main.ts'),
     })
     expect(open('src/%zz.ts')).toEqual({ kind: 'rejected', message: 'The file link is not valid.' })
+  })
+
+  it('rejects ambiguous schemes, duplicate locators and extra columns', () => {
+    for (const href of [
+      'command:14',
+      'custom:14',
+      'src/main.ts:14#L0',
+      'src/main.ts:14#L3',
+      'src/main.ts:14:3:4',
+    ])
+      expect(open(href).kind).toBe('rejected')
+    expect(open('./README:14')).toEqual({
+      kind: 'file',
+      path: path.join(workspace, 'README'),
+      position: { line: 13, column: 0 },
+    })
+  })
+
+  it('recognizes a percent-encoded Windows separator as a drive path', () => {
+    // A Markdown renderer sends `C:\ws\src\main.ts` as `C:%5Cws%5Csrc%5Cmain.ts`,
+    // which parses as a `c:` scheme. The decoded spelling is what makes the
+    // target a path, so a link the reader can actually click is not refused as
+    // an unsupported protocol.
+    const root = 'C:\\ws'
+    const target = 'C:\\ws\\src\\main.ts'
+    expect(resolveLinkTarget({ href: target.replace(/\\/gu, '%5C'), roots: [root], basePath: root })).toEqual(
+      { kind: 'file', path: target },
+    )
+    expect(resolveLinkTarget({ href: 'C:%5Cws%5Csrc%5Cmain.ts#L3', roots: [root], basePath: root })).toEqual({
+      kind: 'file',
+      path: target,
+      position: { line: 2, column: 0 },
+    })
+    expect(resolveLinkTarget({ href: 'C:%5Cother%5Cmain.ts', roots: [root], basePath: root })).toEqual({
+      kind: 'rejected',
+      message: 'Only files inside the current workspace can be opened.',
+    })
   })
 
   it('refuses every target outside the owned roots', () => {

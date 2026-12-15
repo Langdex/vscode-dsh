@@ -218,6 +218,16 @@ describe('MarkdownContent', () => {
     expect(paragraph?.textContent).toContain('这里应该继续属于同一段。')
   })
 
+  it('keeps the newlines a user typed as line breaks in their own text', () => {
+    const { container } = render(
+      <MarkdownContent markdown={'1、第一行\n2、第二行\n3、第三行'} preserveLineBreaks />,
+    )
+
+    const paragraph = container.querySelector('p')
+    expect(paragraph?.querySelectorAll('br')).toHaveLength(2)
+    expect(paragraph?.textContent).toContain('2、第二行')
+  })
+
   it('adds compact copy controls to fenced code and tables', async () => {
     await warmHighlighter()
     const writeText = vi.fn().mockResolvedValue(undefined)
