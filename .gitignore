@@ -17,6 +17,9 @@ apps/extension/resources/editor-companion.tgz
 apps/extension/resources/editor-companion-runtime.mjs
 apps/extension/resources/editor-companion-build.json
 
+# Local VS Code workspace configuration.
+/.vscode/
+
 # VS Code test/download caches.
 .vscode-test/
 .test-workspace/
