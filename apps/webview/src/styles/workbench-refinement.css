@@ -286,7 +286,7 @@
   max-height: 100dvh;
   padding-block-end: max(10px, env(safe-area-inset-bottom));
 }
-.dsh-app[data-conversation-layout]:has(.dsh-compose-area) {
+.dsh-app[data-conversation-layout][data-has-compose-area='true'] {
   padding-block-end: max(4px, env(safe-area-inset-bottom));
 }
 .dsh-app[data-conversation-layout] .dsh-app__body {

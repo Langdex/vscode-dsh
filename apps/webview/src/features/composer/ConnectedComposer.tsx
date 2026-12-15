@@ -6,7 +6,7 @@ import {
   useDraftQuotes,
   useDraftValue,
 } from '../../app/draft-store.js'
-import { useCallback, type ReactElement } from 'react'
+import { memo, useCallback, type ReactElement } from 'react'
 import { isInjectedUserTimelineNode } from '../chat/timeline-user-text-facts.js'
 import type { AppState, AppStore } from '../../app/store.js'
 import {
@@ -50,7 +50,11 @@ const selectSessionComposer = (state: AppState): ReturnType<typeof selectGlobalC
  * Draft edits and model directory reads subscribe here, keeping their render
  * lifecycle inside the composer rather than the page shell.
  */
-export function ConnectedComposer({ store, modelScope, ...props }: ConnectedComposerProps): ReactElement {
+export const ConnectedComposer = memo(function ConnectedComposer({
+  store,
+  modelScope,
+  ...props
+}: ConnectedComposerProps): ReactElement {
   const { draftKey, ...directory } = useAppStoreSelector(
     store,
     modelScope === 'session' ? selectSessionComposer : selectGlobalComposer,
@@ -94,4 +98,4 @@ export function ConnectedComposer({ store, modelScope, ...props }: ConnectedComp
       {...(modelScope === 'session' ? { onModelRetry: retryModels } : {})}
     />
   )
-}
+})

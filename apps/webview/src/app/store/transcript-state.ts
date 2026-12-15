@@ -12,14 +12,40 @@ import { withCurrentTodos } from './todo-state.js'
 
 // Parsed immutable nodes keep their serialized size until their owner window
 // is released. Streaming must not stringify all historical message bodies.
-const serializedNodeChars = new WeakMap<TimelineNode, number>()
-function nodeChars(node: TimelineNode): number {
-  let chars = serializedNodeChars.get(node)
-  if (chars === undefined) {
-    chars = JSON.stringify(node).length
-    serializedNodeChars.set(node, chars)
+interface SerializedNodeStats {
+  readonly total: number
+  readonly markdownEncoded: number
+  readonly reasoningEncoded: number | undefined
+}
+const serializedNodeStats = new WeakMap<TimelineNode, SerializedNodeStats>()
+function encodedJsonStringLength(value: string): number {
+  return JSON.stringify(value).length - 2
+}
+function splitsSurrogatePair(left: string, right: string): boolean {
+  if (left.length === 0 || right.length === 0) return false
+  const last = left.charCodeAt(left.length - 1)
+  const first = right.charCodeAt(0)
+  return last >= 0xd800 && last <= 0xdbff && first >= 0xdc00 && first <= 0xdfff
+}
+function nodeStats(node: TimelineNode): SerializedNodeStats {
+  let stats = serializedNodeStats.get(node)
+  if (stats === undefined) {
+    const markdownEncoded = 'markdown' in node ? encodedJsonStringLength(node.markdown) : 0
+    const reasoningEncoded =
+      node.kind === 'assistant-message' && node.reasoning !== undefined
+        ? encodedJsonStringLength(node.reasoning.markdown)
+        : undefined
+    stats = {
+      total: JSON.stringify(node).length,
+      markdownEncoded,
+      reasoningEncoded,
+    }
+    serializedNodeStats.set(node, stats)
   }
-  return chars
+  return stats
+}
+function nodeChars(node: TimelineNode): number {
+  return nodeStats(node).total
 }
 
 // A streamed patch only changes one node, so the resident size is carried
@@ -255,6 +281,8 @@ export function installTranscriptPatch(state: AppState, patch: TranscriptPatch):
     nodes[position] = node
     chars += nodeChars(node)
   }
+  const updatedPositions: number[] = []
+  let allUpdatesStillStreaming = (patch.textUpdates?.length ?? 0) > 0
   for (const update of patch.textUpdates ?? []) {
     const position = positions.get(update.node.id)
     const old = position === undefined ? undefined : nodes[position]
@@ -267,18 +295,56 @@ export function installTranscriptPatch(state: AppState, patch: TranscriptPatch):
       throw new Error('Transcript text update has no matching node.')
     const node = update.node
     let next: TimelineNode = { ...node, markdown: old.markdown + node.markdown }
+    let oldReasoning: string | undefined
     if (node.kind === 'assistant-message' && node.reasoning !== undefined) {
-      const reasoning = old.kind === 'assistant-message' ? (old.reasoning?.markdown ?? '') : ''
-      if (reasoning.length !== update.reasoningLength)
+      oldReasoning = old.kind === 'assistant-message' ? (old.reasoning?.markdown ?? '') : ''
+      if (oldReasoning.length !== update.reasoningLength)
         throw new Error('Transcript reasoning update has no matching node.')
       next = {
         ...node,
         markdown: old.markdown + node.markdown,
-        reasoning: { ...node.reasoning, markdown: reasoning + node.reasoning.markdown },
+        reasoning: { ...node.reasoning, markdown: oldReasoning + node.reasoning.markdown },
       }
     } else if (update.reasoningLength !== undefined) throw new Error('Invalid transcript reasoning update.')
-    chars += nodeChars(next) - nodeChars(old)
+
+    if (!(
+      (next.kind === 'assistant-message' && (next.streaming || next.reasoning?.streaming === true)) ||
+      (next.kind === 'reasoning' && next.streaming)
+    )) {
+      allUpdatesStillStreaming = false
+    }
+
+    const oldStats = nodeStats(old)
+    const hasSplitSurrogate =
+      splitsSurrogatePair(old.markdown, node.markdown) ||
+      (node.kind === 'assistant-message' &&
+        node.reasoning !== undefined &&
+        oldReasoning !== undefined &&
+        splitsSurrogatePair(oldReasoning, node.reasoning.markdown))
+    let nextTotal: number
+    if (hasSplitSurrogate) {
+      nextTotal = nodeStats(next).total
+    } else {
+      const deltaMarkdownEncoded = encodedJsonStringLength(node.markdown)
+      const deltaReasoningEncoded =
+        node.kind === 'assistant-message' && node.reasoning !== undefined
+          ? encodedJsonStringLength(node.reasoning.markdown)
+          : undefined
+      // `node` carries only the tiny delta strings, so JSON.stringify(node) is
+      // O(delta) while capturing every metadata field change with exact fidelity.
+      const shellPlusDelta = JSON.stringify(node).length
+      const carryReasoningEncoded = deltaReasoningEncoded !== undefined ? (oldStats.reasoningEncoded ?? 0) : 0
+      nextTotal = shellPlusDelta + oldStats.markdownEncoded + carryReasoningEncoded
+      serializedNodeStats.set(next, {
+        total: nextTotal,
+        markdownEncoded: oldStats.markdownEncoded + deltaMarkdownEncoded,
+        reasoningEncoded:
+          deltaReasoningEncoded !== undefined ? carryReasoningEncoded + deltaReasoningEncoded : undefined,
+      })
+    }
+    chars += nextTotal - oldStats.total
     nodes[position] = next
+    updatedPositions.push(position)
   }
   const delivery = patch.metadata?.delivery ?? previous.delivery
   const window: TranscriptWindow = {
@@ -310,5 +376,47 @@ export function installTranscriptPatch(state: AppState, patch: TranscriptPatch):
   )
     throw new Error('Transcript patch exceeds the window budget.')
   serializedWindowChars.set(window, { nodes: chars, metadata: metadataChars })
+
+  // Hot path: pure live streaming text appends keep node order, event count,
+  // notifications, and history bounds unchanged. Update only the affected tail
+  // index in state.timeline.nodes in O(1) instead of running full-window passes.
+  if (
+    allUpdatesStillStreaming &&
+    patch.changedNodes.length === 0 &&
+    patch.metadata === undefined &&
+    patch.tokenUsage === undefined &&
+    patch.activeTurn === undefined &&
+    patch.hasMore === undefined &&
+    previous.delivery === 'live' &&
+    window.delivery === 'live' &&
+    !previous.historical &&
+    !window.historical &&
+    state.timeline.sessionId === window.sessionId
+  ) {
+    const timelineOffset = state.timeline.nodes.length - previous.nodes.length
+    if (
+      timelineOffset >= 0 &&
+      updatedPositions.every((pos) => state.timeline.nodes[timelineOffset + pos]?.id === nodes[pos]?.id)
+    ) {
+      const timelineNodes = state.timeline.nodes.slice()
+      let firstChanged = timelineNodes.length
+      for (const pos of updatedPositions) {
+        const timelineIndex = timelineOffset + pos
+        timelineNodes[timelineIndex] = nodes[pos]!
+        if (timelineIndex < firstChanged) firstChanged = timelineIndex
+      }
+      return {
+        ...state,
+        transcript: window,
+        timeline: {
+          ...state.timeline,
+          nodes: timelineNodes,
+          lastSequence: window.lastSequence,
+          nodeChangeStart: firstChanged,
+          nodeChangeBase: state.timeline.nodes,
+        },
+      }
+    }
+  }
   return installTranscript(state, window, true)
 }

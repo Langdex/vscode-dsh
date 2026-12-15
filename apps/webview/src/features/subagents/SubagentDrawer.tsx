@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -198,7 +199,7 @@ function flatten(
 }
 
 /** Compact session-header catalog for navigating direct and nested subagents. */
-export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null {
+export const SubagentDrawer = memo(function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null {
   const { t } = useI18n()
   const menuId = useId()
   const [open, setOpen] = useState(false)
@@ -566,7 +567,7 @@ export function SubagentDrawer(props: SubagentCatalogProps): ReactElement | null
       ) : null}
     </div>
   )
-}
+})
 
 function measureFloatingMenu(
   trigger: HTMLButtonElement | null,

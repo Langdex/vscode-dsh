@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import type { ModsBandNode, ModsBandReadResult, ModsBandSnapshot } from '@dsh-vscode/domain'
 import type { AppStore } from '../../app/store.js'
 import { useStableCallback } from '../../app/useStableCallback.js'
@@ -6,12 +14,12 @@ import { useI18n } from '../../i18n.js'
 import './mods-band.css'
 
 /** A session-scoped long poll; leaving the session cancels its Host request. */
-export function ModsBand(props: {
+export const ModsBand = memo(function ModsBand(props: {
   readonly sessionId: string
   readonly featureRequest: AppStore['featureRequest']
 }): ReactElement | null {
   return <SessionModsBand key={props.sessionId} {...props} />
-}
+})
 function SessionModsBand(props: {
   readonly sessionId: string
   readonly featureRequest: AppStore['featureRequest']

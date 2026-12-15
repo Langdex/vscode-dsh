@@ -199,6 +199,41 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const conversationInputDisabled = subagentReadOnlyReason !== undefined
   const quoteSessionId = active?.id
   const quoteConnectionEpoch = state.connectionEpoch
+  const hasComposeArea =
+    backend.kind !== 'runtime-missing' && (active !== undefined || state.pendingSession !== undefined)
+  const activeSubagentId = activeSubagent?.id
+  const composerOnSubagentModelChange = useCallback(
+    (model: ModelSelection): Promise<void> =>
+      activeSubagentId === undefined ? Promise.resolve() : store.selectSubagentModel(activeSubagentId, model),
+    [activeSubagentId, store],
+  )
+  const composerOnOpenSkillDocument = useCallback(
+    (skillId: string): void => {
+      if (quoteSessionId === undefined) return
+      void store
+        .openSkillDocument(quoteSessionId, skillId)
+        .catch((reason: unknown) =>
+          setError(reason instanceof Error ? reason.message : t('commands.openSkillDocumentFailed')),
+        )
+    },
+    [quoteSessionId, setError, store, t],
+  )
+  const activeBlank = active?.blank === true
+  const activeIsSubagentOrigin = active?.origin === 'subagent'
+  const composerAgentTeam = useMemo(
+    () =>
+      quoteSessionId !== undefined &&
+      activeSubagentId === undefined &&
+      !activeIsSubagentOrigin &&
+      typeof agentTeamMode === 'boolean'
+        ? {
+            enabled: agentTeamMode,
+            confirmDisable: !activeBlank,
+            onChange: (enabled: boolean) => store.setAgentTeamMode(quoteSessionId, enabled),
+          }
+        : undefined,
+    [activeBlank, activeIsSubagentOrigin, activeSubagentId, agentTeamMode, quoteSessionId, store],
+  )
   const quoteTranscriptText = useCallback(
     (text: string): boolean => {
       const current = store.getState()
@@ -221,6 +256,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const showTimelineNavigation = conversationView === 'chat' && timelineNavigationOpen
   const timelineNavigationId = 'dsh-conversation-timeline-navigation'
   const [retryTarget, setRetryTarget] = useState<{ sessionKey: string; id: string }>()
+  const timelineOnOpenRetry = useCallback(
+    (id: string): void => {
+      if (quoteSessionId === undefined) return
+      setRetryTarget({ sessionKey: `${quoteConnectionEpoch}:${quoteSessionId}`, id })
+      setConversationView('trajectory')
+    },
+    [quoteConnectionEpoch, quoteSessionId, setConversationView],
+  )
   const [inspectorReveal, setInspectorReveal] = useState<{
     readonly sessionKey: string
     readonly nodeId: string
@@ -338,6 +381,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
         className="dsh-app"
         data-dsh-theme={themePreference}
         data-conversation-layout={layoutPreference?.layout ?? 'classic'}
+        data-has-compose-area={hasComposeArea ? 'true' : undefined}
       >
         <AppHeader
           notices={notices}
@@ -657,10 +701,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   )}
                   {conversationView === 'chat' ? (
                     <Timeline
-                      onOpenRetry={(id) => {
-                        setRetryTarget({ sessionKey: `${state.connectionEpoch}:${active.id}`, id })
-                        setConversationView('trajectory')
-                      }}
+                      onOpenRetry={timelineOnOpenRetry}
                       sessionId={active.id}
                       navigationSessionKey={`${state.connectionEpoch}:${active.id}`}
                       readTranscriptIndex={store.readTranscriptIndex}
@@ -845,8 +886,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           state.subagentModelSelection === true &&
                           subagentReadOnlyReason === undefined
                             ? {
-                                onSubagentModelChange: (model: ModelSelection) =>
-                                  store.selectSubagentModel(activeSubagent.id, model),
+                                onSubagentModelChange: composerOnSubagentModelChange,
                               }
                             : {})}
                           presets={state.presets}
@@ -861,17 +901,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           {...(imageLimits === undefined ? {} : { imageLimits })}
                           busyEnter={readyDshUiPreferences?.busyEnter ?? state.busyEnter}
                           modelPickerOpenRequest={modelPickerOpenRequest}
-                          {...(activeSubagent === undefined &&
-                          active.origin !== 'subagent' &&
-                          typeof agentTeamMode === 'boolean'
-                            ? {
-                                agentTeam: {
-                                  enabled: agentTeamMode,
-                                  confirmDisable: !active.blank,
-                                  onChange: (enabled: boolean) => store.setAgentTeamMode(active.id, enabled),
-                                },
-                              }
-                            : {})}
+                          {...(composerAgentTeam === undefined ? {} : { agentTeam: composerAgentTeam })}
                           {...(estimatedContextTokens === undefined ? {} : { estimatedContextTokens })}
                           {...(contextWindowTokens === undefined ? {} : { contextWindowTokens })}
                           {...(contextPressure?.breakdown === undefined
@@ -883,17 +913,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           }
                           onConfigurationChange={composerOnConfigurationChange}
                           onCommand={composerOnCommand}
-                          onOpenSkillDocument={(skillId) => {
-                            void store
-                              .openSkillDocument(active.id, skillId)
-                              .catch((reason: unknown) =>
-                                setError(
-                                  reason instanceof Error
-                                    ? reason.message
-                                    : t('commands.openSkillDocumentFailed'),
-                                ),
-                              )
-                          }}
+                          onOpenSkillDocument={composerOnOpenSkillDocument}
                           onPopupSelect={composerOnPopupSelect}
                           onCommandQueryChange={composerOnCommandQueryChange}
                           onReferenceQueryChange={composerOnReferenceQueryChange}

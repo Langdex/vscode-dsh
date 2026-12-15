@@ -338,4 +338,35 @@ describe('transcript patches', () => {
       }),
     ).toThrow('Transcript patch has no matching window.')
   })
+
+  it('tracks exact character budgets across escaped text and split UTF-16 surrogate pairs', () => {
+    const emoji = '👩‍💻'
+    const high = emoji.slice(0, 1)
+    const low = emoji.slice(1)
+    const initial = installTranscript(
+      { ...createInitialState({}), activeSessionId: sessionId },
+      parseTranscript({
+        ...window(),
+        delivery: 'live',
+        nodes: [assistant('m-1', `Line 1\n"quote" ${high}`)],
+      }),
+    )
+    const next = installTranscriptPatch(initial, {
+      sessionId,
+      revision: 5,
+      baseRevision: 4,
+      changedNodes: [],
+      textUpdates: [
+        {
+          node: assistant('m-1', `${low} and \\ backslash`),
+          markdownLength: `Line 1\n"quote" ${high}`.length,
+        },
+      ],
+    })
+    expect(next.timeline.nodeChangeStart).toBe(0)
+    expect(next.timeline.nodeChangeBase).toBe(initial.timeline.nodes)
+    expect(next.timeline.nodes[0]).toMatchObject({
+      markdown: `Line 1\n"quote" ${emoji} and \\ backslash`,
+    })
+  })
 })
