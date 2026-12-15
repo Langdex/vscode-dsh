@@ -157,6 +157,8 @@ const FAILED_HIGHLIGHT_RETRY_MS = 5_000
 const codeHighlights = new Map<string, string | null>()
 const pendingHighlights = new Map<string, Promise<void>>()
 const highlightListeners = new Set<() => void>()
+const highlightKeyListeners = new Map<string, Set<(key: string | undefined) => void>>()
+const highlightResetListeners = new Set<(key: string | undefined) => void>()
 let highlightVersion = 0
 let failedHighlightRetry: ReturnType<typeof setTimeout> | undefined
 
@@ -168,8 +170,62 @@ export function subscribeCodeHighlights(listener: () => void): () => void {
   }
 }
 
+/**
+ * Subscribe only to specific highlight cache keys so unrelated Markdown
+ * components do not re-render whenever another code block finishes highlighting.
+ */
+export function createHighlightKeySubscription(onMatch: (key: string | undefined) => void): {
+  readonly sync: (keys: ReadonlySet<string>) => void
+  readonly dispose: () => void
+} {
+  const subscribed = new Set<string>()
+
+  const detachKey = (key: string): void => {
+    const bucket = highlightKeyListeners.get(key)
+    if (bucket === undefined) return
+    bucket.delete(onMatch)
+    if (bucket.size === 0) highlightKeyListeners.delete(key)
+  }
+
+  return {
+    sync(keys) {
+      for (const existing of subscribed) {
+        if (!keys.has(existing)) {
+          detachKey(existing)
+          subscribed.delete(existing)
+        }
+      }
+      for (const key of keys) {
+        if (subscribed.has(key)) continue
+        let bucket = highlightKeyListeners.get(key)
+        if (bucket === undefined) {
+          bucket = new Set()
+          highlightKeyListeners.set(key, bucket)
+        }
+        bucket.add(onMatch)
+        subscribed.add(key)
+        // Guard against a highlight that settled between render and effect commit.
+        if (codeHighlights.has(key)) {
+          onMatch(key)
+        }
+      }
+      if (subscribed.size > 0) highlightResetListeners.add(onMatch)
+      else highlightResetListeners.delete(onMatch)
+    },
+    dispose() {
+      for (const existing of subscribed) detachKey(existing)
+      subscribed.clear()
+      highlightResetListeners.delete(onMatch)
+    },
+  }
+}
+
 export function codeHighlightVersion(): number {
   return highlightVersion
+}
+
+export function codeHighlightKey(language: WebviewLanguage, code: string): string {
+  return highlightKey(language, code)
 }
 
 /**
@@ -214,7 +270,7 @@ function storeCodeHighlight(key: string, html: string | null): void {
     codeHighlights.delete(oldest)
   }
   if (html === null) scheduleFailedHighlightRetry()
-  notifyHighlights()
+  notifyHighlights(key)
 }
 
 /**
@@ -228,13 +284,20 @@ function scheduleFailedHighlightRetry(): void {
     for (const [key, html] of codeHighlights) {
       if (html === null) codeHighlights.delete(key)
     }
-    notifyHighlights()
+    notifyHighlights(undefined)
   }, FAILED_HIGHLIGHT_RETRY_MS)
 }
 
-function notifyHighlights(): void {
+function notifyHighlights(completedKey: string | undefined): void {
   highlightVersion += 1
   for (const listener of highlightListeners) listener()
+  if (completedKey === undefined) {
+    for (const listener of Array.from(highlightResetListeners)) listener(undefined)
+    return
+  }
+  const keyed = highlightKeyListeners.get(completedKey)
+  if (keyed === undefined) return
+  for (const listener of Array.from(keyed)) listener(completedKey)
 }
 
 async function renderCodeHighlight(language: WebviewLanguage, code: string): Promise<string> {

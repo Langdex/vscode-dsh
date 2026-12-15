@@ -1,6 +1,3 @@
-import MarkdownIt from 'markdown-it'
-import * as katex from 'katex'
-import texmath from 'markdown-it-texmath'
 import { createPortal } from 'react-dom'
 import {
   useEffect,
@@ -9,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactElement,
@@ -19,17 +15,17 @@ import { CopyButton } from './CopyButton.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { useStreamingReveal } from './useStreamingReveal.js'
 import { useStreamingTextFade } from './useStreamingTextFade.js'
+import { createHighlightKeySubscription, resolveBundledLanguage } from './shiki.js'
 import {
-  cachedCodeHighlight,
-  codeHighlightVersion,
-  requestCodeHighlight,
-  resolveBundledLanguage,
-  subscribeCodeHighlights,
-  type WebviewLanguage,
-} from './shiki.js'
+  createMarkdownProjector,
+  type FrozenBlock,
+  type HighlightMemory,
+  type TailProjection,
+} from './markdown-stream.js'
 import 'katex/dist/katex.min.css'
 
 const EMPTY_PRODUCED_FILES: readonly string[] = []
+const EMPTY_HIGHLIGHT_KEYS: ReadonlySet<string> = new Set()
 
 // A single unindented prose line with no Markdown delimiters can update one
 // React text node. Anything that can change the block structure goes through
@@ -37,100 +33,7 @@ const EMPTY_PRODUCED_FILES: readonly string[] = []
 const PLAIN_STREAMING_LINE =
   /^[\p{L}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200D ,.!?:;，。！？、；：]*$/u
 
-// Each line starts as prose, so none can open a list, fence, block math or a
-// link reference definition. Blank lines isolate their inline Markdown.
-const INDEPENDENT_PARAGRAPHS = /^\p{L}[^\r\n]*(?:\n\n\p{L}[^\r\n]*)*$/u
-
-const MAX_STREAMING_MATH_CACHE_LENGTH = 512 * 1024
-
-/**
- * A streaming block is highlighted again once it has grown by this fraction of
- * its own size. Tokenizing a prefix costs as much as the whole block, so a
- * fixed step would make long blocks quadratic in the number of deltas; scaling
- * the step keeps a block at a bounded number of runs.
- */
-const STREAMING_HIGHLIGHT_GROWTH = 8
-const STREAMING_HIGHLIGHT_MIN_GROWTH = 256
-
-/**
- * Shiki closes a highlighted block with an empty line for whatever follows its
- * last newline. Streaming code reuses that line for the text still being
- * written, so the in-progress line shows up immediately instead of waiting for
- * the next highlight.
- */
-const TRAILING_EMPTY_LINE = '<span class="line"></span></code></pre>'
-
-const markdownRenderer = new MarkdownIt({
-  // Model output often contains soft-wrapped source lines. Standard Markdown
-  // whitespace keeps those wraps from becoming accidental visual line breaks;
-  // explicit hard breaks and blank lines still retain their meaning.
-  breaks: false,
-  html: false,
-  linkify: false,
-  typographer: false,
-})
-
-// Markdown is model-authored content. Do not leave a native href in the
-// Webview: a browser navigation must never happen before the extension host
-// has received an explicit user gesture and applied its own policy.
-markdownRenderer.renderer.rules.link_open = (tokens, index, options, _env, self): string => {
-  const token = tokens[index]
-  const href = token?.attrGet('href')
-  if (token === undefined || href === null || href === undefined || href.startsWith('#')) {
-    return self.renderToken(tokens, index, options)
-  }
-
-  token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'href')
-  token.attrSet('data-dsh-link', href)
-  token.attrSet('role', 'link')
-  token.attrSet('tabindex', '0')
-  return self.renderToken(tokens, index, options)
-}
-
-// Model output is untrusted UI input. Keep raw HTML and remote images out of the
-// webview while retaining the common Markdown used in conversations.
-markdownRenderer.disable(['image'])
-markdownRenderer.use(texmath, {
-  engine: katex,
-  delimiters: 'dollars',
-  katexOptions: {
-    // Model output is untrusted. KaTeX's generated markup is safe when macro
-    // expansion and HTML trust are disabled; malformed TeX falls back to a
-    // visible error instead of aborting the whole message.
-    throwOnError: false,
-    trust: false,
-    output: 'htmlAndMathml',
-  },
-})
-
-interface MarkdownRenderEnvironment {
-  readonly mathCache?: { readonly entries: Map<string, string>; length: number }
-}
-
-// A new paragraph can require re-rendering the prefix, and the last paragraph
-// can contain math while its prose is still growing. Only the exact same math
-// token can reuse its HTML, including whether it is inline or has a number.
-for (const name of ['math_inline', 'math_inline_double', 'math_block', 'math_block_eqno']) {
-  const renderMath = markdownRenderer.renderer.rules[name]
-  if (renderMath === undefined) continue
-  markdownRenderer.renderer.rules[name] = (tokens, index, options, env: MarkdownRenderEnvironment, self) => {
-    const cache = env.mathCache
-    const token = tokens[index]
-    if (cache === undefined || token === undefined) return renderMath(tokens, index, options, env, self)
-
-    const key = JSON.stringify([name, token.content, token.info])
-    const previous = cache.entries.get(key)
-    if (previous !== undefined) return previous
-
-    const html = renderMath(tokens, index, options, env, self)
-    const length = cache.length + key.length + html.length
-    if (length <= MAX_STREAMING_MATH_CACHE_LENGTH) {
-      cache.entries.set(key, html)
-      cache.length = length
-    }
-    return html
-  }
-}
+const SIMPLE_PARAGRAPH_HTML = /^<p>([^<&]*)<\/p>\n?$/u
 
 export interface MarkdownContentProps {
   readonly markdown: string
@@ -154,8 +57,20 @@ export const MarkdownContent = memo(function MarkdownContent({
   const { t } = useI18n()
   const contentRef = useRef<HTMLDivElement>(null)
   const markdownProjector = useMemo(() => createMarkdownProjector(), [])
-  const renderPrimaryRegion = useMemo(createPrimaryRegionRenderer, [])
   const highlightMemory = useRef<HighlightMemory>(new Map())
+  const [highlightState, setHighlightState] = useState<{
+    readonly revision: number
+    readonly completedKey: string | undefined
+  }>({ revision: 0, completedKey: undefined })
+  const highlightSubscription = useMemo(
+    () =>
+      createHighlightKeySubscription((completedKey) => {
+        setHighlightState((current) => ({ revision: current.revision + 1, completedKey }))
+      }),
+    [],
+  )
+  useEffect(() => () => highlightSubscription.dispose(), [highlightSubscription])
+
   const [copyRegions, setCopyRegions] = useState<readonly MountedCopyRegion[]>([])
   // Rich text already arrives in paint-sized batches from the store. Each
   // intermediate reveal would also run the parser and rebuild the live DOM.
@@ -163,44 +78,48 @@ export const MarkdownContent = memo(function MarkdownContent({
   const visibleMarkdown = useStreamingReveal(markdown, streaming, isPlainLine)
   const plainText = isPlainLine ? visibleMarkdown.trimEnd() : undefined
   const projection = useMemo(
-    () => (isPlainLine ? undefined : markdownProjector(visibleMarkdown, streaming)),
-    [isPlainLine, visibleMarkdown, markdownProjector, streaming],
-  )
-  // Shiki stays off the render path: a missing highlight is requested during
-  // render. The highlight cache lives outside React, so the memos below read it
-  // indirectly and `highlightVersion` is their invalidation key rather than an
-  // argument.
-  const highlightVersion = useSyncExternalStore(subscribeCodeHighlights, codeHighlightVersion)
-  const frozenHtml = useMemo(
     () =>
-      renderPrimaryRegion(
-        projection?.primaryHtml ?? '',
-        streaming,
-        highlightMemory.current,
-        highlightVersion,
-      ),
-    [renderPrimaryRegion, projection?.primaryHtml, streaming, highlightVersion],
+      isPlainLine
+        ? undefined
+        : markdownProjector(
+            visibleMarkdown,
+            streaming,
+            highlightMemory.current,
+            highlightState.completedKey,
+            highlightState.revision,
+          ),
+    [
+      isPlainLine,
+      visibleMarkdown,
+      markdownProjector,
+      streaming,
+      highlightState.completedKey,
+      highlightState.revision,
+    ],
   )
-  const projectedTail = projection?.tailHtml ?? null
-  const tailHtml = useMemo(
-    () =>
-      projectedTail === null ? null : renderRegionHtml(projectedTail, streaming, highlightMemory.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projectedTail, streaming, highlightVersion],
-  )
-  useStreamingTextFade(
-    contentRef,
-    plainText ?? (tailHtml || frozenHtml),
-    streaming || visibleMarkdown !== markdown,
-    smoothStreaming,
-  )
-  // Keep the frozen prefix as its own React-owned DOM region. Combining it
-  // with the changing tail in one innerHTML string replaced every completed
-  // paragraph/code block on each token, despite their cached HTML.
-  const primaryMarkup = useMemo(() => ({ __html: frozenHtml }), [frozenHtml])
-  const tailMarkup = useMemo(() => ({ __html: tailHtml ?? '' }), [tailHtml])
 
-  useEffect(() => {
+  const pendingHighlightKeys = projection?.pendingHighlightKeys ?? EMPTY_HIGHLIGHT_KEYS
+  useLayoutEffect(() => {
+    highlightSubscription.sync(pendingHighlightKeys)
+  }, [highlightSubscription, pendingHighlightKeys])
+
+  const fadeSignal =
+    plainText ??
+    (projection === undefined
+      ? ''
+      : projection.mode === 'single'
+        ? `s:${projection.domRevision}`
+        : `t:${projection.domRevision}:${projection.tailRevision}`)
+
+  useStreamingTextFade(contentRef, fadeSignal, streaming || visibleMarkdown !== markdown, smoothStreaming)
+
+  const singleMarkup = useMemo(
+    () => (projection?.mode === 'single' ? { __html: projection.html } : undefined),
+    [projection],
+  )
+  const domRevision = projection?.domRevision ?? 0
+
+  useLayoutEffect(() => {
     const container = contentRef.current
     if (container === null) return
     if (streaming) {
@@ -286,7 +205,7 @@ export const MarkdownContent = memo(function MarkdownContent({
         entry.scrollPort?.removeAttribute('aria-label')
       }
     }
-  }, [onOpenLink, producedFiles, frozenHtml, tailHtml, streaming, t])
+  }, [onOpenLink, producedFiles, domRevision, plainText, streaming, t])
 
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     const target = event.target
@@ -317,18 +236,20 @@ export const MarkdownContent = memo(function MarkdownContent({
         data-quote-source={quoteSource && !streaming ? '' : undefined}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
-        dangerouslySetInnerHTML={plainText === undefined && tailHtml === null ? primaryMarkup : undefined}
+        dangerouslySetInnerHTML={
+          plainText === undefined && singleMarkup !== undefined ? singleMarkup : undefined
+        }
       >
         {plainText !== undefined ? (
           <p>{plainText}</p>
-        ) : tailHtml === null ? null : (
+        ) : projection?.mode === 'split' ? (
           <>
-            <FrozenMarkdown html={frozenHtml} />
-            {tailHtml === '' ? null : (
-              <div data-dsh-markdown-tail="true" dangerouslySetInnerHTML={tailMarkup} />
-            )}
+            {projection.frozenBlocks.length > 0 ? (
+              <FrozenMarkdown key="frozen" blocks={projection.frozenBlocks} />
+            ) : null}
+            <StreamingTail key="tail" tail={projection.tail} streaming={streaming} />
           </>
-        )}
+        ) : null}
       </ContentFlow>
       {copyRegions.map((entry, index) =>
         createPortal(
@@ -349,314 +270,656 @@ export const MarkdownContent = memo(function MarkdownContent({
   )
 })
 
-const FrozenMarkdown = memo(function FrozenMarkdown({ html }: { readonly html: string }): ReactElement {
-  const region = useRef<HTMLDivElement>(null)
-  const rendered = useRef('')
+interface MountedFrozenBlock {
+  readonly id: number
+  html: string
+  nodes: ChildNode[]
+}
+
+/**
+ * Owns the completed block prefix in the live DOM. New blocks append in O(1)
+ * via insertAdjacentHTML, and a late Shiki highlight replaces only that single
+ * block's DOM nodes without disturbing surrounding paragraphs, tables, or selection.
+ */
+const FrozenMarkdown = memo(function FrozenMarkdown({
+  blocks,
+}: {
+  readonly blocks: readonly FrozenBlock[]
+}): ReactElement {
+  const regionRef = useRef<HTMLDivElement>(null)
+  const mountedRef = useRef<MountedFrozenBlock[]>([])
 
   useLayoutEffect(() => {
-    const element = region.current
-    if (element === null || html === rendered.current) return
-    // Both strings consist of complete blocks generated by the Markdown
-    // renderer. Append only a verified suffix so existing nodes keep their
-    // selection and focus. A structural rewrite still installs the full region.
-    if (html.startsWith(rendered.current))
-      element.insertAdjacentHTML('beforeend', html.slice(rendered.current.length))
-    else element.innerHTML = html
-    rendered.current = html
-  }, [html])
+    const element = regionRef.current
+    if (element === null) return
 
-  return <div ref={region} data-dsh-markdown-frozen="true" />
+    let entries = mountedRef.current
+    if (entries.length > 0 && element.childNodes.length === 0) {
+      entries = []
+      mountedRef.current = entries
+    }
+
+    let prefixMatches = blocks.length >= entries.length
+    if (prefixMatches) {
+      for (let i = 0; i < entries.length; i += 1) {
+        if (entries[i]!.id !== blocks[i]!.id) {
+          prefixMatches = false
+          break
+        }
+      }
+    }
+
+    if (!prefixMatches) {
+      element.textContent = ''
+      entries = []
+      mountedRef.current = entries
+    }
+
+    // Surgically replace any existing block whose HTML changed (e.g. a closed
+    // code fence receiving its asynchronous Shiki highlight).
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i]!
+      const block = blocks[i]!
+      if (entry.html === block.html) continue
+      const template = element.ownerDocument.createElement('template')
+      template.innerHTML = block.html
+      const replacement = Array.from(template.content.childNodes)
+      const anchor = entry.nodes[0]
+      if (anchor !== undefined && anchor.parentNode === element) {
+        for (const node of replacement) element.insertBefore(node, anchor)
+        for (const oldNode of entry.nodes) {
+          if (oldNode.parentNode === element) element.removeChild(oldNode)
+        }
+      } else {
+        for (const node of replacement) element.appendChild(node)
+      }
+      entry.html = block.html
+      entry.nodes = replacement
+    }
+
+    // Append newly frozen blocks in O(1) each.
+    for (let i = entries.length; i < blocks.length; i += 1) {
+      const block = blocks[i]!
+      const previousLast = element.lastChild
+      element.insertAdjacentHTML('beforeend', block.html)
+      const added: ChildNode[] = []
+      for (
+        let node = previousLast === null ? element.firstChild : previousLast.nextSibling;
+        node !== null;
+        node = node.nextSibling
+      ) {
+        added.push(node)
+      }
+      entries.push({ id: block.id, html: block.html, nodes: added })
+    }
+  }, [blocks])
+
+  return <div ref={regionRef} data-dsh-markdown-frozen="true" />
 })
 
-interface MarkdownProjection {
-  /** Whole message, or the frozen prefix while a streaming message is split. */
-  readonly primaryHtml: string
-  /** Tail region, or `null` when the message renders as one region. */
-  readonly tailHtml: string | null
-}
-
-interface HighlightedBlock {
-  readonly code: string
-  readonly html: string
-}
-
-interface HighlightSlot {
-  /** Highlight currently on screen for this block, `undefined` before the first. */
-  readonly shown: HighlightedBlock | undefined
-  /** Length of the code text whose highlight was requested last. */
-  readonly requested: number
-}
+type MountedTailState =
+  | { readonly kind: 'empty'; revision: number }
+  | {
+      readonly kind: 'table'
+      readonly tableKey: string
+      readonly table: HTMLTableElement
+      readonly tbody: HTMLTableSectionElement
+      gridLocked: boolean
+      completedCount: number
+      activeTr: HTMLTableRowElement | null
+      activeTds: HTMLTableCellElement[]
+      activeCellHtmls: string[]
+      revision: number
+    }
+  | {
+      readonly kind: 'code'
+      readonly codeKey: string
+      readonly region: HTMLDivElement
+      pre: HTMLPreElement
+      highlightedHtml: string | undefined
+      remainderNode: Text
+      remainder: string
+      revision: number
+    }
+  | {
+      readonly kind: 'list'
+      readonly listKey: string
+      readonly list: HTMLUListElement | HTMLOListElement
+      completedCount: number
+      activeLi: HTMLLIElement | null
+      activeItemHtml: string | undefined
+      revision: number
+    }
+  | {
+      readonly kind: 'html'
+      html: string
+      plainParagraph: { readonly p: HTMLParagraphElement; readonly textNode: Text } | null
+      revision: number
+    }
 
 /**
- * Per-block highlight state. It lets a delta extend the colors already on
- * screen and spaces out Shiki runs for a block that is still being written.
+ * Surgically patches the active streaming block in place:
+ * - Tables keep `<table>`, `<thead>`, and every completed `<tr>` untouched,
+ *   appending new rows and updating only the single active trailing `<tr>`.
+ * - Fenced code blocks update a single trailing text node on intra-line deltas,
+ *   preserving horizontal scroll and avoiding thousands of Shiki DOM recreations.
+ * - Flat lists keep all completed `<li>` nodes untouched and update only the tail.
  */
-type HighlightMemory = Map<string, HighlightSlot>
+const StreamingTail = memo(function StreamingTail({
+  tail,
+  streaming,
+}: {
+  readonly tail: TailProjection
+  readonly streaming: boolean
+}): ReactElement {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const stateRef = useRef<MountedTailState | undefined>(undefined)
 
-function createMarkdownProjector(): (markdown: string, streaming: boolean) => MarkdownProjection {
-  let mathCache: MarkdownRenderEnvironment['mathCache']
-  // MarkdownIt populates reference definitions on the environment, so share
-  // only the math cache between renders. Each parse still owns its definitions.
-  const render = (markdown: string): string =>
-    markdownRenderer.render(markdown, mathCache === undefined ? {} : { mathCache })
-  let previousFrozenSource: string | undefined
-  let previousFrozenHtml: string | undefined
-  let frozenParagraphsAreIndependent = false
-  let previousStreamingMarkdown: string | undefined
-  let previousStreamingBlocks: readonly string[] | undefined
-  let previousProjection: MarkdownProjection | undefined
-  let terminal: { readonly markdown: string; readonly projection: MarkdownProjection } | undefined
+  useLayoutEffect(() => {
+    const element = containerRef.current
+    if (element === null) return
 
-  return (markdown, streaming) => {
-    if (!streaming) {
-      if (terminal?.markdown === markdown) return terminal.projection
-      const fullHtml = render(markdown)
-      let split = previousProjection
-      if (previousStreamingMarkdown !== markdown) {
-        const prefix = previousFrozenSource === undefined ? undefined : `${previousFrozenSource}\n\n`
-        split =
-          split !== undefined && prefix !== undefined && markdown.startsWith(prefix)
-            ? {
-                primaryHtml: split.primaryHtml,
-                tailHtml: render(markdown.slice(prefix.length)),
-              }
-            : undefined
+    let state = stateRef.current
+    if (state !== undefined && state.kind !== 'empty' && element.childNodes.length === 0) {
+      state = undefined
+      stateRef.current = undefined
+    }
+    if (
+      state !== undefined &&
+      state.revision === tail.revision &&
+      state.kind === tail.kind &&
+      !(state.kind === 'table' && state.gridLocked && !streaming)
+    ) {
+      return
+    }
+
+    if (tail.kind === 'empty') {
+      if (element.childNodes.length > 0) element.textContent = ''
+      stateRef.current = { kind: 'empty', revision: tail.revision }
+      return
+    }
+
+    if (tail.kind === 'table') {
+      if (state?.kind !== 'table' || state.tableKey !== tail.tableKey || !state.tbody.isConnected) {
+        element.innerHTML = `${tail.headerHtml}${tail.completedRows.join('')}</tbody></table>\n</div></div>`
+        const table = element.querySelector<HTMLTableElement>('table')
+        const tbody = element.querySelector<HTMLTableSectionElement>('tbody')
+        if (table === null || tbody === null) {
+          stateRef.current = undefined
+          return
+        }
+        let activeTr: HTMLTableRowElement | null = null
+        let activeTds: HTMLTableCellElement[] = []
+        let activeCellHtmls: string[] = []
+        if (tail.activeRowCells !== undefined) {
+          const created = createActiveTableRow(
+            element.ownerDocument,
+            tail.aligns,
+            tail.activeRowCells,
+            streaming,
+          )
+          tbody.appendChild(created.tr)
+          activeTr = created.tr
+          activeTds = created.tds
+          activeCellHtmls = tail.activeRowCells.slice()
+        }
+        const nextState: Extract<MountedTailState, { readonly kind: 'table' }> = {
+          kind: 'table',
+          tableKey: tail.tableKey,
+          table,
+          tbody,
+          gridLocked: false,
+          completedCount: tail.completedRows.length,
+          activeTr,
+          activeTds,
+          activeCellHtmls,
+          revision: tail.revision,
+        }
+        if (streaming && tail.completedRows.length >= 2) {
+          enableStreamingTableGrid(nextState, tail.aligns.length)
+        }
+        stateRef.current = nextState
+        return
       }
-      // Preserve the DOM regions when the complete parse agrees with the split.
-      // References and lists can cross the boundary, so the full parse still wins.
-      const projection =
-        split !== undefined && split.tailHtml !== null && split.primaryHtml + split.tailHtml === fullHtml
-          ? split
-          : { primaryHtml: fullHtml, tailHtml: null }
-      previousStreamingMarkdown = undefined
-      previousStreamingBlocks = undefined
-      previousProjection = undefined
-      mathCache = undefined
-      terminal = { markdown, projection }
-      return projection
-    }
-    terminal = undefined
-    mathCache ??= { entries: new Map(), length: 0 }
-    const blocks =
-      previousStreamingMarkdown === undefined || previousStreamingBlocks === undefined
-        ? splitMarkdownBlocks(markdown)
-        : (appendStreamingBlock(previousStreamingMarkdown, previousStreamingBlocks, markdown) ??
-          splitMarkdownBlocks(markdown))
-    previousStreamingMarkdown = markdown
-    previousStreamingBlocks = blocks
-    if (blocks.length <= 1) {
-      previousProjection = undefined
-      return { primaryHtml: render(markdown), tailHtml: null }
-    }
 
-    // The last non-blank block is the only block that can still change as a
-    // delta arrives. Closed fenced blocks are stable even without a following
-    // blank line, so they can be frozen immediately.
-    const stableCount = stableBlockCount(markdown, blocks)
-    const frozen = blocks.slice(0, stableCount).join('\n\n')
-    const tail = blocks.slice(stableCount).join('\n\n')
-    if (previousFrozenSource !== frozen) {
-      const prefix = frozenParagraphsAreIndependent ? `${previousFrozenSource}\n\n` : undefined
-      const appended =
-        prefix !== undefined && frozen.startsWith(prefix) ? frozen.slice(prefix.length) : undefined
-      if (appended !== undefined && INDEPENDENT_PARAGRAPHS.test(appended)) {
-        previousFrozenHtml = (previousFrozenHtml ?? '') + render(appended)
+      if (tail.completedRows.length > state.completedCount) {
+        if (
+          tail.completedRows.length === state.completedCount + 1 &&
+          state.activeTr !== null &&
+          tail.lastCompletedRowCells !== undefined
+        ) {
+          // Promote the live <tr> into a completed row in place, updating only
+          // cells that changed on the row's final token.
+          for (let i = 0; i < tail.lastCompletedRowCells.length; i += 1) {
+            const nextHtml = tail.lastCompletedRowCells[i] ?? ''
+            if (state.activeCellHtmls[i] === nextHtml) continue
+            const td = state.activeTds[i]
+            if (td !== undefined) writeCellContent(td, nextHtml)
+          }
+          state.activeTr = null
+          state.activeTds = []
+          state.activeCellHtmls = []
+          state.completedCount = tail.completedRows.length
+        } else {
+          if (state.activeTr !== null) {
+            state.activeTr.remove()
+            state.activeTr = null
+            state.activeTds = []
+            state.activeCellHtmls = []
+          }
+          const previousLast = state.tbody.lastElementChild
+          state.tbody.insertAdjacentHTML('beforeend', tail.completedRows.slice(state.completedCount).join(''))
+          if (streaming) {
+            for (
+              let row =
+                previousLast === null ? state.tbody.firstElementChild : previousLast.nextElementSibling;
+              row !== null;
+              row = row.nextElementSibling
+            ) {
+              row.setAttribute('data-stream-row', 'true')
+            }
+          }
+          state.completedCount = tail.completedRows.length
+        }
+      }
+
+      if (tail.activeRowCells === undefined) {
+        if (state.activeTr !== null) {
+          state.activeTr.remove()
+          state.activeTr = null
+          state.activeTds = []
+          state.activeCellHtmls = []
+        }
+      } else if (state.activeTr === null) {
+        const created = createActiveTableRow(
+          element.ownerDocument,
+          tail.aligns,
+          tail.activeRowCells,
+          streaming,
+        )
+        state.tbody.appendChild(created.tr)
+        state.activeTr = created.tr
+        state.activeTds = created.tds
+        state.activeCellHtmls = tail.activeRowCells.slice()
       } else {
-        previousFrozenHtml = render(frozen)
-        frozenParagraphsAreIndependent = INDEPENDENT_PARAGRAPHS.test(frozen)
+        for (let i = 0; i < tail.activeRowCells.length; i += 1) {
+          const nextHtml = tail.activeRowCells[i] ?? ''
+          if (state.activeCellHtmls[i] === nextHtml) continue
+          const td = state.activeTds[i]
+          if (td !== undefined) writeCellContent(td, nextHtml)
+          state.activeCellHtmls[i] = nextHtml
+        }
       }
-      previousFrozenSource = frozen
+
+      // After two completed rows establish natural column proportions, switch
+      // the streaming table to CSS Grid rows with `content-visibility: auto`
+      // so off-screen rows skip Blink layout and paint (O(1) per frame).
+      if (streaming && !state.gridLocked && state.completedCount >= 2) {
+        enableStreamingTableGrid(state, tail.aligns.length)
+      } else if (!streaming && state.gridLocked) {
+        disableStreamingTableGrid(state)
+      }
+      state.revision = tail.revision
+      return
     }
-    previousProjection = {
-      primaryHtml: previousFrozenHtml ?? '',
-      tailHtml: tail === '' ? '' : render(tail),
+
+    if (tail.kind === 'code') {
+      const codeState =
+        state?.kind === 'code' && state.codeKey === tail.codeKey && state.region.isConnected
+          ? state
+          : undefined
+      if (
+        codeState !== undefined &&
+        codeState.highlightedHtml === tail.highlightedHtml &&
+        codeState.pre.isConnected
+      ) {
+        if (tail.remainder !== codeState.remainder) {
+          codeState.remainderNode.data = tail.remainder
+          codeState.remainder = tail.remainder
+        }
+        codeState.revision = tail.revision
+        return
+      }
+
+      const doc = element.ownerDocument
+      let region: HTMLDivElement
+      let previousPre: HTMLPreElement | null = null
+      let scrollLeft = 0
+      if (codeState !== undefined) {
+        region = codeState.region
+        previousPre = codeState.pre
+        scrollLeft = previousPre.scrollLeft
+      } else {
+        element.textContent = ''
+        region = doc.createElement('div')
+        region.className = 'dsh-markdown__copy-region dsh-markdown__copy-region--code'
+        const mount = doc.createElement('div')
+        mount.className = 'dsh-markdown__copy-mount'
+        region.appendChild(mount)
+        element.appendChild(region)
+      }
+
+      let pre: HTMLPreElement
+      let remainderNode: Text
+      if (tail.highlightedHtml !== undefined) {
+        const template = doc.createElement('template')
+        template.innerHTML = tail.highlightedHtml
+        const parsedPre = template.content.firstElementChild as HTMLPreElement | null
+        if (parsedPre !== null && parsedPre.tagName.toLowerCase() === 'pre') {
+          pre = parsedPre
+          if (tail.language !== undefined) pre.setAttribute('data-code-language', tail.language)
+          const codeEl = pre.querySelector('code')
+          const lastSpan = codeEl?.lastElementChild
+          remainderNode = doc.createTextNode(tail.remainder)
+          if (lastSpan !== null && lastSpan !== undefined && lastSpan.classList.contains('line')) {
+            lastSpan.appendChild(remainderNode)
+          } else if (codeEl !== null) {
+            const lineSpan = doc.createElement('span')
+            lineSpan.className = 'line'
+            lineSpan.appendChild(remainderNode)
+            codeEl.appendChild(lineSpan)
+          }
+        } else {
+          const fallback = createPlainCodePre(doc, tail.rawLanguageClass, tail.remainder)
+          pre = fallback.pre
+          remainderNode = fallback.remainderNode
+        }
+      } else {
+        const plain = createPlainCodePre(doc, tail.rawLanguageClass, tail.remainder)
+        pre = plain.pre
+        remainderNode = plain.remainderNode
+      }
+
+      if (previousPre !== null && previousPre.parentNode === region) {
+        region.replaceChild(pre, previousPre)
+      } else {
+        region.appendChild(pre)
+      }
+      if (scrollLeft > 0) pre.scrollLeft = scrollLeft
+
+      stateRef.current = {
+        kind: 'code',
+        codeKey: tail.codeKey,
+        region,
+        pre,
+        highlightedHtml: tail.highlightedHtml,
+        remainderNode,
+        remainder: tail.remainder,
+        revision: tail.revision,
+      }
+      return
     }
-    return previousProjection
+
+    if (tail.kind === 'list') {
+      if (state?.kind !== 'list' || state.listKey !== tail.listKey || !state.list.isConnected) {
+        const doc = element.ownerDocument
+        element.textContent = ''
+        const list = doc.createElement(tail.tag)
+        if (tail.tag === 'ol' && tail.start !== undefined && tail.start !== 1) {
+          list.setAttribute('start', String(tail.start))
+        }
+        if (tail.completedItems.length > 0) {
+          list.insertAdjacentHTML('beforeend', tail.completedItems.join(''))
+        }
+        let activeLi: HTMLLIElement | null = null
+        if (tail.activeItemHtml !== undefined) {
+          list.insertAdjacentHTML('beforeend', tail.activeItemHtml)
+          activeLi = list.lastElementChild as HTMLLIElement | null
+        }
+        element.appendChild(list)
+        stateRef.current = {
+          kind: 'list',
+          listKey: tail.listKey,
+          list,
+          completedCount: tail.completedItems.length,
+          activeLi,
+          activeItemHtml: tail.activeItemHtml,
+          revision: tail.revision,
+        }
+        return
+      }
+
+      if (tail.completedItems.length > state.completedCount) {
+        if (tail.completedItems.length === state.completedCount + 1 && state.activeLi !== null) {
+          const finalHtml = tail.completedItems[state.completedCount] ?? ''
+          if (state.activeItemHtml !== finalHtml) {
+            state.activeLi.innerHTML = stripOuterTag(finalHtml, 'li')
+          }
+          state.activeLi = null
+          state.activeItemHtml = undefined
+          state.completedCount = tail.completedItems.length
+        } else {
+          if (state.activeLi !== null) {
+            state.activeLi.remove()
+            state.activeLi = null
+            state.activeItemHtml = undefined
+          }
+          state.list.insertAdjacentHTML('beforeend', tail.completedItems.slice(state.completedCount).join(''))
+          state.completedCount = tail.completedItems.length
+        }
+      }
+
+      if (tail.activeItemHtml === undefined) {
+        if (state.activeLi !== null) {
+          state.activeLi.remove()
+          state.activeLi = null
+          state.activeItemHtml = undefined
+        }
+      } else if (tail.activeItemHtml !== state.activeItemHtml) {
+        if (state.activeLi === null) {
+          state.list.insertAdjacentHTML('beforeend', tail.activeItemHtml)
+          state.activeLi = state.list.lastElementChild as HTMLLIElement | null
+        } else {
+          state.activeLi.innerHTML = stripOuterTag(tail.activeItemHtml, 'li')
+        }
+        state.activeItemHtml = tail.activeItemHtml
+      }
+      state.revision = tail.revision
+      return
+    }
+
+    // Generic HTML tail with an O(1) text-node fast path for simple paragraphs.
+    const simpleMatch = SIMPLE_PARAGRAPH_HTML.exec(tail.html)
+    if (
+      simpleMatch !== null &&
+      state?.kind === 'html' &&
+      state.plainParagraph !== null &&
+      state.plainParagraph.p.isConnected
+    ) {
+      const nextText = simpleMatch[1] ?? ''
+      if (state.plainParagraph.textNode.data !== nextText) {
+        state.plainParagraph.textNode.data = nextText
+      }
+      state.html = tail.html
+      state.revision = tail.revision
+      return
+    }
+
+    if (simpleMatch !== null) {
+      const doc = element.ownerDocument
+      element.textContent = ''
+      const p = doc.createElement('p')
+      const textNode = doc.createTextNode(simpleMatch[1] ?? '')
+      p.appendChild(textNode)
+      element.appendChild(p)
+      stateRef.current = {
+        kind: 'html',
+        html: tail.html,
+        plainParagraph: { p, textNode },
+        revision: tail.revision,
+      }
+      return
+    }
+
+    if (
+      state?.kind === 'html' &&
+      tail.html.includes('<table') &&
+      reconcileFallbackTableInPlace(element, tail.html)
+    ) {
+      state.html = tail.html
+      state.plainParagraph = null
+      state.revision = tail.revision
+      return
+    }
+
+    element.innerHTML = tail.html
+    stateRef.current = {
+      kind: 'html',
+      html: tail.html,
+      plainParagraph: null,
+      revision: tail.revision,
+    }
+  }, [tail, streaming])
+
+  return <div ref={containerRef} data-dsh-markdown-tail="true" hidden={tail.kind === 'empty'} />
+})
+
+function enableStreamingTableGrid(
+  state: Extract<MountedTailState, { readonly kind: 'table' }>,
+  columnCount: number,
+): void {
+  const { table } = state
+  const tableWidth = table.getBoundingClientRect().width
+  if (tableWidth <= 0) return
+  const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead tr:first-child th'))
+  if (headers.length !== columnCount) return
+  const widths = headers.map((th) => th.getBoundingClientRect().width)
+  if (widths.some((width) => width <= 0)) return
+
+  const wide = columnCount >= 4
+  if (wide) {
+    let total = 0
+    const tracks: string[] = []
+    for (const width of widths) {
+      const clamped = Math.max(88, Math.round(width))
+      total += clamped
+      tracks.push(`${clamped}px`)
+    }
+    table.style.setProperty('--dsh-stream-table-cols', tracks.join(' '))
+    table.style.width = `${total}px`
+  } else {
+    const tracks = widths.map((width) => `minmax(0, ${Math.max(0.5, width / 100).toFixed(2)}fr)`)
+    table.style.setProperty('--dsh-stream-table-cols', tracks.join(' '))
   }
+  table.setAttribute('data-streaming-grid', 'true')
+  state.gridLocked = true
+}
+
+function disableStreamingTableGrid(state: Extract<MountedTailState, { readonly kind: 'table' }>): void {
+  const { table } = state
+  table.removeAttribute('data-streaming-grid')
+  table.style.removeProperty('--dsh-stream-table-cols')
+  table.style.width = ''
+  state.gridLocked = false
 }
 
 /**
- * Most model deltas extend the current line. Reuse the already split block
- * prefix for that path; any newline can change paragraph/fence boundaries, so
- * those updates intentionally fall back to the complete splitter.
+ * Even when a table lives inside a blockquote or nested list and falls back to
+ * `tail.kind === 'html'`, preserve existing `<table>`, `<thead>`, and completed
+ * `<tr>` nodes so the scrollport and earlier rows are never rebuilt per token.
  */
-function appendStreamingBlock(
-  previousMarkdown: string,
-  previousBlocks: readonly string[],
-  nextMarkdown: string,
-): readonly string[] | undefined {
-  if (!nextMarkdown.startsWith(previousMarkdown)) return undefined
-  if (nextMarkdown === previousMarkdown) return previousBlocks
-  const appended = nextMarkdown.slice(previousMarkdown.length)
-  if (appended.includes('\r') || appended.includes('\n') || /\n[ \t]*$/u.test(previousMarkdown))
-    return undefined
-  const last = previousBlocks[previousBlocks.length - 1]
-  if (last === undefined) return undefined
-  return [...previousBlocks.slice(0, -1), `${last}${appended}`]
-}
+function reconcileFallbackTableInPlace(element: HTMLDivElement, nextHtml: string): boolean {
+  const existingTables = element.querySelectorAll<HTMLTableElement>('table')
+  if (existingTables.length !== 1) return false
+  const existingTable = existingTables[0]!
+  const existingThead = existingTable.tHead
+  const existingTbody = existingTable.tBodies[0]
+  if (existingThead === null || existingTbody === undefined) return false
 
-function splitMarkdownBlocks(markdown: string): string[] {
-  const lines = markdown.replaceAll('\r\n', '\n').split('\n')
-  const blocks: string[] = []
-  const current: string[] = []
-  let fence: '`' | '~' | undefined
-
-  const flush = (): void => {
-    if (current.length === 0) return
-    blocks.push(current.join('\n'))
-    current.length = 0
-  }
-
-  for (const line of lines) {
-    const marker = line.match(/^\s*(`{3,}|~{3,})/u)
-    if (marker !== null) {
-      const nextFence = marker[1]?.startsWith('~') === true ? '~' : '`'
-      if (fence === undefined) fence = nextFence
-      else if (nextFence === fence) fence = undefined
-      current.push(line)
-      continue
-    }
-    if (fence === undefined && line.trim() === '') flush()
-    else current.push(line)
-  }
-  flush()
-  return blocks
-}
-
-function stableBlockCount(markdown: string, blocks: readonly string[]): number {
-  if (blocks.length === 0) return 0
-  if (/\n\s*\n\s*$/u.test(markdown)) return blocks.length
-  const last = blocks[blocks.length - 1] ?? ''
-  if (/^\s*(`{3,}|~{3,})[\s\S]*\n\s*\1\s*$/u.test(last)) return blocks.length
-  return Math.max(0, blocks.length - 1)
-}
-
-function createPrimaryRegionRenderer(): (
-  html: string,
-  streaming: boolean,
-  memory: HighlightMemory,
-  highlightVersion: number,
-) => string {
-  let previous: { html: string; rendered: string; streaming: boolean; highlightVersion: number } | undefined
-  return (html, streaming, memory, highlightVersion) => {
-    const rendered =
-      previous !== undefined &&
-      previous.streaming === streaming &&
-      previous.highlightVersion === highlightVersion &&
-      html.startsWith(previous.html)
-        ? previous.rendered + renderRegionHtml(html.slice(previous.html.length), streaming, memory)
-        : renderRegionHtml(html, streaming, memory)
-    previous = { html, rendered, streaming, highlightVersion }
-    return rendered
-  }
-}
-
-/**
- * Replace every labeled code block in one rendered region with its Shiki HTML.
- * Missing highlights are requested and left as plaintext for this pass, which
- * keeps the pass synchronous: the next cache version re-renders the region with
- * whatever landed. A grammar the Webview does not bundle stays plaintext.
- */
-function renderRegionHtml(html: string, streaming: boolean, memory: HighlightMemory): string {
-  if ((!html.includes('<pre') && !html.includes('<table')) || typeof DOMParser === 'undefined') return html
-  const parsed = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
-  const codeBlocks = Array.from(parsed.body.querySelectorAll<HTMLElement>('pre > code[class*="language-"]'))
-  for (const code of codeBlocks) {
-    const languageClass = Array.from(code.classList).find((value) => value.startsWith('language-'))
-    const language = languageClass === undefined ? undefined : resolveBundledLanguage(languageClass.slice(9))
-    if (language === undefined) continue
-    const highlighted = highlightedBlockHtml(language, code.textContent ?? '', streaming, memory)
-    if (highlighted === undefined) continue
-    const template = parsed.createElement('template')
-    template.innerHTML = highlighted
-    const replacement = template.content.firstElementChild
-    if (replacement === null || code.parentElement === null) continue
-    replacement.setAttribute('data-code-language', language)
-    code.parentElement.replaceWith(replacement)
-  }
-  // Reserve the same block geometry before the copy toolbar is interactive.
-  for (const target of parsed.body.querySelectorAll<HTMLPreElement | HTMLTableElement>('pre, table')) {
-    const region = parsed.createElement('div')
-    const mount = parsed.createElement('div')
-    mount.className = 'dsh-markdown__copy-mount'
-    region.append(mount)
-    target.replaceWith(region)
-    if (target instanceof HTMLTableElement) {
-      const wide = (target.rows[0]?.cells.length ?? 0) >= 4 && region.closest('blockquote') === null
-      region.className = `dsh-markdown__copy-region dsh-markdown__copy-region--table dsh-markdown__copy-region--table-${wide ? 'wide' : 'fill'}`
-      const scrollPort = parsed.createElement('div')
-      scrollPort.className = 'dsh-markdown__table-scroll'
-      scrollPort.append(target)
-      region.append(scrollPort)
-    } else {
-      region.className = 'dsh-markdown__copy-region dsh-markdown__copy-region--code'
-      region.append(target)
-    }
-  }
-  return parsed.body.innerHTML
-}
-
-function highlightedBlockHtml(
-  language: WebviewLanguage,
-  code: string,
-  streaming: boolean,
-  memory: HighlightMemory,
-): string | undefined {
-  // Shiki tokenizes from left to right, so a prefix of the block always yields
-  // the same tokens as the finished block. Only the text behind the last
-  // newline is still being written: it stays plaintext, and the next highlight
-  // picks it up once its own line is complete.
-  const boundary = streaming ? code.lastIndexOf('\n') : code.length - 1
-  if (boundary < 0) return undefined
-  const stable = code.slice(0, boundary + 1)
-  const slot = blockSlot(language, code)
-  const entry = memory.get(slot)
-  // A retried attempt can replace the text with a shorter one, which makes the
-  // remembered progress meaningless until a new highlight lands.
-  const rewritten = entry?.shown !== undefined && !stable.startsWith(entry.shown.code)
-  const exact = cachedCodeHighlight(language, stable)
-  const onScreen: HighlightedBlock | undefined =
-    typeof exact === 'string' ? { code: stable, html: exact } : rewritten ? undefined : entry?.shown
-  let requested = rewritten ? 0 : Math.max(entry?.requested ?? 0, onScreen?.code.length ?? 0)
-
-  // A streaming block re-renders on every delta but is only re-tokenized once
-  // it has grown by its own step; the text in between keeps the colors already
-  // on screen and stays plaintext past that prefix.
+  const template = element.ownerDocument.createElement('template')
+  template.innerHTML = nextHtml
+  const nextTables = template.content.querySelectorAll<HTMLTableElement>('table')
+  if (nextTables.length !== 1) return false
+  const nextTable = nextTables[0]!
+  const nextThead = nextTable.tHead
+  const nextTbody = nextTable.tBodies[0]
+  if (nextThead === null || nextTbody === undefined) return false
+  if (existingThead.innerHTML !== nextThead.innerHTML) return false
   if (
-    typeof exact !== 'string' &&
-    (!streaming || requested === 0 || stable.length - requested >= growthStep(stable.length))
+    existingTable.closest('.dsh-markdown__copy-region')?.className !==
+    nextTable.closest('.dsh-markdown__copy-region')?.className
   ) {
-    requestCodeHighlight(language, stable)
-    requested = Math.max(requested, stable.length)
+    return false
   }
-  memory.set(slot, { shown: onScreen, requested })
+  // Ensure there is no trailing content after the table that changed.
+  const existingRegion = existingTable.closest('.dsh-markdown__copy-region')
+  const nextRegion = nextTable.closest('.dsh-markdown__copy-region')
+  if (existingRegion?.nextSibling !== null || nextRegion?.nextSibling !== null) return false
 
-  if (onScreen === undefined) return undefined
-  return withPlainRemainder(onScreen.html, code.slice(onScreen.code.length))
+  const existingRows = Array.from(existingTbody.rows)
+  const nextRows = Array.from(nextTbody.rows)
+  if (nextRows.length < existingRows.length) return false
+
+  // Keep all unchanged leading rows; update only the last existing row if needed
+  // and append newly arrived rows.
+  const stableLimit = Math.max(0, existingRows.length - 1)
+  for (let i = stableLimit; i < existingRows.length; i += 1) {
+    const oldRow = existingRows[i]!
+    const newRow = nextRows[i]!
+    if (oldRow.innerHTML !== newRow.innerHTML) {
+      oldRow.innerHTML = newRow.innerHTML
+    }
+  }
+  for (let i = existingRows.length; i < nextRows.length; i += 1) {
+    existingTbody.appendChild(nextRows[i]!)
+  }
+  return true
 }
 
-/**
- * Streaming blocks grow by a line at a time, so a fixed re-highlight interval
- * would re-tokenize a long block once per line. Growing the step with the block
- * keeps every block at a bounded number of runs while the in-progress text is
- * still shown immediately.
- */
-function growthStep(length: number): number {
-  return Math.max(STREAMING_HIGHLIGHT_MIN_GROWTH, Math.floor(length / STREAMING_HIGHLIGHT_GROWTH))
+function createActiveTableRow(
+  doc: Document,
+  aligns: readonly ('' | 'left' | 'center' | 'right')[],
+  cells: readonly string[],
+  animate: boolean,
+): { readonly tr: HTMLTableRowElement; readonly tds: HTMLTableCellElement[] } {
+  const tr = doc.createElement('tr')
+  if (animate) tr.setAttribute('data-stream-row', 'true')
+  const tds: HTMLTableCellElement[] = new Array<HTMLTableCellElement>(aligns.length)
+  for (let i = 0; i < aligns.length; i += 1) {
+    const td = doc.createElement('td')
+    const align = aligns[i] ?? ''
+    if (align !== '') td.style.textAlign = align
+    writeCellContent(td, cells[i] ?? '')
+    tr.appendChild(td)
+    tds[i] = td
+  }
+  return { tr, tds }
 }
 
-/** Identify a block by its first line: stable while a block grows, and the same
- * line in the frozen and the live region of the message. */
-function blockSlot(language: WebviewLanguage, code: string): string {
-  const lineBreak = code.indexOf('\n')
-  return `${language}\u0000${lineBreak === -1 ? code : code.slice(0, lineBreak)}`
+function writeCellContent(cell: HTMLElement, html: string): void {
+  if (!html.includes('<') && !html.includes('&')) {
+    const first = cell.firstChild
+    if (first !== null && first.nextSibling === null && first.nodeType === Node.TEXT_NODE) {
+      if ((first as Text).data !== html) (first as Text).data = html
+      return
+    }
+    cell.textContent = html
+  } else {
+    cell.innerHTML = html
+  }
 }
 
-function withPlainRemainder(html: string, remainder: string): string | undefined {
-  if (remainder === '') return html
-  if (!html.endsWith(TRAILING_EMPTY_LINE)) return undefined
-  const start = html.slice(0, -TRAILING_EMPTY_LINE.length)
-  return `${start}<span class="line">${markdownRenderer.utils.escapeHtml(remainder)}</span></code></pre>`
+function createPlainCodePre(
+  doc: Document,
+  rawLanguageClass: string | undefined,
+  text: string,
+): { readonly pre: HTMLPreElement; readonly remainderNode: Text } {
+  const pre = doc.createElement('pre')
+  const code = doc.createElement('code')
+  if (rawLanguageClass !== undefined) code.className = `language-${rawLanguageClass}`
+  const remainderNode = doc.createTextNode(text)
+  code.appendChild(remainderNode)
+  pre.appendChild(code)
+  return { pre, remainderNode }
+}
+
+function stripOuterTag(html: string, tag: 'tr' | 'li'): string {
+  const open = `<${tag}>`
+  const close = `</${tag}>`
+  const start = html.indexOf(open)
+  const end = html.lastIndexOf(close)
+  if (start === -1 || end === -1 || end <= start) return html
+  return html.slice(start + open.length, end)
 }
 
 interface MountedCopyRegion {

@@ -107,7 +107,7 @@ describe('MarkdownContent', () => {
   })
 
   it('fades only appended prose and lets each batch finish on its original clock', () => {
-    const registry = new Map<string, Set<Range>>()
+    const registry = new Map<string, Set<AbstractRange>>()
     vi.stubGlobal('CSS', { highlights: registry })
     vi.stubGlobal('Highlight', Set)
     let nextFrame: FrameRequestCallback | undefined
@@ -128,7 +128,9 @@ describe('MarkdownContent', () => {
       { initialProps: { revision: 'original', streaming: true } },
     )
     const highlightedText = (stage: number): string[] =>
-      Array.from(registry.get(`dsh-stream-fade-${stage}`) ?? [], (range) => range.toString())
+      Array.from(registry.get(`dsh-stream-fade-${stage}`) ?? [], (range) =>
+        (range.startContainer.textContent ?? '').slice(range.startOffset, range.endOffset),
+      )
     const initialTail = existingText.slice(-160)
     expect(highlightedText(0)).toEqual([initialTail])
     nextFrame?.(117)
@@ -568,5 +570,180 @@ describe('MarkdownContent', () => {
     view.rerender(<MarkdownContent streaming markdown={`${initial} latest`} />)
 
     await waitFor(() => expect(view.container.textContent).toContain('latest'))
+  })
+
+  it('preserves table and completed row DOM nodes while streaming new rows and cells', async () => {
+    const header = '| ID | Module | Latency | Notes |\n| --- | --- | ---: | --- |\n'
+    const row1 = '| 1 | `core.ts` | 1.2 | **ok** |\n'
+    const row2Partial = '| 2 | `ui.ts` | 0.8 | partial'
+    const row2Mid = `${row2Partial} text`
+    const row2Full = `${row2Mid} [docs](https://example.com) |\n`
+    const row3 = '| 3 | `stream.ts` | 0.1 | done |'
+
+    const { container, rerender } = render(
+      <MarkdownContent streaming markdown={`${header}${row1}${row2Partial}`} />,
+    )
+
+    const table = container.querySelector('table')
+    const thead = container.querySelector('thead')
+    const initialRows = container.querySelectorAll<HTMLTableRowElement>('tbody tr')
+    const firstRow = initialRows[0]
+    const secondRow = initialRows[1]
+    expect(table).not.toBeNull()
+    expect(container.querySelector('.dsh-markdown__copy-region--table-wide')).not.toBeNull()
+    expect(firstRow?.cells[2]?.style.textAlign).toBe('right')
+    expect(secondRow?.cells[3]?.textContent).toBe('partial')
+    const activeCellTextNode = secondRow?.cells[3]?.firstChild
+
+    // Intra-row cell update mutates the existing Text node in place without replacing the table, rows, or node.
+    rerender(<MarkdownContent streaming markdown={`${header}${row1}${row2Mid}`} />)
+    expect(container.querySelector('table')).toBe(table)
+    expect(container.querySelector('thead')).toBe(thead)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]).toBe(firstRow)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[1]).toBe(secondRow)
+    expect(secondRow?.cells[3]?.firstChild).toBe(activeCellTextNode)
+    expect(secondRow?.cells[3]?.textContent).toBe('partial text')
+
+    // Completing row 2 promotes it in place and appends row 3 without rebuilding prior rows.
+    rerender(<MarkdownContent streaming markdown={`${header}${row1}${row2Full}${row3}`} />)
+    expect(container.querySelector('table')).toBe(table)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')).toHaveLength(3)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]).toBe(firstRow)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[1]).toBe(secondRow)
+    expect(secondRow?.querySelector('[data-dsh-link="https://example.com"]')).not.toBeNull()
+
+    // Terminal render preserves the mounted table and attaches the copy toolbar.
+    rerender(<MarkdownContent markdown={`${header}${row1}${row2Full}${row3}`} />)
+    expect(container.querySelector('table')).toBe(table)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]).toBe(firstRow)
+    expect(await screen.findByRole('group', { name: 'Table' })).toBeDefined()
+    expect(screen.getByRole('group', { name: 'Table' }).textContent).toContain('Rows: 3 · Columns: 4')
+  })
+
+  it('updates a streaming code fence in place on intra-line deltas without rebuilding pre', async () => {
+    await warmHighlighter()
+    const base = 'Intro\n\n```typescript\nconst first = 1\n'
+    const { container, rerender } = render(<MarkdownContent streaming markdown={base} />)
+
+    await waitFor(() => expect(container.querySelector('pre.shiki')).not.toBeNull(), { timeout: 5_000 })
+    const pre = container.querySelector('pre.shiki')
+    const firstLine = pre?.querySelector('.line')
+
+    rerender(<MarkdownContent streaming markdown={`${base}let second = 2`} />)
+    expect(container.querySelector('pre.shiki')).toBe(pre)
+    expect(container.querySelector('pre.shiki .line')).toBe(firstLine)
+    expect(pre?.textContent).toBe('const first = 1\nlet second = 2')
+
+    rerender(<MarkdownContent streaming markdown={`${base}let second = 200`} />)
+    expect(container.querySelector('pre.shiki')).toBe(pre)
+    expect(pre?.textContent).toBe('const first = 1\nlet second = 200')
+  })
+
+  it('preserves completed list item DOM nodes across partial markers and falls back cleanly on nesting', () => {
+    const start = '### Steps\n\n- First item\n- Second'
+    const { container, rerender } = render(<MarkdownContent streaming markdown={start} />)
+    const list = container.querySelector('ul')
+    const firstItem = container.querySelectorAll('ul > li')[0]
+    expect(firstItem?.textContent).toBe('First item')
+
+    // Partial "-" marker on the next line must not tear down the list fast path.
+    rerender(<MarkdownContent streaming markdown={'### Steps\n\n- First item\n- Second item\n-'} />)
+    expect(container.querySelector('ul')).toBe(list)
+    expect(container.querySelectorAll('ul > li')[0]).toBe(firstItem)
+
+    rerender(
+      <MarkdownContent streaming markdown={'### Steps\n\n- First item\n- Second item\n- Third item'} />,
+    )
+    expect(container.querySelector('ul')).toBe(list)
+    expect(container.querySelectorAll('ul > li')[0]).toBe(firstItem)
+    expect(container.querySelectorAll('ul > li')).toHaveLength(3)
+
+    // Nested indentation falls back seamlessly to full Markdown parsing.
+    rerender(
+      <MarkdownContent
+        streaming
+        markdown={'### Steps\n\n- First item\n- Second item\n- Third item\n  - Nested child'}
+      />,
+    )
+    expect(container.querySelectorAll('ul ul > li')).toHaveLength(1)
+    expect(container.querySelector('ul ul > li')?.textContent).toBe('Nested child')
+  })
+
+  it('keeps earlier frozen headings and tables intact when later blocks and highlights settle', async () => {
+    await warmHighlighter()
+    const section1 = '## Overview\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n'
+    const section2Code = '```typescript\nconst settled = 42\n```\n\n'
+    const { container, rerender } = render(
+      <MarkdownContent streaming markdown={`${section1}Paragraph growing`} />,
+    )
+
+    const heading = container.querySelector('[data-dsh-markdown-frozen="true"] h2')
+    const table = container.querySelector('[data-dsh-markdown-frozen="true"] table')
+    expect(heading?.textContent).toBe('Overview')
+    expect(table).not.toBeNull()
+
+    rerender(
+      <MarkdownContent streaming markdown={`${section1}Paragraph done.\n\n${section2Code}Trailing note`} />,
+    )
+    await waitFor(
+      () => expect(container.querySelector('[data-dsh-markdown-frozen="true"] pre.shiki')).not.toBeNull(),
+      { timeout: 5_000 },
+    )
+    expect(container.querySelector('[data-dsh-markdown-frozen="true"] h2')).toBe(heading)
+    expect(container.querySelector('[data-dsh-markdown-frozen="true"] table')).toBe(table)
+  })
+
+  it('uses the incremental table path without a preceding blank line and avoids empty pipe-row flashes', () => {
+    const leadIn = '对比如下：\n| A | B |\n| --- | --- |\n'
+    const row1 = '| 1 | one |\n'
+    const { container, rerender } = render(<MarkdownContent streaming markdown={`${leadIn}${row1}|`} />)
+
+    const table = container.querySelector('table')
+    const firstRow = container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]
+    expect(table).not.toBeNull()
+    // Bare "|" on a new line must not flash an empty <tr> before text arrives.
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(container.querySelector('[data-dsh-markdown-frozen="true"] p')?.textContent).toBe('对比如下：')
+
+    rerender(<MarkdownContent streaming markdown={`${leadIn}${row1}| 2 | two |`} />)
+    expect(container.querySelector('table')).toBe(table)
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]).toBe(firstRow)
+  })
+
+  it('reconciles blockquoted fallback tables in place without rebuilding prior rows', () => {
+    const base = '> | A | B |\n> | --- | --- |\n> | 1 | one |'
+    const { container, rerender } = render(<MarkdownContent streaming markdown={base} />)
+    const table = container.querySelector('table')
+    const firstRow = container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]
+    expect(table).not.toBeNull()
+
+    rerender(<MarkdownContent streaming markdown={`${base}\n> | 2 | two |`} />)
+    expect(container.querySelector('table')).toBe(table)
+    expect(container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]).toBe(firstRow)
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
+  })
+
+  it('uses compositor row entrance attributes on streaming tables instead of CSS.highlights ranges', () => {
+    const registry = new Map<string, Set<AbstractRange>>()
+    vi.stubGlobal('CSS', { highlights: registry })
+    vi.stubGlobal('Highlight', Set)
+
+    const header = '| Col | Val |\n| --- | --- |\n'
+    const { container, rerender } = render(
+      <MarkdownContent streaming smoothStreaming markdown={`${header}| r1 | first`} />,
+    )
+    const firstRow = container.querySelectorAll<HTMLTableRowElement>('tbody tr')[0]
+    expect(firstRow?.getAttribute('data-stream-row')).toBe('true')
+    expect(registry.size).toBe(0)
+
+    rerender(
+      <MarkdownContent streaming smoothStreaming markdown={`${header}| r1 | first |\n| r2 | second`} />,
+    )
+    const rows = container.querySelectorAll<HTMLTableRowElement>('tbody tr')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toBe(firstRow)
+    expect(rows[1]?.getAttribute('data-stream-row')).toBe('true')
+    expect(registry.size).toBe(0)
   })
 })
