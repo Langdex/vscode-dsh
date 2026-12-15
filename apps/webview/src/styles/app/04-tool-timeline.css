@@ -533,12 +533,14 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 
 .dsh-timeline__tail-usage.dsh-scale-transition[data-open='true'] {
   transition-delay:
-    calc(var(--dsh-motion-duration-fast) * 0.35), calc(var(--dsh-motion-duration-fast) * 0.35), 0ms;
+    calc(var(--dsh-motion-duration-fast) * 0.35), calc(var(--dsh-motion-duration-fast) * 0.35),
+    var(--dsh-motion-delay-none);
 }
 
 .dsh-timeline__tail-actions.dsh-scale-transition[data-open='true'] {
   transition-delay:
-    calc(var(--dsh-motion-duration-fast) * 0.6), calc(var(--dsh-motion-duration-fast) * 0.6), 0ms;
+    calc(var(--dsh-motion-duration-fast) * 0.6), calc(var(--dsh-motion-duration-fast) * 0.6),
+    var(--dsh-motion-delay-none);
 }
 
 .dsh-timeline__tail-usage[data-open='true']:has(+ .dsh-timeline__tail-actions[data-open='true']) {

@@ -12,13 +12,7 @@ interface Manifest {
     readonly configuration: { readonly properties: Readonly<Record<string, { readonly default: unknown }>> }
   }
 }
-interface Launch {
-  readonly configurations: readonly { readonly env?: Readonly<Record<string, string>> }[]
-}
 const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as Manifest
-const launch = JSON.parse(
-  readFileSync(new URL('../../../../.vscode/launch.json', import.meta.url), 'utf8'),
-) as Launch
 
 describe('desktop sharing defaults', () => {
   it('registers the local DSH entry beside other secondary-sidebar containers', () => {
@@ -34,11 +28,9 @@ describe('desktop sharing defaults', () => {
     )
   })
 
-  it('keeps installed and F5 builds attached to the existing desktop host', () => {
+  it('keeps installed builds attached to the existing desktop host', () => {
     const settings = manifest.contributes.configuration.properties
     expect(settings['dsh.connection.mode']?.default).toBe('attach-only')
     expect(settings['dsh.runtime.autoStart']?.default).toBe(false)
-    for (const configuration of launch.configurations)
-      expect(configuration.env?.DSH_VSCODE_DEV_MANAGED_RUNTIME).not.toBe('1')
   })
 })

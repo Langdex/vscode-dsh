@@ -334,16 +334,6 @@
   background: var(--dsh-surface-soft);
 }
 
-@keyframes dsh-toolbar-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
 .dsh-markdown__block-toolbar {
   display: flex;
   align-items: center;
@@ -357,8 +347,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .dsh-markdown__block-toolbar {
-    animation: dsh-toolbar-in var(--dsh-motion-duration-fast, 140ms) var(--dsh-motion-ease-enter, ease-out)
-      backwards;
+    animation: dsh-overlay-fade-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter) backwards;
   }
 }
 
@@ -441,20 +430,9 @@
   overflow-wrap: break-word;
 }
 
-@keyframes dsh-stream-row-in {
-  from {
-    opacity: 0.2;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .dsh-markdown--streaming .dsh-markdown__copy-region--table tbody > tr[data-stream-row='true'] {
-    animation: dsh-stream-row-in var(--dsh-motion-duration-standard, 180ms)
-      var(--dsh-motion-ease-enter, ease-out) backwards;
+    animation: dsh-stream-row-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter) backwards;
   }
 }
 

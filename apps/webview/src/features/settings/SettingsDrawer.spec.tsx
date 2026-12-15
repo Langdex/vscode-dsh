@@ -14,6 +14,7 @@ import type { AccountProfileDetailsSnapshotDto, WebviewRequest } from '@dsh-vsco
 import type { ProtocolClient } from '../../app/protocol-client.js'
 import { createAppStore, type DshSettingsSnapshot } from '../../app/store.js'
 import { I18nProvider } from '../../i18n.js'
+import { RECENT_UPDATES } from './recent-updates.js'
 import { SettingsDrawer } from './SettingsDrawer.js'
 
 const baseProvider: ModelProvider = {
@@ -347,7 +348,8 @@ describe('SettingsDrawer', () => {
     const recentButton = screen.getByRole('button', { name: "What's new" })
     fireEvent.click(recentButton)
     const dialog = screen.getByRole('dialog', { name: "What's new" })
-    expect(within(dialog).getByText('v0.1.91')).toBeDefined()
+    expect(RECENT_UPDATES.length).toBeGreaterThan(0)
+    for (const entry of RECENT_UPDATES) expect(within(dialog).getByText('v' + entry.version)).toBeDefined()
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: "What's new" })).toBeNull()

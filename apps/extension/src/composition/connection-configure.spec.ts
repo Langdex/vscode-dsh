@@ -226,6 +226,13 @@ describe('connection.configure reconnect', () => {
     expect(harness.connects.map((request) => request.mode)).toEqual(['auto', 'new-isolated', 'auto'])
   })
 
+  it('keeps F5 in attach-only mode without an explicit runtime override', async () => {
+    vi.stubEnv('DSH_VSCODE_DEV_MANAGED_RUNTIME', undefined)
+    harness.configuration.connection.mode = 'attach-only'
+    await lifecycle(undefined, vscode.ExtensionMode.Development).connect()
+    expect(harness.connects).toEqual([{ mode: 'attach-only', autoStart: false }])
+  })
+
   it('uses a fresh owned runtime for F5 without changing or attaching to the configured external server', async () => {
     vi.stubEnv('DSH_VSCODE_DEV_MANAGED_RUNTIME', '1')
     harness.configuration.connection.mode = 'custom'

@@ -38,6 +38,7 @@ describe('motion system', () => {
   it('keeps all shared keyframes in the UI style owner', () => {
     const keyframes = [
       'dsh-surface-enter',
+      'dsh-stream-row-in',
       'dsh-overlay-fade-in',
       'dsh-overlay-fade-out',
       'dsh-slide-in-end',
