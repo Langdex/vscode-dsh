@@ -25,7 +25,7 @@ await writeFile(
       name: 'dsh-remote-fixture',
       publisher: 'dsh-test',
       version: '0.0.1',
-      engines: { vscode: '^1.125.0' },
+      engines: { vscode: '^1.106.0' },
       extensionKind: ['workspace'],
       main: './extension.cjs',
       activationEvents: ['workspaceContains:.dsh-remote-fixture.json'],

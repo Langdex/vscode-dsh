@@ -3,6 +3,17 @@ import { isLoopbackEndpoint, type BackendState } from '@dsh-vscode/domain'
 
 type BrowserHost = Pick<typeof vscode, 'commands' | 'env' | 'window' | 'workspace' | 'Uri'>
 
+const INTEGRATED_BROWSER_COMMAND = 'workbench.action.browser.open'
+
+async function hasIntegratedBrowser(commands: typeof vscode.commands): Promise<boolean> {
+  try {
+    const available = await commands.getCommands(true)
+    return available.includes(INTEGRATED_BROWSER_COMMAND)
+  } catch {
+    return true
+  }
+}
+
 /** Open only the connected backend; launch credentials remain in the Host. */
 export async function openDshWebUi(
   state: BackendState,
@@ -23,11 +34,15 @@ export async function openDshWebUi(
     if (target === 'external') {
       if (!(await host.env.openExternal(uri))) throw new Error('Browser did not open')
     } else if (target === 'internal') {
-      // VS Code 1.125's integrated browser accepts a URL string and supports
-      // full browser navigation without an extension-owned iframe or server.
-      // Uri.toString() encodes '=' and '&', turning the login query into an
-      // unrecognised parameter. The browser needs the original HTTP query.
-      await host.commands.executeCommand('workbench.action.browser.open', uri.toString(true))
+      if (await hasIntegratedBrowser(host.commands)) {
+        // VS Code 1.109+'s integrated browser accepts a URL string and supports
+        // full browser navigation without an extension-owned iframe or server.
+        // Uri.toString() encodes '=' and '&', turning the login query into an
+        // unrecognised parameter. The browser needs the original HTTP query.
+        await host.commands.executeCommand(INTEGRATED_BROWSER_COMMAND, uri.toString(true))
+      } else if (!(await host.env.openExternal(uri))) {
+        throw new Error('Browser did not open')
+      }
     } else {
       throw new Error('Invalid browser setting')
     }

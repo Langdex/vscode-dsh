@@ -22,7 +22,7 @@ body:
     id: vscode-version
     attributes:
       label: VS Code version
-      placeholder: e.g. 1.125.0 (Help → About)
+      placeholder: e.g. 1.107.0 (Help → About)
     validations:
       required: true
   - type: input

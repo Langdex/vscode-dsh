@@ -11,7 +11,7 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.125.0",
+    "vscode": "^1.106.0",
     "node": ">=22.19.0"
   },
   "categories": [
@@ -85,7 +85,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/vscode": "1.125.0",
+    "@types/vscode": "1.106.1",
     "@types/ws": "8.18.1"
   },
   "contributes": {

@@ -22,6 +22,7 @@ const parse = (value: string): TestUri => ({
 interface BrowserHarness {
   readonly host: NonNullable<Parameters<typeof openDshWebUi>[2]>
   readonly executeCommand: Mock<(command: string, ...args: unknown[]) => Promise<void>>
+  readonly getCommands: Mock<(filterInternal?: boolean) => Promise<string[]>>
   readonly openExternal: Mock<(uri: TestUri) => Promise<boolean>>
   readonly asExternalUri: Mock<(uri: TestUri) => Promise<TestUri>>
   readonly get: Mock<(key: string, fallback: unknown) => unknown>
@@ -29,8 +30,13 @@ interface BrowserHarness {
   readonly showInformationMessage: Mock<() => Promise<void>>
 }
 
-function harness(target: unknown = 'internal', remoteName?: string): BrowserHarness {
+function harness(
+  target: unknown = 'internal',
+  remoteName?: string,
+  availableCommands: readonly string[] = ['workbench.action.browser.open'],
+): BrowserHarness {
   const executeCommand = vi.fn<BrowserHarness['executeCommand']>().mockResolvedValue(undefined)
+  const getCommands = vi.fn<BrowserHarness['getCommands']>().mockResolvedValue([...availableCommands])
   const openExternal = vi.fn<BrowserHarness['openExternal']>().mockResolvedValue(true)
   const asExternalUri = vi
     .fn<BrowserHarness['asExternalUri']>()
@@ -41,7 +47,7 @@ function harness(target: unknown = 'internal', remoteName?: string): BrowserHarn
     .fn<BrowserHarness['showInformationMessage']>()
     .mockResolvedValue(undefined)
   const host = {
-    commands: { executeCommand },
+    commands: { executeCommand, getCommands },
     env: { remoteName, openExternal, asExternalUri },
     workspace: { getConfiguration: vi.fn(() => ({ get })) },
     window: { showWarningMessage, showInformationMessage },
@@ -50,6 +56,7 @@ function harness(target: unknown = 'internal', remoteName?: string): BrowserHarn
   return {
     host: host as unknown as NonNullable<Parameters<typeof openDshWebUi>[2]>,
     executeCommand,
+    getCommands,
     openExternal,
     asExternalUri,
     get,
@@ -128,6 +135,25 @@ describe('title-bar DSH Web UI browser', () => {
     expect(ui.showInformationMessage).toHaveBeenCalledOnce()
     expect(ui.openExternal).not.toHaveBeenCalled()
     expect(ui.executeCommand).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the system browser when the host lacks the integrated browser command', async () => {
+    const ui = harness('internal', undefined, [])
+    await openDshWebUi(connected, new Map([[endpoint.baseUrl, launchUrl]]), ui.host)
+    expect(ui.getCommands).toHaveBeenCalledExactlyOnceWith(true)
+    expect(ui.executeCommand).not.toHaveBeenCalled()
+    expect(ui.openExternal).toHaveBeenCalledOnce()
+    expect(ui.openExternal.mock.calls[0]?.[0].toString(true)).toBe(launchUrl)
+    expect(ui.showWarningMessage).not.toHaveBeenCalled()
+  })
+
+  it('reports fallback failure without exposing login details when the integrated browser is unavailable', async () => {
+    const ui = harness('internal', undefined, [])
+    ui.openExternal.mockResolvedValue(false)
+    await openDshWebUi(connected, new Map([[endpoint.baseUrl, launchUrl]]), ui.host)
+    expect(ui.executeCommand).not.toHaveBeenCalled()
+    expect(ui.showWarningMessage).toHaveBeenCalledOnce()
+    expect(JSON.stringify(ui.showWarningMessage.mock.calls)).not.toContain('fixture-login')
   })
 
   it.each(['internal', 'external', 'forwarding', 'invalid', 'scheme'])(
