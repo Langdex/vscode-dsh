@@ -5,7 +5,7 @@ import { zstdCompressSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { LIVE_TIMEOUT_MS, startManagedRuntime } from './harness.js'
 
-const supportedVersions = ['0.3.0-rc.1', '0.3.0-rc.2']
+const supportedVersions = ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']
 const version = process.env.DSH_LIVE_RUNTIME_VERSION ?? ''
 
 describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.includes(version))(

@@ -12,6 +12,8 @@ const supportedVersions = [
   '0.2.2-rc.5',
   '0.3.0-rc.1',
   '0.3.0-rc.2',
+  '0.3.0-rc.3',
+  '0.3.0-rc.4',
 ]
 describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.includes(version))(
   'live DSH Session control',
@@ -60,7 +62,7 @@ describe.skipIf(process.env.DSH_LIVE_SMOKE !== '1' || !supportedVersions.include
               ).toBe(true),
             { timeout: 5_000 },
           )
-          if (version === '0.3.0-rc.1' || version === '0.3.0-rc.2') {
+          if (version.startsWith('0.3.0-rc.')) {
             const signal = AbortSignal.timeout(5000)
             for (const unread of [true, false]) {
               await backend.sessions.markReading?.(session.id, unread, 0, signal)

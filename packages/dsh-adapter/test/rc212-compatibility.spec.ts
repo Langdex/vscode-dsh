@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '@dsh-vscode/domain'
+import { Rc304VersionAdapter } from '../src/versions/rc304/adapter.js'
+import { Rc303VersionAdapter } from '../src/versions/rc303/adapter.js'
 import { Rc302VersionAdapter } from '../src/versions/rc302/adapter.js'
 import { Rc301VersionAdapter } from '../src/versions/rc301/adapter.js'
 import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
@@ -85,12 +87,14 @@ describe('rc.2 protocol family compatibility', () => {
   )
 
   it.each([
+    ['0.3.0-rc.4', 'exact', 'rc304', '0.3.0-rc.4'],
+    ['0.3.0-rc.3', 'exact', 'rc303', '0.3.0-rc.3'],
     ['0.3.0-rc.2', 'exact', 'rc302', '0.3.0-rc.2'],
-    ['0.3.0-rc.3', 'best-effort', 'rc302', '0.3.0-rc.2'],
-    ['0.3.0-rc.10+local', 'best-effort', 'rc302', '0.3.0-rc.2'],
-    ['0.3.0', 'best-effort', 'rc302', '0.3.0-rc.2'],
-    ['0.4.0-alpha.1', 'best-effort', 'rc302', '0.3.0-rc.2'],
-    ['1.0.0', 'best-effort', 'rc302', '0.3.0-rc.2'],
+    ['0.3.0-rc.5', 'best-effort', 'rc304', '0.3.0-rc.4'],
+    ['0.3.0-rc.10+local', 'best-effort', 'rc304', '0.3.0-rc.4'],
+    ['0.3.0', 'best-effort', 'rc304', '0.3.0-rc.4'],
+    ['0.4.0-alpha.1', 'best-effort', 'rc304', '0.3.0-rc.4'],
+    ['1.0.0', 'best-effort', 'rc304', '0.3.0-rc.4'],
     ['0.3.0-rc.1', 'exact', 'rc301', '0.3.0-rc.1'],
     ['0.2.3-alpha.4', 'exact', 'alpha234', '0.2.3-alpha.4'],
     ['0.2.3-alpha.3', 'exact', 'alpha233', '0.2.3-alpha.3'],
@@ -103,6 +107,8 @@ describe('rc.2 protocol family compatibility', () => {
     const fixture = new ProbeFixtureTransport()
     const older = new ProbeFixtureTransport()
     const adapters = [
+      Rc304VersionAdapter,
+      Rc303VersionAdapter,
       Rc302VersionAdapter,
       Rc301VersionAdapter,
       Alpha234VersionAdapter,
@@ -130,7 +136,7 @@ describe('rc.2 protocol family compatibility', () => {
     if (mode === 'exact') expect(result?.capabilities.compatibilityWarning).toBeUndefined()
     expect(fixture.methods).toEqual(['session.list', 'workspace.list'])
     expect(fixture.closeCalls).toBe(1)
-    if (protocolVersion === 'rc302') {
+    if (['rc302', 'rc303', 'rc304'].includes(protocolVersion)) {
       if (mode === 'exact') expect(result?.capabilities.workspaceArchiveAll).toBe(true)
       else {
         expect(result?.capabilities.workspaceArchiveAll).not.toBe(true)
@@ -153,13 +159,13 @@ describe('rc.2 protocol family compatibility', () => {
         createTransport: vi.fn(),
       }
       const future = new ProbeFixtureTransport(mode)
-      class LatestAdapter extends Rc302VersionAdapter {
+      class LatestAdapter extends Rc304VersionAdapter {
         public override createTransport(): ProbeFixtureTransport {
           return future
         }
       }
       const latest = new LatestAdapter(transportOptions(globalThis.fetch))
-      expect(await new VersionedBackendProbe([legacy, latest]).probe(candidate('0.3.0-rc.3'))).toBeUndefined()
+      expect(await new VersionedBackendProbe([legacy, latest]).probe(candidate('0.3.0-rc.5'))).toBeUndefined()
       expect(future.closeCalls).toBe(1)
       expect(
         await new VersionedBackendProbe([adapterFor(fixture), legacy]).probe(candidate('0.2.1-rc.4')),

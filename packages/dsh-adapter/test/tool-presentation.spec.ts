@@ -794,9 +794,8 @@ describe('DSH running shell calls carry their own command', () => {
     })
   })
 
-  it('states a persistent shell call and a PowerShell call', () => {
-    // The persistent provider omits `description` (its schema is command-only)
-    // and still runs a command; the standard tools always send one.
+  it('shows Bash without a description and a PowerShell call', () => {
+    // Both standard Bash and the persistent provider accept command-only calls.
     const persistent = mapped(rc6Mapper, 'tool/call', {
       callId: 'call-persistent',
       name: 'bash',

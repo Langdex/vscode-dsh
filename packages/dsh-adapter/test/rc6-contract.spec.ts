@@ -1370,6 +1370,20 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
       type: 'question.requested',
       question: { id: 'q1', rpcId: 'rpc-question', choices: [{ id: 'Allow', label: 'Allow' }] },
     })
+    // Blocking deadlines have no tool call for attachWait.
+    const blocking = rc6Mapper.event('question/requested', {
+      rpcId: 'rpc-blocking',
+      sessionId: 's1',
+      timeout: { id: 'deadline-1' },
+      questions: [{ id: 'q-blocking', question: 'Continue?' }],
+    })
+    expect(blocking).toMatchObject({
+      type: 'question.requested',
+      question: { rpcId: 'rpc-blocking', prompt: 'Continue?' },
+    })
+    expect(blocking).not.toHaveProperty('question.timed')
+    expect(blocking).not.toHaveProperty('question.callId')
+    expect(blocking).not.toHaveProperty('question.timeout')
     expect(
       rc6Mapper.event('question/requested', {
         rpcId: 'rpc-timed',
