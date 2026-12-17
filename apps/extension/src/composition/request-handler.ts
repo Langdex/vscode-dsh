@@ -5,6 +5,7 @@ import { AppError } from '@dsh-vscode/domain'
 import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
 import * as vscode from 'vscode'
 import { openSkillDocument, publicSkills } from '../backend/skill-documents.js'
+import { LinkedFilePreviews } from '../navigation/linked-file-previews.js'
 import { resolveLinkTarget } from '../navigation/link-target.js'
 import { SIDEBAR_SURFACE_ID, VIEW_ID } from '../constants.js'
 import { DshWebviewViewProvider } from '../view/dsh-webview-view-provider.js'
@@ -137,6 +138,8 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
   })
   const publicValue = (value: unknown): unknown =>
     projectPublicValue(value, [...currentWorkspaceFolders().map((folder) => folder.uri.fsPath)])
+  const previews = new LinkedFilePreviews()
+  context.subscriptions.push(previews)
   const openMarkdownLink = async (href: string, revealInFolder = false): Promise<OpenLinkResult> => {
     const target = href.trim()
     const fileUri = target.toLowerCase().startsWith('file:') ? vscode.Uri.parse(target) : undefined
@@ -158,6 +161,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
         await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(resolved.path))
         return { opened: true }
       }
+      if (await previews.open(resolved)) return { opened: true }
       const document = await vscode.workspace.openTextDocument(vscode.Uri.file(resolved.path))
       // A link that names one line or one column only places the caret there;
       // selecting it would paint text the link never named. A link that names a
