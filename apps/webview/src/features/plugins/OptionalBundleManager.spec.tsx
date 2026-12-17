@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useMemo, useState, type ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
@@ -225,6 +225,28 @@ function defaultResponse(request: FeatureRequest): unknown {
 }
 
 describe('OptionalBundleManager', () => {
+  it('groups bundles by DSH origin and hides empty groups during search', async () => {
+    const official = { ...bundle, name: 'builtin', title: 'Builtin', official: true, rows: [] }
+    const thirdParty = { ...bundle, name: 'extra', title: 'Extra', official: false, rows: [] }
+    mountManager((request) =>
+      request.type === 'plugin.bundles.list'
+        ? { kind: 'plugin.bundles', available: true, bundles: [thirdParty, bundle, official], plugins: [] }
+        : defaultResponse(request),
+    )
+    const officialList = await screen.findByRole('list', { name: 'Official plugins' })
+    expect(within(officialList).getByText('Builtin')).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Third-party plugins' })).getByText('Extra')).toBeTruthy()
+    expect(
+      within(screen.getByRole('list', { name: 'Unclassified plugins' })).getByText('Review layer'),
+    ).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search plugins' }), {
+      target: { value: 'extra' },
+    })
+    expect(screen.queryByText('Official plugins')).toBeNull()
+    expect(screen.queryByText('Unclassified plugins')).toBeNull()
+    expect(screen.getByText('Extra')).toBeTruthy()
+  })
+
   it('loads only after expansion, reuses the current catalog and defers folded invalidations', async () => {
     const requests: FeatureRequest[] = []
     const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) => {
@@ -239,6 +261,7 @@ describe('OptionalBundleManager', () => {
     expect(screen.queryByText('Loading the DSH Plugin Manager…')).toBeNull()
 
     openSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     await screen.findByLabelText('Package name or supported package source')
     expect(requests).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'DSH Plugin Manager' }))
@@ -273,6 +296,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: '@dsh-community/new-plugin' },
     })
@@ -286,14 +310,16 @@ describe('OptionalBundleManager', () => {
     const { requests } = mountManager()
     expect(await screen.findByRole('heading', { name: 'DSH Plugin Manager' })).toBeTruthy()
     expect(screen.getByText('Review layer')).toBeTruthy()
-    // A bundle's own copy and the standalone list start collapsed; the actions stay reachable.
-    expect(screen.queryByText('Reviews a proposed change.')).toBeNull()
+    // Descriptions preview inline on each row; child plugin rows and standalone list start collapsed.
+    expect(screen.getByText('Reviews a proposed change.')).toBeTruthy()
+    expect(screen.queryByText('Review plugin')).toBeNull()
     expect(screen.queryByText('Standalone plugin')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Review layer/u }))
     expect(screen.getByText('Reviews a proposed change.')).toBeTruthy()
     expect(screen.getByText('Review plugin')).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: /^Other plugin entries/u }))
     expect(screen.getByText('Standalone plugin')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     expect(screen.getByLabelText('Package registry')).toBeTruthy()
     expect(requests.map((request) => request.type)).toEqual(['plugin.bundles.list', 'plugin.registries.list'])
   })
@@ -396,6 +422,7 @@ describe('OptionalBundleManager', () => {
     )
     expect(requests).toHaveLength(requestsBeforeFiltering)
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: '@dsh-community/new-plugin' },
     })
@@ -453,6 +480,7 @@ describe('OptionalBundleManager', () => {
   it('inspects a package against the chosen registry before enabling installation', async () => {
     const { requests } = mountManager()
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: '@dsh-community/new-plugin' },
     })
@@ -489,6 +517,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.click(screen.getByLabelText('Package registry'))
 
     const options = screen.getAllByRole('option')
@@ -521,6 +550,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     const specInput = screen.getByLabelText<HTMLInputElement>('Package name or supported package source')
     fireEvent.change(specInput, { target: { value: spec } })
     fireEvent.click(screen.getByLabelText('Package registry'))
@@ -560,6 +590,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: spec },
     })
@@ -588,6 +619,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     const specInput = screen.getByLabelText<HTMLInputElement>('Package name or supported package source')
     fireEvent.change(specInput, { target: { value: spec } })
     fireEvent.click(screen.getByRole('button', { name: 'Check package' }))
@@ -619,6 +651,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: spec },
     })
@@ -677,6 +710,7 @@ describe('OptionalBundleManager', () => {
   it('routes a confirmed install request and displays its safe outcome', async () => {
     const { requests } = mountManager()
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: '@dsh-community/new-plugin' },
     })
@@ -788,6 +822,7 @@ describe('OptionalBundleManager', () => {
       const view = render(<ManagerHarness featureRequest={featureRequest} />)
       await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
       openSection()
+      fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
       fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
         target: { value: '@dsh-community/new-plugin' },
       })
@@ -912,6 +947,7 @@ describe('OptionalBundleManager', () => {
     const view = render(<ManagerHarness featureRequest={featureRequest} />)
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
     openSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: '@dsh-community/new-plugin' },
     })
@@ -990,6 +1026,7 @@ describe('OptionalBundleManager', () => {
       return defaultResponse(request)
     })
     await screen.findByRole('heading', { name: 'DSH Plugin Manager' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plugin' }))
     fireEvent.change(await screen.findByLabelText('Package name or supported package source'), {
       target: { value: 'not-a-plugin' },
     })
@@ -1027,5 +1064,140 @@ describe('OptionalBundleManager', () => {
     expect(
       await screen.findByText('Optional bundle controls are unavailable in this DSH profile.'),
     ).toBeTruthy()
+  })
+
+  it('checks registry updates and upgrades a bundle through plugin.bundle.update', async () => {
+    const updatableBundle = {
+      ...bundle,
+      name: 'dshmarket',
+      title: 'Plugin Market',
+      version: '1.88.1',
+      official: false,
+      installed: true,
+      enabled: true,
+      update: 'registry' as const,
+      rows: [],
+    }
+    const { requests } = mountManager((request) => {
+      if (request.type === 'plugin.bundles.list') {
+        return { kind: 'plugin.bundles', available: true, bundles: [updatableBundle], plugins: [] }
+      }
+      if (request.type === 'plugin.bundle.versions') {
+        return {
+          kind: 'plugin.versions',
+          versions: {
+            status: 'listed',
+            installed: '1.88.1',
+            registry: 'https://registry.npmjs.org/',
+            versions: [{ version: '1.88.2', tags: ['latest'], prerelease: false }],
+            omitted: 0,
+          },
+        }
+      }
+      if (request.type === 'plugin.bundle.update') {
+        return {
+          kind: 'plugin.bundle.updated',
+          update: {
+            from: '1.88.1',
+            to: '1.88.2',
+            step: 'install',
+            result: {
+              name: 'dshmarket',
+              bundle: 'dshmarket',
+              changed: true,
+              application: 'applied',
+              stage: 'install',
+              version: '1.88.2',
+            },
+          },
+        }
+      }
+      return defaultResponse(request)
+    })
+
+    await screen.findByText('Plugin Market')
+    fireEvent.click(screen.getByRole('button', { name: 'Check updates' }))
+    const updateButton = await screen.findByRole('button', { name: 'Update Plugin Market to 1.88.2' })
+    fireEvent.click(updateButton)
+    expect((await screen.findAllByText('Updated to version 1.88.2.')).length).toBeGreaterThan(0)
+    expect(requests.some((request) => request.type === 'plugin.bundle.versions')).toBe(true)
+    expect(
+      requests.some(
+        (request) =>
+          request.type === 'plugin.bundle.update' &&
+          request.payload.name === 'dshmarket' &&
+          request.payload.version === '1.88.2',
+      ),
+    ).toBe(true)
+  })
+
+  it('browses marketplace items, shows installed and update status, and installs directly', async () => {
+    const installedBundle = {
+      ...bundle,
+      name: 'dshmarket',
+      title: 'dshmarket',
+      version: '1.88.1',
+      official: false,
+      installed: true,
+      enabled: true,
+      update: 'registry' as const,
+      rows: [],
+    }
+    const { requests } = mountManager((request) => {
+      if (request.type === 'plugin.bundles.list') {
+        return { kind: 'plugin.bundles', available: true, bundles: [installedBundle], plugins: [] }
+      }
+      if (request.type === 'plugin.market.search') {
+        return {
+          kind: 'plugin.market.results',
+          available: true,
+          total: 2,
+          totalCatalog: 2,
+          categories: [{ id: 'developer-tools', label: { en: 'Developer tools', zh: '开发工具' }, count: 2 }],
+          items: [
+            {
+              name: 'dshmarket',
+              title: 'dshmarket',
+              description: { en: 'Visual plugin marketplace for DSH.' },
+              version: '1.88.2',
+              author: 'dsh-market',
+              category: 'developer-tools',
+              labels: ['market'],
+              downloads: 12000,
+              stars: 500,
+              installSpec: 'dshmarket',
+            },
+            {
+              name: 'billion-context',
+              title: 'billion-context',
+              description: { en: 'Context compression plugin.' },
+              version: '0.1.219',
+              author: 'ranxianglei',
+              category: 'developer-tools',
+              labels: ['context'],
+              downloads: 4_000_000,
+              stars: 9_400,
+              installSpec: 'billion-context',
+            },
+          ],
+        }
+      }
+      return defaultResponse(request)
+    })
+
+    await screen.findByText('dshmarket')
+    fireEvent.click(screen.getByRole('tab', { name: 'Marketplace' }))
+    expect(await screen.findByText('billion-context')).toBeTruthy()
+    expect(screen.getByText('4.0M')).toBeTruthy()
+    expect(screen.getByText('9.4k')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+    await waitFor(() =>
+      expect(
+        requests.some(
+          (request) => request.type === 'plugin.bundle.install' && request.payload.spec === 'billion-context',
+        ),
+      ).toBe(true),
+    )
   })
 })

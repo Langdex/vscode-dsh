@@ -2280,19 +2280,34 @@ describe('SettingsDrawer', () => {
         },
       ],
     })
-    renderDrawer({ onLoadPluginInventory })
+    const featureRequest = <T,>(): Promise<T> =>
+      Promise.resolve({ kind: 'plugin.bundles', available: true, bundles: [], plugins: [] } as T)
+    renderDrawer({ onLoadPluginInventory, featureRequest })
     fireEvent.click(screen.getByRole('tab', { name: 'Plugins' }))
+    const addPlugin = await screen.findByRole('button', { name: 'Add plugin' })
+    expect(addPlugin.getAttribute('aria-expanded')).toBe('false')
+    expect(onLoadPluginInventory).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Advanced settings'))
     await waitFor(() => expect(onLoadPluginInventory).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByRole('region', { name: 'Global plugins' })).toBeDefined())
     fireEvent.click(screen.getByRole('button', { name: 'Global plugins' }))
     await waitFor(() => expect(screen.getByText('ui-settings')).toBeDefined())
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search plugins' }), {
-      target: { value: 'ui-settings' },
-    })
+    fireEvent.change(
+      within(screen.getByRole('region', { name: 'Plugin list' })).getByRole('searchbox', {
+        name: 'Search plugins',
+      }),
+      {
+        target: { value: 'ui-settings' },
+      },
+    )
     fireEvent.click(screen.getByRole('tab', { name: 'General' }))
     expect(screen.queryByRole('searchbox', { name: 'Search plugins' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Plugins' }))
-    expect(screen.getByRole('searchbox', { name: 'Search plugins' })).toHaveProperty('value', 'ui-settings')
+    expect(
+      within(screen.getByRole('region', { name: 'Plugin list' })).getByRole('searchbox', {
+        name: 'Search plugins',
+      }),
+    ).toHaveProperty('value', 'ui-settings')
     expect(screen.getByText('ui-settings')).toBeDefined()
     expect(onLoadPluginInventory).toHaveBeenCalledTimes(1)
   })

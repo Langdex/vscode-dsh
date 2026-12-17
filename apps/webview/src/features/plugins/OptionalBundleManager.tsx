@@ -1,13 +1,17 @@
 import {
+  type AgentPresetRoster,
   type ManagedPluginEntry,
+  type PluginInstallProgressView,
   type PluginManagerBundle,
   type PluginManagerSnapshot,
-  type PluginInstallProgressView,
+  type PluginMarketItem,
+  type PluginRegistry,
   type PluginSpecInspection,
 } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
@@ -15,29 +19,34 @@ import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 import {
   canRecoverGithubInstall,
   catalogOf,
+  CONFIGURED_REGISTRY,
+  CUSTOM_REGISTRY,
   inspectionOf,
+  isNewerSemver,
+  isValidRegistry,
   localizedSearchValues,
   matchesSearch,
   newRequestId,
   pluginSearchValues,
+  registriesOf,
   registryChoices,
   registryFromValue,
   registryOptions,
   registryValue,
   resultOf,
   resultText,
-  registriesOf,
-  isValidRegistry,
-  CONFIGURED_REGISTRY,
-  CUSTOM_REGISTRY,
+  updateResultOf,
+  updateResultText,
+  versionsOf,
   type RegistryView,
 } from './optional-bundle-model.js'
-import { BundleCard, PluginRow, type Notice } from './optional-bundle-cards.js'
+import { BundleCard, PluginRow, type BundleUpdateInfo, type Notice } from './optional-bundle-cards.js'
+import { PluginMarketplaceView } from './PluginMarketplaceView.js'
 import './optional-bundle-manager.css'
 import { PluginCreatorAction } from './PluginCreatorAction.js'
-import type { AgentPresetRoster } from '@dsh-vscode/domain'
 
 export interface OptionalBundleManagerProps {
+  readonly defaultExpanded?: boolean
   readonly onLoadPresetRoster?: () => Promise<AgentPresetRoster | undefined>
   readonly onStartCreatorDraft?: () => Promise<void>
   readonly revision?: number
@@ -55,11 +64,20 @@ type CatalogLoadState = {
   readonly status: 'ready' | 'failed'
 }
 
+type ActivePluginView = 'installed' | 'market'
+type InstalledFilter = 'all' | 'enabled' | 'updates'
+
 interface FilteredBundle {
   readonly bundle: PluginManagerBundle
   readonly rows: PluginManagerBundle['rows']
   readonly expandForSearch: boolean
 }
+
+const BUNDLE_GROUPS = [
+  { official: true, title: 'plugins.bundles.official' },
+  { official: false, title: 'plugins.bundles.thirdParty' },
+  { official: undefined, title: 'plugins.bundles.unclassified' },
+] as const
 
 const EMPTY_BUNDLES: readonly PluginManagerBundle[] = []
 const EMPTY_PLUGINS: readonly ManagedPluginEntry[] = []
@@ -67,7 +85,7 @@ const EMPTY_OPEN_BUNDLES: ReadonlySet<string> = new Set()
 const STANDALONE_BODY_ID = 'dsh-plugin-standalone-plugins'
 const SECTION_BODY_ID = 'dsh-plugin-manager-body'
 
-/** RC2 profile Plugin Manager backed only by the live Plugin Manager Remotes. */
+/** Profile Plugin Manager + Marketplace backed by live DSH Remotes and Extension Host catalog. */
 export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactElement {
   const { t, locale } = useI18n()
   const [catalog, setCatalog] = useState<PluginManagerSnapshot>()
@@ -78,7 +96,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   })
   const [catalogLoadState, setCatalogLoadState] = useState<CatalogLoadState>()
   const [refreshToken, setRefreshToken] = useState(0)
-  const [sectionOpen, setSectionOpen] = useState(false)
+  const [marketRefreshToken, setMarketRefreshToken] = useState(0)
+  const [sectionOpen, setSectionOpen] = useState(props.defaultExpanded ?? false)
+  const [activeView, setActiveView] = useState<ActivePluginView>('installed')
+  const [installedFilter, setInstalledFilter] = useState<InstalledFilter>('all')
+  const [installOpen, setInstallOpen] = useState(props.installOperation !== undefined)
   const [openBundles, setOpenBundles] = useState<ReadonlySet<string>>(EMPTY_OPEN_BUNDLES)
   const [standaloneOpen, setStandaloneOpen] = useState(false)
   const [busyKey, setBusyKey] = useState<string>()
@@ -89,10 +111,22 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [dismissedRecoveryRequestId, setDismissedRecoveryRequestId] = useState<string>()
   const [inspection, setInspection] = useState<PluginSpecInspection>()
   const [checking, setChecking] = useState(false)
+  const [updatesByBundle, setUpdatesByBundle] = useState<Readonly<Record<string, BundleUpdateInfo>>>({})
+  const [checkingAllUpdates, setCheckingAllUpdates] = useState<{
+    readonly current: number
+    readonly total: number
+  }>()
+  const [pendingUpdateApproval, setPendingUpdateApproval] = useState<{
+    readonly bundle: PluginManagerBundle
+    readonly version: string
+    readonly registry?: PluginRegistry | undefined
+    readonly pendingBuilds: readonly string[]
+  }>()
   const [collapsedSearchBundles, setCollapsedSearchBundles] = useState<{
     readonly query: string
     readonly names: ReadonlySet<string>
   }>({ query: '', names: EMPTY_OPEN_BUNDLES })
+
   const installOperation = props.installOperation
   const installBusy = installOperation !== undefined && installOperation.phase !== 'settled'
   const pendingBuilds = installOperation?.result?.pendingBuilds ?? []
@@ -112,12 +146,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       : undefined
   const loading = currentCatalogLoadState === undefined
   const loadFailed = currentCatalogLoadState?.status === 'failed'
-  // A running install must never be hidden behind the collapsed section.
+  const showInstall = installOpen || installBusy
   const sectionRevealed = sectionOpen || installBusy
+  const embeddedSurface = props.defaultExpanded === true
 
   useEffect(() => {
-    // A folded manager does not need either catalog. Keep a completed read
-    // across disclosure toggles; revisions and explicit refresh still re-read.
     if (!sectionRevealed || currentCatalogLoadState !== undefined) return
     let current = true
     void Promise.all([
@@ -154,8 +187,34 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.revision, refreshToken, sectionRevealed, currentCatalogLoadState])
 
-  const bundles = useMemo(() => catalog?.bundles ?? EMPTY_BUNDLES, [catalog])
+  const bundles = useMemo(
+    () =>
+      catalog === undefined
+        ? EMPTY_BUNDLES
+        : [...catalog.bundles].sort((left, right) => {
+            const leftHasUpdate = updatesByBundle[left.name]?.status === 'available' ? 1 : 0
+            const rightHasUpdate = updatesByBundle[right.name]?.status === 'available' ? 1 : 0
+            if (rightHasUpdate !== leftHasUpdate) return rightHasUpdate - leftHasUpdate
+            const installedDiff = Number(right.installed) - Number(left.installed)
+            if (installedDiff !== 0) return installedDiff
+            return Number(right.enabled) - Number(left.enabled)
+          }),
+    [catalog, updatesByBundle],
+  )
   const plugins = catalog?.plugins ?? EMPTY_PLUGINS
+  const updatableBundles = useMemo(
+    () => bundles.filter((bundle) => bundle.update === 'registry' && bundle.availability !== 'missing'),
+    [bundles],
+  )
+  const availableUpdateCount = useMemo(
+    () =>
+      bundles.filter(
+        (bundle) => updatesByBundle[bundle.name]?.status === 'available' && bundle.availability !== 'missing',
+      ).length,
+    [bundles, updatesByBundle],
+  )
+  const enabledBundleCount = useMemo(() => bundles.filter((bundle) => bundle.enabled).length, [bundles])
+
   const normalizedSearch = searchText.trim().toLocaleLowerCase(locale)
   const searching = normalizedSearch.length > 0
   const pluginsByEntryId = useMemo(
@@ -165,6 +224,9 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const filteredBundles = useMemo<readonly FilteredBundle[]>(
     () =>
       bundles.flatMap((bundle) => {
+        if (installedFilter === 'enabled' && !bundle.enabled) return []
+        if (installedFilter === 'updates' && updatesByBundle[bundle.name]?.status !== 'available') return []
+
         const bundleMatches = matchesSearch(normalizedSearch, locale, [
           bundle.name,
           bundle.version,
@@ -193,7 +255,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
           },
         ]
       }),
-    [bundles, locale, normalizedSearch, pluginsByEntryId, searching],
+    [bundles, installedFilter, locale, normalizedSearch, pluginsByEntryId, searching, updatesByBundle],
   )
   const linkedEntryIds = useMemo(
     () =>
@@ -210,10 +272,13 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   )
   const filteredStandalonePlugins = useMemo(
     () =>
-      standalonePlugins.filter((plugin) =>
-        matchesSearch(normalizedSearch, locale, pluginSearchValues(plugin)),
-      ),
-    [locale, normalizedSearch, standalonePlugins],
+      installedFilter === 'updates'
+        ? []
+        : standalonePlugins.filter((plugin) => {
+            if (installedFilter === 'enabled' && !plugin.enabled) return false
+            return matchesSearch(normalizedSearch, locale, pluginSearchValues(plugin))
+          }),
+    [installedFilter, locale, normalizedSearch, standalonePlugins],
   )
   const availableRegistries = registryOptions(registryView.catalog)
   const registryMenuOptions = registryChoices(availableRegistries, registryView, t, locale)
@@ -232,6 +297,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     registryView.custom.trim() !== ''
 
   const retry = (): void => {
+    if (activeView === 'market' && catalog?.available === true) {
+      setMarketRefreshToken((value) => value + 1)
+      return
+    }
     setCatalog(undefined)
     setRefreshToken((value) => value + 1)
   }
@@ -254,6 +323,118 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       return { query: normalizedSearch, names: next }
     })
   }
+
+  const checkBundleUpdate = useCallback(
+    async (bundle: PluginManagerBundle): Promise<void> => {
+      if (bundle.update !== 'registry') return
+      setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'checking' } }))
+      try {
+        const raw = await props.featureRequest<unknown>({
+          type: 'plugin.bundle.versions',
+          requestId: newRequestId(),
+          payload: { name: bundle.name },
+        })
+        const listed = versionsOf(raw)
+        if (listed === undefined || listed.status === 'refused') {
+          setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'failed' } }))
+          return
+        }
+        const preferred =
+          listed.versions.find((candidate) => !candidate.prerelease && candidate.deprecated === undefined) ??
+          listed.versions.find((candidate) => candidate.deprecated === undefined) ??
+          listed.versions[0]
+        if (preferred !== undefined && isNewerSemver(preferred.version, listed.installed)) {
+          setUpdatesByBundle((current) => ({
+            ...current,
+            [bundle.name]: { status: 'available', version: preferred.version, registry: listed.registry },
+          }))
+        } else {
+          setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'latest' } }))
+        }
+      } catch {
+        setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'failed' } }))
+      }
+    },
+    [props],
+  )
+
+  const checkAllUpdates = async (): Promise<void> => {
+    if (checkingAllUpdates !== undefined || updatableBundles.length === 0) return
+    const targets = updatableBundles
+    for (let index = 0; index < targets.length; index += 1) {
+      const target = targets[index]
+      if (target === undefined) continue
+      setCheckingAllUpdates({ current: index + 1, total: targets.length })
+      await checkBundleUpdate(target)
+    }
+    setCheckingAllUpdates(undefined)
+  }
+
+  const runBundleUpdate = async (
+    bundle: PluginManagerBundle,
+    version: string,
+    registry?: PluginRegistry,
+    approvedBuilds?: readonly string[],
+  ): Promise<void> => {
+    if (busyKey !== undefined || installBusy) return
+    setBusyKey(bundle.name)
+    setNotice(undefined)
+    setPendingUpdateApproval(undefined)
+    try {
+      const raw = await props.featureRequest<unknown>({
+        type: 'plugin.bundle.update',
+        requestId: newRequestId(),
+        payload: {
+          name: bundle.name,
+          version,
+          installRequestId: newRequestId(),
+          ...(registry === undefined ? {} : { registry }),
+          ...(approvedBuilds === undefined ? {} : { approvedBuilds: [...approvedBuilds] }),
+        },
+      })
+      const update = updateResultOf(raw)
+      if (update === undefined) throw new Error('malformed update result')
+      setNotice({ kind: 'update', update })
+      if (update.result.pendingBuilds !== undefined && update.result.pendingBuilds.length > 0) {
+        setPendingUpdateApproval({
+          bundle,
+          version,
+          registry,
+          pendingBuilds: update.result.pendingBuilds,
+        })
+      } else if (update.result.application !== 'failed' && update.result.application !== 'cancelled') {
+        setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'latest' } }))
+        setRefreshToken((value) => value + 1)
+      }
+    } catch {
+      setNotice({ kind: 'message', key: 'plugins.manager.update.failed' })
+      setRefreshToken((value) => value + 1)
+    } finally {
+      setBusyKey(undefined)
+    }
+  }
+
+  const handleMarketVersionsDiscovered = useCallback(
+    (discovered: ReadonlyMap<string, string>): void => {
+      setUpdatesByBundle((current) => {
+        let changed = false
+        const next: Record<string, BundleUpdateInfo> = { ...current }
+        for (const bundle of bundles) {
+          if (bundle.update !== 'registry' || bundle.availability === 'missing') continue
+          const marketVersion = discovered.get(bundle.name.toLowerCase())
+          if (marketVersion !== undefined && isNewerSemver(marketVersion, bundle.version)) {
+            const existing = next[bundle.name]
+            if (existing?.status !== 'available' || existing.version !== marketVersion) {
+              next[bundle.name] = { status: 'available', version: marketVersion }
+              changed = true
+            }
+          }
+        }
+        return changed ? next : current
+      })
+    },
+    [bundles],
+  )
 
   const loadInspection = async (): Promise<void> => {
     const value = spec.trim()
@@ -293,6 +474,15 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       ...(selectedRegistry === undefined ? {} : { registry: selectedRegistry }),
       ...(approved === undefined ? {} : { approvedBuilds: [...approved] }),
     })
+  }
+
+  const installFromMarket = (item: PluginMarketItem): void => {
+    if (busyKey !== undefined || installBusy || props.onStartInstall === undefined) return
+    setNotice(undefined)
+    setDismissedRecoveryRequestId(undefined)
+    setSpec(item.installSpec)
+    setInstallOpen(true)
+    void props.onStartInstall({ spec: item.installSpec })
   }
 
   const cancelInstall = async (): Promise<void> => {
@@ -391,21 +581,57 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const recoveryWaitCanBeCancelled = installOperation?.phase === 'unknown' && installOperation.waiting
 
   return (
-    <section className="dsh-optional-bundles" aria-labelledby="dsh-optional-bundles-title">
+    <section
+      className={`dsh-optional-bundles${embeddedSurface ? ' dsh-optional-bundles--embedded' : ''}`}
+      aria-labelledby="dsh-optional-bundles-title"
+    >
       <header className="dsh-optional-bundles__heading">
-        <h2 id="dsh-optional-bundles-title">
-          <button
-            className="dsh-optional-bundles__section-toggle"
-            type="button"
-            aria-expanded={sectionRevealed}
-            aria-controls={sectionRevealed ? SECTION_BODY_ID : undefined}
-            disabled={installBusy}
-            onClick={() => setSectionOpen((current) => !current)}
-          >
-            <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
-            <span>{t('plugins.bundles.title')}</span>
-          </button>
-        </h2>
+        {embeddedSurface ? (
+          <div className="dsh-plugin-manager__heading-left">
+            <h2 id="dsh-optional-bundles-title" className="dsh-plugin-sr-only">
+              {t('plugins.bundles.title')}
+            </h2>
+            {!loading && !loadFailed && catalog?.available === true ? (
+              <div className="dsh-settings__segment" role="tablist" aria-label={t('plugins.viewTabsAria')}>
+                <SegmentThumb activeKey={activeView} />
+                <button
+                  type="button"
+                  role="tab"
+                  className={`dsh-settings__segment-item${activeView === 'installed' ? ' dsh-settings__segment-item--active' : ''}`}
+                  aria-selected={activeView === 'installed'}
+                  onClick={() => setActiveView('installed')}
+                >
+                  {t('plugins.tabs.installed')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className={`dsh-settings__segment-item${activeView === 'market' ? ' dsh-settings__segment-item--active' : ''}`}
+                  aria-selected={activeView === 'market'}
+                  onClick={() => setActiveView('market')}
+                >
+                  {t('plugins.tabs.marketplace')}
+                </button>
+              </div>
+            ) : (
+              <span className="dsh-plugin-manager__heading-text">{t('plugins.bundles.title')}</span>
+            )}
+          </div>
+        ) : (
+          <h2 id="dsh-optional-bundles-title">
+            <button
+              className="dsh-optional-bundles__section-toggle"
+              type="button"
+              aria-expanded={sectionRevealed}
+              aria-controls={sectionRevealed ? SECTION_BODY_ID : undefined}
+              disabled={installBusy}
+              onClick={() => setSectionOpen((current) => !current)}
+            >
+              <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
+              <span>{t('plugins.bundles.title')}</span>
+            </button>
+          </h2>
+        )}
         <div className="dsh-optional-bundles__heading-actions" hidden={!sectionRevealed}>
           {sectionRevealed &&
           props.onLoadPresetRoster !== undefined &&
@@ -416,18 +642,46 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
               startDraft={props.onStartCreatorDraft}
             />
           ) : null}
-          {bundles.length === 0 ? null : (
-            <span className="dsh-optional-bundles__entry-count">
-              {t('plugins.manager.entryCount', { count: bundles.length })}
-            </span>
-          )}
+          {!loading && !loadFailed && catalog?.available === true && updatableBundles.length > 0 ? (
+            <button
+              className="dsh-button dsh-button--secondary dsh-button--compact"
+              type="button"
+              disabled={checkingAllUpdates !== undefined || busyKey !== undefined || installBusy}
+              onClick={() => void checkAllUpdates()}
+            >
+              <Icon name="arrow-up" />
+              <span>
+                {checkingAllUpdates !== undefined
+                  ? t('plugins.manager.update.checkingProgress', {
+                      current: checkingAllUpdates.current,
+                      total: checkingAllUpdates.total,
+                    })
+                  : t('plugins.manager.update.checkAll')}
+              </span>
+            </button>
+          ) : null}
           <button
-            className="dsh-button dsh-button--secondary dsh-button--compact"
+            className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-icon-btn"
             type="button"
+            aria-label={t(activeView === 'market' ? 'plugins.market.refresh' : 'plugins.bundles.refresh')}
+            title={t(activeView === 'market' ? 'plugins.market.refresh' : 'plugins.bundles.refresh')}
             onClick={retry}
           >
-            {t('plugins.bundles.refresh')}
+            <Icon name="refresh" />
           </button>
+          {!loading && !loadFailed && catalog?.available === true ? (
+            <button
+              type="button"
+              className="dsh-button dsh-button--primary dsh-button--compact dsh-plugin-add-btn"
+              aria-expanded={showInstall}
+              aria-controls="dsh-plugin-install"
+              disabled={installBusy || checking}
+              onClick={() => setInstallOpen(!installOpen)}
+            >
+              <Icon name="add" />
+              <span>{t('plugins.add')}</span>
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -439,7 +693,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             </p>
           ) : null}
           {loadFailed ? (
-            <div className="dsh-optional-bundles__notice" role="alert">
+            <div className="dsh-optional-bundles__notice dsh-optional-bundles__notice--error" role="alert">
               <span>{t('plugins.bundles.loadFailed')}</span>
               <button
                 className="dsh-button dsh-button--secondary dsh-button--compact"
@@ -454,12 +708,61 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             <p className="dsh-optional-bundles__muted">{t('plugins.bundles.unavailable')}</p>
           ) : null}
 
-          <p className="dsh-optional-bundles__muted">{t('plugins.bundles.scopeNotice')}</p>
-          <p className="dsh-optional-bundles__muted">{t('plugins.bundles.restartNotice')}</p>
           {!loading && !loadFailed && catalog?.available === true ? (
             <>
-              <section className="dsh-plugin-manager__install" aria-labelledby="dsh-plugin-install-title">
-                <h3 id="dsh-plugin-install-title">{t('plugins.manager.install.title')}</h3>
+              {!embeddedSurface ? (
+                <div className="dsh-plugin-manager__subbar">
+                  <div
+                    className="dsh-settings__segment"
+                    role="tablist"
+                    aria-label={t('plugins.viewTabsAria')}
+                  >
+                    <SegmentThumb activeKey={activeView} />
+                    <button
+                      type="button"
+                      role="tab"
+                      className={`dsh-settings__segment-item${activeView === 'installed' ? ' dsh-settings__segment-item--active' : ''}`}
+                      aria-selected={activeView === 'installed'}
+                      onClick={() => setActiveView('installed')}
+                    >
+                      {t('plugins.tabs.installed')}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      className={`dsh-settings__segment-item${activeView === 'market' ? ' dsh-settings__segment-item--active' : ''}`}
+                      aria-selected={activeView === 'market'}
+                      onClick={() => setActiveView('market')}
+                    >
+                      {t('plugins.tabs.marketplace')}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <p className="dsh-plugin-manager__scope-hint">
+                <span>{t('plugins.bundles.scopeNotice')}</span>{' '}
+                <span>{t('plugins.bundles.restartNotice')}</span>
+              </p>
+
+              <section
+                id="dsh-plugin-install"
+                hidden={!showInstall}
+                className="dsh-plugin-manager__install"
+                aria-labelledby="dsh-plugin-install-title"
+              >
+                <div className="dsh-plugin-manager__install-head">
+                  <h3 id="dsh-plugin-install-title">{t('plugins.manager.install.title')}</h3>
+                  {!installBusy ? (
+                    <button
+                      type="button"
+                      className="dsh-plugin-search-field__clear"
+                      aria-label={t('plugins.manager.install.close')}
+                      onClick={() => setInstallOpen(false)}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  ) : null}
+                </div>
                 <label>
                   <span>{t('plugins.manager.install.spec')}</span>
                   <input
@@ -506,7 +809,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                         value={registryView.custom}
                         disabled={checking || busyKey !== undefined || installBusy}
                         onChange={(event) => {
-                          setRegistryView((previous) => ({ ...previous, custom: event.currentTarget.value }))
+                          setRegistryView((previous) => ({
+                            ...previous,
+                            custom: event.currentTarget.value,
+                          }))
                           setInspection(undefined)
                         }}
                       />
@@ -660,6 +966,31 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                 ) : null}
               </section>
 
+              {pendingUpdateApproval !== undefined ? (
+                <div className="dsh-optional-bundles__warning" role="status">
+                  <p>
+                    {t('plugins.manager.install.buildApproval', {
+                      names: pendingUpdateApproval.pendingBuilds.join(', '),
+                    })}
+                  </p>
+                  <button
+                    className="dsh-button dsh-button--secondary dsh-button--compact"
+                    type="button"
+                    disabled={busyKey !== undefined}
+                    onClick={() =>
+                      void runBundleUpdate(
+                        pendingUpdateApproval.bundle,
+                        pendingUpdateApproval.version,
+                        pendingUpdateApproval.registry,
+                        pendingUpdateApproval.pendingBuilds,
+                      )
+                    }
+                  >
+                    {t('plugins.manager.install.approveRetry')}
+                  </button>
+                </div>
+              ) : null}
+
               {notice?.kind === 'message' ? (
                 <p className="dsh-optional-bundles__notice dsh-optional-bundles__notice--error" role="alert">
                   {t(notice.key)}
@@ -671,110 +1002,212 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                 >
                   {resultText(t, notice.result)}
                 </p>
-              ) : null}
-
-              <label className="dsh-plugin-manager__search">
-                <Icon name="search" />
-                <span>{t('plugins.search')}</span>
-                <input
-                  type="search"
-                  value={searchText}
-                  aria-label={t('plugins.search')}
-                  onChange={(event) => setSearchText(event.currentTarget.value)}
-                />
-              </label>
-
-              {searching && filteredBundles.length === 0 && filteredStandalonePlugins.length === 0 ? (
-                <p className="dsh-optional-bundles__muted" role="status">
-                  {t('plugins.noMatch')}
+              ) : notice?.kind === 'update' ? (
+                <p
+                  className={`dsh-optional-bundles__notice${notice.update.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
+                  role={notice.update.result.application === 'failed' ? 'alert' : 'status'}
+                >
+                  {updateResultText(t, notice.update)}
                 </p>
               ) : null}
 
-              {!searching && bundles.length === 0 ? (
-                <p className="dsh-optional-bundles__muted">{t('plugins.bundles.empty')}</p>
-              ) : filteredBundles.length > 0 ? (
-                <ul className="dsh-optional-bundles__list" aria-label={t('plugins.bundles.listAria')}>
-                  {filteredBundles.map((filtered) => {
-                    const { bundle, rows, expandForSearch } = filtered
-                    const collapsed =
-                      collapsedSearchBundles.query === normalizedSearch &&
-                      collapsedSearchBundles.names.has(bundle.name)
-                    return (
-                      <BundleCard
-                        key={bundle.name}
-                        bundle={bundle}
-                        rows={rows}
-                        open={expandForSearch ? !collapsed : openBundles.has(bundle.name)}
-                        notice={notice}
-                        plugins={plugins}
-                        busyKey={busyKey}
-                        installBusy={installBusy}
-                        onInstallOfficial={
-                          props.onStartInstall === undefined
-                            ? undefined
-                            : (bundle) => {
-                                if (busyKey !== undefined || installBusy) return
-                                setNotice(undefined)
-                                setDismissedRecoveryRequestId(undefined)
-                                void props.onStartInstall?.({ spec: bundle.name, officialBundle: true })
-                              }
-                        }
-                        onSetPlugin={setPlugin}
-                        onToggle={() =>
-                          expandForSearch
-                            ? toggleSearchExpandedBundle(bundle.name)
-                            : toggleBundle(bundle.name)
-                        }
-                        onSetBundle={setBundle}
-                        onRemoveBundle={removeBundle}
+              {activeView === 'market' ? (
+                <PluginMarketplaceView
+                  bundles={bundles}
+                  busyKey={busyKey}
+                  installBusy={installBusy}
+                  refreshToken={marketRefreshToken}
+                  featureRequest={props.featureRequest}
+                  onInstallMarketItem={props.onStartInstall === undefined ? undefined : installFromMarket}
+                  onUpdateBundle={(bundle, version) => void runBundleUpdate(bundle, version)}
+                  onOpenManualInstall={() => {
+                    setInstallOpen(true)
+                    specInputRef.current?.focus()
+                  }}
+                  onDiscoveredVersions={handleMarketVersionsDiscovered}
+                />
+              ) : (
+                <div className="dsh-plugin-manager__installed-view">
+                  <div className="dsh-plugin-manager__search-bar">
+                    <div className="dsh-plugin-search-field">
+                      <Icon name="search" className="dsh-plugin-search-field__icon" />
+                      <input
+                        type="search"
+                        value={searchText}
+                        aria-label={t('plugins.search')}
+                        placeholder={t('plugins.searchPlaceholder')}
+                        onChange={(event) => setSearchText(event.currentTarget.value)}
                       />
+                      {searchText.length > 0 ? (
+                        <button
+                          type="button"
+                          className="dsh-plugin-search-field__clear"
+                          aria-label={t('plugins.searchClear')}
+                          onClick={() => setSearchText('')}
+                        >
+                          <Icon name="close" />
+                        </button>
+                      ) : null}
+                    </div>
+                    {bundles.length > 0 ? (
+                      <div
+                        className="dsh-plugin-manager__filters"
+                        role="group"
+                        aria-label={t('plugins.filterAria')}
+                      >
+                        <button
+                          type="button"
+                          className={`dsh-plugin-chip${installedFilter === 'all' ? ' dsh-plugin-chip--active' : ''}`}
+                          aria-pressed={installedFilter === 'all'}
+                          onClick={() => setInstalledFilter('all')}
+                        >
+                          <span>{t('plugins.filter.all')}</span>
+                          <span className="dsh-plugin-chip__count">{bundles.length}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`dsh-plugin-chip${installedFilter === 'enabled' ? ' dsh-plugin-chip--active' : ''}`}
+                          aria-pressed={installedFilter === 'enabled'}
+                          onClick={() => setInstalledFilter('enabled')}
+                        >
+                          <span>{t('plugins.filter.enabled')}</span>
+                          <span className="dsh-plugin-chip__count">{enabledBundleCount}</span>
+                        </button>
+                        {availableUpdateCount > 0 ? (
+                          <button
+                            type="button"
+                            className={`dsh-plugin-chip dsh-plugin-chip--accent${installedFilter === 'updates' ? ' dsh-plugin-chip--active' : ''}`}
+                            aria-pressed={installedFilter === 'updates'}
+                            onClick={() => setInstalledFilter('updates')}
+                          >
+                            <span>{t('plugins.filter.updates')}</span>
+                            <span className="dsh-plugin-chip__count">{availableUpdateCount}</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {(searching || installedFilter !== 'all') &&
+                  filteredBundles.length === 0 &&
+                  filteredStandalonePlugins.length === 0 ? (
+                    <div className="dsh-plugin-market__empty" role="status">
+                      <Icon name="search" className="dsh-plugin-market__empty-icon" />
+                      <p>{t('plugins.noMatch')}</p>
+                    </div>
+                  ) : null}
+
+                  {!searching && installedFilter === 'all' && bundles.length === 0 ? (
+                    <p className="dsh-optional-bundles__muted">{t('plugins.bundles.empty')}</p>
+                  ) : null}
+
+                  {BUNDLE_GROUPS.map(({ official, title }) => {
+                    const entries = filteredBundles.filter(({ bundle }) => bundle.official === official)
+                    if (entries.length === 0) return null
+                    return (
+                      <div key={title} className="dsh-plugin-manager__group">
+                        <div className="dsh-plugin-manager__group-head">
+                          <h3>{t(title)}</h3>
+                          <span className="dsh-plugin-manager__group-count">{entries.length}</span>
+                        </div>
+                        <ul className="dsh-optional-bundles__list" aria-label={t(title)}>
+                          {entries.map((filtered) => {
+                            const { bundle, rows, expandForSearch } = filtered
+                            const collapsed =
+                              collapsedSearchBundles.query === normalizedSearch &&
+                              collapsedSearchBundles.names.has(bundle.name)
+                            return (
+                              <BundleCard
+                                key={bundle.name}
+                                bundle={bundle}
+                                rows={rows}
+                                open={expandForSearch ? !collapsed : openBundles.has(bundle.name)}
+                                notice={notice}
+                                updateInfo={updatesByBundle[bundle.name]}
+                                plugins={plugins}
+                                busyKey={busyKey}
+                                installBusy={installBusy}
+                                onInstallOfficial={
+                                  props.onStartInstall === undefined
+                                    ? undefined
+                                    : (targetBundle) => {
+                                        if (busyKey !== undefined || installBusy) return
+                                        setNotice(undefined)
+                                        setDismissedRecoveryRequestId(undefined)
+                                        setInstallOpen(true)
+                                        void props.onStartInstall?.({
+                                          spec: targetBundle.name,
+                                          officialBundle: true,
+                                        })
+                                      }
+                                }
+                                onSetPlugin={setPlugin}
+                                onToggle={() =>
+                                  expandForSearch
+                                    ? toggleSearchExpandedBundle(bundle.name)
+                                    : toggleBundle(bundle.name)
+                                }
+                                onSetBundle={setBundle}
+                                onRemoveBundle={removeBundle}
+                                onCheckUpdate={(target) => void checkBundleUpdate(target)}
+                                onUpdateBundle={(target, version, registry) =>
+                                  void runBundleUpdate(target, version, registry)
+                                }
+                              />
+                            )
+                          })}
+                        </ul>
+                      </div>
                     )
                   })}
-                </ul>
-              ) : null}
 
-              {filteredStandalonePlugins.length > 0 ? (
-                <section
-                  className="dsh-plugin-manager__standalone"
-                  aria-labelledby="dsh-plugin-standalone-title"
-                >
-                  <h3 id="dsh-plugin-standalone-title">
-                    {searching ? (
-                      <span>{t('plugins.manager.plugin.standalone')}</span>
-                    ) : (
-                      <button
-                        className="dsh-plugin-manager__standalone-toggle"
-                        type="button"
-                        aria-expanded={standaloneOpen}
-                        aria-controls={standaloneOpen ? STANDALONE_BODY_ID : undefined}
-                        onClick={() => setStandaloneOpen((current) => !current)}
-                      >
-                        <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
-                        <span>{t('plugins.manager.plugin.standalone')}</span>
-                      </button>
-                    )}
-                    <span className="dsh-optional-bundles__entry-count">
-                      {t('plugins.manager.entryCount', { count: filteredStandalonePlugins.length })}
-                    </span>
-                  </h3>
-                  <SettingsDisclosure id={STANDALONE_BODY_ID} open={searching || standaloneOpen}>
-                    <ul className="dsh-optional-bundles__plugins">
-                      {filteredStandalonePlugins.map((plugin) => (
-                        <PluginRow
-                          key={`${plugin.entryId}:${plugin.entryId}`}
-                          entryId={plugin.entryId}
-                          moduleName={plugin.moduleName}
-                          meta={plugin.meta}
-                          plugins={plugins}
-                          busyKey={busyKey}
-                          installBusy={installBusy}
-                          onSetPlugin={setPlugin}
-                        />
-                      ))}
-                    </ul>
-                  </SettingsDisclosure>
-                </section>
-              ) : null}
+                  {filteredStandalonePlugins.length > 0 ? (
+                    <section
+                      className="dsh-plugin-manager__standalone"
+                      aria-labelledby="dsh-plugin-standalone-title"
+                    >
+                      <h3 id="dsh-plugin-standalone-title">
+                        {searching ? (
+                          <span>{t('plugins.manager.plugin.standalone')}</span>
+                        ) : (
+                          <button
+                            className="dsh-plugin-manager__standalone-toggle"
+                            type="button"
+                            aria-expanded={standaloneOpen}
+                            aria-controls={standaloneOpen ? STANDALONE_BODY_ID : undefined}
+                            onClick={() => setStandaloneOpen((current) => !current)}
+                          >
+                            <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
+                            <span>{t('plugins.manager.plugin.standalone')}</span>
+                            <span className="dsh-plugin-manager__group-count">
+                              {filteredStandalonePlugins.length}
+                            </span>
+                          </button>
+                        )}
+                      </h3>
+                      <SettingsDisclosure id={STANDALONE_BODY_ID} open={searching || standaloneOpen}>
+                        <ul
+                          className="dsh-optional-bundles__plugins"
+                          aria-label={t('plugins.manager.plugin.standalone')}
+                        >
+                          {filteredStandalonePlugins.map((plugin) => (
+                            <PluginRow
+                              key={plugin.entryId}
+                              entryId={plugin.entryId}
+                              moduleName={plugin.moduleName}
+                              meta={plugin.meta}
+                              plugins={plugins}
+                              busyKey={busyKey}
+                              installBusy={installBusy}
+                              onSetPlugin={setPlugin}
+                            />
+                          ))}
+                        </ul>
+                      </SettingsDisclosure>
+                    </section>
+                  ) : null}
+                </div>
+              )}
             </>
           ) : null}
         </div>

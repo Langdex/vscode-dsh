@@ -1,13 +1,26 @@
-import type { ManagedPluginEntry, PluginBundleChangeResult, PluginManagerBundle } from '@dsh-vscode/domain'
+import type {
+  ManagedPluginEntry,
+  PluginBundleChangeResult,
+  PluginBundleUpdateResult,
+  PluginManagerBundle,
+  PluginRegistry,
+} from '@dsh-vscode/domain'
 import type { ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
-import { failureKey, localized, pluginTitle, resultText } from './optional-bundle-model.js'
+import { failureKey, localized, pluginTitle, resultText, updateResultText } from './optional-bundle-model.js'
 
 export type Notice =
   | { readonly kind: 'result'; readonly result: PluginBundleChangeResult }
+  | { readonly kind: 'update'; readonly update: PluginBundleUpdateResult }
   | { readonly kind: 'message'; readonly key: string }
+
+export interface BundleUpdateInfo {
+  readonly status: 'checking' | 'available' | 'latest' | 'failed'
+  readonly version?: string | undefined
+  readonly registry?: PluginRegistry | undefined
+}
 
 export interface PluginRowProps {
   readonly entryId: string | undefined
@@ -25,6 +38,7 @@ export interface BundleCardProps {
   readonly rows: PluginManagerBundle['rows']
   readonly open: boolean
   readonly notice: Notice | undefined
+  readonly updateInfo?: BundleUpdateInfo | undefined
   readonly plugins: readonly ManagedPluginEntry[]
   readonly busyKey: string | undefined
   readonly installBusy: boolean
@@ -32,6 +46,9 @@ export interface BundleCardProps {
   readonly onToggle: () => void
   readonly onSetBundle: (bundle: PluginManagerBundle, enabled: boolean) => void
   readonly onRemoveBundle: (bundle: PluginManagerBundle) => void
+  readonly onCheckUpdate?: ((bundle: PluginManagerBundle) => void) | undefined
+  readonly onUpdateBundle?:
+    ((bundle: PluginManagerBundle, version: string, registry?: PluginRegistry) => void) | undefined
 }
 
 export function PluginRow(props: PluginRowProps): ReactElement {
@@ -41,6 +58,8 @@ export function PluginRow(props: PluginRowProps): ReactElement {
     entryId === undefined ? undefined : props.plugins.find((candidate) => candidate.entryId === entryId)
   const title =
     plugin === undefined ? (localized(meta?.title, locale) ?? moduleName) : pluginTitle(plugin, locale)
+  const description =
+    plugin === undefined ? localized(meta?.description, locale) : localized(plugin.meta?.description, locale)
   const disabled =
     plugin === undefined ||
     plugin.readOnlyReason !== undefined ||
@@ -48,21 +67,28 @@ export function PluginRow(props: PluginRowProps): ReactElement {
     props.installBusy
   return (
     <li className="dsh-optional-bundles__plugin">
-      <span>{title}</span>
+      <div className="dsh-optional-bundles__plugin-copy">
+        <span className="dsh-optional-bundles__plugin-title">{title}</span>
+        {description === undefined ? null : (
+          <span className="dsh-optional-bundles__plugin-desc">{description}</span>
+        )}
+      </div>
       {plugin === undefined ? (
         <span className="dsh-optional-bundles__muted">{t('plugins.manager.plugin.notActive')}</span>
       ) : (
         <button
-          className="dsh-button dsh-button--secondary dsh-button--compact"
+          className="dsh-plugin-switch dsh-plugin-switch--sm"
           type="button"
+          data-checked={plugin.enabled ? 'true' : 'false'}
           aria-pressed={plugin.enabled}
           aria-label={t(plugin.enabled ? 'plugins.bundles.disableNamed' : 'plugins.bundles.enableNamed', {
             name: title,
           })}
+          title={t(plugin.enabled ? 'plugins.bundles.disable' : 'plugins.bundles.enable')}
           disabled={disabled}
           onClick={() => props.onSetPlugin(plugin, !plugin.enabled)}
         >
-          {t(plugin.enabled ? 'plugins.bundles.disable' : 'plugins.bundles.enable')}
+          <span className="dsh-plugin-switch__thumb" aria-hidden="true" />
         </button>
       )}
     </li>
@@ -71,14 +97,27 @@ export function PluginRow(props: PluginRowProps): ReactElement {
 
 export function BundleCard(props: BundleCardProps): ReactElement {
   const { t, locale } = useI18n()
-  const { bundle, rows, notice, open } = props
+  const { bundle, rows, notice, open, updateInfo } = props
   const title = localized(bundle.title, locale) ?? bundle.name
   const description = localized(bundle.description, locale)
   const blocked = bundle.readOnlyReason !== undefined || (!bundle.enabled && bundle.errorCode !== undefined)
   const actionDisabled = blocked || props.busyKey !== undefined || props.installBusy
   const bodyId = `dsh-bundle-body-${encodeURIComponent(bundle.name)}`
+  const isBusy = props.busyKey === bundle.name
+  const canUpdate = bundle.update === 'registry' && bundle.availability !== 'missing'
+  const availableVersion = updateInfo?.status === 'available' ? updateInfo.version : undefined
+  const matchesNotice =
+    (notice?.kind === 'result' &&
+      (notice.result.name === bundle.name || notice.result.bundle === bundle.name)) ||
+    (notice?.kind === 'update' &&
+      (notice.update.result.name === bundle.name || notice.update.result.bundle === bundle.name))
+
   return (
-    <li className="dsh-optional-bundles__item" data-open={open ? 'true' : undefined}>
+    <li
+      className="dsh-optional-bundles__item"
+      data-open={open ? 'true' : undefined}
+      data-enabled={bundle.enabled ? 'true' : 'false'}
+    >
       <div className="dsh-optional-bundles__head">
         <button
           className="dsh-optional-bundles__toggle"
@@ -88,35 +127,35 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           onClick={() => props.onToggle()}
         >
           <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
-          <span className="dsh-optional-bundles__title-row">
-            <strong>{title}</strong>
-            {bundle.version === undefined ? null : (
-              <span className="dsh-optional-bundles__version">{bundle.version}</span>
-            )}
-            <span
-              className={`dsh-optional-bundles__state${bundle.enabled ? ' dsh-optional-bundles__state--enabled' : ''}`}
-            >
-              {bundle.availability === 'missing'
-                ? t('plugins.manager.missing')
-                : bundle.enabled
-                  ? t('plugins.bundles.selected')
-                  : t('plugins.bundles.notSelected')}
+          <span className="dsh-plugin-row__main">
+            <span className="dsh-optional-bundles__title-row">
+              <strong>{title}</strong>
+              {bundle.version === undefined ? null : (
+                <span className="dsh-optional-bundles__version">{bundle.version}</span>
+              )}
+              {availableVersion === undefined ? null : (
+                <span className="dsh-plugin-badge dsh-plugin-badge--update">
+                  <Icon name="arrow-up" />
+                  <span>{availableVersion}</span>
+                </span>
+              )}
+              {bundle.availability === 'missing' ? (
+                <span className="dsh-plugin-badge dsh-plugin-badge--warn">
+                  {t('plugins.manager.missing')}
+                </span>
+              ) : null}
             </span>
-            {bundle.optional ? (
-              <span className="dsh-optional-bundles__state">{t('plugins.manager.bundle.optional')}</span>
-            ) : null}
-            {rows.length === 0 ? null : (
-              <span className="dsh-optional-bundles__entry-count">
-                {t('plugins.manager.entryCount', { count: rows.length })}
-              </span>
+            {description === undefined ? null : (
+              <span className="dsh-plugin-row__summary">{description}</span>
             )}
           </span>
         </button>
+
         <div className="dsh-optional-bundles__actions">
           {bundle.installable === true ? (
             <button
               type="button"
-              className="dsh-button dsh-button--secondary dsh-button--compact"
+              className="dsh-button dsh-button--primary dsh-button--compact"
               disabled={
                 props.busyKey !== undefined || props.installBusy || props.onInstallOfficial === undefined
               }
@@ -126,31 +165,48 @@ export function BundleCard(props: BundleCardProps): ReactElement {
               {bundle.targetVersion === undefined ? '' : ` ${bundle.targetVersion}`}
             </button>
           ) : null}
+          {availableVersion !== undefined && props.onUpdateBundle !== undefined ? (
+            <button
+              type="button"
+              className="dsh-button dsh-button--primary dsh-button--compact dsh-plugin-update-btn"
+              disabled={props.busyKey !== undefined || props.installBusy}
+              aria-label={t('plugins.manager.update.named', { name: title, version: availableVersion })}
+              onClick={() => props.onUpdateBundle?.(bundle, availableVersion, updateInfo?.registry)}
+            >
+              <Icon name="arrow-up" />
+              <span>{t('plugins.manager.update.action')}</span>
+            </button>
+          ) : null}
+          {bundle.removable ? (
+            <button
+              className="dsh-plugin-row__icon-action dsh-plugin-remove-btn"
+              type="button"
+              aria-label={t('plugins.manager.remove.named', { name: title })}
+              title={t('plugins.manager.remove')}
+              disabled={props.busyKey !== undefined || props.installBusy}
+              onClick={() => props.onRemoveBundle(bundle)}
+            >
+              <Icon name="trash" />
+            </button>
+          ) : null}
           <button
-            className="dsh-button dsh-button--secondary dsh-button--compact"
+            className="dsh-plugin-switch"
             type="button"
+            data-checked={bundle.enabled ? 'true' : 'false'}
+            data-busy={isBusy ? 'true' : undefined}
             aria-pressed={bundle.enabled}
             aria-label={t(bundle.enabled ? 'plugins.bundles.disableNamed' : 'plugins.bundles.enableNamed', {
               name: title,
             })}
+            title={t(bundle.enabled ? 'plugins.bundles.disable' : 'plugins.bundles.enable')}
             disabled={actionDisabled || bundle.availability === 'missing'}
             onClick={() => props.onSetBundle(bundle, !bundle.enabled)}
           >
-            {t(bundle.enabled ? 'plugins.bundles.disable' : 'plugins.bundles.enable')}
+            <span className="dsh-plugin-switch__thumb" aria-hidden="true" />
           </button>
-          {bundle.removable ? (
-            <button
-              className="dsh-button dsh-button--secondary dsh-button--compact"
-              type="button"
-              aria-label={t('plugins.manager.remove.named', { name: title })}
-              disabled={props.busyKey !== undefined || props.installBusy}
-              onClick={() => props.onRemoveBundle(bundle)}
-            >
-              {t('plugins.manager.remove')}
-            </button>
-          ) : null}
         </div>
       </div>
+
       {bundle.errorCode === undefined ? null : (
         <p className="dsh-optional-bundles__warning" role="status">
           {t(
@@ -172,13 +228,12 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           )}
         </p>
       )}
-      {props.busyKey === bundle.name ? (
-        <p className="dsh-optional-bundles__muted" role="status">
+      {isBusy ? (
+        <p className="dsh-optional-bundles__muted dsh-plugin-row__status" role="status">
           {t('plugins.bundles.working')}
         </p>
       ) : null}
-      {notice?.kind === 'result' &&
-      (notice.result.name === bundle.name || notice.result.bundle === bundle.name) ? (
+      {matchesNotice && notice?.kind === 'result' ? (
         <p
           className={`dsh-optional-bundles__notice${notice.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
           role={notice.result.application === 'failed' ? 'alert' : 'status'}
@@ -186,12 +241,37 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           {resultText(t, notice.result)}
         </p>
       ) : null}
+      {matchesNotice && notice?.kind === 'update' ? (
+        <p
+          className={`dsh-optional-bundles__notice${notice.update.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
+          role={notice.update.result.application === 'failed' ? 'alert' : 'status'}
+        >
+          {updateResultText(t, notice.update)}
+        </p>
+      ) : null}
+
       <SettingsDisclosure id={bodyId} open={open}>
         <div className="dsh-optional-bundles__body">
-          {description === undefined ? null : <p>{description}</p>}
-          <p className="dsh-optional-bundles__muted">
-            {t(bundle.installed ? 'plugins.bundles.profileDependency' : 'plugins.bundles.dshProvided')}
-          </p>
+          <div className="dsh-plugin-detail__meta">
+            <span className="dsh-plugin-detail__pkg">{bundle.name}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t(bundle.installed ? 'plugins.bundles.profileDependency' : 'plugins.bundles.dshProvided')}
+            </span>
+            {rows.length > 0 ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{t('plugins.manager.entryCount', { count: rows.length })}</span>
+              </>
+            ) : null}
+            {updateInfo?.status === 'latest' ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="dsh-plugin-detail__latest">{t('plugins.manager.update.upToDate')}</span>
+              </>
+            ) : null}
+          </div>
+
           {rows.length === 0 ? null : (
             <ul
               className="dsh-optional-bundles__plugins"
@@ -211,6 +291,41 @@ export function BundleCard(props: BundleCardProps): ReactElement {
               ))}
             </ul>
           )}
+
+          {canUpdate ? (
+            <div className="dsh-plugin-detail__footer">
+              {availableVersion !== undefined && props.onUpdateBundle !== undefined ? (
+                <button
+                  type="button"
+                  className="dsh-button dsh-button--primary dsh-button--compact"
+                  disabled={props.busyKey !== undefined || props.installBusy}
+                  onClick={() => props.onUpdateBundle?.(bundle, availableVersion, updateInfo?.registry)}
+                >
+                  <Icon name="arrow-up" />
+                  <span>{t('plugins.manager.update.toVersion', { version: availableVersion })}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="dsh-button dsh-button--secondary dsh-button--compact"
+                  disabled={
+                    props.busyKey !== undefined ||
+                    props.installBusy ||
+                    updateInfo?.status === 'checking' ||
+                    props.onCheckUpdate === undefined
+                  }
+                  onClick={() => props.onCheckUpdate?.(bundle)}
+                >
+                  <Icon name="refresh" />
+                  <span>
+                    {updateInfo?.status === 'checking'
+                      ? t('plugins.manager.update.checking')
+                      : t('plugins.manager.update.check')}
+                  </span>
+                </button>
+              )}
+            </div>
+          ) : null}
         </div>
       </SettingsDisclosure>
     </li>

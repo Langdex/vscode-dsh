@@ -2,8 +2,11 @@ import {
   pluginLocalizedText,
   type ManagedPluginEntry,
   type PluginBundleChangeResult,
+  type PluginBundleUpdateResult,
+  type PluginBundleVersionList,
   type PluginManagerBundle,
   type PluginManagerSnapshot,
+  type PluginMarketSearchResult,
   type PluginRegistry,
   type PluginRegistryCatalog,
   type PluginSpecInspection,
@@ -78,6 +81,96 @@ export function inspectionOf(value: unknown): PluginSpecInspection | undefined {
   )
     return inspection as unknown as PluginSpecInspection
   return undefined
+}
+
+export function versionsOf(value: unknown): PluginBundleVersionList | undefined {
+  const payload = object(value)
+  const versions = object(payload?.versions)
+  if (payload?.kind !== 'plugin.versions' || versions === undefined) return undefined
+  if (versions.status === 'refused' && typeof versions.problem === 'string')
+    return versions as unknown as PluginBundleVersionList
+  if (
+    versions.status === 'listed' &&
+    typeof versions.installed === 'string' &&
+    Array.isArray(versions.versions) &&
+    typeof versions.omitted === 'number'
+  )
+    return versions as unknown as PluginBundleVersionList
+  return undefined
+}
+
+export function updateResultOf(value: unknown): PluginBundleUpdateResult | undefined {
+  const payload = object(value)
+  const update = object(payload?.update)
+  const result = object(update?.result)
+  if (
+    payload?.kind !== 'plugin.bundle.updated' ||
+    update === undefined ||
+    typeof update.from !== 'string' ||
+    typeof update.to !== 'string' ||
+    typeof update.step !== 'string' ||
+    result === undefined ||
+    typeof result.name !== 'string' ||
+    typeof result.changed !== 'boolean'
+  )
+    return undefined
+  return update as unknown as PluginBundleUpdateResult
+}
+
+export function marketResultsOf(value: unknown): PluginMarketSearchResult | undefined {
+  const payload = object(value)
+  if (
+    payload?.kind !== 'plugin.market.results' ||
+    typeof payload.available !== 'boolean' ||
+    typeof payload.total !== 'number' ||
+    typeof payload.totalCatalog !== 'number' ||
+    !Array.isArray(payload.categories) ||
+    !Array.isArray(payload.items)
+  )
+    return undefined
+  return payload as unknown as PluginMarketSearchResult
+}
+
+export function isNewerSemver(candidate: string | undefined, installed: string | undefined): boolean {
+  if (candidate === undefined || installed === undefined) return false
+  const a = parseSemverTuple(candidate)
+  const b = parseSemverTuple(installed)
+  if (a === undefined || b === undefined) return false
+  if (a.major !== b.major) return a.major > b.major
+  if (a.minor !== b.minor) return a.minor > b.minor
+  if (a.patch !== b.patch) return a.patch > b.patch
+  if (a.prerelease !== b.prerelease) return !a.prerelease && b.prerelease
+  if (a.prereleaseText !== undefined && b.prereleaseText !== undefined) {
+    return a.prereleaseText.localeCompare(b.prereleaseText, undefined, { numeric: true }) > 0
+  }
+  return false
+}
+
+function parseSemverTuple(value: string):
+  | {
+      readonly major: number
+      readonly minor: number
+      readonly patch: number
+      readonly prerelease: boolean
+      readonly prereleaseText: string | undefined
+    }
+  | undefined {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u.exec(value.trim())
+  if (match === null) return undefined
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] !== undefined,
+    prereleaseText: match[4],
+  }
+}
+
+export function formatCompactCount(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 1 : 1)}M`
+  if (count >= 10_000) return `${(count / 1_000).toFixed(1)}k`
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}k`
+  return String(count)
 }
 
 export function localized(
@@ -297,4 +390,25 @@ export function resultText(t: Translate, result: PluginBundleChangeResult): stri
   if (result.stage === 'install') return t('plugins.manager.install.done') + version
   if (result.stage === 'remove') return t('plugins.manager.remove.done')
   return result.enabled === false ? t('plugins.bundles.result.disabled') : t('plugins.bundles.result.enabled')
+}
+
+export function updateResultText(t: Translate, update: PluginBundleUpdateResult): string {
+  if (update.result.application === 'cancelled') return t('plugins.bundles.result.cancelled')
+  if (update.result.application === 'failed') {
+    const base = t(failureKey(update.result))
+    if (update.restore !== undefined && update.restore.application !== 'failed') {
+      return `${base} ${t('plugins.manager.update.restored', { version: update.from })}`
+    }
+    return base
+  }
+  const version = update.result.version ?? update.to
+  if (update.result.application === 'restart-required') {
+    return (
+      t('plugins.manager.update.restart', { version }) +
+      (update.result.restartReason === undefined
+        ? ''
+        : ` ${t(`plugins.bundles.restart.${update.result.restartReason}`)}`)
+    )
+  }
+  return t('plugins.manager.update.done', { version })
 }

@@ -184,29 +184,19 @@
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__item {
-  padding: 12px 16px;
-  border: var(--dsh-border);
+  padding: 10px 12px;
+  border: 1px solid
+    var(--stg-line-soft, var(--dsh-border-color, color-mix(in srgb, var(--dsh-text) 10%, transparent)));
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__toggle {
   flex: 1 1 160px;
-}
-
-.dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__title-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  min-width: 0;
-  gap: 4px 8px;
-  overflow-wrap: anywhere;
-}
-
-.dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__title-row strong {
-  font-weight: 500;
+  padding: 0;
+  min-height: 0;
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__body {
-  padding: 12px 0 0 22px;
+  padding: 10px 0 0 40px;
 }
 
 .dsh-app[data-conversation-layout='focused'] .dsh-optional-bundles__plugin {

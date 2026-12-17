@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from 'react'
 import type { Translate } from '../../i18n.js'
+import { Icon } from '../../ui/Icon.js'
 import { PluginInventory } from '../plugins/PluginInventory.js'
 import { OptionalBundleManager } from '../plugins/OptionalBundleManager.js'
 import { PluginConfiguration } from '../plugins/PluginConfiguration.js'
@@ -69,6 +71,7 @@ export function PluginsSettingsTab({
   setDshState,
   setDshSettingsSnapshotFresh,
 }: PluginsSettingsTabProps): ReactElement {
+  const [advancedVisited, setAdvancedVisited] = useState(props.featureRequest === undefined)
   return (
     <div
       className="dsh-settings__body"
@@ -77,39 +80,9 @@ export function PluginsSettingsTab({
       aria-labelledby="dsh-settings-tab-plugins"
       aria-label={t('settings.pluginsAria')}
     >
-      <PluginInventory
-        revision={props.pluginInventoryRevision}
-        onLoadInventory={() => props.onLoadPluginInventory()}
-      />
-      <PluginConfiguration
-        snapshot={dshState.status === 'ready' && dshSettingsSnapshotFresh ? dshState.snapshot : undefined}
-        onReload={async () => {
-          const epoch = openEpochRef.current
-          try {
-            const snapshot = await props.onLoadDshSettings()
-            if (openEpochRef.current !== epoch) return snapshot
-            if (snapshot !== undefined) {
-              setDshState({ status: 'ready', snapshot })
-              setDshSettingsSnapshotFresh(true)
-            } else {
-              setDshState({ status: 'unavailable' })
-              setDshSettingsSnapshotFresh(false)
-            }
-            return snapshot
-          } catch (reason: unknown) {
-            if (openEpochRef.current === epoch) {
-              setDshState({ status: 'unavailable' })
-              setDshSettingsSnapshotFresh(false)
-            }
-            throw reason
-          }
-        }}
-        onMutateSettings={props.onMutateDshSettings}
-        onConfigureCredential={props.onConfigurePluginCredential}
-        onRemoveCredential={props.onRemovePluginCredential}
-      />
       {props.featureRequest === undefined ? null : (
         <OptionalBundleManager
+          defaultExpanded
           onLoadPresetRoster={props.onLoadPresetRoster}
           {...(props.onStartCreatorDraft === undefined
             ? {}
@@ -133,6 +106,55 @@ export function PluginsSettingsTab({
           featureRequest={props.featureRequest}
         />
       )}
+      <details
+        className="dsh-plugin-advanced"
+        open={props.featureRequest === undefined}
+        onToggle={(event) => {
+          if (event.currentTarget.open) setAdvancedVisited(true)
+        }}
+      >
+        <summary className="dsh-plugin-advanced__summary">
+          <Icon name="chevron-right" className="dsh-plugin-advanced__chevron" />
+          <span>{t('plugins.advanced')}</span>
+        </summary>
+        {advancedVisited ? (
+          <div className="dsh-plugin-advanced__body">
+            <PluginInventory
+              revision={props.pluginInventoryRevision}
+              onLoadInventory={() => props.onLoadPluginInventory()}
+            />
+            <PluginConfiguration
+              snapshot={
+                dshState.status === 'ready' && dshSettingsSnapshotFresh ? dshState.snapshot : undefined
+              }
+              onReload={async () => {
+                const epoch = openEpochRef.current
+                try {
+                  const snapshot = await props.onLoadDshSettings()
+                  if (openEpochRef.current !== epoch) return snapshot
+                  if (snapshot !== undefined) {
+                    setDshState({ status: 'ready', snapshot })
+                    setDshSettingsSnapshotFresh(true)
+                  } else {
+                    setDshState({ status: 'unavailable' })
+                    setDshSettingsSnapshotFresh(false)
+                  }
+                  return snapshot
+                } catch (reason: unknown) {
+                  if (openEpochRef.current === epoch) {
+                    setDshState({ status: 'unavailable' })
+                    setDshSettingsSnapshotFresh(false)
+                  }
+                  throw reason
+                }
+              }}
+              onMutateSettings={props.onMutateDshSettings}
+              onConfigureCredential={props.onConfigurePluginCredential}
+              onRemoveCredential={props.onRemovePluginCredential}
+            />
+          </div>
+        ) : null}
+      </details>
     </div>
   )
 }
