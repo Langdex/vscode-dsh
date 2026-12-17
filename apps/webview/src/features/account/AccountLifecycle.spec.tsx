@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AccountLifecycle, type AccountLifecycleLabels } from './AccountLifecycle.js'
@@ -147,6 +147,9 @@ describe('AccountLifecycle', () => {
     )
     expect(screen.getByText('Could not check active tasks')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(onSignOut).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }))
     expect(onSignOut).toHaveBeenCalledOnce()
   })
 })

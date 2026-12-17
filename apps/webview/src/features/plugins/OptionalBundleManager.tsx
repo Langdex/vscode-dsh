@@ -10,7 +10,8 @@ import {
 } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js'
 import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
@@ -24,6 +25,7 @@ import {
   inspectionOf,
   isNewerSemver,
   isValidRegistry,
+  localized,
   localizedSearchValues,
   matchesSearch,
   newRequestId,
@@ -47,6 +49,7 @@ import { PluginCreatorAction } from './PluginCreatorAction.js'
 
 export interface OptionalBundleManagerProps {
   readonly defaultExpanded?: boolean
+  readonly builtinConfigSection?: ReactNode
   readonly onLoadPresetRoster?: () => Promise<AgentPresetRoster | undefined>
   readonly onStartCreatorDraft?: () => Promise<void>
   readonly revision?: number
@@ -73,11 +76,37 @@ interface FilteredBundle {
   readonly expandForSearch: boolean
 }
 
-const BUNDLE_GROUPS = [
-  { official: true, title: 'plugins.bundles.official' },
-  { official: false, title: 'plugins.bundles.thirdParty' },
-  { official: undefined, title: 'plugins.bundles.unclassified' },
-] as const
+type BundleGroupKey = 'experimental' | 'installed' | 'unclassified'
+
+function bundleGroupOf(bundle: PluginManagerBundle): BundleGroupKey {
+  if (bundle.official === true) return 'experimental'
+  if (bundle.official === false) return 'installed'
+  return 'unclassified'
+}
+
+const BUNDLE_GROUPS: readonly { readonly key: BundleGroupKey; readonly title: string }[] = [
+  { key: 'experimental', title: 'plugins.bundles.experimental' },
+  { key: 'installed', title: 'plugins.bundles.installed' },
+  { key: 'unclassified', title: 'plugins.bundles.unclassified' },
+]
+
+interface CachedBundleManagerState {
+  readonly revision: number | undefined
+  readonly catalog: PluginManagerSnapshot
+  readonly registryView: RegistryView
+  readonly updatesByBundle: Readonly<Record<string, BundleUpdateInfo>>
+}
+
+const DEFAULT_REGISTRY_VIEW: RegistryView = {
+  catalog: null,
+  selected: CONFIGURED_REGISTRY,
+  custom: '',
+}
+
+const bundleManagerCache = new WeakMap<
+  OptionalBundleManagerProps['featureRequest'],
+  CachedBundleManagerState
+>()
 
 const EMPTY_BUNDLES: readonly PluginManagerBundle[] = []
 const EMPTY_PLUGINS: readonly ManagedPluginEntry[] = []
@@ -88,13 +117,16 @@ const SECTION_BODY_ID = 'dsh-plugin-manager-body'
 /** Profile Plugin Manager + Marketplace backed by live DSH Remotes and Extension Host catalog. */
 export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactElement {
   const { t, locale } = useI18n()
-  const [catalog, setCatalog] = useState<PluginManagerSnapshot>()
-  const [registryView, setRegistryView] = useState<RegistryView>({
-    catalog: null,
-    selected: CONFIGURED_REGISTRY,
-    custom: '',
-  })
-  const [catalogLoadState, setCatalogLoadState] = useState<CatalogLoadState>()
+  const initialCache = bundleManagerCache.get(props.featureRequest)
+  const [catalog, setCatalog] = useState<PluginManagerSnapshot | undefined>(() => initialCache?.catalog)
+  const [registryView, setRegistryView] = useState<RegistryView>(
+    () => initialCache?.registryView ?? DEFAULT_REGISTRY_VIEW,
+  )
+  const [catalogLoadState, setCatalogLoadState] = useState<CatalogLoadState | undefined>(() =>
+    initialCache !== undefined && initialCache.revision === props.revision
+      ? { revision: props.revision, refreshToken: 0, status: 'ready' }
+      : undefined,
+  )
   const [refreshToken, setRefreshToken] = useState(0)
   const [marketRefreshToken, setMarketRefreshToken] = useState(0)
   const [sectionOpen, setSectionOpen] = useState(props.defaultExpanded ?? false)
@@ -111,7 +143,9 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [dismissedRecoveryRequestId, setDismissedRecoveryRequestId] = useState<string>()
   const [inspection, setInspection] = useState<PluginSpecInspection>()
   const [checking, setChecking] = useState(false)
-  const [updatesByBundle, setUpdatesByBundle] = useState<Readonly<Record<string, BundleUpdateInfo>>>({})
+  const [updatesByBundle, setUpdatesByBundle] = useState<Readonly<Record<string, BundleUpdateInfo>>>(
+    () => initialCache?.updatesByBundle ?? {},
+  )
   const [checkingAllUpdates, setCheckingAllUpdates] = useState<{
     readonly current: number
     readonly total: number
@@ -122,6 +156,17 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     readonly registry?: PluginRegistry | undefined
     readonly pendingBuilds: readonly string[]
   }>()
+  const [pendingRemoveBundle, setPendingRemoveBundle] = useState<PluginManagerBundle>()
+  const [pendingBuildConfirm, setPendingBuildConfirm] = useState<
+    | { readonly kind: 'install'; readonly names: readonly string[] }
+    | {
+        readonly kind: 'update'
+        readonly bundle: PluginManagerBundle
+        readonly version: string
+        readonly registry?: PluginRegistry | undefined
+        readonly names: readonly string[]
+      }
+  >()
   const [collapsedSearchBundles, setCollapsedSearchBundles] = useState<{
     readonly query: string
     readonly names: ReadonlySet<string>
@@ -144,8 +189,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     catalogLoadState.refreshToken === refreshToken
       ? catalogLoadState
       : undefined
-  const loading = currentCatalogLoadState === undefined
-  const loadFailed = currentCatalogLoadState?.status === 'failed'
+  const fetching = currentCatalogLoadState === undefined
+  const initialLoading = fetching && catalog === undefined
+  const refreshing = fetching && catalog !== undefined
+  const loadFailed = currentCatalogLoadState?.status === 'failed' && catalog === undefined
+  const hasAvailableCatalog = catalog?.available === true
   const showInstall = installOpen || installBusy
   const sectionRevealed = sectionOpen || installBusy
   const embeddedSurface = props.defaultExpanded === true
@@ -187,6 +235,16 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.revision, refreshToken, sectionRevealed, currentCatalogLoadState])
 
+  useEffect(() => {
+    if (catalog === undefined) return
+    bundleManagerCache.set(props.featureRequest, {
+      revision: props.revision,
+      catalog,
+      registryView,
+      updatesByBundle,
+    })
+  }, [catalog, props.featureRequest, props.revision, registryView, updatesByBundle])
+
   const bundles = useMemo(
     () =>
       catalog === undefined
@@ -195,9 +253,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             const leftHasUpdate = updatesByBundle[left.name]?.status === 'available' ? 1 : 0
             const rightHasUpdate = updatesByBundle[right.name]?.status === 'available' ? 1 : 0
             if (rightHasUpdate !== leftHasUpdate) return rightHasUpdate - leftHasUpdate
-            const installedDiff = Number(right.installed) - Number(left.installed)
-            if (installedDiff !== 0) return installedDiff
-            return Number(right.enabled) - Number(left.enabled)
+            return Number(right.installed) - Number(left.installed)
           }),
     [catalog, updatesByBundle],
   )
@@ -297,11 +353,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     registryView.custom.trim() !== ''
 
   const retry = (): void => {
-    if (activeView === 'market' && catalog?.available === true) {
+    if (activeView === 'market' && hasAvailableCatalog) {
       setMarketRefreshToken((value) => value + 1)
       return
     }
-    setCatalog(undefined)
+    if (loadFailed) setCatalog(undefined)
     setRefreshToken((value) => value + 1)
   }
 
@@ -513,6 +569,42 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       const result = resultOf(await props.featureRequest<unknown>(request))
       if (result === undefined || (expectedEnabled !== undefined && result.enabled !== expectedEnabled))
         throw new Error('malformed change result')
+      if (result.application !== 'failed' && result.application !== 'cancelled') {
+        if (request.type === 'plugin.bundle.setEnabled') {
+          const nextEnabled = result.enabled ?? request.payload.enabled
+          setCatalog((current) =>
+            current === undefined
+              ? current
+              : {
+                  ...current,
+                  bundles: current.bundles.map((item) =>
+                    item.name === request.payload.name ? { ...item, enabled: nextEnabled } : item,
+                  ),
+                },
+          )
+        } else if (request.type === 'plugin.entry.setEnabled') {
+          const nextEnabled = result.enabled ?? request.payload.enabled
+          setCatalog((current) =>
+            current === undefined
+              ? current
+              : {
+                  ...current,
+                  plugins: current.plugins.map((item) =>
+                    item.entryId === request.payload.entryId ? { ...item, enabled: nextEnabled } : item,
+                  ),
+                },
+          )
+        } else if (request.type === 'plugin.bundle.remove') {
+          setCatalog((current) =>
+            current === undefined
+              ? current
+              : {
+                  ...current,
+                  bundles: current.bundles.filter((item) => item.name !== request.payload.name),
+                },
+          )
+        }
+      }
       setNotice({ kind: 'result', result })
       setRefreshToken((value) => value + 1)
     } catch {
@@ -548,11 +640,30 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   }
 
   const removeBundle = (bundle: PluginManagerBundle): void => {
-    void applyChange(bundle.name, {
+    if (busyKey !== undefined || installBusy) return
+    setPendingRemoveBundle(bundle)
+  }
+
+  const confirmRemoveBundle = (): void => {
+    const target = pendingRemoveBundle
+    if (target === undefined) return
+    setPendingRemoveBundle(undefined)
+    void applyChange(target.name, {
       type: 'plugin.bundle.remove',
       requestId: newRequestId(),
-      payload: { name: bundle.name },
+      payload: { name: target.name },
     })
+  }
+
+  const confirmBuildApproval = (): void => {
+    const target = pendingBuildConfirm
+    if (target === undefined) return
+    setPendingBuildConfirm(undefined)
+    if (target.kind === 'install') {
+      void runInstall(target.names)
+      return
+    }
+    void runBundleUpdate(target.bundle, target.version, target.registry, target.names)
   }
 
   const recoverGithubInstall = (): void => {
@@ -580,6 +691,18 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     !(registryView.selected === CUSTOM_REGISTRY && selectedRegistry === undefined)
   const recoveryWaitCanBeCancelled = installOperation?.phase === 'unknown' && installOperation.waiting
 
+  const noticeMatchesVisibleBundle =
+    activeView === 'installed' &&
+    ((notice?.kind === 'result' &&
+      filteredBundles.some(
+        ({ bundle }) => bundle.name === notice.result.name || bundle.name === notice.result.bundle,
+      )) ||
+      (notice?.kind === 'update' &&
+        filteredBundles.some(
+          ({ bundle }) =>
+            bundle.name === notice.update.result.name || bundle.name === notice.update.result.bundle,
+        )))
+
   return (
     <section
       className={`dsh-optional-bundles${embeddedSurface ? ' dsh-optional-bundles--embedded' : ''}`}
@@ -591,7 +714,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             <h2 id="dsh-optional-bundles-title" className="dsh-plugin-sr-only">
               {t('plugins.bundles.title')}
             </h2>
-            {!loading && !loadFailed && catalog?.available === true ? (
+            {hasAvailableCatalog ? (
               <div className="dsh-settings__segment" role="tablist" aria-label={t('plugins.viewTabsAria')}>
                 <SegmentThumb activeKey={activeView} />
                 <button
@@ -642,9 +765,9 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
               startDraft={props.onStartCreatorDraft}
             />
           ) : null}
-          {!loading && !loadFailed && catalog?.available === true && updatableBundles.length > 0 ? (
+          {hasAvailableCatalog && updatableBundles.length > 0 ? (
             <button
-              className="dsh-button dsh-button--secondary dsh-button--compact"
+              className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-toolbar-btn"
               type="button"
               disabled={checkingAllUpdates !== undefined || busyKey !== undefined || installBusy}
               onClick={() => void checkAllUpdates()}
@@ -661,18 +784,19 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             </button>
           ) : null}
           <button
-            className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-icon-btn"
+            className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-icon-btn dsh-plugin-toolbar-btn"
             type="button"
+            data-refreshing={refreshing ? 'true' : undefined}
             aria-label={t(activeView === 'market' ? 'plugins.market.refresh' : 'plugins.bundles.refresh')}
             title={t(activeView === 'market' ? 'plugins.market.refresh' : 'plugins.bundles.refresh')}
             onClick={retry}
           >
             <Icon name="refresh" />
           </button>
-          {!loading && !loadFailed && catalog?.available === true ? (
+          {hasAvailableCatalog ? (
             <button
               type="button"
-              className="dsh-button dsh-button--primary dsh-button--compact dsh-plugin-add-btn"
+              className={`dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-add-btn${showInstall ? ' dsh-plugin-add-btn--active' : ''}`}
               aria-expanded={showInstall}
               aria-controls="dsh-plugin-install"
               disabled={installBusy || checking}
@@ -686,8 +810,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       </header>
 
       <SettingsDisclosure id={SECTION_BODY_ID} open={sectionRevealed}>
-        <div className="dsh-optional-bundles__section-body" aria-busy={loading}>
-          {loading ? (
+        <div className="dsh-optional-bundles__section-body" aria-busy={fetching}>
+          {initialLoading ? (
             <p className="dsh-optional-bundles__muted" role="status">
               {t('plugins.manager.loading')}
             </p>
@@ -704,11 +828,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
               </button>
             </div>
           ) : null}
-          {!loading && !loadFailed && catalog?.available !== true ? (
+          {!initialLoading && !loadFailed && !hasAvailableCatalog ? (
             <p className="dsh-optional-bundles__muted">{t('plugins.bundles.unavailable')}</p>
           ) : null}
 
-          {!loading && !loadFailed && catalog?.available === true ? (
+          {hasAvailableCatalog ? (
             <>
               {!embeddedSurface ? (
                 <div className="dsh-plugin-manager__subbar">
@@ -739,10 +863,6 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   </div>
                 </div>
               ) : null}
-              <p className="dsh-plugin-manager__scope-hint">
-                <span>{t('plugins.bundles.scopeNotice')}</span>{' '}
-                <span>{t('plugins.bundles.restartNotice')}</span>
-              </p>
 
               <section
                 id="dsh-plugin-install"
@@ -958,7 +1078,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                       className="dsh-button dsh-button--secondary dsh-button--compact"
                       type="button"
                       disabled={busyKey !== undefined}
-                      onClick={() => void runInstall(pendingBuilds)}
+                      onClick={() => setPendingBuildConfirm({ kind: 'install', names: pendingBuilds })}
                     >
                       {t('plugins.manager.install.approveRetry')}
                     </button>
@@ -978,12 +1098,13 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                     type="button"
                     disabled={busyKey !== undefined}
                     onClick={() =>
-                      void runBundleUpdate(
-                        pendingUpdateApproval.bundle,
-                        pendingUpdateApproval.version,
-                        pendingUpdateApproval.registry,
-                        pendingUpdateApproval.pendingBuilds,
-                      )
+                      setPendingBuildConfirm({
+                        kind: 'update',
+                        bundle: pendingUpdateApproval.bundle,
+                        version: pendingUpdateApproval.version,
+                        registry: pendingUpdateApproval.registry,
+                        names: pendingUpdateApproval.pendingBuilds,
+                      })
                     }
                   >
                     {t('plugins.manager.install.approveRetry')}
@@ -995,14 +1116,14 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                 <p className="dsh-optional-bundles__notice dsh-optional-bundles__notice--error" role="alert">
                   {t(notice.key)}
                 </p>
-              ) : notice?.kind === 'result' ? (
+              ) : notice?.kind === 'result' && !noticeMatchesVisibleBundle ? (
                 <p
                   className={`dsh-optional-bundles__notice${notice.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
                   role={notice.result.application === 'failed' ? 'alert' : 'status'}
                 >
                   {resultText(t, notice.result)}
                 </p>
-              ) : notice?.kind === 'update' ? (
+              ) : notice?.kind === 'update' && !noticeMatchesVisibleBundle ? (
                 <p
                   className={`dsh-optional-bundles__notice${notice.update.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
                   role={notice.update.result.application === 'failed' ? 'alert' : 'status'}
@@ -1101,8 +1222,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                     <p className="dsh-optional-bundles__muted">{t('plugins.bundles.empty')}</p>
                   ) : null}
 
-                  {BUNDLE_GROUPS.map(({ official, title }) => {
-                    const entries = filteredBundles.filter(({ bundle }) => bundle.official === official)
+                  {!searching && installedFilter === 'all' ? props.builtinConfigSection : null}
+
+                  {BUNDLE_GROUPS.map(({ key, title }) => {
+                    const entries = filteredBundles.filter(({ bundle }) => bundleGroupOf(bundle) === key)
                     if (entries.length === 0) return null
                     return (
                       <div key={title} className="dsh-plugin-manager__group">
@@ -1120,6 +1243,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                               <BundleCard
                                 key={bundle.name}
                                 bundle={bundle}
+                                experimental={key === 'experimental'}
                                 rows={rows}
                                 open={expandForSearch ? !collapsed : openBundles.has(bundle.name)}
                                 notice={notice}
@@ -1206,12 +1330,50 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                       </SettingsDisclosure>
                     </section>
                   ) : null}
+                  <p className="dsh-plugin-manager__scope-hint">
+                    <span>{t('plugins.bundles.scopeNotice')}</span>{' '}
+                    <span>{t('plugins.bundles.restartNotice')}</span>
+                  </p>
                 </div>
               )}
             </>
           ) : null}
         </div>
       </SettingsDisclosure>
+
+      <ConfirmDialog
+        open={pendingRemoveBundle !== undefined}
+        title={t('plugins.manager.remove.confirmTitle', {
+          name:
+            pendingRemoveBundle === undefined
+              ? ''
+              : (localized(pendingRemoveBundle.title, locale) ?? pendingRemoveBundle.name),
+        })}
+        message={t('plugins.manager.remove.confirmMessage', {
+          name: pendingRemoveBundle?.name ?? '',
+        })}
+        cancelLabel={t('common.cancel')}
+        confirmLabel={t('plugins.manager.remove')}
+        tone="danger"
+        busy={busyKey !== undefined}
+        onCancel={() => setPendingRemoveBundle(undefined)}
+        onConfirm={confirmRemoveBundle}
+      />
+
+      <ConfirmDialog
+        open={pendingBuildConfirm !== undefined}
+        title={t('plugins.manager.builds.confirmTitle')}
+        message={t('plugins.manager.builds.confirmMessage', {
+          names: pendingBuildConfirm?.names.join(', ') ?? '',
+        })}
+        detail={t('plugins.manager.builds.confirmDetail')}
+        cancelLabel={t('common.cancel')}
+        confirmLabel={t('plugins.manager.builds.confirmAction')}
+        tone="danger"
+        busy={busyKey !== undefined || installBusy}
+        onCancel={() => setPendingBuildConfirm(undefined)}
+        onConfirm={confirmBuildApproval}
+      />
     </section>
   )
 }

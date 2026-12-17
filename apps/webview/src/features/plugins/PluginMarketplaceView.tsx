@@ -33,7 +33,43 @@ export interface PluginMarketplaceViewProps {
 const PAGE_SIZE = 24
 const SEARCH_DEBOUNCE_MS = 220
 const COLLAPSED_CATEGORY_LIMIT = 6
+const MAX_MARKET_CACHE_ENTRIES = 8
 const EMPTY_CATEGORIES: readonly PluginMarketCategory[] = []
+
+interface CachedMarketEntry {
+  readonly result: PluginMarketSearchResult
+  readonly items: readonly PluginMarketItem[]
+}
+
+const marketResultCache = new WeakMap<
+  PluginMarketplaceViewProps['featureRequest'],
+  Map<string, CachedMarketEntry>
+>()
+
+function readMarketCache(
+  featureRequest: PluginMarketplaceViewProps['featureRequest'],
+  key: string,
+): CachedMarketEntry | undefined {
+  return marketResultCache.get(featureRequest)?.get(key)
+}
+
+function writeMarketCache(
+  featureRequest: PluginMarketplaceViewProps['featureRequest'],
+  key: string,
+  entry: CachedMarketEntry,
+): void {
+  let cache = marketResultCache.get(featureRequest)
+  if (cache === undefined) {
+    cache = new Map()
+    marketResultCache.set(featureRequest, cache)
+  }
+  cache.delete(key)
+  cache.set(key, entry)
+  if (cache.size > MAX_MARKET_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+}
 
 const CATEGORY_FRIENDLY_NAMES: Readonly<Record<string, { readonly en: string; readonly zh: string }>> = {
   ui: { en: 'UI', zh: '界面增强' },
@@ -78,8 +114,13 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
   const [sort, setSort] = useState<PluginMarketSort>('popular')
   const [localRefreshToken, setLocalRefreshToken] = useState(0)
   const effectiveRefreshToken = (props.refreshToken ?? 0) + localRefreshToken
-  const [result, setResult] = useState<PluginMarketSearchResult>()
-  const [items, setItems] = useState<readonly PluginMarketItem[]>([])
+  const cacheKey = `${debouncedQuery}\0${category}\0${sort}`
+  const queryKey = `${cacheKey}\0${effectiveRefreshToken}`
+  const [fetched, setFetched] = useState<{
+    readonly key: string
+    readonly result: PluginMarketSearchResult
+    readonly items: readonly PluginMarketItem[]
+  }>()
   const [loadState, setLoadState] = useState<{
     readonly key: string
     readonly status: 'ready' | 'failed'
@@ -88,8 +129,12 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
   const requestSeqRef = useRef(0)
   const lastExternalRefreshRef = useRef(props.refreshToken ?? 0)
   const refreshNextRef = useRef(false)
-  const queryKey = `${debouncedQuery}\0${category}\0${sort}\0${effectiveRefreshToken}`
-  const loading = loadState?.key !== queryKey
+  const cachedEntry =
+    effectiveRefreshToken === 0 ? readMarketCache(props.featureRequest, cacheKey) : undefined
+  const activeEntry = fetched?.key === queryKey ? fetched : cachedEntry
+  const result = activeEntry?.result ?? fetched?.result
+  const items = activeEntry?.items ?? fetched?.items ?? []
+  const loading = activeEntry === undefined && loadState?.key !== queryKey
   const failed = loadState?.key === queryKey && loadState.status === 'failed'
 
   useEffect(() => {
@@ -126,6 +171,15 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     const forceRefresh = refreshNextRef.current || externalChanged
     refreshNextRef.current = false
     const currentKey = queryKey
+    const currentCacheKey = cacheKey
+
+    if (
+      !forceRefresh &&
+      effectiveRefreshToken === 0 &&
+      readMarketCache(props.featureRequest, currentCacheKey) !== undefined
+    ) {
+      return
+    }
 
     void props
       .featureRequest<unknown>({
@@ -147,8 +201,8 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
           setLoadState({ key: currentKey, status: 'failed' })
           return
         }
-        setResult(parsed)
-        setItems(parsed.items)
+        writeMarketCache(props.featureRequest, currentCacheKey, { result: parsed, items: parsed.items })
+        setFetched({ key: currentKey, result: parsed, items: parsed.items })
         setLoadState({ key: currentKey, status: 'ready' })
         if (props.onDiscoveredVersions !== undefined) {
           const discovered = new Map<string, string>()
@@ -186,12 +240,11 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
         if (requestSeqRef.current !== seq) return
         const parsed = marketResultsOf(raw)
         if (parsed === undefined || !parsed.available) return
-        setResult(parsed)
-        setItems((previous) => {
-          const existing = new Set(previous.map((entry) => entry.name.toLowerCase()))
-          const appended = parsed.items.filter((entry) => !existing.has(entry.name.toLowerCase()))
-          return [...previous, ...appended]
-        })
+        const existing = new Set(items.map((entry) => entry.name.toLowerCase()))
+        const appended = parsed.items.filter((entry) => !existing.has(entry.name.toLowerCase()))
+        const merged = [...items, ...appended]
+        writeMarketCache(props.featureRequest, cacheKey, { result: parsed, items: merged })
+        setFetched({ key: queryKey, result: parsed, items: merged })
       })
       .catch(() => undefined)
       .finally(() => {

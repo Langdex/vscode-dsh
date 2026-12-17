@@ -729,14 +729,12 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   background: color-mix(in srgb, var(--dsh-accent-line) 9%, var(--dsh-session-surface));
 }
 
-/* Align all plugin sections and use compact rows instead of large filled cards. */
+/* Keep optional bundle header layout flexible across narrow sidebars. */
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: space-between;
   text-align: start;
 }
-/* One row, always: the actions appear on demand, so a full-width title would
- * push them onto a second line and shove the whole section down on expand. */
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading h2 {
   flex: 1 1 auto;
   width: auto;
@@ -746,47 +744,13 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   text-align: start;
 }
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
 }
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__section-toggle {
   width: 100%;
   justify-content: flex-start;
   text-align: start;
-}
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  :is(.dsh-optional-bundles__list, .dsh-optional-bundles__plugins) {
-  gap: 0;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item {
-  padding: 9px 0;
-  border: 0;
-  border-bottom: var(--dsh-border);
-  border-radius: 0;
-  background: transparent;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item:last-child {
-  border-bottom: 0;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__head {
-  gap: 6px 12px;
-  align-items: center;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
-  min-height: 28px;
-  padding: 2px 0;
-  gap: 8px;
-  font-size: var(--dsh-font-size-xs);
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle > .dsh-icon {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__title-row {
-  gap: 4px 8px;
-  align-items: center;
 }
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__state {
   min-height: 0;
@@ -802,37 +766,12 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   background: color-mix(in srgb, var(--dsh-success) 12%, transparent);
   color: var(--dsh-success);
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__actions {
-  gap: 5px;
-}
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  :is(.dsh-optional-bundles__actions, .dsh-optional-bundles__plugin)
-  .dsh-button {
-  min-height: 24px;
-  padding: 2px 8px;
-  border-radius: 5px;
-  background: transparent;
-  font-size: var(--dsh-font-size-xs);
-  line-height: 1.5;
-}
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  :is(.dsh-optional-bundles__actions, .dsh-optional-bundles__plugin)
-  .dsh-button:hover:not(:disabled) {
-  background: var(--dsh-control-hover);
-}
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__readonly {
-  margin: 3px 0 0 21px;
+  margin: 3px 0 0 20px;
   padding: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   line-height: 1.5;
-}
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__body {
-  gap: 8px;
-  padding: 8px 0 0 21px;
-  font-size: var(--dsh-font-size-xs);
 }
 
 /* A pending draft keeps its composer while connection recovery owns the empty area. */

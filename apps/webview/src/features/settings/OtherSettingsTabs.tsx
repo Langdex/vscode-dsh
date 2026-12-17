@@ -5,6 +5,7 @@ import { Icon } from '../../ui/Icon.js'
 import { PluginInventory } from '../plugins/PluginInventory.js'
 import { OptionalBundleManager } from '../plugins/OptionalBundleManager.js'
 import { PluginConfiguration } from '../plugins/PluginConfiguration.js'
+import { BuiltinPluginConfigs } from '../plugins/BuiltinPluginConfigs.js'
 import { PresetManager } from './PresetManager.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import type { DshSettingsState } from './general-controls.js'
@@ -72,6 +73,38 @@ export function PluginsSettingsTab({
   setDshSettingsSnapshotFresh,
 }: PluginsSettingsTabProps): ReactElement {
   const [advancedVisited, setAdvancedVisited] = useState(props.featureRequest === undefined)
+  const reloadDshSettings = async (): ReturnType<typeof props.onLoadDshSettings> => {
+    const epoch = openEpochRef.current
+    try {
+      const snapshot = await props.onLoadDshSettings()
+      if (openEpochRef.current !== epoch) return snapshot
+      if (snapshot !== undefined) {
+        setDshState({ status: 'ready', snapshot })
+        setDshSettingsSnapshotFresh(true)
+      } else {
+        setDshState({ status: 'unavailable' })
+        setDshSettingsSnapshotFresh(false)
+      }
+      return snapshot
+    } catch (reason: unknown) {
+      if (openEpochRef.current === epoch) {
+        setDshState({ status: 'unavailable' })
+        setDshSettingsSnapshotFresh(false)
+      }
+      throw reason
+    }
+  }
+  const settingsSnapshot =
+    dshState.status === 'ready' && dshSettingsSnapshotFresh ? dshState.snapshot : undefined
+  const builtinConfigs = (
+    <BuiltinPluginConfigs
+      snapshot={settingsSnapshot}
+      onReload={reloadDshSettings}
+      onMutateSettings={props.onMutateDshSettings}
+      onConfigureCredential={props.onConfigurePluginCredential}
+      onRemoveCredential={props.onRemovePluginCredential}
+    />
+  )
   return (
     <div
       className="dsh-settings__body"
@@ -83,6 +116,7 @@ export function PluginsSettingsTab({
       {props.featureRequest === undefined ? null : (
         <OptionalBundleManager
           defaultExpanded
+          builtinConfigSection={builtinConfigs}
           onLoadPresetRoster={props.onLoadPresetRoster}
           {...(props.onStartCreatorDraft === undefined
             ? {}
@@ -124,30 +158,8 @@ export function PluginsSettingsTab({
               onLoadInventory={() => props.onLoadPluginInventory()}
             />
             <PluginConfiguration
-              snapshot={
-                dshState.status === 'ready' && dshSettingsSnapshotFresh ? dshState.snapshot : undefined
-              }
-              onReload={async () => {
-                const epoch = openEpochRef.current
-                try {
-                  const snapshot = await props.onLoadDshSettings()
-                  if (openEpochRef.current !== epoch) return snapshot
-                  if (snapshot !== undefined) {
-                    setDshState({ status: 'ready', snapshot })
-                    setDshSettingsSnapshotFresh(true)
-                  } else {
-                    setDshState({ status: 'unavailable' })
-                    setDshSettingsSnapshotFresh(false)
-                  }
-                  return snapshot
-                } catch (reason: unknown) {
-                  if (openEpochRef.current === epoch) {
-                    setDshState({ status: 'unavailable' })
-                    setDshSettingsSnapshotFresh(false)
-                  }
-                  throw reason
-                }
-              }}
+              snapshot={settingsSnapshot}
+              onReload={reloadDshSettings}
               onMutateSettings={props.onMutateDshSettings}
               onConfigureCredential={props.onConfigurePluginCredential}
               onRemoveCredential={props.onRemovePluginCredential}

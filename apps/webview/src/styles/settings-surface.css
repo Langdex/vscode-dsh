@@ -2260,6 +2260,27 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: var(--stg-hover);
 }
 
+/* Keep header auxiliary actions quiet so the segmented tabs lead the page. */
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-plugins
+  .dsh-optional-bundles__heading-actions
+  .dsh-button--secondary:not(.dsh-plugin-add-btn) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsh-muted);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-plugins
+  .dsh-optional-bundles__heading-actions
+  .dsh-button--secondary:not(.dsh-plugin-add-btn):hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
 .dsh-app .dsh-settings #dsh-settings-panel-plugins .dsh-optional-bundles .dsh-button--primary {
   min-height: 26px;
   padding: 3px 10px;
@@ -2291,7 +2312,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: flex-start;
   gap: 6px 12px;
 }
 
@@ -2308,29 +2329,10 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: transparent;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle > .dsh-icon {
-  margin-top: 2.5px;
-}
-
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__head:has(.dsh-plugin-row__summary)
-  .dsh-optional-bundles__toggle
-  > .dsh-icon {
-  margin-top: 12.5px;
-}
-
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__actions {
   align-items: center;
-  min-height: 18px;
+  min-height: 20px;
   padding-top: 0;
-}
-
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__head:has(.dsh-plugin-row__summary)
-  .dsh-optional-bundles__actions {
-  height: 38px;
 }
 
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item {
@@ -2362,7 +2364,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__body {
   margin-block-start: 8px;
-  margin-inline-start: 21px;
+  margin-inline-start: 20px;
   padding: 8px 0 2px;
   border-top: 1px solid var(--stg-line-soft);
   border-inline-start: 0;
@@ -2529,9 +2531,9 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   max-height: min(38rem, calc(100dvh - 2 * var(--dsh-panel-gutter)));
   padding: 0;
   overflow: hidden;
-  border-color: var(--stg-line-strong);
+  border-color: var(--stg-line-strong, color-mix(in srgb, var(--dsh-text) 16%, transparent));
   border-radius: 12px;
-  background: var(--stg-card);
+  background: var(--stg-card, var(--dsh-widget-bg));
 }
 
 .dsh-settings__model-dialog--confirm {
@@ -2549,7 +2551,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-settings__model-dialog-head {
   justify-content: space-between;
   min-height: 46px;
-  border-bottom: 1px solid var(--stg-line-soft);
+  border-bottom: 1px solid var(--stg-line-soft, color-mix(in srgb, var(--dsh-text) 10%, transparent));
 }
 
 .dsh-settings__model-dialog-head h3 {
@@ -2601,7 +2603,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-settings__model-dialog-actions {
   justify-content: flex-end;
   flex-wrap: wrap;
-  border-top: 1px solid var(--stg-line-soft);
+  border-top: 1px solid var(--stg-line-soft, color-mix(in srgb, var(--dsh-text) 10%, transparent));
 }
 
 .dsh-settings__model-dialog .dsh-button {
@@ -2612,25 +2614,25 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 .dsh-settings__model-dialog .dsh-button--secondary {
-  border-color: var(--stg-line);
+  border-color: var(--stg-line, color-mix(in srgb, var(--dsh-text) 14%, transparent));
   background: transparent;
   color: var(--dsh-text);
 }
 
 .dsh-settings__model-dialog .dsh-button--secondary:hover:not(:disabled) {
-  border-color: var(--stg-line-strong);
-  background: var(--stg-hover);
+  border-color: var(--stg-line-strong, color-mix(in srgb, var(--dsh-text) 24%, transparent));
+  background: var(--stg-hover, var(--dsh-surface-hover));
 }
 
 .dsh-settings__model-dialog .dsh-button--danger {
-  border-color: color-mix(in srgb, var(--dsh-danger) 50%, var(--stg-line));
+  border-color: color-mix(in srgb, var(--dsh-danger) 50%, var(--stg-line, transparent));
   background: var(--dsh-danger-bg);
   color: var(--dsh-danger);
 }
 
 .dsh-settings__model-dialog .dsh-button--danger:hover:not(:disabled) {
   border-color: var(--dsh-danger);
-  background: color-mix(in srgb, var(--dsh-danger) 18%, var(--stg-card));
+  background: color-mix(in srgb, var(--dsh-danger) 18%, var(--stg-card, var(--dsh-widget-bg)));
 }
 
 .dsh-settings__recent-updates-dialog {

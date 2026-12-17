@@ -225,24 +225,38 @@ function defaultResponse(request: FeatureRequest): unknown {
 }
 
 describe('OptionalBundleManager', () => {
-  it('groups bundles by DSH origin and hides empty groups during search', async () => {
-    const official = { ...bundle, name: 'builtin', title: 'Builtin', official: true, rows: [] }
+  it('groups bundles by DSH official experimental vs installed origin and hides empty groups during search', async () => {
+    const official = { ...bundle, name: 'read-aloud', title: 'Read aloud', official: true, rows: [] }
+    const experimental = {
+      ...bundle,
+      name: '@deepseek-ai/dsh-experimental-voice',
+      title: 'Voice input',
+      official: true,
+      rows: [],
+    }
     const thirdParty = { ...bundle, name: 'extra', title: 'Extra', official: false, rows: [] }
     mountManager((request) =>
       request.type === 'plugin.bundles.list'
-        ? { kind: 'plugin.bundles', available: true, bundles: [thirdParty, bundle, official], plugins: [] }
+        ? {
+            kind: 'plugin.bundles',
+            available: true,
+            bundles: [thirdParty, bundle, experimental, official],
+            plugins: [],
+          }
         : defaultResponse(request),
     )
-    const officialList = await screen.findByRole('list', { name: 'Official plugins' })
-    expect(within(officialList).getByText('Builtin')).toBeTruthy()
-    expect(within(screen.getByRole('list', { name: 'Third-party plugins' })).getByText('Extra')).toBeTruthy()
+    const experimentalList = await screen.findByRole('list', { name: 'Experimental plugins' })
+    expect(within(experimentalList).getByText('Read aloud')).toBeTruthy()
+    expect(within(experimentalList).getByText('Voice input')).toBeTruthy()
+    expect(within(experimentalList).getAllByText('Experimental')).toHaveLength(2)
+    expect(within(screen.getByRole('list', { name: 'Installed plugins' })).getByText('Extra')).toBeTruthy()
     expect(
       within(screen.getByRole('list', { name: 'Unclassified plugins' })).getByText('Review layer'),
     ).toBeTruthy()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search plugins' }), {
       target: { value: 'extra' },
     })
-    expect(screen.queryByText('Official plugins')).toBeNull()
+    expect(screen.queryByText('Experimental plugins')).toBeNull()
     expect(screen.queryByText('Unclassified plugins')).toBeNull()
     expect(screen.getByText('Extra')).toBeTruthy()
   })
@@ -1005,6 +1019,8 @@ describe('OptionalBundleManager', () => {
       expect(requests.some((request) => request.type === 'plugin.entry.setEnabled')).toBe(true),
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Review layer' }))
+    const removeDialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(removeDialog).getByRole('button', { name: 'Remove' }))
     await waitFor(() =>
       expect(requests.some((request) => request.type === 'plugin.bundle.remove')).toBe(true),
     )
@@ -1199,5 +1215,73 @@ describe('OptionalBundleManager', () => {
         ),
       ).toBe(true),
     )
+  })
+
+  it('keeps the plugin list mounted and in place while refreshing after a toggle', async () => {
+    let listCalls = 0
+    let resolveSecondList!: (value: unknown) => void
+    const firstBundle = { ...bundle, name: 'alpha', title: 'Alpha plugin', official: true, enabled: false }
+    const secondBundle = { ...bundle, name: 'beta', title: 'Beta plugin', official: true, enabled: false }
+
+    mountManager((request) => {
+      if (request.type === 'plugin.bundles.list') {
+        listCalls += 1
+        if (listCalls === 1) {
+          return {
+            kind: 'plugin.bundles',
+            available: true,
+            bundles: [firstBundle, secondBundle],
+            plugins: [],
+          }
+        }
+        return new Promise((resolve) => {
+          resolveSecondList = resolve
+        })
+      }
+      return defaultResponse(request)
+    })
+
+    const list = await screen.findByRole('list', { name: 'Experimental plugins' })
+    const toggle = within(list).getByRole('button', { name: 'Enable Beta plugin' })
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(listCalls).toBe(2))
+    // The list must stay visible without collapsing to the initial loading indicator.
+    expect(screen.queryByText('Loading the DSH Plugin Manager…')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Disable Beta plugin' })).toBeTruthy()
+    const titlesBeforeRefresh = within(screen.getByRole('list', { name: 'Experimental plugins' }))
+      .getAllByRole('button', { expanded: false })
+      .map((button) => button.textContent ?? '')
+    expect(titlesBeforeRefresh[0]).toContain('Alpha plugin')
+    expect(titlesBeforeRefresh[1]).toContain('Beta plugin')
+
+    act(() => {
+      resolveSecondList({
+        kind: 'plugin.bundles',
+        available: true,
+        bundles: [firstBundle, { ...secondBundle, enabled: true }],
+        plugins: [],
+      })
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable Beta plugin' })).toBeTruthy())
+  })
+
+  it('reuses cached bundles immediately when remounted with the same revision', async () => {
+    let listCalls = 0
+    const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) => {
+      if (request.type === 'plugin.bundles.list') listCalls += 1
+      return Promise.resolve(defaultResponse(request) as T)
+    }
+    const first = render(
+      <OptionalBundleManager defaultExpanded revision={3} featureRequest={featureRequest} />,
+    )
+    expect(await screen.findByText('Review layer')).toBeTruthy()
+    expect(listCalls).toBe(1)
+    first.unmount()
+
+    render(<OptionalBundleManager defaultExpanded revision={3} featureRequest={featureRequest} />)
+    expect(screen.getByText('Review layer')).toBeTruthy()
+    expect(screen.queryByText('Loading the DSH Plugin Manager…')).toBeNull()
+    expect(listCalls).toBe(1)
   })
 })

@@ -26,9 +26,9 @@ export interface PluginConfigurationProps {
  * control; secrets are listed separately because they are written through the
  * credential surface, never as a value.
  */
-type PluginFieldKind = 'text' | 'number' | 'boolean' | 'enum' | 'object' | 'array'
+export type PluginFieldKind = 'text' | 'number' | 'boolean' | 'enum' | 'object' | 'array'
 
-interface PluginField {
+export interface PluginField {
   readonly field: string
   readonly path: string
   readonly kind: PluginFieldKind
@@ -39,7 +39,7 @@ interface PluginField {
   readonly overridden: boolean
 }
 
-interface PluginCredential {
+export interface PluginCredential {
   readonly field: string
   readonly label: string
   /** Reference the host stores the secret under, as the namespace states it. */
@@ -47,7 +47,7 @@ interface PluginCredential {
   readonly configured: boolean
 }
 
-interface Plugin {
+export interface PluginConfigEntry {
   readonly namespace: string
   readonly applies: 'live' | 'restart'
   readonly revision: number
@@ -93,7 +93,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
     setError(undefined)
   }
 
-  const save = async (plugin: Plugin): Promise<void> => {
+  const save = async (plugin: PluginConfigEntry): Promise<void> => {
     if (saving !== undefined || snapshot === undefined) return
     const pending = plugin.fields.flatMap((field) => {
       const key = draftKey(plugin.namespace, field.field)
@@ -159,7 +159,10 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
     }
   }
 
-  const configureCredential = async (plugin: Plugin, credential: PluginCredential): Promise<void> => {
+  const configureCredential = async (
+    plugin: PluginConfigEntry,
+    credential: PluginCredential,
+  ): Promise<void> => {
     if (props.onConfigureCredential === undefined || credentialBusy !== undefined) return
     setCredentialBusy(`${plugin.namespace}.${credential.field}`)
     setError(undefined)
@@ -173,7 +176,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
     }
   }
 
-  const removeCredential = async (plugin: Plugin, credential: PluginCredential): Promise<void> => {
+  const removeCredential = async (plugin: PluginConfigEntry, credential: PluginCredential): Promise<void> => {
     if (props.onRemoveCredential === undefined || credentialBusy !== undefined) return
     setCredentialBusy(`${plugin.namespace}.${credential.field}`)
     setError(undefined)
@@ -449,13 +452,13 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
   )
 }
 
-function isSettingsConflict(reason: unknown): boolean {
+export function isSettingsConflict(reason: unknown): boolean {
   return (
     typeof reason === 'object' && reason !== null && 'code' in reason && reason.code === 'SETTINGS_CONFLICT'
   )
 }
 
-function isKnownRejectedSettingsWrite(reason: unknown): boolean {
+export function isKnownRejectedSettingsWrite(reason: unknown): boolean {
   return (
     typeof reason === 'object' &&
     reason !== null &&
@@ -472,7 +475,7 @@ function isKnownRejectedSettingsWrite(reason: unknown): boolean {
  * and disappears with the host instead of with a release of this extension.
  * Namespaces the descriptor exposes nothing writable for are not cards.
  */
-function availablePlugins(snapshot: DshSettingsSnapshot): readonly Plugin[] {
+export function availablePlugins(snapshot: DshSettingsSnapshot): readonly PluginConfigEntry[] {
   return snapshot.schema.namespaces.flatMap((namespace) => {
     const prefix = `${namespace.ns}.`
     const values = settingValueAt(snapshot.values, namespace.ns)
@@ -560,7 +563,7 @@ function fieldKind(
   }
 }
 
-function fieldValueFor(kind: PluginFieldKind, text: string): unknown {
+export function fieldValueFor(kind: PluginFieldKind, text: string): unknown {
   switch (kind) {
     case 'object':
     case 'array':
@@ -579,7 +582,7 @@ function credentialReference(value: unknown, field: string): string | undefined 
   return settingString(value, `${field}Env`) ?? settingString(value, 'apiKeyEnv')
 }
 
-function fieldValue(snapshot: DshSettingsSnapshot, path: string): string {
+export function fieldValue(snapshot: DshSettingsSnapshot, path: string): string {
   const value = settingValueAt(snapshot.values, path)
   if (typeof value === 'object' && value !== null) return JSON.stringify(value, null, 2)
   return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean'
@@ -587,7 +590,7 @@ function fieldValue(snapshot: DshSettingsSnapshot, path: string): string {
     : ''
 }
 
-function settingValueAt(values: Readonly<Record<string, unknown>>, path: string): unknown {
+export function settingValueAt(values: Readonly<Record<string, unknown>>, path: string): unknown {
   let current: unknown = values
   for (const part of path.split('.')) {
     if (typeof current !== 'object' || current === null || Array.isArray(current)) return undefined
@@ -606,7 +609,7 @@ function isFiniteNumber(value: string): boolean {
   return Number.isFinite(Number(value.trim()))
 }
 
-function invalidDraft(kind: PluginFieldKind, draft: Draft): boolean {
+export function invalidDraft(kind: PluginFieldKind, draft: Draft): boolean {
   if (draft.clear || draft.text.trim() === '') return false
   if (kind === 'number') return !isFiniteNumber(draft.text)
   if (kind !== 'object' && kind !== 'array') return false

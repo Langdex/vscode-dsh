@@ -1,9 +1,11 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import type {
   AccountLifecycleErrorCodeDto,
   AccountLifecycleSnapshotDto,
   AccountSignOutImpactDto,
 } from '@dsh-vscode/webview-protocol'
+import { ConfirmDialog } from '../../components/common/ConfirmDialog.js'
+import { useI18n } from '../../i18n.js'
 
 export type AccountLifecycleUiPhase =
   | 'initializing'
@@ -50,7 +52,7 @@ export interface AccountLifecycleProps {
   readonly onSignIn: () => void
   readonly onCancelSignIn: (attemptId: string) => void
   readonly onCheckSignOutImpact: () => void
-  /** The Extension Host performs the authoritative confirmation before sign-out. */
+  /** Triggered after the user confirms sign-out in the Webview dialog. */
   readonly onSignOut: () => void
   readonly onRetry: () => void
 }
@@ -72,9 +74,17 @@ export function AccountLifecycle({
   onSignOut,
   onRetry,
 }: AccountLifecycleProps): ReactElement {
+  const { t } = useI18n()
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
   const attempt = snapshot?.attempt ?? null
   const activeAttempt = attempt !== null && CANCELLABLE_PHASES.has(attempt.phase)
   const canStart = snapshot?.status === 'signed-out' && !activeAttempt
+  const signOutDetail =
+    impact === 'running'
+      ? t('account.signOutConfirmRunning')
+      : impact === 'unknown'
+        ? t('account.signOutConfirmUnknown')
+        : t('account.signOutConfirmNone')
 
   return (
     <section className="account-lifecycle" aria-labelledby="account-lifecycle-title" aria-busy={busy}>
@@ -122,13 +132,27 @@ export function AccountLifecycle({
                 {labels.checkSignOutImpact}
               </button>
               {impact === undefined ? null : <p role="status">{labels.impacts[impact]}</p>}
-              <button type="button" disabled={busy} onClick={onSignOut}>
+              <button type="button" disabled={busy} onClick={() => setConfirmingSignOut(true)}>
                 {labels.signOut}
               </button>
             </div>
           ) : null}
         </>
       )}
+      <ConfirmDialog
+        open={confirmingSignOut && snapshot?.status === 'credential-stored'}
+        title={t('account.signOutConfirmTitle')}
+        message={signOutDetail}
+        cancelLabel={t('common.cancel')}
+        confirmLabel={labels.signOut}
+        tone="danger"
+        busy={busy}
+        onCancel={() => setConfirmingSignOut(false)}
+        onConfirm={() => {
+          setConfirmingSignOut(false)
+          onSignOut()
+        }}
+      />
     </section>
   )
 }

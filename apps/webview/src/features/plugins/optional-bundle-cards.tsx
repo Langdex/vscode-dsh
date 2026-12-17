@@ -35,6 +35,7 @@ export interface PluginRowProps {
 export interface BundleCardProps {
   readonly onInstallOfficial?: ((bundle: PluginManagerBundle) => void) | undefined
   readonly bundle: PluginManagerBundle
+  readonly experimental?: boolean
   readonly rows: PluginManagerBundle['rows']
   readonly open: boolean
   readonly notice: Notice | undefined
@@ -130,9 +131,11 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           <span className="dsh-plugin-row__main">
             <span className="dsh-optional-bundles__title-row">
               <strong>{title}</strong>
-              {bundle.version === undefined ? null : (
-                <span className="dsh-optional-bundles__version">{bundle.version}</span>
-              )}
+              {props.experimental === true ? (
+                <span className="dsh-plugin-badge dsh-plugin-badge--experimental">
+                  {t('plugins.bundles.experimentalBadge')}
+                </span>
+              ) : null}
               {availableVersion === undefined ? null : (
                 <span className="dsh-plugin-badge dsh-plugin-badge--update">
                   <Icon name="arrow-up" />
@@ -254,6 +257,12 @@ export function BundleCard(props: BundleCardProps): ReactElement {
         <div className="dsh-optional-bundles__body">
           <div className="dsh-plugin-detail__meta">
             <span className="dsh-plugin-detail__pkg">{bundle.name}</span>
+            {bundle.version === undefined ? null : (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="dsh-optional-bundles__version">v{bundle.version}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>
               {t(bundle.installed ? 'plugins.bundles.profileDependency' : 'plugins.bundles.dshProvided')}
