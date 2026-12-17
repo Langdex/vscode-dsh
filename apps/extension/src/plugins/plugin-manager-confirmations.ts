@@ -1,4 +1,8 @@
-import type { PluginInstallConfirmation, PluginBuildApprovalConfirmation } from '@dsh-vscode/application'
+import type {
+  PluginInstallConfirmation,
+  PluginBuildApprovalConfirmation,
+  PluginBundleUpdateConfirmation,
+} from '@dsh-vscode/application'
 import type { PluginManagerBundle, PluginSpecInspection } from '@dsh-vscode/domain'
 
 export interface PluginManagerWarningOptions {
@@ -55,6 +59,26 @@ export function createPluginRemoveConfirmation(
         modal: true,
         detail: translate(
           'This removes the package from the current DSH profile and affects every session using it.',
+        ),
+      },
+      confirmLabel,
+    )
+    return choice === confirmLabel
+  }
+}
+
+export function createPluginUpdateConfirmation(
+  present: PluginManagerWarningPresenter,
+  translate: PluginManagerConfirmationText,
+): PluginBundleUpdateConfirmation {
+  return async (bundle, targetVersion) => {
+    const confirmLabel = translate('Update plugin')
+    const choice = await present(
+      translate('Update DSH plugin "{0}"?', `${bundle.name} → ${targetVersion}`),
+      {
+        modal: true,
+        detail: translate(
+          'This replaces the installed package in the current DSH profile and affects every session using it.',
         ),
       },
       confirmLabel,

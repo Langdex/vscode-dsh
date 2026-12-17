@@ -85,6 +85,7 @@ export const managedPluginBundleSchema = z
     targetVersion: z.string().min(1).max(128).optional(),
     optional: z.boolean(),
     removable: z.boolean(),
+    update: z.enum(['registry', 'git']).optional(),
     readOnlyReason: z.enum(['management-required', 'unaddressable']).optional(),
     errorCode: pluginBundleErrorCodeSchema.optional(),
     rows: z.array(pluginBundleRowSchema).max(2_000),
@@ -163,5 +164,96 @@ export const pluginRegistriesSchema = z
     registry: pluginRegistrySchema,
     fallbackRegistries: z.array(pluginRegistryUrlSchema).max(64),
     resolved: pluginRegistrySchema,
+  })
+  .strict()
+
+export const pluginBundleVersionSchema = z
+  .object({
+    version: z.string().min(1).max(128),
+    publishedAt: z.string().min(1).max(64).optional(),
+    tags: z.array(z.string().min(1).max(64)).max(32),
+    prerelease: z.boolean(),
+    deprecated: z.string().max(1_024).optional(),
+  })
+  .strict()
+
+export const pluginBundleVersionListSchema = z.discriminatedUnion('status', [
+  z
+    .object({
+      status: z.literal('listed'),
+      installed: z.string().min(1).max(128),
+      registry: pluginRegistrySchema,
+      versions: z.array(pluginBundleVersionSchema).max(128),
+      omitted: z.number().int().min(0).max(100_000),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('refused'),
+      problem: z.enum(['not-updatable', 'not-found', 'network', 'unknown']),
+    })
+    .strict(),
+])
+
+export const pluginBundleUpdateResultSchema = z
+  .object({
+    from: z.string().max(128),
+    to: z.string().min(1).max(128),
+    step: z.enum(['check', 'remove', 'install']),
+    result: pluginBundleChangeResultSchema,
+    restore: pluginBundleChangeResultSchema.optional(),
+  })
+  .strict()
+
+export const pluginMarketSortSchema = z.enum(['popular', 'stars', 'updated', 'name'])
+
+export const pluginMarketCategorySchema = z
+  .object({
+    id: safeLabel,
+    label: pluginBundleTextSchema,
+    count: z.number().int().min(0).max(1_000_000),
+  })
+  .strict()
+
+const safeHttpsUrlSchema = z
+  .string()
+  .max(2_048)
+  .url()
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' && url.username === '' && url.password === ''
+    } catch {
+      return false
+    }
+  }, 'Marketplace links must use HTTPS without embedded credentials.')
+
+export const pluginMarketItemSchema = z
+  .object({
+    name: safeLabel,
+    title: pluginBundleTextSchema,
+    description: pluginBundleTextSchema.optional(),
+    version: z.string().max(128).optional(),
+    author: z.string().max(128).optional(),
+    category: safeLabel.optional(),
+    labels: z.array(z.string().min(1).max(64)).max(8),
+    downloads: z.number().int().min(0).max(1_000_000_000).optional(),
+    stars: z.number().int().min(0).max(100_000_000).optional(),
+    updatedAt: z.string().max(64).optional(),
+    installSpec: z.string().min(1).max(512),
+    homepageUrl: safeHttpsUrlSchema.optional(),
+  })
+  .strict()
+
+export const pluginMarketSearchResultSchema = z
+  .object({
+    available: z.boolean(),
+    total: z.number().int().min(0).max(1_000_000),
+    totalCatalog: z.number().int().min(0).max(1_000_000),
+    categories: z.array(pluginMarketCategorySchema).max(64),
+    items: z.array(pluginMarketItemSchema).max(100),
+    nextOffset: z.number().int().min(0).max(1_000_000).optional(),
+    fetchedAt: z.string().max(64).optional(),
+    error: z.enum(['network', 'unavailable']).optional(),
   })
   .strict()

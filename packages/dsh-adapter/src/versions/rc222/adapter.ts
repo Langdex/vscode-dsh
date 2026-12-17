@@ -11,8 +11,7 @@ import type { Rc6SessionRepositoryOptions } from '../../repositories/session-rep
 import type { Rc6WorkspaceRepository } from '../../repositories/workspace-repository.js'
 import type { AlphaLoopbackApiClient, AlphaLoopbackApiClientOptions } from '../alpha/transport.js'
 import { Rc221VersionAdapter } from '../rc221/adapter.js'
-import { Rc221PluginBundleRepository } from '../rc221/plugin-manager-repository.js'
-import type { PluginManagerWireProfile } from '../rc172/plugin-manager-repository.js'
+import { Rc222PluginBundleRepository } from './plugin-manager-repository.js'
 import { Rc222SessionRepository, mapTeamModeEvent, mapTeamModeValues } from './agent-team.js'
 import { rc222SessionProfile } from './session-wire.js'
 import { Rc222AccountLifecycleRepository } from './account-repository.js'
@@ -70,14 +69,5 @@ export class Rc222VersionAdapter extends Rc221VersionAdapter {
 
   protected override mapBackendEvent(event: BackendEvent, backend?: ConnectedBackend): BackendEvent {
     return mapTeamModeEvent(super.mapBackendEvent(event), backend?.capabilities.compatibilityMode === 'exact')
-  }
-}
-
-class Rc222PluginBundleRepository extends Rc221PluginBundleRepository {
-  protected override readonly wireProfile: PluginManagerWireProfile = {
-    restartReason: true,
-    alreadyInstalled: true,
-    unsupportedPlatform: true,
-    unexpectedPackage: true,
   }
 }

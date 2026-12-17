@@ -2,6 +2,8 @@ import {
   AppError,
   pluginInstallNotStartedError,
   type PluginBundleChangeResult,
+  type PluginBundleUpdateResult,
+  type PluginBundleVersionList,
   type PluginInspectProblem,
   type PluginInstallCancellation,
   type ManagedPluginEntry,
@@ -16,6 +18,10 @@ import type { DshBackend } from '@dsh-vscode/domain'
 export type PluginBundleEnableConfirmation = (bundle: PluginManagerBundle) => Promise<boolean>
 export type PluginEntryEnableConfirmation = (plugin: ManagedPluginEntry) => Promise<boolean>
 export type PluginBundleRemoveConfirmation = (bundle: PluginManagerBundle) => Promise<boolean>
+export type PluginBundleUpdateConfirmation = (
+  bundle: PluginManagerBundle,
+  targetVersion: string,
+) => Promise<boolean>
 export type PluginInstallConfirmation = (spec: string, inspection: PluginSpecInspection) => Promise<boolean>
 export type PluginBuildApprovalConfirmation = (packages: readonly string[]) => Promise<boolean>
 export type PluginInstallCancellationRemote = (requestId: string) => Promise<PluginInstallCancellation>
@@ -230,6 +236,95 @@ export class PluginBundleUseCases {
       return { name, changed: false, application: 'cancelled', stage: 'remove' }
     signal?.throwIfAborted()
     return repository.removeBundle(name, signal)
+  }
+
+  public async listVersions(
+    name: string,
+    registry?: PluginRegistry,
+    signal?: AbortSignal,
+  ): Promise<PluginBundleVersionList> {
+    const repository = await this.availableRepository(signal, true)
+    if (repository.listVersions === undefined) return { status: 'refused', problem: 'not-updatable' }
+    const bundles = await repository.listBundles(signal)
+    signal?.throwIfAborted()
+    const selected = bundles.find((bundle) => bundle.name === name)
+    if (selected === undefined || selected.update !== 'registry')
+      return { status: 'refused', problem: 'not-updatable' }
+    return repository.listVersions(name, registry, signal)
+  }
+
+  public async update(
+    name: string,
+    version: string,
+    requestId: string,
+    registry: PluginRegistry | undefined,
+    approvedBuilds: readonly string[] | undefined,
+    signal: AbortSignal,
+    confirmUpdate?: PluginBundleUpdateConfirmation,
+    confirmBuilds?: PluginBuildApprovalConfirmation,
+    cancelInstallRemote?: PluginInstallCancellationRemote,
+  ): Promise<PluginBundleUpdateResult> {
+    const repository = await this.availableRepository(signal, true)
+    if (repository.updateBundle === undefined)
+      throw unavailable('Updating plugin bundles is not supported by this DSH version.')
+    const bundles = await repository.listBundles(signal)
+    signal.throwIfAborted()
+    const selected = bundles.find((bundle) => bundle.name === name)
+    if (selected === undefined || selected.update !== 'registry')
+      throw unavailable('This bundle cannot be updated from a package registry in the current DSH profile.')
+    if (selected.readOnlyReason !== undefined)
+      throw new AppError({
+        code: 'PERMISSION_DENIED',
+        message: 'DSH protects this bundle from profile changes.',
+        retryable: false,
+      })
+    const from = selected.version ?? ''
+    if (confirmUpdate === undefined) throw permissionRequired('Updating a DSH bundle requires confirmation.')
+    if (!(await confirmUpdate(selected, version))) {
+      return {
+        from,
+        to: version,
+        step: 'check',
+        result: { name, changed: false, application: 'cancelled', stage: 'install' },
+      }
+    }
+    signal.throwIfAborted()
+    if (approvedBuilds !== undefined && approvedBuilds.length > 0) {
+      if (confirmBuilds === undefined)
+        throw permissionRequired('Allowing dependency build scripts requires Host confirmation.')
+      if (!(await confirmBuilds(approvedBuilds))) {
+        return {
+          from,
+          to: version,
+          step: 'check',
+          result: { name, changed: false, application: 'cancelled', stage: 'install' },
+        }
+      }
+      signal.throwIfAborted()
+    }
+
+    const cancelUpstream = (): void => {
+      const cancellation =
+        cancelInstallRemote === undefined
+          ? repository.cancelInstall(requestId)
+          : cancelInstallRemote(requestId)
+      void cancellation.catch(() => undefined)
+    }
+    signal.addEventListener('abort', cancelUpstream, { once: true })
+    try {
+      return await repository.updateBundle(
+        name,
+        version,
+        {
+          requestId,
+          ...(registry === undefined ? {} : { registry }),
+          ...(approvedBuilds === undefined ? {} : { approvedBuilds }),
+        },
+        signal,
+      )
+    } finally {
+      signal.removeEventListener('abort', cancelUpstream)
+    }
   }
 
   private async availableRepository(

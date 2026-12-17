@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { parseMarketCatalogDocument, PluginMarketService } from './plugin-market-service.js'
+
+describe('PluginMarketService', () => {
+  it('parses awesome/dsh-plugin-catalog JSON, filters unsafe URLs, and searches/sorts results', async () => {
+    const sampleCatalog = {
+      categories: [
+        { id: 'developer-tools', title: { en: 'Developer tools', 'zh-CN': '开发工具' } },
+        { id: 'ui-ux', title: { en: 'UI & UX', zh: '界面增强' } },
+      ],
+      plugins: [
+        {
+          name: 'billion-context',
+          npm: 'billion-context',
+          version: '0.1.219',
+          author: 'ranxianglei',
+          category: 'developer-tools',
+          description: { en: 'Context compression plugin', 'zh-CN': '上下文压缩插件' },
+          downloads: 4_000_000,
+          stars: 9_400,
+          url: 'https://github.com/ranxianglei/billion-context',
+        },
+        {
+          name: 'dsh-mobile-plugin',
+          npm: 'dsh-mobile-plugin',
+          version: '0.5.194',
+          author: 'WNLUO',
+          category: 'ui-ux',
+          description: { en: 'Mobile companion for DSH' },
+          downloads: 11_700_000,
+          stars: 969,
+          url: 'http://insecure.example.com/plugin',
+        },
+      ],
+    }
+
+    let calls = 0
+    const service = new PluginMarketService({
+      sources: ['https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/plugins.json'],
+      fetchImpl: () => {
+        calls += 1
+        return Promise.resolve(
+          new Response(JSON.stringify(sampleCatalog), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+      },
+    })
+
+    const popular = await service.search({ sort: 'popular', limit: 10 })
+    expect(popular.available).toBe(true)
+    expect(popular.totalCatalog).toBe(2)
+    expect(popular.items.map((item) => item.name)).toEqual(['dsh-mobile-plugin', 'billion-context'])
+    // Non-HTTPS homepage URLs are stripped.
+    expect(popular.items[0]?.homepageUrl).toBeUndefined()
+    expect(popular.items[1]?.homepageUrl).toBe('https://github.com/ranxianglei/billion-context')
+
+    const byStars = await service.search({ sort: 'stars' })
+    expect(byStars.items.map((item) => item.name)).toEqual(['billion-context', 'dsh-mobile-plugin'])
+    // Cached catalog avoids redundant fetches.
+    expect(calls).toBe(1)
+
+    const zhSearch = await service.search({ query: '压缩' })
+    expect(zhSearch.total).toBe(1)
+    expect(zhSearch.items[0]?.name).toBe('billion-context')
+  })
+
+  it('parses Format 1 index.json documents with version sorting', () => {
+    const doc = {
+      format: 1,
+      metadata: {
+        categories: {
+          memory: { title: { en: 'Memory', zh: '记忆' } },
+        },
+      },
+      entries: {
+        'dsh-memory-kit': {
+          title: { en: 'Memory Kit', zh: '记忆工具箱' },
+          description: { en: 'Long-term memory plugin.' },
+          category: 'memory',
+          author: { name: 'community' },
+          versions: [
+            { version: '0.1.0', source: { kind: 'npm', package: 'dsh-memory-kit' } },
+            { version: '0.2.3', source: { kind: 'npm', package: 'dsh-memory-kit' } },
+          ],
+          sortValues: { downloads: 1200, stars: 88 },
+        },
+      },
+    }
+
+    const parsed = parseMarketCatalogDocument(doc)
+    expect(parsed.items).toHaveLength(1)
+    expect(parsed.items[0]).toMatchObject({
+      name: 'dsh-memory-kit',
+      version: '0.2.3',
+      installSpec: 'dsh-memory-kit@0.2.3',
+      downloads: 1200,
+      stars: 88,
+      category: 'memory',
+    })
+    expect(parsed.categories).toEqual([{ id: 'memory', label: { en: 'Memory', zh: '记忆' }, count: 1 }])
+  })
+
+  it('returns unavailable network error cleanly when all sources fail', async () => {
+    const service = new PluginMarketService({
+      sources: ['https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/plugins.json'],
+      fetchImpl: () => Promise.resolve(new Response('down', { status: 503 })),
+    })
+
+    const result = await service.search({})
+    expect(result.available).toBe(false)
+    expect(result.error).toBe('network')
+    expect(result.items).toEqual([])
+  })
+})

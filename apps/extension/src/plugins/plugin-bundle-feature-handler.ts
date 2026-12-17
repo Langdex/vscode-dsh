@@ -2,6 +2,7 @@ import type {
   PluginBuildApprovalConfirmation,
   PluginBundleEnableConfirmation,
   PluginBundleRemoveConfirmation,
+  PluginBundleUpdateConfirmation,
   PluginBundleUseCases,
   PluginEntryEnableConfirmation,
   PluginInstallConfirmation,
@@ -42,6 +43,20 @@ export type PluginBundleFeatureRequest =
       readonly type: 'plugin.entry.setEnabled'
       readonly payload: { readonly entryId: string; readonly enabled: boolean }
     }
+  | {
+      readonly type: 'plugin.bundle.versions'
+      readonly payload: { readonly name: string; readonly registry?: PluginRegistry | undefined }
+    }
+  | {
+      readonly type: 'plugin.bundle.update'
+      readonly payload: {
+        readonly name: string
+        readonly version: string
+        readonly installRequestId: string
+        readonly registry?: PluginRegistry | undefined
+        readonly approvedBuilds?: readonly string[] | undefined
+      }
+    }
 
 /** Route RC2 Plugin Manager operations through validated application use cases. */
 export async function handlePluginBundleFeatureRequest(
@@ -53,6 +68,7 @@ export async function handlePluginBundleFeatureRequest(
     readonly pluginEntryEnable?: PluginEntryEnableConfirmation
     readonly install?: PluginInstallConfirmation
     readonly remove?: PluginBundleRemoveConfirmation
+    readonly update?: PluginBundleUpdateConfirmation
     readonly builds?: PluginBuildApprovalConfirmation
   },
   coordinator?: PluginInstallRequestCoordinator,
@@ -143,6 +159,32 @@ export async function handlePluginBundleFeatureRequest(
           confirmations?.pluginEntryEnable,
         ),
       }
+    case 'plugin.bundle.versions':
+      return {
+        kind: 'plugin.versions',
+        versions: await bundles.listVersions(request.payload.name, request.payload.registry, signal),
+      }
+    case 'plugin.bundle.update': {
+      const cancelInstallRemote =
+        coordinator === undefined
+          ? undefined
+          : (installRequestId: string) =>
+              coordinator.cancelRemote(installRequestId, () => bundles.cancelInstall(installRequestId))
+      return {
+        kind: 'plugin.bundle.updated',
+        update: await bundles.update(
+          request.payload.name,
+          request.payload.version,
+          request.payload.installRequestId,
+          request.payload.registry,
+          request.payload.approvedBuilds,
+          signal,
+          confirmations?.update,
+          confirmations?.builds,
+          cancelInstallRemote,
+        ),
+      }
+    }
   }
 }
 

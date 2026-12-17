@@ -40,7 +40,9 @@ import {
   createPluginBuildApprovalConfirmation,
   createPluginInstallConfirmation,
   createPluginRemoveConfirmation,
+  createPluginUpdateConfirmation,
 } from '../plugins/plugin-manager-confirmations.js'
+import { PluginMarketService } from '../plugins/plugin-market-service.js'
 import { handleScheduleFeatureRequest } from '../schedules/schedule-feature-handler.js'
 import { handleCheckpointFeatureRequest } from '../checkpoints/checkpoint-feature-handler.js'
 import { handleTaskFeatureRequest } from '../tasks/task-feature-handler.js'
@@ -60,6 +62,7 @@ export interface FeatureRequestHandlerDependencies {
   readonly getAccountLifecycleHost: () => AccountLifecycleHost | undefined
   readonly backendService: BackendService
   readonly pluginInstallRequests: PluginInstallRequestCoordinator
+  readonly pluginMarketService?: PluginMarketService
   readonly listCurrentWorkspaces: SessionScope['listCurrentWorkspaces']
   readonly requireCurrentWorkspaceSession: SessionScope['requireCurrentWorkspaceSession']
   readonly featureContextOwner: (workspaceFolderIdValue?: string) => EditorContextOwner
@@ -89,6 +92,7 @@ export interface FeatureRequestHandler {
 /** Dispatch every staged feature route (account, plugins, schedules, editor
  * context, navigation, checkpoints, tasks, prompt templates, changes). */
 export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependencies): FeatureRequestHandler {
+  const defaultPluginMarketService = new PluginMarketService()
   const {
     getAccountLifecycleHost,
     backendService,
@@ -264,6 +268,11 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
     ) {
       return handleAccountFeatureRequest(request, getAccountLifecycleHost(), signal)
     }
+    if (request.type === 'plugin.market.search') {
+      const market = deps.pluginMarketService ?? defaultPluginMarketService
+      const result = await market.search(request.payload, signal)
+      return { kind: 'plugin.market.results', ...result }
+    }
     if (
       request.type === 'plugin.bundles.list' ||
       request.type === 'plugin.registries.list' ||
@@ -273,7 +282,9 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       request.type === 'plugin.bundle.waitForInstall' ||
       request.type === 'plugin.bundle.setEnabled' ||
       request.type === 'plugin.bundle.remove' ||
-      request.type === 'plugin.entry.setEnabled'
+      request.type === 'plugin.entry.setEnabled' ||
+      request.type === 'plugin.bundle.versions' ||
+      request.type === 'plugin.bundle.update'
     ) {
       const backend = backendService.requireBackend()
       const bundles = new PluginBundleUseCases(backend)
@@ -299,6 +310,7 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
           pluginEntryEnable: confirmPluginEntryEnable,
           install: createPluginInstallConfirmation(present, translate),
           remove: createPluginRemoveConfirmation(present, translate),
+          update: createPluginUpdateConfirmation(present, translate),
           builds: createPluginBuildApprovalConfirmation(present, translate),
         },
         pluginInstallRequests,

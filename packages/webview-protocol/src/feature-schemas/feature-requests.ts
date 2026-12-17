@@ -9,7 +9,7 @@ import {
   MAX_CONTEXT_ITEMS,
   safeLabel,
 } from './feature-shared.js'
-import { pluginRegistrySchema } from './feature-plugin.js'
+import { pluginMarketSortSchema, pluginRegistrySchema } from './feature-plugin.js'
 import { modsBandActionId } from './feature-mods-band.js'
 import {
   scheduleAtInputSchema,
@@ -388,6 +388,44 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
       type: z.literal('plugin.entry.setEnabled'),
       ...featureRequestBase,
       payload: z.object({ entryId: safeLabel, enabled: z.boolean() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('plugin.bundle.versions'),
+      ...featureRequestBase,
+      payload: z.object({ name: safeLabel, registry: pluginRegistrySchema.optional() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('plugin.bundle.update'),
+      ...featureRequestBase,
+      payload: z
+        .object({
+          name: safeLabel,
+          version: z.string().min(1).max(128),
+          installRequestId: id,
+          registry: pluginRegistrySchema.optional(),
+          approvedBuilds: z.array(safeLabel).max(256).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('plugin.market.search'),
+      ...featureRequestBase,
+      payload: z
+        .object({
+          query: z.string().max(256).optional(),
+          category: safeLabel.optional(),
+          sort: pluginMarketSortSchema.optional(),
+          offset: z.number().int().min(0).max(1_000_000).optional(),
+          limit: z.number().int().min(1).max(60).optional(),
+          refresh: z.boolean().optional(),
+        })
+        .strict(),
     })
     .strict(),
   z

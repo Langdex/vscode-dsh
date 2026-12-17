@@ -19,7 +19,10 @@ import {
   managedPluginBundleSchema,
   managedPluginEntrySchema,
   pluginBundleChangeResultSchema,
+  pluginBundleUpdateResultSchema,
+  pluginBundleVersionListSchema,
   pluginInspectionSchema,
+  pluginMarketSearchResultSchema,
   pluginRegistriesSchema,
 } from './feature-plugin.js'
 import {
@@ -176,6 +179,14 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('plugin.bundle.changed'), result: pluginBundleChangeResultSchema }).strict(),
+  z.object({ kind: z.literal('plugin.versions'), versions: pluginBundleVersionListSchema }).strict(),
+  z.object({ kind: z.literal('plugin.bundle.updated'), update: pluginBundleUpdateResultSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('plugin.market.results'),
+      ...pluginMarketSearchResultSchema.shape,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('checkpoints'),

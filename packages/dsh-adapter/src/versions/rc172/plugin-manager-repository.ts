@@ -78,7 +78,7 @@ const RESTART_REASONS = [
 /** Exact DSH 0.1.7-rc.2 Plugin Manager Remotes, reduced to bounded safe DTOs. */
 export class Rc172PluginBundleRepository implements PluginBundleRepository {
   protected readonly wireProfile: PluginManagerWireProfile = {}
-  public constructor(private readonly transport: DshTransport) {}
+  public constructor(protected readonly transport: DshTransport) {}
 
   public async listBundles(signal?: AbortSignal): Promise<readonly PluginManagerBundle[]> {
     const value = unwrapRpcResultValue<unknown>(
@@ -203,6 +203,15 @@ export class Rc172PluginBundleRepository implements PluginBundleRepository {
 
   protected mapInstallRecoveryResult(value: unknown): PluginBundleChangeResult {
     return installRecoveryResult(value, this.wireProfile)
+  }
+
+  protected mapChangeResult(
+    value: unknown,
+    expectedStage: 'install' | 'enable' | 'remove',
+    expectedTarget: string,
+    expectedEnabled?: boolean,
+  ): PluginBundleChangeResult {
+    return changeResult(value, expectedStage, expectedTarget, expectedEnabled, this.wireProfile)
   }
 
   public async removeBundle(name: string, signal?: AbortSignal): Promise<PluginBundleChangeResult> {

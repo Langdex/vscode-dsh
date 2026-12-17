@@ -76,6 +76,7 @@ export interface PluginManagerBundle {
   readonly installed: boolean
   readonly optional: boolean
   readonly removable: boolean
+  readonly update?: 'registry' | 'git'
   readonly readOnlyReason?: 'management-required' | 'unaddressable'
   readonly errorCode?: PluginBundleFailureCode
   readonly rows: readonly PluginBundleRow[]
@@ -152,6 +153,84 @@ export interface PluginInstallOptions {
   readonly approvedBuilds?: readonly string[]
 }
 
+export interface PluginBundleVersion {
+  readonly version: string
+  readonly publishedAt?: string
+  readonly tags: readonly string[]
+  readonly prerelease: boolean
+  readonly deprecated?: string
+}
+
+export type PluginBundleVersionList =
+  | {
+      readonly status: 'listed'
+      readonly installed: string
+      readonly registry: PluginRegistry
+      readonly versions: readonly PluginBundleVersion[]
+      readonly omitted: number
+    }
+  | {
+      readonly status: 'refused'
+      readonly problem: 'not-updatable' | 'not-found' | 'network' | 'unknown'
+    }
+
+export interface PluginUpdateOptions {
+  readonly requestId: string
+  readonly registry?: PluginRegistry
+  readonly approvedBuilds?: readonly string[]
+}
+
+export interface PluginBundleUpdateResult {
+  readonly from: string
+  readonly to: string
+  readonly step: 'check' | 'remove' | 'install'
+  readonly result: PluginBundleChangeResult
+  readonly restore?: PluginBundleChangeResult
+}
+
+export type PluginMarketSort = 'popular' | 'stars' | 'updated' | 'name'
+
+export interface PluginMarketCategory {
+  readonly id: string
+  readonly label: PluginLocalizedText
+  readonly count: number
+}
+
+export interface PluginMarketItem {
+  readonly name: string
+  readonly title: PluginLocalizedText
+  readonly description?: PluginLocalizedText
+  readonly version?: string
+  readonly author?: string
+  readonly category?: string
+  readonly labels: readonly string[]
+  readonly downloads?: number
+  readonly stars?: number
+  readonly updatedAt?: string
+  readonly installSpec: string
+  readonly homepageUrl?: string
+}
+
+export interface PluginMarketSearchQuery {
+  readonly query?: string | undefined
+  readonly category?: string | undefined
+  readonly sort?: PluginMarketSort | undefined
+  readonly offset?: number | undefined
+  readonly limit?: number | undefined
+  readonly refresh?: boolean | undefined
+}
+
+export interface PluginMarketSearchResult {
+  readonly available: boolean
+  readonly total: number
+  readonly totalCatalog: number
+  readonly categories: readonly PluginMarketCategory[]
+  readonly items: readonly PluginMarketItem[]
+  readonly nextOffset?: number
+  readonly fetchedAt?: string
+  readonly error?: 'network' | 'unavailable'
+}
+
 /** Complete RC2 Plugin Manager boundary. Older DSH adapters do not expose it. */
 export interface PluginBundleRepository {
   listBundles(signal?: AbortSignal): Promise<readonly PluginManagerBundle[]>
@@ -173,6 +252,17 @@ export interface PluginBundleRepository {
   removeBundle(name: string, signal?: AbortSignal): Promise<PluginBundleChangeResult>
   setPluginEnabled(entryId: string, enabled: boolean, signal?: AbortSignal): Promise<PluginBundleChangeResult>
   setBundleEnabled(name: string, enabled: boolean, signal?: AbortSignal): Promise<PluginBundleChangeResult>
+  listVersions?(
+    name: string,
+    registry?: PluginRegistry,
+    signal?: AbortSignal,
+  ): Promise<PluginBundleVersionList>
+  updateBundle?(
+    name: string,
+    version: string,
+    options: PluginUpdateOptions,
+    signal?: AbortSignal,
+  ): Promise<PluginBundleUpdateResult>
 }
 
 /** Mark an install failure that is known to precede the DSH install Remote. */
