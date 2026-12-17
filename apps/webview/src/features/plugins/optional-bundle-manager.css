@@ -1059,7 +1059,7 @@
   overflow: hidden;
   color: var(--dsh-muted);
   font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--dsh-font-size-2xs);
   opacity: 0.68;
   text-overflow: ellipsis;
   white-space: nowrap;
