@@ -1278,9 +1278,28 @@
   gap: 6px;
 }
 
-.dsh-builtin-config__ns-name {
-  font-size: var(--dsh-font-size-2xs);
-  color: var(--dsh-muted);
+.dsh-builtin-config__section .dsh-plugin-configuration__field-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dsh-builtin-config__section .dsh-plugin-configuration__field-head > label {
+  margin-inline-end: auto;
+}
+.dsh-builtin-config__models {
+  display: grid;
+  gap: 6px;
+  max-height: 14em;
+  overflow: auto;
+}
+.dsh-builtin-config__models label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.dsh-builtin-config__models input[type='checkbox'] {
+  width: auto;
+  flex: none;
 }
 
 .dsh-builtin-config__inline-error {

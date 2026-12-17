@@ -98,6 +98,7 @@ export function PluginsSettingsTab({
     dshState.status === 'ready' && dshSettingsSnapshotFresh ? dshState.snapshot : undefined
   const builtinConfigs = (
     <BuiltinPluginConfigs
+      models={props.models}
       snapshot={settingsSnapshot}
       onReload={reloadDshSettings}
       onMutateSettings={props.onMutateDshSettings}

@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactElement } from 'react'
-import type { SettingsPathOperation } from '@dsh-vscode/domain'
+import { groupModelFields, isModelSettings, SubagentModelFields } from './SubagentModelFields.js'
+import { builtinFieldCopy, builtinSection, builtinOption } from './builtin-config-copy.js'
+import type { ModelDescriptor, SettingsPathOperation } from '@dsh-vscode/domain'
 import type { DshSettingsSnapshot } from '../../app/store.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
@@ -19,6 +21,7 @@ import {
 } from './PluginConfiguration.js'
 
 export interface BuiltinPluginConfigsProps {
+  readonly models?: readonly ModelDescriptor[]
   readonly snapshot: DshSettingsSnapshot | undefined
   readonly onReload: () => Promise<DshSettingsSnapshot | undefined>
   readonly onMutateSettings: (
@@ -43,7 +46,7 @@ const BUILTIN_CONFIG_DEFINITIONS: readonly BuiltinConfigDefinition[] = [
     id: 'subagent',
     titleKey: 'plugins.builtinConfig.subagent.title',
     descriptionKey: 'plugins.builtinConfig.subagent.description',
-    namespaces: ['subagent', 'subagent-model-selection'],
+    namespaces: ['subagent', 'subagent-model-selection-settings', 'subagent-model-selection'],
   },
   {
     id: 'web-search',
@@ -105,7 +108,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
     return BUILTIN_CONFIG_DEFINITIONS.flatMap((definition): readonly ResolvedBuiltinItem[] => {
       const matched = definition.namespaces.flatMap((ns) => {
         const found = byNamespace.get(ns)
-        return found === undefined ? [] : [found]
+        return found === undefined ? [] : [groupModelFields(found)]
       })
       if (matched.length === 0) return []
       const toggleSpec = definition.toggleField
@@ -404,6 +407,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                     ) : null}
                     {entries.map((plugin) => {
                       const namespace = plugin.namespace
+                      const section = builtinSection(t, namespace)
                       const dirty = plugin.fields.some(
                         (field) => drafts[draftKey(namespace, field.field)] !== undefined,
                       )
@@ -411,13 +415,22 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                         const draft = drafts[draftKey(namespace, field.field)]
                         return draft !== undefined && invalidDraft(field.kind, draft)
                       })
+                      const modelSettings = isModelSettings(namespace)
+                      const currentValue = (field: string): string =>
+                        drafts[draftKey(namespace, field)]?.text ??
+                        fieldValue(snapshot, namespace + '.' + field)
+                      const selectionEnabled = modelSettings && currentValue('enabled') === 'true'
+                      const selectionMissing =
+                        selectionEnabled &&
+                        plugin.fields.some((f) => f.field === 'allowedModels' && f.kind === 'array') &&
+                        ['', '[]'].includes(currentValue('allowedModels'))
                       const busy =
                         saving === namespace || credentialBusy?.startsWith(`${namespace}.`) === true
                       return (
                         <div className="dsh-builtin-config__section" key={namespace}>
-                          {entries.length > 1 ? (
+                          {section !== undefined || plugin.applies === 'restart' ? (
                             <div className="dsh-builtin-config__ns-head">
-                              <code className="dsh-builtin-config__ns-name">{namespace}</code>
+                              <strong>{section}</strong>
                               {plugin.applies === 'restart' ? (
                                 <span className="dsh-plugin-configuration__applies">
                                   {t('plugins.config.applies.restart')}
@@ -426,6 +439,10 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                             </div>
                           ) : null}
                           {plugin.fields.map((field) => {
+                            const modelList =
+                              modelSettings && field.field === 'allowedModels' && field.kind === 'array'
+                            if (modelList && !selectionEnabled) return null
+                            const { label, hint } = builtinFieldCopy(t, namespace, field)
                             const key = draftKey(namespace, field.field)
                             const draft = drafts[key]
                             const text = draft === undefined ? fieldValue(snapshot, field.path) : draft.text
@@ -439,20 +456,65 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                               { value: '', label: t('plugins.config.chooseValue') },
                               ...(field.options ?? []).map((option) => ({
                                 value: JSON.stringify(option),
-                                label: option,
+                                label: builtinOption(t, field, option),
                               })),
                             ]
                             return (
-                              <label
-                                className="dsh-plugin-configuration__field"
-                                htmlFor={inputId}
-                                key={field.field}
-                              >
+                              <div className="dsh-plugin-configuration__field" key={field.field}>
                                 <span className="dsh-plugin-configuration__field-head">
-                                  <span>{field.label}</span>
+                                  {modelList ? (
+                                    <span>{label}</span>
+                                  ) : (
+                                    <label htmlFor={inputId}>{label}</label>
+                                  )}
                                   {field.overridden ? <small>{t('plugins.config.overridden')}</small> : null}
+                                  {field.overridden ? (
+                                    <button
+                                      type="button"
+                                      className="dsh-plugin-configuration__reset"
+                                      disabled={!snapshot.schema.writable || busy}
+                                      onClick={() => stage(definition.id, namespace, field.field, '', true)}
+                                    >
+                                      {t('plugins.config.reset')}
+                                    </button>
+                                  ) : null}
                                 </span>
-                                {field.kind === 'object' || field.kind === 'array' ? (
+                                {modelSettings &&
+                                ((field.field === 'defaultModel' && field.kind === 'object') || modelList) ? (
+                                  <SubagentModelFields
+                                    models={props.models ?? []}
+                                    id={inputId}
+                                    value={
+                                      draft === undefined
+                                        ? settingValueAt(snapshot.values, field.path)
+                                        : draft.clear
+                                          ? undefined
+                                          : (JSON.parse(draft.text) as unknown)
+                                    }
+                                    multiple={field.kind === 'array'}
+                                    label={label}
+                                    disabled={!snapshot.schema.writable || busy}
+                                    onChange={(value, clear) =>
+                                      stage(definition.id, namespace, field.field, value, clear)
+                                    }
+                                  />
+                                ) : modelSettings && field.field === 'enabled' && field.kind === 'boolean' ? (
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    id={inputId}
+                                    aria-label={label}
+                                    aria-checked={text === 'true'}
+                                    data-checked={text === 'true' ? 'true' : 'false'}
+                                    className="dsh-plugin-switch"
+                                    disabled={!snapshot.schema.writable || busy}
+                                    onClick={() =>
+                                      stage(definition.id, namespace, field.field, String(text !== 'true'))
+                                    }
+                                  >
+                                    <span className="dsh-plugin-switch__thumb" aria-hidden="true" />
+                                  </button>
+                                ) : field.kind === 'object' || field.kind === 'array' ? (
                                   <textarea
                                     id={inputId}
                                     rows={5}
@@ -481,9 +543,13 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                     className="dsh-plugin-configuration__choice"
                                     icon="list"
                                     density="regular"
-                                    label={choiceKnown ? text : t('plugins.config.chooseValue')}
-                                    ariaLabel={field.label}
-                                    title={field.label}
+                                    label={
+                                      choiceKnown
+                                        ? builtinOption(t, field, text)
+                                        : t('plugins.config.chooseValue')
+                                    }
+                                    ariaLabel={label}
+                                    title={label}
                                     value={choiceKnown ? JSON.stringify(text) : ''}
                                     options={choiceOptions}
                                     disabled={!snapshot.schema.writable || busy}
@@ -502,7 +568,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                 <ContentFlow
                                   as="span"
                                   className={
-                                    fieldInvalid
+                                    fieldInvalid || (selectionMissing && field.field === 'allowedModels')
                                       ? 'dsh-plugin-configuration__hint dsh-plugin-configuration__hint--error'
                                       : 'dsh-plugin-configuration__hint'
                                   }
@@ -513,25 +579,20 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                           ? 'plugins.config.invalidNumber'
                                           : 'plugins.config.invalidJson',
                                       )
-                                    : (field.description ?? field.path)}
+                                    : hint}
                                 </ContentFlow>
-                                {field.overridden ? (
-                                  <button
-                                    type="button"
-                                    className="dsh-plugin-configuration__reset"
-                                    disabled={!snapshot.schema.writable || busy}
-                                    onClick={() => stage(definition.id, namespace, field.field, '', true)}
-                                  >
-                                    {t('plugins.config.reset')}
-                                  </button>
-                                ) : null}
-                              </label>
+                              </div>
                             )
                           })}
                           {plugin.credentials.map((credential) => (
                             <div className="dsh-plugin-configuration__credential" key={credential.field}>
                               <div className="dsh-plugin-configuration__field-head">
-                                <span>{credential.label}</span>
+                                <span>
+                                  {namespace.startsWith('web') &&
+                                  /^(search|fetch)?apiKey$/iu.test(credential.field)
+                                    ? t('plugins.builtinConfig.apiKey')
+                                    : credential.label}
+                                </span>
                                 <small>
                                   {credential.configured
                                     ? t('plugins.config.credentialConfigured')
@@ -585,7 +646,9 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                               <button
                                 type="button"
                                 className="dsh-button dsh-button--primary dsh-button--compact"
-                                disabled={!dirty || invalid || busy || !snapshot.schema.writable}
+                                disabled={
+                                  !dirty || invalid || selectionMissing || busy || !snapshot.schema.writable
+                                }
                                 onClick={() => void save(definition.id, plugin)}
                               >
                                 {saving === namespace ? t('plugins.config.saving') : t('plugins.config.save')}
