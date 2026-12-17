@@ -23,7 +23,7 @@ export function SegmentThumb({ activeKey }: { readonly activeKey: string | undef
 
     const align = (): void => {
       const active = group.querySelector<HTMLButtonElement>(
-        '.dsh-settings__segment-item[aria-pressed="true"]',
+        '.dsh-settings__segment-item[aria-pressed="true"], .dsh-settings__segment-item[aria-selected="true"]',
       )
       if (active === null || active.offsetWidth <= 0 || active.offsetHeight <= 0) {
         delete group.dataset.thumb

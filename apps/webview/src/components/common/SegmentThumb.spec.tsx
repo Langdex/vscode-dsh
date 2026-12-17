@@ -97,4 +97,42 @@ describe('SegmentThumb', () => {
     expect(thumb.style.getPropertyValue('--dsh-segment-x')).toBe('2px')
     expect(thumb.style.getPropertyValue('--dsh-segment-width')).toBe('64px')
   })
+
+  it('tracks role="tab" items using aria-selected="true"', () => {
+    const view = render(
+      <div className="dsh-settings__segment" role="tablist">
+        <SegmentThumb activeKey="installed" />
+        <button type="button" role="tab" className="dsh-settings__segment-item" aria-selected={true}>
+          Installed
+        </button>
+        <button type="button" role="tab" className="dsh-settings__segment-item" aria-selected={false}>
+          Marketplace
+        </button>
+      </div>,
+    )
+    const group = view.container.querySelector<HTMLElement>('.dsh-settings__segment')!
+    const thumb = view.container.querySelector<HTMLElement>('.dsh-settings__segment-thumb')!
+    const [installed, market] = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('.dsh-settings__segment-item'),
+    )
+    mockBox(installed!, { left: 2, top: 2, width: 70, height: 24 })
+    mockBox(market!, { left: 74, top: 2, width: 88, height: 24 })
+
+    view.rerender(
+      <div className="dsh-settings__segment" role="tablist">
+        <SegmentThumb activeKey="market" />
+        <button type="button" role="tab" className="dsh-settings__segment-item" aria-selected={false}>
+          Installed
+        </button>
+        <button type="button" role="tab" className="dsh-settings__segment-item" aria-selected={true}>
+          Marketplace
+        </button>
+      </div>,
+    )
+
+    expect(group.dataset.thumb).toBe('ready')
+    expect(thumb.dataset.visible).toBe('true')
+    expect(thumb.style.getPropertyValue('--dsh-segment-x')).toBe('74px')
+    expect(thumb.style.getPropertyValue('--dsh-segment-width')).toBe('88px')
+  })
 })
