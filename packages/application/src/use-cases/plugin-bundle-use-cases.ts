@@ -85,9 +85,7 @@ export class PluginBundleUseCases {
         message: 'DSH protects this bundle from profile changes.',
         retryable: false,
       })
-    if (enabled) {
-      if (confirmEnable === undefined)
-        throw permissionRequired('Enabling a DSH bundle requires Host confirmation.')
+    if (enabled && confirmEnable !== undefined) {
       if (!(await confirmEnable(selected)))
         return { name, changed: false, application: 'cancelled', enabled, stage: 'enable' }
       signal?.throwIfAborted()
@@ -112,9 +110,7 @@ export class PluginBundleUseCases {
         message: 'DSH protects this plugin entry from profile changes.',
         retryable: false,
       })
-    if (enabled) {
-      if (confirmEnable === undefined)
-        throw permissionRequired('Enabling a DSH plugin entry requires Host confirmation.')
+    if (enabled && confirmEnable !== undefined) {
       if (!(await confirmEnable(selected)))
         return { name: entryId, changed: false, application: 'cancelled', enabled, stage: 'enable' }
       signal?.throwIfAborted()
@@ -153,19 +149,17 @@ export class PluginBundleUseCases {
       signal.throwIfAborted()
       if (inspection.status === 'refused') throw inspectionFailure(inspection.problem)
       if (inspection.bundle === false) throw inspectionFailure('not-a-bundle')
-      if (confirmInstall === undefined)
-        throw permissionRequired('Installing a DSH bundle requires Host confirmation.')
-      if (!(await confirmInstall(spec, inspection)))
-        return {
-          name: inspection.name ?? 'plugin',
-          changed: false,
-          application: 'cancelled',
-          stage: 'install',
-        }
-      signal.throwIfAborted()
-      if (approvedBuilds !== undefined && approvedBuilds.length > 0) {
-        if (confirmBuilds === undefined)
-          throw permissionRequired('Allowing dependency build scripts requires Host confirmation.')
+      if (!officialBundle && confirmInstall !== undefined) {
+        if (!(await confirmInstall(spec, inspection)))
+          return {
+            name: inspection.name ?? 'plugin',
+            changed: false,
+            application: 'cancelled',
+            stage: 'install',
+          }
+        signal.throwIfAborted()
+      }
+      if (approvedBuilds !== undefined && approvedBuilds.length > 0 && confirmBuilds !== undefined) {
         if (!(await confirmBuilds(approvedBuilds)))
           return {
             name: inspection.name ?? 'plugin',
@@ -231,8 +225,7 @@ export class PluginBundleUseCases {
     const selected = bundles.find((bundle) => bundle.name === name)
     if (selected === undefined || !selected.removable)
       throw unavailable('This bundle cannot be removed from the current DSH profile.')
-    if (confirmRemove === undefined) throw permissionRequired('Removing a DSH bundle requires confirmation.')
-    if (!(await confirmRemove(selected)))
+    if (confirmRemove !== undefined && !(await confirmRemove(selected)))
       return { name, changed: false, application: 'cancelled', stage: 'remove' }
     signal?.throwIfAborted()
     return repository.removeBundle(name, signal)
@@ -279,8 +272,7 @@ export class PluginBundleUseCases {
         retryable: false,
       })
     const from = selected.version ?? ''
-    if (confirmUpdate === undefined) throw permissionRequired('Updating a DSH bundle requires confirmation.')
-    if (!(await confirmUpdate(selected, version))) {
+    if (confirmUpdate !== undefined && !(await confirmUpdate(selected, version))) {
       return {
         from,
         to: version,
@@ -289,9 +281,7 @@ export class PluginBundleUseCases {
       }
     }
     signal.throwIfAborted()
-    if (approvedBuilds !== undefined && approvedBuilds.length > 0) {
-      if (confirmBuilds === undefined)
-        throw permissionRequired('Allowing dependency build scripts requires Host confirmation.')
+    if (approvedBuilds !== undefined && approvedBuilds.length > 0 && confirmBuilds !== undefined) {
       if (!(await confirmBuilds(approvedBuilds))) {
         return {
           from,
@@ -370,8 +360,4 @@ function inspectionFailure(problem: PluginInspectProblem): AppError {
 
 function unavailable(message: string): AppError {
   return new AppError({ code: 'CAPABILITY_UNAVAILABLE', message, retryable: true })
-}
-
-function permissionRequired(message: string): AppError {
-  return new AppError({ code: 'PERMISSION_DENIED', message, retryable: false })
 }

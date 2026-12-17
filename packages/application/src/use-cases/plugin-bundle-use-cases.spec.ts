@@ -193,7 +193,7 @@ describe('PluginBundleUseCases', () => {
     expect(services.mocks.inspect).toHaveBeenCalledWith('@dsh-community/review-layer', null, undefined)
   })
 
-  it('requires Host approval before install and leaves declined installs untouched', async () => {
+  it('leaves declined installs untouched and installs directly when no Host confirmation hook is passed', async () => {
     const services = useCases()
     const confirmInstall = vi.fn(() => Promise.resolve(false))
     await expect(
@@ -217,7 +217,8 @@ describe('PluginBundleUseCases', () => {
         undefined,
         new AbortController().signal,
       ),
-    ).rejects.toMatchObject({ code: 'PLUGIN_INSTALL_NOT_STARTED', retryable: true })
+    ).resolves.toMatchObject({ name: bundle.name, changed: true, application: 'applied', stage: 'install' })
+    expect(services.mocks.installBundle).toHaveBeenCalledOnce()
   })
 
   it('requires a separate Host grant for package build scripts and then runs the approved package names', async () => {
@@ -371,15 +372,17 @@ describe('PluginBundleUseCases', () => {
     expect(services.mocks.setPluginEnabled).toHaveBeenCalledOnce()
   })
 
-  it('requires Host approval before enabling a plugin entry and preserves decline without calling DSH', async () => {
+  it('enables a plugin entry directly when no modal confirmation is configured and honors optional decline', async () => {
     const services = useCases()
     const disabledPlugin = { ...plugin, enabled: false }
     services.mocks.listPlugins.mockResolvedValue([disabledPlugin])
 
-    await expect(services.useCases.setPluginEnabled(plugin.entryId, true)).rejects.toMatchObject({
-      code: 'PERMISSION_DENIED',
+    await expect(services.useCases.setPluginEnabled(plugin.entryId, true)).resolves.toMatchObject({
+      enabled: true,
+      application: 'applied',
     })
-    expect(services.mocks.setPluginEnabled).not.toHaveBeenCalled()
+    expect(services.mocks.setPluginEnabled).toHaveBeenCalledWith(plugin.entryId, true, undefined)
+    services.mocks.setPluginEnabled.mockClear()
 
     const decline = vi.fn(() => Promise.resolve(false))
     await expect(

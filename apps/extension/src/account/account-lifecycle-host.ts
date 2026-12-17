@@ -28,7 +28,7 @@ export interface AccountLifecycleHostDependencies {
   readonly publishSnapshot: (snapshot: AccountLifecycleSnapshot) => void
   readonly publishSessionExpired: () => void
   readonly reportError: (code: 'state-stream-failed' | 'expiry-stream-failed' | 'browser-open-failed') => void
-  readonly confirmSignOut: (impact: SignOutImpact) => Promise<boolean>
+  readonly confirmSignOut?: (impact: SignOutImpact) => Promise<boolean>
   readonly now?: () => number
 }
 
@@ -122,14 +122,16 @@ export class AccountLifecycleHost {
     return this.dependencies.useCases.getSignOutImpact(this.operationSignal(signal))
   }
 
-  /** Re-check impact and require a VS Code Host confirmation before deleting the local grant. */
+  /** Re-check impact and run optional confirmation before deleting the local grant. */
   public async signOut(signal?: AbortSignal): Promise<AccountLifecycleSnapshot | undefined> {
     this.assertActive()
     const operationSignal = this.operationSignal(signal)
-    const impact = await this.dependencies.useCases.getSignOutImpact(operationSignal)
-    operationSignal.throwIfAborted()
-    if (!(await this.dependencies.confirmSignOut(impact))) return undefined
-    operationSignal.throwIfAborted()
+    if (this.dependencies.confirmSignOut !== undefined) {
+      const impact = await this.dependencies.useCases.getSignOutImpact(operationSignal)
+      operationSignal.throwIfAborted()
+      if (!(await this.dependencies.confirmSignOut(impact))) return undefined
+      operationSignal.throwIfAborted()
+    }
     const snapshot = await this.dependencies.useCases.signOut(this.dependencies.client(), operationSignal)
     this.observeSnapshot(snapshot)
     return snapshot

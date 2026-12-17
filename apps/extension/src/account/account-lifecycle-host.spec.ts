@@ -63,7 +63,7 @@ interface AccountLifecycleHarness {
   readonly published: AccountLifecycleSnapshot[]
   readonly errors: string[]
   readonly openExternal: MockedFunction<AccountLifecycleHostDependencies['openExternal']>
-  readonly confirmSignOut: MockedFunction<AccountLifecycleHostDependencies['confirmSignOut']>
+  readonly confirmSignOut: MockedFunction<NonNullable<AccountLifecycleHostDependencies['confirmSignOut']>>
   readonly publishSessionExpired: MockedFunction<AccountLifecycleHostDependencies['publishSessionExpired']>
   readonly initializeDefaultModel: MockedFunction<
     NonNullable<AccountLifecycleHostDependencies['initializeDefaultModel']>

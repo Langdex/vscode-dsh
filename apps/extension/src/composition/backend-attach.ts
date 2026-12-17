@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { AccountLifecycleSnapshot, BackendEvent, DshBackend, SignOutImpact } from '@dsh-vscode/domain'
+import type { AccountLifecycleSnapshot, BackendEvent, DshBackend } from '@dsh-vscode/domain'
 import { AccountLifecycleUseCases, type BackendService, type SessionUseCases } from '@dsh-vscode/application'
 import { AccountLifecycleHost } from '../account/account-lifecycle-host.js'
 import { projectPluginInstallProgress } from '../plugins/plugin-manager-event-projection.js'
@@ -159,25 +159,6 @@ export function createBackendAttach(deps: BackendAttachDependencies): BackendAtt
         publishSnapshot: publishAccountSnapshot,
         publishSessionExpired: publishAccountSessionExpired,
         reportError: publishAccountError,
-        confirmSignOut: async (impact: SignOutImpact) => {
-          const detail =
-            impact === 'running'
-              ? vscode.l10n.t('DSH reports running account tasks. Signing out may interrupt them. Continue?')
-              : impact === 'unknown'
-                ? vscode.l10n.t(
-                    'DSH could not confirm whether account tasks are running. Signing out may interrupt them. Continue?',
-                  )
-                : vscode.l10n.t(
-                    'No running account tasks were detected. Remove the stored DSH account grant?',
-                  )
-          const confirmLabel = vscode.l10n.t('Sign out')
-          const choice = await vscode.window.showWarningMessage(
-            vscode.l10n.t('Sign out of the DSH account?'),
-            { modal: true, detail },
-            confirmLabel,
-          )
-          return choice === confirmLabel
-        },
       })
       accountLifecycleHost.start()
     }

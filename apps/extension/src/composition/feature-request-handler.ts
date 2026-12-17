@@ -32,16 +32,6 @@ import {
   handlePluginBundleFeatureRequest,
   type PluginInstallRequestCoordinator,
 } from '../plugins/plugin-bundle-feature-handler.js'
-import {
-  createPluginBundleEnableConfirmation,
-  createPluginEntryEnableConfirmation,
-} from '../plugins/confirm-plugin-bundle-enable.js'
-import {
-  createPluginBuildApprovalConfirmation,
-  createPluginInstallConfirmation,
-  createPluginRemoveConfirmation,
-  createPluginUpdateConfirmation,
-} from '../plugins/plugin-manager-confirmations.js'
 import { PluginMarketService } from '../plugins/plugin-market-service.js'
 import { handleScheduleFeatureRequest } from '../schedules/schedule-feature-handler.js'
 import { handleCheckpointFeatureRequest } from '../checkpoints/checkpoint-feature-handler.js'
@@ -288,33 +278,7 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
     ) {
       const backend = backendService.requireBackend()
       const bundles = new PluginBundleUseCases(backend)
-      const present = (
-        message: string,
-        options: { readonly modal: true; readonly detail: string },
-        confirmLabel: string,
-      ): Thenable<string | undefined> => vscode.window.showWarningMessage(message, options, confirmLabel)
-      const translate = (message: string, detail?: string): string =>
-        detail === undefined ? vscode.l10n.t(message) : vscode.l10n.t(message, detail)
-      const confirmEnable = createPluginBundleEnableConfirmation(present, translate, vscode.env.language)
-      const confirmPluginEntryEnable = createPluginEntryEnableConfirmation(
-        present,
-        translate,
-        vscode.env.language,
-      )
-      return handlePluginBundleFeatureRequest(
-        request,
-        bundles,
-        signal,
-        {
-          enable: confirmEnable,
-          pluginEntryEnable: confirmPluginEntryEnable,
-          install: createPluginInstallConfirmation(present, translate),
-          remove: createPluginRemoveConfirmation(present, translate),
-          update: createPluginUpdateConfirmation(present, translate),
-          builds: createPluginBuildApprovalConfirmation(present, translate),
-        },
-        pluginInstallRequests,
-      )
+      return handlePluginBundleFeatureRequest(request, bundles, signal, undefined, pluginInstallRequests)
     }
     if (
       request.type === 'schedule.catalog' ||
