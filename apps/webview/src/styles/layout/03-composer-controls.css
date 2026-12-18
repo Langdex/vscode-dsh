@@ -44,6 +44,7 @@
   gap: var(--dsh-space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .dsh-conversation__interactions > .dsh-interaction {

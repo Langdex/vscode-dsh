@@ -198,6 +198,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
     border-bottom: 1px solid var(--stg-line-soft);
     border-radius: 0;
     background: transparent;
+    scrollbar-gutter: auto;
     scrollbar-width: none;
   }
 
@@ -229,7 +230,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 .dsh-app .dsh-settings .dsh-settings__body {
   gap: 14px;
-  padding: 14px 16px 20px;
+  padding: 14px 10px 20px 16px;
 }
 
 /* ------------------------------------------------------------ Connection -- */
@@ -1780,6 +1781,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 #dsh-settings-panel-plugins :is(.dsh-plugin-inventory__group-body, .dsh-plugin-configuration__section-body) {
   max-block-size: var(--dsh-plugin-section-max-height);
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 
 /* Nested cards share the section's scroll container after the transition. */
@@ -2576,8 +2578,9 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   gap: 8px;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
-  padding: 12px 14px;
+  padding: 12px 10px 12px 14px;
 }
 
 .dsh-settings__model-dialog-body p {

@@ -317,6 +317,7 @@
   /* A rotating chevron can briefly extend past the row. Keep horizontal
    * scrolling inside tool output so it cannot change the list height. */
   overflow: hidden auto;
+  scrollbar-gutter: stable;
 }
 
 :is(.dsh-focused-tools__disclosure, .dsh-timeline__tool-group > .dsh-disclosure) > .dsh-disclosure__inner {

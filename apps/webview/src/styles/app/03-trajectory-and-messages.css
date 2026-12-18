@@ -440,6 +440,7 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   min-width: 0;
   max-block-size: min(12rem, var(--dsh-reasoning-max-height));
   overflow: auto;
+  scrollbar-gutter: stable;
   margin: var(--dsh-space-1) 0 var(--dsh-space-2);
   padding: var(--dsh-space-2) var(--dsh-space-3);
   border-radius: var(--dsh-radius-sm);
@@ -470,6 +471,7 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
 .dsh-timeline__task-message-body {
   max-block-size: min(18rem, var(--dsh-reasoning-max-height));
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: var(--dsh-space-2) var(--dsh-space-3);
   border-block-start: 1px solid var(--dsh-border);
   overflow-wrap: anywhere;
@@ -575,6 +577,7 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   margin-inline-start: var(--dsh-space-2);
   padding: var(--dsh-space-2) var(--dsh-space-3);
   overflow: auto;
+  scrollbar-gutter: stable;
   border-inline-start: var(--dsh-border);
   color: var(--dsh-text);
 }

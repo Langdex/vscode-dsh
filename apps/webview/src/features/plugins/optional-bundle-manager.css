@@ -1298,6 +1298,7 @@
   gap: 6px;
   max-height: 14em;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .dsh-builtin-config__models label {
   display: flex;

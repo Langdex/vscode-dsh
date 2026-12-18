@@ -37,7 +37,8 @@
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
-  padding: 0 var(--dsh-space-3) var(--dsh-space-3);
+  scrollbar-gutter: stable;
+  padding: 0 var(--dsh-space-2) var(--dsh-space-3) var(--dsh-space-3);
 }
 
 @media (max-width: 760px) {

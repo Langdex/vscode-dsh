@@ -459,6 +459,7 @@
   max-height: var(--dsh-trajectory-inspector-max-height, min(50%, 24rem));
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .dsh-timeline__turn-duration {

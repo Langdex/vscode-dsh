@@ -577,8 +577,8 @@ html[data-dsh-theme='system']:has(body.vscode-light)
 .dsh-app[data-conversation-layout='focused']
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__results {
-  padding: 2px 8px 12px;
-  scrollbar-gutter: auto;
+  padding: 2px 2px 12px 8px;
+  scrollbar-gutter: stable;
 }
 
 .dsh-app[data-conversation-layout='focused']

@@ -388,7 +388,7 @@
   font-size: var(--dsh-font-size-xs);
 }
 .dsh-app[data-conversation-layout] .dsh-session-switcher__results {
-  padding: 6px;
+  padding: 6px 2px 6px 6px;
   scroll-padding-block-start: calc(var(--dsh-control-height) + 12px);
 }
 /* Keep the top spacing in the scrolling content so sticky headers meet the search bar. */
@@ -589,7 +589,8 @@
   gap: 12px;
   min-height: 0;
   overflow: auto;
-  padding: 12px;
+  scrollbar-gutter: stable;
+  padding: 12px 6px 12px 12px;
   overscroll-behavior: contain;
 }
 .dsh-app .dsh-trajectory-inspector__header {
@@ -760,7 +761,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 .dsh-app[data-conversation-layout='focused']
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__results {
-  padding: 2px 8px 12px;
+  padding: 2px 2px 12px 8px;
 }
 .dsh-app[data-conversation-layout='focused']
   .dsh-session-switcher__panel--docked
@@ -1487,7 +1488,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 8px 16px 16px;
+  scrollbar-gutter: stable;
+  padding: 8px 10px 16px 16px;
   overscroll-behavior: contain;
 }
 .dsh-project-preview > footer {
@@ -1570,6 +1572,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 }
 .dsh-compaction-preview {
   overflow: auto;
+  scrollbar-gutter: stable;
   max-height: 68dvh;
   overflow-wrap: anywhere;
   padding: 0 6px;

@@ -86,8 +86,9 @@
   width: min(28rem, 100%);
   max-width: 100%;
   max-height: calc(100dvh - 2 * var(--dsh-panel-gutter));
-  padding: 16px;
+  padding: 16px 10px 16px 16px;
   overflow: auto;
+  scrollbar-gutter: stable;
   border: 1px solid color-mix(in srgb, var(--dsh-text) 14%, transparent);
   border-radius: 12px;
   color: var(--dsh-text);
