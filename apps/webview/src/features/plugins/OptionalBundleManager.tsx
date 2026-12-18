@@ -1182,13 +1182,16 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                     </div>
                     {bundles.length > 0 ? (
                       <div
-                        className="dsh-plugin-manager__filters"
+                        className="dsh-settings__segment dsh-plugin-manager__filters"
                         role="group"
                         aria-label={t('plugins.filterAria')}
                       >
+                        <SegmentThumb
+                          activeKey={`${installedFilter}:${bundles.length}:${enabledBundleCount}:${availableUpdateCount}`}
+                        />
                         <button
                           type="button"
-                          className={`dsh-plugin-chip${installedFilter === 'all' ? ' dsh-plugin-chip--active' : ''}`}
+                          className={`dsh-settings__segment-item dsh-plugin-manager__filter-item${installedFilter === 'all' ? ' dsh-settings__segment-item--active' : ''}`}
                           aria-pressed={installedFilter === 'all'}
                           onClick={() => setInstalledFilter('all')}
                         >
@@ -1197,7 +1200,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                         </button>
                         <button
                           type="button"
-                          className={`dsh-plugin-chip${installedFilter === 'enabled' ? ' dsh-plugin-chip--active' : ''}`}
+                          className={`dsh-settings__segment-item dsh-plugin-manager__filter-item${installedFilter === 'enabled' ? ' dsh-settings__segment-item--active' : ''}`}
                           aria-pressed={installedFilter === 'enabled'}
                           onClick={() => setInstalledFilter('enabled')}
                         >
@@ -1207,7 +1210,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                         {availableUpdateCount > 0 ? (
                           <button
                             type="button"
-                            className={`dsh-plugin-chip dsh-plugin-chip--accent${installedFilter === 'updates' ? ' dsh-plugin-chip--active' : ''}`}
+                            className={`dsh-settings__segment-item dsh-plugin-manager__filter-item${installedFilter === 'updates' ? ' dsh-settings__segment-item--active' : ''}`}
                             aria-pressed={installedFilter === 'updates'}
                             onClick={() => setInstalledFilter('updates')}
                           >

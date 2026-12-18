@@ -75,6 +75,51 @@ describe('RC2 Plugin Manager repository', () => {
     ])
   })
 
+  it('preserves bounded base64 image data URLs on bundle and row icons while dropping remote URLs', async () => {
+    const dataIcon = 'data:image/png;base64,iVBORw0KGgo='
+    const fixture = repository({
+      'pluginManager/listBundles': {
+        ok: true,
+        value: [
+          {
+            ...bundle,
+            meta: { title: { en: 'Review layer', zh: '审查层' }, icon: dataIcon },
+            rows: [
+              {
+                rowId: 'review',
+                moduleName: '@dsh-community/review-layer/review',
+                entryId: 'review:entry',
+                meta: { icon: dataIcon },
+              },
+            ],
+          },
+        ],
+      },
+      'pluginManager/listPlugins': { ok: true, value: [] },
+    })
+    await expect(fixture.repository.listBundles()).resolves.toEqual([
+      {
+        name: bundle.name,
+        version: '1.2.0',
+        title: { en: 'Review layer', zh: '审查层' },
+        icon: dataIcon,
+        enabled: false,
+        installed: false,
+        optional: true,
+        removable: false,
+        rows: [
+          {
+            rowId: 'review',
+            moduleName: '@dsh-community/review-layer/review',
+            entryId: 'review:entry',
+            meta: { icon: dataIcon },
+          },
+        ],
+        overrides: [],
+      },
+    ])
+  })
+
   it('reads the dynamic registry order and safely projects package inspection refusals', async () => {
     const fixture = repository({
       'pluginManager/registries': {

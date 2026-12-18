@@ -9,6 +9,7 @@ import type { ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
+import { PluginIconTile } from './PluginIconTile.js'
 import { failureKey, localized, pluginTitle, resultText, updateResultText } from './optional-bundle-model.js'
 
 export type Notice =
@@ -101,6 +102,13 @@ export function BundleCard(props: BundleCardProps): ReactElement {
   const { bundle, rows, notice, open, updateInfo } = props
   const title = localized(bundle.title, locale) ?? bundle.name
   const description = localized(bundle.description, locale)
+  const iconSrc =
+    bundle.icon ??
+    bundle.rows.find((row) => row.meta?.icon !== undefined)?.meta?.icon ??
+    props.plugins.find(
+      (candidate) =>
+        candidate.meta?.icon !== undefined && bundle.rows.some((row) => row.entryId === candidate.entryId),
+    )?.meta?.icon
   const blocked = bundle.readOnlyReason !== undefined || (!bundle.enabled && bundle.errorCode !== undefined)
   const actionDisabled = blocked || props.busyKey !== undefined || props.installBusy
   const bodyId = `dsh-bundle-body-${encodeURIComponent(bundle.name)}`
@@ -127,6 +135,7 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           aria-controls={open ? bodyId : undefined}
           onClick={() => props.onToggle()}
         >
+          <PluginIconTile src={iconSrc} />
           <span className="dsh-plugin-row__main">
             <span className="dsh-optional-bundles__title-row">
               <strong>{title}</strong>

@@ -2321,12 +2321,13 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px 12px;
 }
 
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
   min-height: 0;
   padding: 0;
   border-radius: 4px;

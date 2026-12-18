@@ -59,6 +59,8 @@ const READ_ONLY_REASONS = ['management-required', 'unaddressable'] as const
 const FIBER_PHASES = ['pending', 'loading', 'active', 'failed', 'unloading'] as const
 const MAX_BUNDLES = 5_000
 const MAX_PLUGINS = 10_000
+const MAX_ICON_DATA_URL_LENGTH = 262_144
+const SAFE_ICON_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/u
 
 export interface PluginManagerWireProfile {
   readonly restartReason?: boolean
@@ -297,6 +299,7 @@ function bundleInfo(value: unknown, profile: PluginManagerWireProfile): PluginMa
         ? {}
         : { description: record.description }
       : { description: meta.description }),
+    ...(meta?.icon === undefined ? {} : { icon: meta.icon }),
     enabled: record.enabled,
     installed: record.installed,
     optional: record.optional,
@@ -334,9 +337,18 @@ function metadata(value: unknown, part: string): PluginMetadata {
   const title = record.title === undefined ? undefined : localizedText(record.title, `${part} title`)
   const description =
     record.description === undefined ? undefined : localizedText(record.description, `${part} description`)
-  // Icons and metadata diagnostics are deliberately omitted: neither is needed for management and the
-  // upstream values can be remote URLs or filesystem/process diagnostics.
-  return { ...(title === undefined ? {} : { title }), ...(description === undefined ? {} : { description }) }
+  // Only accept bounded base64 image data URLs; drop remote URLs, filesystem paths, and metadata diagnostics.
+  const icon =
+    typeof record.icon === 'string' &&
+    record.icon.length <= MAX_ICON_DATA_URL_LENGTH &&
+    SAFE_ICON_DATA_URL.test(record.icon)
+      ? record.icon
+      : undefined
+  return {
+    ...(title === undefined ? {} : { title }),
+    ...(description === undefined ? {} : { description }),
+    ...(icon === undefined ? {} : { icon }),
+  }
 }
 
 function localizedText(value: unknown, part: string): PluginLocalizedText {

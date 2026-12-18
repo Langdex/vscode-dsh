@@ -307,7 +307,6 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
                             >
                               <span className="dsh-plugin-configuration__field-head">
                                 <span>{field.label}</span>
-                                {field.overridden ? <small>{t('plugins.config.overridden')}</small> : null}
                               </span>
                               {field.kind === 'object' || field.kind === 'array' ? (
                                 <textarea

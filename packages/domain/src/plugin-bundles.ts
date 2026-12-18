@@ -72,6 +72,7 @@ export interface PluginManagerBundle {
   readonly version?: string
   readonly title?: PluginLocalizedText
   readonly description?: PluginLocalizedText
+  readonly icon?: string
   readonly enabled: boolean
   readonly installed: boolean
   readonly optional: boolean

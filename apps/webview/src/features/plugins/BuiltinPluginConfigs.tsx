@@ -14,6 +14,7 @@ import { SelectMenu, type SelectMenuOption } from '../../components/common/Selec
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
+import { PluginIconTile, type BuiltinPluginIconId } from './PluginIconTile.js'
 import {
   availablePlugins,
   fieldValue,
@@ -40,7 +41,7 @@ export interface BuiltinPluginConfigsProps {
 }
 
 interface BuiltinConfigDefinition {
-  readonly id: string
+  readonly id: BuiltinPluginIconId
   readonly titleKey: string
   readonly descriptionKey: string
   readonly namespaces: readonly string[]
@@ -361,6 +362,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                     aria-controls={open ? detailsId : undefined}
                     onClick={() => toggleExpanded(definition.id)}
                   >
+                    <PluginIconTile builtinId={definition.id} />
                     <span className="dsh-plugin-row__main">
                       <span className="dsh-optional-bundles__title-row">
                         <strong>{title}</strong>
@@ -371,6 +373,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                   </button>
                 ) : (
                   <div className="dsh-optional-bundles__toggle dsh-builtin-config__static-row">
+                    <PluginIconTile builtinId={definition.id} />
                     <span className="dsh-plugin-row__main">
                       <span className="dsh-optional-bundles__title-row">
                         <strong>{title}</strong>
@@ -495,9 +498,6 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                     <span className="dsh-plugin-configuration__field-head">
                                       <label htmlFor={inputId}>{label}</label>
                                       {field.overridden ? (
-                                        <small>{t('plugins.config.overridden')}</small>
-                                      ) : null}
-                                      {field.overridden ? (
                                         <button
                                           type="button"
                                           className="dsh-plugin-configuration__reset"
@@ -540,7 +540,6 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                   ) : (
                                     <label htmlFor={inputId}>{label}</label>
                                   )}
-                                  {field.overridden ? <small>{t('plugins.config.overridden')}</small> : null}
                                   {field.overridden ? (
                                     <button
                                       type="button"

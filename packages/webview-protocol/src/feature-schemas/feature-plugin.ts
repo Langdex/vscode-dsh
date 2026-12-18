@@ -12,10 +12,16 @@ export const pluginBundleTextSchema = z.union([
         context.addIssue({ code: 'custom', message: 'Localized bundle text has invalid locale keys.' })
     }),
 ])
+export const pluginIconDataUrlSchema = z
+  .string()
+  .max(262_144)
+  .regex(/^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/u)
+
 export const pluginMetadataSchema = z
   .object({
     title: pluginBundleTextSchema.optional(),
     description: pluginBundleTextSchema.optional(),
+    icon: pluginIconDataUrlSchema.optional(),
   })
   .strict()
 export const pluginRegistryUrlSchema = z
@@ -77,6 +83,7 @@ export const managedPluginBundleSchema = z
     version: z.string().max(128).optional(),
     title: pluginBundleTextSchema.optional(),
     description: pluginBundleTextSchema.optional(),
+    icon: pluginIconDataUrlSchema.optional(),
     enabled: z.boolean(),
     installed: z.boolean(),
     official: z.boolean().optional(),
