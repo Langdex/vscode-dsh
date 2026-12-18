@@ -54,7 +54,11 @@ export function WorkspaceBrowserGroups(props: {
   query: string
   archiveFilter: string
   renderUngrouped?: () => ReactNode
-  renderActions?: (workspace: WorkspaceTarget, canReveal: boolean) => ReactNode
+  renderActions?: (
+    workspace: WorkspaceTarget,
+    canReveal: boolean,
+    onOpenInNewWindow?: () => void,
+  ) => ReactNode
   renderHeader: (workspace: WorkspaceSummary, disclosure: WorkspaceDisclosure) => ReactNode
   renderCurrent: (workspace: WorkspaceSummary) => ReactNode
   onCreate: (workspaceId: string) => void
@@ -245,6 +249,12 @@ export function WorkspaceBrowserGroups(props: {
     setPinTarget(undefined)
     setPinError(undefined)
   }
+  const openWorkspaceInNewWindow = (workspaceId: string): void => {
+    setError(undefined)
+    void request('open', workspaceId).catch(() => {
+      setError(t('sessions.browser.openFailed'))
+    })
+  }
   // An empty workspace ID explicitly selects Ungrouped. Only a missing or
   // unknown selection should fall back to the current window's workspace.
   const defaultGroupId =
@@ -337,7 +347,13 @@ export function WorkspaceBrowserGroups(props: {
                   >
                     <Icon name="new-chat" />
                   </button>
-                  {props.renderActions?.(workspace, true)}
+                  {props.renderActions?.(
+                    workspace,
+                    true,
+                    projects.find((item) => item.id === workspace.id)?.canOpen
+                      ? () => openWorkspaceInNewWindow(workspace.id)
+                      : undefined,
+                  )}
                   <button
                     className="dsh-icon-button dsh-workspace-browser__action dsh-workspace-browser__pin"
                     type="button"
@@ -439,7 +455,11 @@ export function WorkspaceBrowserGroups(props: {
                 </span>
                 {matches && <small>{matches.length}</small>}
               </button>
-              {props.renderActions?.(project, project.canOpen)}
+              {props.renderActions?.(
+                project,
+                project.canOpen,
+                project.canOpen ? () => openWorkspaceInNewWindow(project.id) : undefined,
+              )}
               {project.canPin ? (
                 <button
                   className="dsh-icon-button dsh-workspace-browser__action dsh-workspace-browser__pin"

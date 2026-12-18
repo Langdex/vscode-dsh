@@ -45,6 +45,7 @@
   "sessions.browser.readonlyHint": "Browsing history won’t switch your current conversation or attach editor context.",
   "sessions.browser.pinHint": "To continue here, return to the session list, hover over the workspace name and select the pin icon (Pin to This Window).",
   "sessions.browser.continue": "Open project in a new window and continue",
+  "sessions.browser.openInNewWindow": "Open in new window",
   "sessions.browser.remote": "This connection cannot verify a local project directory. Open the project in its own environment.",
   "sessions.browser.close": "Close preview",
   "sessions.browser.older": "Load earlier messages",

@@ -657,7 +657,11 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     />
   )
 
-  const renderWorkspaceActions = (workspace: WorkspaceTarget, canReveal = true): ReactElement => (
+  const renderWorkspaceActions = (
+    workspace: WorkspaceTarget,
+    canReveal = true,
+    onOpenInNewWindow?: () => void,
+  ): ReactElement => (
     <WorkspaceMenuButton
       workspace={workspace}
       busy={mutationBusy}
@@ -665,6 +669,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
         dialogTriggerRef.current = trigger
         startRename({ kind: 'workspace', id: target.id, title: target.name })
       }}
+      onOpenInNewWindow={onOpenInNewWindow}
       onArchiveAll={
         props.onArchiveWorkspace === undefined
           ? undefined

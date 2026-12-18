@@ -392,6 +392,20 @@ describe('workspace browser Host boundary', () => {
     )
   })
 
+  it('opens a workspace folder directly in a new window without storing a session handoff', async () => {
+    const f = fixture()
+    delete f.backend.connection.pid
+    f.backend.connection.localDesktopPairing = true
+    await f.request({ action: 'open', workspaceId: 'w1' })
+    expect(native.stat).toHaveBeenCalledWith(f.workspace.path)
+    expect(f.update).not.toHaveBeenCalled()
+    expect(native.execute).toHaveBeenCalledWith(
+      'vscode.openFolder',
+      { fsPath: f.workspace.path },
+      { forceNewWindow: true },
+    )
+  })
+
   it('refuses file access for remote instances, untrusted workspaces, mismatched cwd and cancellation', async () => {
     const payload = { action: 'open', workspaceId: 'w1', sessionId: 's1' } as const
     const remote = fixture()

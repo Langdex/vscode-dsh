@@ -45,6 +45,7 @@
   "sessions.browser.readonlyHint": "仅查看历史消息，不会切换当前会话或附加编辑器上下文。",
   "sessions.browser.pinHint": "想在当前窗口继续对话？返回会话列表，悬停在工作区名称上，点击右侧图钉「固定到当前窗口」。",
   "sessions.browser.continue": "在新窗口打开项目并继续",
+  "sessions.browser.openInNewWindow": "在新窗口打开",
   "sessions.browser.remote": "此连接无法确认项目目录在本机，请在对应环境打开项目。",
   "sessions.browser.close": "关闭预览",
   "sessions.browser.older": "加载更早消息",

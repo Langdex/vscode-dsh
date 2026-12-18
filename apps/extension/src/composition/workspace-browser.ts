@@ -209,6 +209,16 @@ export async function workspaceBrowser(
   }
   const workspace = workspaces.find((item) => item.id === request.workspaceId)
   if (!workspace) throw denied()
+  if (request.action === 'open' && request.sessionId === undefined) {
+    if (!local || !vscode.workspace.isTrusted || workspace.path === undefined) throw denied()
+    // The path comes only from the authoritative registry, never browser input.
+    if (!(await stat(workspace.path)).isDirectory()) throw denied()
+    signal.throwIfAborted()
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(workspace.path), {
+      forceNewWindow: true,
+    })
+    return {}
+  }
   const page = await listWorkspaceSessions(workspace.id)
   const archived =
     directory?.registry.archivedSessionIds ?? new Set(await backend.workspaces.listArchivedSessionIds(signal))

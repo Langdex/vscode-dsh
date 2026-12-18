@@ -405,6 +405,7 @@ export function WorkspaceMenuButton({
   workspace,
   busy,
   onRename,
+  onOpenInNewWindow,
   onReveal,
   onArchiveAll,
   onRemove,
@@ -412,6 +413,7 @@ export function WorkspaceMenuButton({
   readonly workspace: WorkspaceTarget
   readonly busy: boolean
   readonly onRename: (workspace: WorkspaceTarget, trigger: HTMLElement) => void
+  readonly onOpenInNewWindow?: (() => void) | undefined
   readonly onReveal: (() => void) | undefined
   readonly onArchiveAll?: ((workspace: WorkspaceTarget, trigger: HTMLElement) => void) | undefined
   readonly onRemove: (workspace: WorkspaceTarget, trigger: HTMLElement) => void
@@ -452,6 +454,7 @@ export function WorkspaceMenuButton({
           title={displayName}
           onClose={() => setMenu(null)}
           onRename={(trigger) => onRename(workspace, trigger)}
+          onOpenInNewWindow={onOpenInNewWindow}
           onReveal={onReveal}
           archiveLabel={t('sessions.archiveAllTitle')}
           onArchive={onArchiveAll && ((trigger) => onArchiveAll(workspace, trigger))}

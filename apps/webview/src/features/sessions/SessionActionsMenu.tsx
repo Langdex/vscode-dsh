@@ -31,7 +31,10 @@ type SessionActionsMenuProps = MenuProps &
         readonly actions: RowActions | undefined
         readonly archived: boolean
       }
-    | { readonly onReveal: (() => void) | undefined }
+    | {
+        readonly onOpenInNewWindow?: (() => void) | undefined
+        readonly onReveal: (() => void) | undefined
+      }
   )
 
 export function SessionActionsMenu(props: SessionActionsMenuProps): ReactElement {
@@ -227,12 +230,25 @@ export function SessionActionsMenu(props: SessionActionsMenuProps): ReactElement
           </button>
         )}
         {workspace ? (
-          props.onReveal && (
-            <button role="menuitem" type="button" tabIndex={-1} onClick={() => choose(props.onReveal!)}>
-              <Icon name="folder-open" />
-              {t('timeline.showInFolder')}
-            </button>
-          )
+          <>
+            {props.onOpenInNewWindow && (
+              <button
+                role="menuitem"
+                type="button"
+                tabIndex={-1}
+                onClick={() => choose(props.onOpenInNewWindow!)}
+              >
+                <Icon name="external-link" />
+                {t('sessions.browser.openInNewWindow')}
+              </button>
+            )}
+            {props.onReveal && (
+              <button role="menuitem" type="button" tabIndex={-1} onClick={() => choose(props.onReveal!)}>
+                <Icon name="folder-open" />
+                {t('timeline.showInFolder')}
+              </button>
+            )}
+          </>
         ) : (
           <button
             role="menuitem"
