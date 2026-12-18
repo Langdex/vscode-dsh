@@ -261,6 +261,83 @@ describe('OptionalBundleManager', () => {
     expect(screen.getByText('Extra')).toBeTruthy()
   })
 
+  it('hides internal DSH runtime/profile bundles without leaking their rows into standalone plugins', async () => {
+    const baseBundle = {
+      name: '@deepseek-ai/dsh-base',
+      enabled: true,
+      installed: false,
+      optional: false,
+      official: false,
+      removable: false,
+      readOnlyReason: 'management-required' as const,
+      rows: [{ rowId: 'core', moduleName: '@deepseek-ai/dsh-core', entryId: 'core:entry' }],
+      overrides: [],
+    }
+    const acpBundle = {
+      name: '@deepseek-ai/dsh-acp-app',
+      title: 'ACP runtime profile',
+      enabled: false,
+      installed: false,
+      optional: false,
+      official: false,
+      removable: false,
+      rows: [],
+      overrides: [],
+    }
+    const desktopHostBundle = {
+      name: '@deepseek-ai/dsh-desktop-host',
+      enabled: true,
+      installed: true,
+      optional: false,
+      official: false,
+      removable: true,
+      rows: [{ rowId: 'desktop', moduleName: '@deepseek-ai/dsh-desktop', entryId: 'desktop:entry' }],
+      overrides: [],
+    }
+    const userBundle = {
+      ...bundle,
+      name: 'dsh-vscode-connect',
+      title: 'dsh-vscode-connect',
+      official: false,
+      installed: true,
+      optional: false,
+      rows: [],
+    }
+    const internalCorePlugin = {
+      entryId: 'core:entry',
+      moduleName: '@deepseek-ai/dsh-core',
+      meta: { title: 'Internal core entry' },
+      enabled: true,
+      fiberPhase: 'active' as const,
+    }
+    const desktopPlugin = {
+      entryId: 'desktop:entry',
+      moduleName: '@deepseek-ai/dsh-desktop',
+      meta: { title: 'Internal desktop entry' },
+      enabled: true,
+      fiberPhase: 'active' as const,
+    }
+
+    mountManager((request) =>
+      request.type === 'plugin.bundles.list'
+        ? {
+            kind: 'plugin.bundles',
+            available: true,
+            bundles: [baseBundle, acpBundle, desktopHostBundle, userBundle],
+            plugins: [internalCorePlugin, desktopPlugin],
+          }
+        : defaultResponse(request),
+    )
+
+    const installedList = await screen.findByRole('list', { name: 'Installed plugins' })
+    expect(within(installedList).getByText('dsh-vscode-connect')).toBeTruthy()
+    expect(screen.queryByText('@deepseek-ai/dsh-base')).toBeNull()
+    expect(screen.queryByText('ACP runtime profile')).toBeNull()
+    expect(screen.queryByText('@deepseek-ai/dsh-desktop-host')).toBeNull()
+    expect(screen.queryByText('Internal core entry')).toBeNull()
+    expect(screen.queryByText('Internal desktop entry')).toBeNull()
+  })
+
   it('loads only after expansion, reuses the current catalog and defers folded invalidations', async () => {
     const requests: FeatureRequest[] = []
     const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) => {

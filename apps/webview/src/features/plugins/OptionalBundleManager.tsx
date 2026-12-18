@@ -78,6 +78,13 @@ interface FilteredBundle {
 
 type BundleGroupKey = 'experimental' | 'installed' | 'unclassified'
 
+function isInternalRuntimeBundle(bundle: PluginManagerBundle): boolean {
+  if (bundle.errorCode !== undefined) return false
+  if (bundle.official !== true && !bundle.optional && !bundle.installed) return true
+  if (bundle.official === false && !bundle.optional && bundle.name.startsWith('@deepseek-ai/')) return true
+  return false
+}
+
 function bundleGroupOf(bundle: PluginManagerBundle): BundleGroupKey {
   if (bundle.official === true) return 'experimental'
   if (bundle.official === false) return 'installed'
@@ -245,16 +252,19 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
     })
   }, [catalog, props.featureRequest, props.revision, registryView, updatesByBundle])
 
+  const allBundles = catalog?.bundles ?? EMPTY_BUNDLES
   const bundles = useMemo(
     () =>
       catalog === undefined
         ? EMPTY_BUNDLES
-        : [...catalog.bundles].sort((left, right) => {
-            const leftHasUpdate = updatesByBundle[left.name]?.status === 'available' ? 1 : 0
-            const rightHasUpdate = updatesByBundle[right.name]?.status === 'available' ? 1 : 0
-            if (rightHasUpdate !== leftHasUpdate) return rightHasUpdate - leftHasUpdate
-            return Number(right.installed) - Number(left.installed)
-          }),
+        : catalog.bundles
+            .filter((bundle) => !isInternalRuntimeBundle(bundle))
+            .sort((left, right) => {
+              const leftHasUpdate = updatesByBundle[left.name]?.status === 'available' ? 1 : 0
+              const rightHasUpdate = updatesByBundle[right.name]?.status === 'available' ? 1 : 0
+              if (rightHasUpdate !== leftHasUpdate) return rightHasUpdate - leftHasUpdate
+              return Number(right.installed) - Number(left.installed)
+            }),
     [catalog, updatesByBundle],
   )
   const plugins = catalog?.plugins ?? EMPTY_PLUGINS
@@ -316,11 +326,11 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const linkedEntryIds = useMemo(
     () =>
       new Set(
-        bundles.flatMap((bundle) =>
+        allBundles.flatMap((bundle) =>
           bundle.rows.flatMap((row) => (row.entryId === undefined ? [] : [row.entryId])),
         ),
       ),
-    [bundles],
+    [allBundles],
   )
   const standalonePlugins = useMemo(
     () => plugins.filter((plugin) => !linkedEntryIds.has(plugin.entryId)),
@@ -1134,7 +1144,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
 
               {activeView === 'market' ? (
                 <PluginMarketplaceView
-                  bundles={bundles}
+                  bundles={allBundles}
                   busyKey={busyKey}
                   installBusy={installBusy}
                   refreshToken={marketRefreshToken}
