@@ -1,6 +1,12 @@
 import { useMemo, useState, type ReactElement } from 'react'
 import { groupModelFields, isModelSettings, SubagentModelFields } from './SubagentModelFields.js'
-import { builtinFieldCopy, builtinSection, builtinOption } from './builtin-config-copy.js'
+import {
+  builtinFieldCopy,
+  builtinSection,
+  builtinOption,
+  invertedBooleanDefault,
+  orderedBuiltinFields,
+} from './builtin-config-copy.js'
 import type { ModelDescriptor, SettingsPathOperation } from '@dsh-vscode/domain'
 import type { DshSettingsSnapshot } from '../../app/store.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
@@ -120,7 +126,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                 entry.namespace === toggleSpec.namespace &&
                 entry.fields.some((field) => field.field === toggleSpec.field && field.kind === 'boolean'),
             )
-      const entries =
+      const entries = (
         toggleSpec !== undefined && toggleNamespace !== undefined
           ? matched
               .map((entry) =>
@@ -133,6 +139,10 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
               )
               .filter((entry) => entry.fields.length > 0 || entry.credentials.length > 0)
           : matched
+      ).map((entry) => ({
+        ...entry,
+        fields: orderedBuiltinFields(entry.namespace, entry.fields),
+      }))
       return [
         {
           definition,
@@ -351,17 +361,16 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                     aria-controls={open ? detailsId : undefined}
                     onClick={() => toggleExpanded(definition.id)}
                   >
-                    <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
                     <span className="dsh-plugin-row__main">
                       <span className="dsh-optional-bundles__title-row">
                         <strong>{title}</strong>
+                        <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
                       </span>
                       <span className="dsh-plugin-row__summary">{description}</span>
                     </span>
                   </button>
                 ) : (
                   <div className="dsh-optional-bundles__toggle dsh-builtin-config__static-row">
-                    <span className="dsh-builtin-config__chevron-spacer" aria-hidden="true" />
                     <span className="dsh-plugin-row__main">
                       <span className="dsh-optional-bundles__title-row">
                         <strong>{title}</strong>
@@ -448,6 +457,23 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                             const text = draft === undefined ? fieldValue(snapshot, field.path) : draft.text
                             const fieldInvalid = draft !== undefined && invalidDraft(field.kind, draft)
                             const inputId = `dsh-builtin-config-field-${namespace.replace(/[^a-z0-9]+/giu, '-')}-${field.field}`
+                            const invertedDefault =
+                              field.kind === 'boolean'
+                                ? invertedBooleanDefault(namespace, field.field)
+                                : undefined
+                            const inlineSwitch =
+                              (modelSettings && field.field === 'enabled' && field.kind === 'boolean') ||
+                              invertedDefault !== undefined
+                            const switchChecked =
+                              invertedDefault === undefined
+                                ? text === 'true'
+                                : text === 'true'
+                                  ? false
+                                  : text === 'false'
+                                    ? true
+                                    : !invertedDefault
+                            const nextSwitchValue =
+                              invertedDefault === undefined ? String(!switchChecked) : String(switchChecked)
                             const choiceKnown =
                               field.options !== undefined &&
                               draft?.clear !== true &&
@@ -459,6 +485,53 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                 label: builtinOption(t, field, option),
                               })),
                             ]
+                            if (inlineSwitch) {
+                              return (
+                                <div
+                                  className="dsh-plugin-configuration__field dsh-builtin-config__switch-field"
+                                  key={field.field}
+                                >
+                                  <div className="dsh-builtin-config__switch-copy">
+                                    <span className="dsh-plugin-configuration__field-head">
+                                      <label htmlFor={inputId}>{label}</label>
+                                      {field.overridden ? (
+                                        <small>{t('plugins.config.overridden')}</small>
+                                      ) : null}
+                                      {field.overridden ? (
+                                        <button
+                                          type="button"
+                                          className="dsh-plugin-configuration__reset"
+                                          disabled={!snapshot.schema.writable || busy}
+                                          onClick={() =>
+                                            stage(definition.id, namespace, field.field, '', true)
+                                          }
+                                        >
+                                          {t('plugins.config.reset')}
+                                        </button>
+                                      ) : null}
+                                    </span>
+                                    <ContentFlow as="span" className="dsh-plugin-configuration__hint">
+                                      {hint}
+                                    </ContentFlow>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    id={inputId}
+                                    aria-label={label}
+                                    aria-checked={switchChecked}
+                                    data-checked={switchChecked ? 'true' : 'false'}
+                                    className="dsh-plugin-switch"
+                                    disabled={!snapshot.schema.writable || busy}
+                                    onClick={() =>
+                                      stage(definition.id, namespace, field.field, nextSwitchValue)
+                                    }
+                                  >
+                                    <span className="dsh-plugin-switch__thumb" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )
+                            }
                             return (
                               <div className="dsh-plugin-configuration__field" key={field.field}>
                                 <span className="dsh-plugin-configuration__field-head">
@@ -498,22 +571,6 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
                                       stage(definition.id, namespace, field.field, value, clear)
                                     }
                                   />
-                                ) : modelSettings && field.field === 'enabled' && field.kind === 'boolean' ? (
-                                  <button
-                                    type="button"
-                                    role="switch"
-                                    id={inputId}
-                                    aria-label={label}
-                                    aria-checked={text === 'true'}
-                                    data-checked={text === 'true' ? 'true' : 'false'}
-                                    className="dsh-plugin-switch"
-                                    disabled={!snapshot.schema.writable || busy}
-                                    onClick={() =>
-                                      stage(definition.id, namespace, field.field, String(text !== 'true'))
-                                    }
-                                  >
-                                    <span className="dsh-plugin-switch__thumb" aria-hidden="true" />
-                                  </button>
                                 ) : field.kind === 'object' || field.kind === 'array' ? (
                                   <textarea
                                     id={inputId}

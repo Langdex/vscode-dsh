@@ -58,6 +58,45 @@ const fieldKeys: Readonly<Record<string, readonly [string, string]>> = {
     'plugins.builtinConfig.maxOutputBytes',
     'plugins.builtinConfig.maxOutputBytesHint',
   ],
+  'ui-cua.blockPreview': ['plugins.builtinConfig.showPreview', 'plugins.builtinConfig.showPreviewHint'],
+  'ui-cua.blockAnimations': [
+    'plugins.builtinConfig.showAnimations',
+    'plugins.builtinConfig.showAnimationsHint',
+  ],
+  'ui-cua.blockSystemInput': [
+    'plugins.builtinConfig.allowSystemInput',
+    'plugins.builtinConfig.allowSystemInputHint',
+  ],
+}
+
+const invertedBooleanDefaults: Readonly<Record<string, boolean>> = {
+  'ui-cua.blockPreview': false,
+  'ui-cua.blockAnimations': false,
+  'ui-cua.blockSystemInput': true,
+}
+
+const fieldOrderByNamespace: Readonly<Record<string, readonly string[]>> = {
+  'ui-cua': ['blockPreview', 'blockAnimations', 'blockSystemInput'],
+}
+
+export function invertedBooleanDefault(namespace: string, field: string): boolean | undefined {
+  return invertedBooleanDefaults[`${namespace}.${field}`]
+}
+
+export function orderedBuiltinFields(
+  namespace: string,
+  fields: readonly PluginField[],
+): readonly PluginField[] {
+  const order = fieldOrderByNamespace[namespace]
+  if (order === undefined) return fields
+  return [...fields].sort((left, right) => {
+    const leftIndex = order.indexOf(left.field)
+    const rightIndex = order.indexOf(right.field)
+    if (leftIndex === -1 && rightIndex === -1) return 0
+    if (leftIndex === -1) return 1
+    if (rightIndex === -1) return -1
+    return leftIndex - rightIndex
+  })
 }
 
 export function builtinSection(t: Translate, namespace: string): string | undefined {
@@ -79,6 +118,8 @@ export function builtinSection(t: Translate, namespace: string): string | undefi
       return 'Bash'
     case 'shell':
       return t('plugins.builtinConfig.shell.title')
+    case 'ui-cua':
+      return t('plugins.builtinConfig.preferences')
     default:
       return undefined
   }

@@ -767,7 +767,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   color: var(--dsh-success);
 }
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__readonly {
-  margin: 3px 0 0 20px;
+  margin: 3px 0 0;
   padding: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);

@@ -236,4 +236,90 @@ describe('BuiltinPluginConfigs', () => {
     )
     expect(onReload).toHaveBeenCalled()
   })
+
+  it('localizes computer use preferences as positive switches and writes inverted ui-cua flags', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'zh')
+    const base = snapshot()
+    const data: DshSettingsSnapshot = {
+      ...base,
+      schema: {
+        ...base.schema,
+        fields: [
+          ...base.schema.fields,
+          {
+            path: 'ui-cua.blockSystemInput',
+            label: 'blockSystemInput',
+            type: 'boolean',
+            required: false,
+            restartRequired: false,
+          },
+          {
+            path: 'ui-cua.blockPreview',
+            label: 'blockPreview',
+            type: 'boolean',
+            required: false,
+            restartRequired: false,
+          },
+          {
+            path: 'ui-cua.blockAnimations',
+            label: 'blockAnimations',
+            type: 'boolean',
+            required: false,
+            restartRequired: false,
+          },
+        ],
+      },
+      values: {
+        ...base.values,
+        'ui-cua': {
+          enabled: true,
+          blockSystemInput: true,
+          blockPreview: false,
+          blockAnimations: false,
+        },
+      },
+    }
+    const onMutateSettings = vi.fn().mockResolvedValue(undefined)
+    render(
+      <I18nProvider>
+        <BuiltinPluginConfigs
+          snapshot={data}
+          onReload={vi.fn().mockResolvedValue(data)}
+          onMutateSettings={onMutateSettings}
+        />
+      </I18nProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /自动电脑操作/u }))
+
+    expect(screen.getByText('偏好设置')).toBeTruthy()
+    expect(screen.queryByText('blockSystemInput')).toBeNull()
+    expect(screen.queryByText('ui-cua.blockPreview')).toBeNull()
+
+    const previewSwitch = screen.getByRole('switch', { name: '显示实时预览' })
+    const animationsSwitch = screen.getByRole('switch', { name: '显示操作动画' })
+    const systemInputSwitch = screen.getByRole('switch', { name: '允许请求使用系统鼠标和键盘' })
+
+    expect(previewSwitch.getAttribute('aria-checked')).toBe('true')
+    expect(animationsSwitch.getAttribute('aria-checked')).toBe('true')
+    expect(systemInputSwitch.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(previewSwitch)
+    fireEvent.click(systemInputSwitch)
+
+    expect(previewSwitch.getAttribute('aria-checked')).toBe('false')
+    expect(systemInputSwitch.getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() =>
+      expect(onMutateSettings).toHaveBeenCalledWith(
+        'ui-cua',
+        [
+          { op: 'set', path: ['blockPreview'], value: true },
+          { op: 'set', path: ['blockSystemInput'], value: false },
+        ],
+        6,
+      ),
+    )
+  })
 })

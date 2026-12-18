@@ -2337,7 +2337,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item {
   position: relative;
-  padding: 9px 10px;
+  margin-inline: -9px;
+  padding: 9px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
@@ -2364,7 +2365,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 .dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__body {
   margin-block-start: 8px;
-  margin-inline-start: 20px;
+  margin-inline-start: 0;
   padding: 8px 0 2px;
   border-top: 1px solid var(--stg-line-soft);
   border-inline-start: 0;

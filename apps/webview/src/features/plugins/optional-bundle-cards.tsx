@@ -127,7 +127,6 @@ export function BundleCard(props: BundleCardProps): ReactElement {
           aria-controls={open ? bodyId : undefined}
           onClick={() => props.onToggle()}
         >
-          <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
           <span className="dsh-plugin-row__main">
             <span className="dsh-optional-bundles__title-row">
               <strong>{title}</strong>
@@ -147,6 +146,7 @@ export function BundleCard(props: BundleCardProps): ReactElement {
                   {t('plugins.manager.missing')}
                 </span>
               ) : null}
+              <Icon name="chevron-right" className="dsh-plugin-disclosure-chevron" />
             </span>
             {description === undefined ? null : (
               <span className="dsh-plugin-row__summary">{description}</span>

@@ -308,7 +308,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-inline: 2px;
+  padding-inline: 0;
 }
 
 .dsh-plugin-manager__group-head::after {
@@ -355,7 +355,8 @@
   position: relative;
   display: grid;
   min-width: 0;
-  padding: 9px 10px;
+  margin-inline: -9px;
+  padding: 9px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
@@ -367,7 +368,7 @@
 .dsh-optional-bundles__item::after {
   content: '';
   position: absolute;
-  inset-inline: 10px;
+  inset-inline: 8px;
   inset-block-end: -2px;
   height: 1px;
   background: var(--stg-line-soft, color-mix(in srgb, var(--dsh-text) 9%, transparent));
@@ -424,9 +425,8 @@
   flex: 0 0 auto;
   width: 12px;
   height: 12px;
-  margin-top: 4px;
   color: var(--dsh-muted);
-  opacity: 0.72;
+  opacity: 0.62;
   transition:
     transform var(--dsh-motion-duration-fast, 150ms) var(--dsh-motion-ease-standard, ease),
     opacity var(--dsh-motion-duration-fast, 120ms) ease;
@@ -437,7 +437,8 @@
   opacity: 1;
 }
 
-.dsh-optional-bundles__item[data-open='true'] .dsh-optional-bundles__toggle .dsh-plugin-disclosure-chevron {
+.dsh-optional-bundles__item[data-open='true'] .dsh-optional-bundles__toggle .dsh-plugin-disclosure-chevron,
+.dsh-optional-bundles__toggle[aria-expanded='true'] .dsh-plugin-disclosure-chevron {
   transform: rotate(90deg);
 }
 
@@ -703,7 +704,7 @@
   gap: 8px;
   min-width: 0;
   margin-block-start: 8px;
-  margin-inline-start: 21px;
+  margin-inline-start: 0;
   padding: 8px 0 2px;
   border-top: 1px solid var(--stg-line-soft, color-mix(in srgb, var(--dsh-text) 10%, transparent));
   overflow-wrap: anywhere;
@@ -793,7 +794,7 @@
 }
 
 .dsh-plugin-row__status {
-  padding-inline-start: 21px;
+  padding-inline-start: 0;
   font-size: var(--dsh-font-size-xs);
 }
 
@@ -907,7 +908,7 @@
 
 .dsh-optional-bundles__readonly {
   margin: 0;
-  padding-inline-start: 21px;
+  padding-inline-start: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-2xs);
 }
@@ -1251,12 +1252,6 @@
   cursor: default;
 }
 
-.dsh-builtin-config__chevron-spacer {
-  flex: 0 0 auto;
-  width: 12px;
-  height: 12px;
-}
-
 .dsh-builtin-config__body {
   display: grid;
   gap: 12px;
@@ -1285,6 +1280,19 @@
 .dsh-builtin-config__section .dsh-plugin-configuration__field-head > label {
   margin-inline-end: auto;
 }
+.dsh-builtin-config__switch-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+}
+.dsh-builtin-config__switch-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dsh-builtin-config__switch-field > .dsh-plugin-switch {
+  margin-top: 2px;
+}
 .dsh-builtin-config__models {
   display: grid;
   gap: 6px;
@@ -1303,7 +1311,7 @@
 }
 
 .dsh-builtin-config__inline-error {
-  margin-inline-start: 20px;
+  margin-inline-start: 0;
 }
 
 #dsh-plugin-install[hidden] {
