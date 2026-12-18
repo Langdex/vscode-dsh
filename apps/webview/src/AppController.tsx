@@ -24,6 +24,7 @@ import type {
 import { cacheHitRate } from '@dsh-vscode/timeline'
 import { StatsLine } from './features/chat/StatsLine.js'
 import { SessionDrawer } from './features/sessions/SessionDrawer.js'
+import { useWideSidebarViewport } from './features/sessions/useWideSidebarViewport.js'
 import { useScheduleSessionActions } from './app/useScheduleSessionActions.js'
 import { usePendingInteractions } from './app/usePendingInteractions.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
@@ -137,6 +138,9 @@ const useAppControllerImpl = () => {
     dismissedRuntimeUpdateVersionFromStorage(),
   )
   const [modelPickerOpenRequest, setModelPickerOpenRequest] = useState(0)
+  const [sessionPresentation, setSessionPresentation] = useState<'popover' | 'sidebar'>('popover')
+  const wideSidebarViewport = useWideSidebarViewport()
+  const sidebarTriggerRef = useRef<HTMLButtonElement>(null)
   const conversationActionsTriggerRef = useRef<HTMLButtonElement>(null)
   const [conversationView, setConversationView] = useState<'chat' | 'trajectory'>('chat')
   const [dshEventVisibility, setDshEventVisibility] = useState<{
@@ -620,7 +624,16 @@ const useAppControllerImpl = () => {
       .catch((reason: unknown) => setError(composerErrorMessage(reason, t, t('app.error.steerQueue'))))
   })
   const sessionOnOpenChange = useStableCallback((open: boolean): void => {
+    if (open) setSessionPresentation('popover')
     store.setDrawer(open ? 'sessions' : undefined)
+  })
+  const headerOnToggleSidebar = useStableCallback((): void => {
+    if (state.drawer === 'sessions' && sessionPresentation === 'sidebar') {
+      store.setDrawer(undefined)
+      return
+    }
+    setSessionPresentation('sidebar')
+    store.setDrawer('sessions')
   })
   const beginNewDraft = useStableCallback((workspaceId?: string, presetId?: string): Promise<void> => {
     return store.stageSession(workspaceId, presetId)
@@ -805,6 +818,9 @@ const useAppControllerImpl = () => {
         workspaces={state.workspaces}
         activeSessionId={state.activeSessionId}
         open={state.drawer === 'sessions'}
+        presentation={sessionPresentation}
+        sidebarDocked={wideSidebarViewport}
+        sidebarTriggerRef={sidebarTriggerRef}
         showTrigger
         fallbackFocusRef={conversationActionsTriggerRef}
         preferredWorkspaceId={state.pendingSession?.workspaceId}
@@ -864,6 +880,8 @@ const useAppControllerImpl = () => {
       state.permissions,
       state.questions,
       state.drawer,
+      sessionPresentation,
+      wideSidebarViewport,
       state.sessions,
       state.unreadCompletedSessionIds,
       state.workspaces,
@@ -1009,6 +1027,7 @@ const useAppControllerImpl = () => {
     headerOnNewSession,
     headerOnOpenSchedules,
     headerOnOpenSettings,
+    headerOnToggleSidebar,
     conversationFontSizePx: localConversationFontSizePx,
     imageLimits,
     lineageOnOpenSession,
@@ -1039,6 +1058,9 @@ const useAppControllerImpl = () => {
     scheduleOnStartSession,
     sessionControl,
     sessionOnOpenChange,
+    sidebarOpen: state.drawer === 'sessions' && sessionPresentation === 'sidebar',
+    sidebarDocked: wideSidebarViewport,
+    sidebarTriggerRef,
     setConversationFontSize,
     setConversationView,
     setDismissedRuntimeUpdateVersion,

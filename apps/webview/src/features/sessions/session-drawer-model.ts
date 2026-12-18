@@ -115,6 +115,22 @@ export function formatSessionActivity(value: string | undefined, locale: Locale)
   return formatter.format(timestamp)
 }
 
+export function formatCompactSessionActivity(
+  value: string | undefined,
+  _locale: Locale,
+  nowMs = Date.now(),
+): string | undefined {
+  if (value === undefined) return undefined
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return undefined
+  const target = new Date(timestamp)
+  const now = new Date(nowMs)
+  const month = String(target.getMonth() + 1).padStart(2, '0')
+  const day = String(target.getDate()).padStart(2, '0')
+  if (target.getFullYear() === now.getFullYear()) return `${month}/${day}`
+  return `${String(target.getFullYear()).slice(-2)}/${month}/${day}`
+}
+
 export function sessionStatusIcon(status: SessionSummary['status']): 'alert' | 'check' | 'play' | undefined {
   switch (status) {
     case 'running':

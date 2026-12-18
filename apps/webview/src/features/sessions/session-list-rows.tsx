@@ -13,6 +13,7 @@ import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import {
   ORDER_DRAG_MIME,
+  formatCompactSessionActivity,
   formatSessionActivity,
   readOrderDrag,
   sessionStatusIcon,
@@ -39,6 +40,7 @@ export interface SessionRowProps {
   /** Every row action is locked while any mutation is in flight. */
   readonly disabled: boolean
   readonly sorting: SessionSorting
+  readonly compactActivity?: boolean
   readonly onOpen: (session: SessionSummary) => void
   /** Absent when the surface cannot host an editor tab (no such action shown). */
   readonly onOpenInEditor?: (session: SessionSummary) => void
@@ -64,6 +66,7 @@ export function SessionRow({
   removing,
   disabled,
   sorting,
+  compactActivity,
   onOpen,
   onOpenInEditor,
   onArchive,
@@ -78,6 +81,7 @@ export function SessionRow({
   const menuOpen = menu !== null && !disabled
   const title = displaySessionTitle(session.title, t)
   const activity = formatSessionActivity(session.updatedAt, locale)
+  const visibleActivity = compactActivity ? formatCompactSessionActivity(session.updatedAt, locale) : activity
   const activityLabel = activity === undefined ? undefined : t('sessions.lastActivity', { time: activity })
   const waiting = permissions?.some((request) => request.sessionId === session.id)
     ? 'approval'
@@ -208,7 +212,7 @@ export function SessionRow({
               </span>
             )}
             <strong title="">{title}</strong>
-            {activity === undefined ? null : (
+            {visibleActivity === undefined ? null : (
               <time
                 className="dsh-session-activity"
                 dateTime={session.updatedAt}
@@ -216,7 +220,7 @@ export function SessionRow({
                 aria-hidden="true"
               >
                 <Icon name="clock" />
-                {activity}
+                {visibleActivity}
               </time>
             )}
           </span>

@@ -91,6 +91,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     goalOnUpdate,
     headerOnNewSession,
     headerOnOpenSettings,
+    headerOnToggleSidebar,
     conversationFontSizePx,
     imageLimits,
     lineageOnOpenSession,
@@ -120,6 +121,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     scheduleOnOpenLinkedSession,
     scheduleOnStartSession,
     sessionControl,
+    sidebarDocked,
+    sidebarOpen,
+    sidebarTriggerRef,
     setConversationFontSize,
     setConversationView,
     setDismissedRuntimeUpdateVersion,
@@ -384,6 +388,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   notices.push(
     ...[...sessionNotices.values()].reverse().filter((notice) => !dismissedTimelineNotices.has(notice.id)),
   )
+  const focusedSidebarDockedOpen = layoutPreference?.layout === 'focused' && sidebarOpen && sidebarDocked
   return (
     <AppErrorBoundary>
       <main
@@ -411,6 +416,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           connectedDshVersion={state.connectedDshVersion}
           compatibilityWarning={compatibilityWarning}
           sessionControl={sessionControl}
+          sidebarOpen={sidebarOpen}
+          sidebarTriggerRef={sidebarTriggerRef}
+          onToggleSidebar={headerOnToggleSidebar}
           onNewSession={headerOnNewSession}
           onOpenSettings={headerOnOpenSettings}
         />
@@ -752,7 +760,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onOpenSession={timelineOnOpenSession}
                       {...(backend.kind === 'connected' &&
                       !conversationInputDisabled &&
-                      state.drawer === undefined &&
+                      (state.drawer === undefined || focusedSidebarDockedOpen) &&
                       visibleExportSessionId === undefined
                         ? { onQuoteText: quoteTranscriptText }
                         : {})}

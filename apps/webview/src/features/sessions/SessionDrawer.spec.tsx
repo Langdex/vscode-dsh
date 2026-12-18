@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { SessionPage, SessionSummary, WorkspaceSummary } from '@dsh-vscode/domain'
 import { SessionDrawer, type SessionDrawerProps } from './SessionDrawer.js'
+import { formatCompactSessionActivity } from './session-drawer-model.js'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { SESSION_EDITOR_DRAG_MIME, sessionEditorDragPayload } from '@dsh-vscode/webview-protocol'
 
@@ -227,34 +228,63 @@ describe('DSH workspace navigation posture', () => {
     expect(child.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('keeps the wide navigation visible through outside clicks and session selection, with an explicit close', () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: true,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
+  it('renders the left overlay sidebar when presentation is sidebar and closes on outside click, selection, or explicit close', () => {
     const onOpen = vi.fn()
     const onOpenChange = vi.fn()
-    renderDrawer({ open: false, onOpen, onOpenChange }, 'focused')
-    expect(screen.getByRole('navigation', { name: 'Sessions' })).toBeDefined()
+    renderDrawer({ open: true, presentation: 'sidebar', onOpen, onOpenChange }, 'focused')
+    const nav = screen.getByRole('navigation', { name: 'Sessions' })
+    expect(nav.dataset.sidebarMode).toBe('overlay')
+
     fireEvent.pointerDown(document.body)
-    expect(screen.getByRole('navigation', { name: 'Sessions' })).toBeDefined()
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+
     fireEvent.click(screen.getByRole('button', { name: /^CompletedWrite docs/u }))
     expect(onOpen).toHaveBeenCalledWith('s2')
-    expect(screen.getByRole('navigation', { name: 'Sessions' })).toBeDefined()
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+
     fireEvent.click(screen.getByRole('button', { name: 'Close workspace navigation' }))
-    expect(screen.queryByRole('navigation', { name: 'Sessions' })).toBeNull()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
   })
-  it('uses the existing bounded popover in a narrow view', () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }))
-    renderDrawer({}, 'focused')
+
+  it('docks the sidebar side-by-side on wide viewports and keeps it open until collapsed', () => {
+    const onOpen = vi.fn()
+    const onOpenChange = vi.fn()
+    renderDrawer(
+      { open: true, presentation: 'sidebar', sidebarDocked: true, onOpen, onOpenChange },
+      'focused',
+    )
+    const nav = screen.getByRole('navigation', { name: 'Sessions' })
+    expect(nav.dataset.sidebarMode).toBe('docked')
+
+    fireEvent.pointerDown(document.body)
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /^CompletedWrite docs/u }))
+    expect(onOpen).toHaveBeenCalledWith('s2')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close workspace navigation' }))
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps the anchored popover dialog for the toolbar history trigger in focused and classic layouts', () => {
+    renderDrawer({ presentation: 'popover' }, 'focused')
     expect(screen.getByRole('dialog', { name: 'Sessions' })).toBeDefined()
     expect(screen.queryByRole('navigation')).toBeNull()
+
+    cleanup()
+    renderDrawer({})
+    expect(screen.getByRole('dialog', { name: 'Sessions' })).toBeDefined()
+    expect(screen.queryByRole('navigation')).toBeNull()
+  })
+
+  it('formats uniform compact dates for sidebar rows', () => {
+    const now = Date.parse('2026-12-18T11:30:00.000Z')
+    expect(formatCompactSessionActivity('2026-12-18T11:29:40.000Z', 'zh', now)).toBe('12/18')
+    expect(formatCompactSessionActivity('2026-12-18T05:30:00.000Z', 'en', now)).toBe('12/18')
+    expect(formatCompactSessionActivity('2026-12-04T09:29:00.000Z', 'zh', now)).toBe('12/04')
+    expect(formatCompactSessionActivity('2026-10-26T10:33:00.000Z', 'zh', now)).toBe('10/26')
+    expect(formatCompactSessionActivity('2025-11-08T10:33:00.000Z', 'zh', now)).toBe('25/11/08')
   })
 })
 

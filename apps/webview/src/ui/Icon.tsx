@@ -37,6 +37,7 @@ export type IconName =
   | 'new-chat'
   | 'more'
   | 'open-in-editor'
+  | 'panel-left'
   | 'paperclip'
   | 'pin'
   | 'pin-off'
@@ -292,6 +293,13 @@ function renderIcon(name: IconName): ReactElement {
           <path d="M15 5v14" />
           <path d="M6.5 12h5" />
           <path d="m9.5 9.5 2.5 2.5-2.5 2.5" />
+        </>
+      )
+    case 'panel-left':
+      return (
+        <>
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+          <path d="M9 4.5v15" />
         </>
       )
     case 'paperclip':

@@ -1,6 +1,6 @@
 .dsh-app[data-conversation-layout='focused'],
 .dsh-timeline[data-conversation-layout='focused'] {
-  --dsh-timeline-content-max-width: 100%;
+  --dsh-timeline-content-max-width: 54rem;
   --dsh-message-content-max-width: 100%;
 }
 

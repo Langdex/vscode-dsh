@@ -26,6 +26,7 @@ import { PopoverCard } from '../../components/common/PopoverCard.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { motionScale } from '../../app/motion.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
 import { displaySessionTitle } from './session-title.js'
@@ -69,6 +70,11 @@ export interface SessionDrawerProps {
   /** Omitted or `undefined` leaves the switcher uncontrolled: it owns `open`. */
   readonly open?: boolean | undefined
   readonly onOpenChange?: (open: boolean) => void
+  /** Controls whether the focused surface renders as the left sidebar or anchored popover. */
+  readonly presentation?: 'popover' | 'sidebar' | undefined
+  /** Docks the focused sidebar alongside the conversation when viewport width allows. */
+  readonly sidebarDocked?: boolean | undefined
+  readonly sidebarTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly showTrigger?: boolean
   readonly fallbackFocusRef?: RefObject<HTMLButtonElement | null>
   readonly onFork?: (sessionId: string) => Promise<void>
@@ -101,17 +107,8 @@ export interface SessionDrawerProps {
 export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerProps): ReactElement {
   const { t } = useI18n()
   const focused = useConversationLayout()?.layout === 'focused'
-  const [wide, setWide] = useState(
-    () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 900px)').matches,
-  )
-  useEffect(() => {
-    if (!focused || typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia('(min-width: 900px)')
-    const update = (event: MediaQueryListEvent): void => setWide(event.matches)
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [focused])
-  const docked = focused && wide
+  const sidebarPresentation = focused && props.presentation === 'sidebar'
+  const sidebarDocked = sidebarPresentation && props.sidebarDocked === true
   const displayWorkspaceName = (name: string): string => workspaceDisplayName(name, t)
   const { onLoadArchived, onSearch } = props
   const [internalOpen, setInternalOpen] = useState(false)
@@ -154,16 +151,55 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const archivedBodyId = `${panelId}-archived`
   const renameDialogId = useId()
   const isControlled = props.open !== undefined
-  const [dockState, setDockState] = useState({ requested: props.open, open: true })
-  if (dockState.requested !== props.open)
-    setDockState({ requested: props.open, open: props.open === true || dockState.open })
-  const open = docked ? props.open === true || dockState.open : (props.open ?? internalOpen)
+  const open = props.open ?? internalOpen
+  const sidebarActive = open && sidebarPresentation
+  const [sidebarMounted, setSidebarMounted] = useState(sidebarActive)
+  const [sidebarVisible, setSidebarVisible] = useState(false)
   useEffect(() => {
     if (!open) setArchiveHelpOpen(false)
   }, [open])
+  useEffect(() => {
+    if (!sidebarPresentation) {
+      setSidebarMounted(false)
+      setSidebarVisible(false)
+      return
+    }
+    if (sidebarActive) {
+      setSidebarMounted(true)
+      if (motionScale() === 0 || typeof window === 'undefined') {
+        setSidebarVisible(true)
+        return
+      }
+      let raf2 = 0
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setSidebarVisible(true)
+        })
+      })
+      return () => {
+        window.cancelAnimationFrame(raf1)
+        if (raf2 !== 0) window.cancelAnimationFrame(raf2)
+      }
+    }
+    setSidebarVisible(false)
+    if (!sidebarMounted) return
+    if (motionScale() === 0 || typeof window === 'undefined') {
+      setSidebarMounted(false)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setSidebarMounted(false)
+    }, 440)
+    return () => window.clearTimeout(timer)
+  }, [sidebarActive, sidebarMounted, sidebarPresentation])
+  const renderSidebar = sidebarActive || (sidebarPresentation && sidebarMounted)
+  const sidebarOpenVisual = sidebarActive && sidebarVisible
+  const sidebarClosing = !sidebarActive && renderSidebar
+  const panelOpen = open || renderSidebar
+  const panelIsSidebar = sidebarActive || sidebarClosing
   const showTrigger = props.showTrigger !== false
   useLayoutEffect(() => {
-    if (!open || docked) return
+    if (!open || sidebarPresentation) return
     const panel = panelRef.current
     const trigger = showTrigger ? triggerRef.current : props.fallbackFocusRef?.current
     if (panel === null || trigger == null) return
@@ -179,10 +215,9 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     updateOrigin()
     window.addEventListener('resize', updateOrigin)
     return () => window.removeEventListener('resize', updateOrigin)
-  }, [open, docked, showTrigger, props.fallbackFocusRef])
+  }, [open, sidebarPresentation, showTrigger, props.fallbackFocusRef])
   const setOpen = (next: boolean | ((current: boolean) => boolean)): void => {
     const resolved = typeof next === 'function' ? next(open) : next
-    if (docked) setDockState((current) => ({ ...current, open: resolved }))
     if (!isControlled) setInternalOpen(resolved)
     props.onOpenChange?.(resolved)
   }
@@ -200,7 +235,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       .then((result) => {
         // Discard cached previews and in-flight reads from before the move.
         if (action === 'relocateSession' && object(result)?.changed === true) setBrowserRevision((n) => n + 1)
-        if (action === 'fork' && !docked) setOpen(false)
+        if (action === 'fork' && !sidebarDocked) setOpen(false)
         setRevision((n) => n + 1)
       })
       .catch(() => setMoveError(t('sessions.organizerError')))
@@ -259,6 +294,18 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   }
   const closeSwitcherAndRefocus = (): void => {
     setOpen(false)
+    if (sidebarPresentation) {
+      if (props.sidebarTriggerRef?.current != null) {
+        props.sidebarTriggerRef.current.focus()
+        return
+      }
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          props.sidebarTriggerRef?.current?.focus()
+        })
+      }
+      return
+    }
     // Compact chrome opens this same drawer from another control. Returning
     // focus to its hidden desktop trigger would strand keyboard navigation.
     const trigger = triggerRef.current
@@ -276,8 +323,15 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   // layer as well: without it a real press (pointerdown then click) closes the
   // switcher on the pointerdown and the click toggles it straight back open.
   useDismissibleLayer({
-    open: open && !docked,
-    refs: [triggerRef, panelRef, renameDialogRef, removeDialogRef, deleteDialogRef],
+    open: open && !sidebarDocked,
+    refs: [
+      triggerRef,
+      ...(props.sidebarTriggerRef === undefined ? [] : [props.sidebarTriggerRef]),
+      panelRef,
+      renameDialogRef,
+      removeDialogRef,
+      deleteDialogRef,
+    ],
     onDismiss: closeSwitcher,
     onEscape: closeSwitcherAndRefocus,
   })
@@ -377,13 +431,13 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
 
   const openSession = (session: SessionSummary): void => {
     setSelectedWorkspaceId(session.workspaceId)
-    if (!docked) setOpen(false)
+    if (!sidebarDocked) setOpen(false)
     props.onOpen(session.id)
   }
 
   const openSessionInEditor = (session: SessionSummary): void => {
     setSelectedWorkspaceId(session.workspaceId)
-    if (!docked) setOpen(false)
+    if (!sidebarDocked) setOpen(false)
     props.onOpenInEditor?.(session.id)
   }
 
@@ -576,6 +630,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       removing={removingSessionId === session.id || restoringSessionId === session.id}
       disabled={removingSessionId !== undefined || restoringSessionId !== undefined || mutationBusy}
       sorting={sorting}
+      compactActivity={panelIsSidebar}
       onOpen={openSession}
       {...(props.onOpenInEditor === undefined ? {} : { onOpenInEditor: openSessionInEditor })}
       onArchive={archiveSession}
@@ -691,7 +746,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     t,
   })
   const workspaceNavigation =
-    !open || visibleWorkspaces.length === 0 ? null : (
+    !panelOpen || visibleWorkspaces.length === 0 ? null : (
       <div role="group" className="dsh-session-switcher__workspaces" aria-label={t('sessions.workspaces')}>
         {visibleWorkspaces.map((workspace) => renderWorkspaceCard(workspace))}
       </div>
@@ -708,9 +763,9 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       {showTrigger ? (
         <button
           ref={triggerRef}
-          className={`dsh-session-switcher__trigger${open ? ' dsh-session-switcher__trigger--open' : ''}`}
+          className={`dsh-session-switcher__trigger${open && !sidebarPresentation ? ' dsh-session-switcher__trigger--open' : ''}`}
           type="button"
-          aria-expanded={open}
+          aria-expanded={open && !sidebarPresentation}
           aria-controls={panelId}
           aria-haspopup="dialog"
           aria-label={
@@ -723,7 +778,8 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
           }
           onClick={() => {
             setMoveError(undefined)
-            setOpen((current) => !current)
+            if (open && sidebarPresentation) setOpen(true)
+            else setOpen((current) => !current)
           }}
         >
           <span className="dsh-session-switcher__icon" aria-hidden="true">
@@ -741,39 +797,56 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
           </span>
         </button>
       ) : null}
-      {open ? (
+      {panelOpen ? (
         <PopoverCard
           ref={panelRef}
           id={panelId}
-          className={`dsh-session-switcher__panel${docked ? ' dsh-session-switcher__panel--docked' : ''}`}
-          role={docked ? 'navigation' : 'dialog'}
+          className={`dsh-session-switcher__panel${panelIsSidebar ? ' dsh-session-switcher__panel--docked' : ''}`}
+          data-sidebar-mode={panelIsSidebar ? (sidebarDocked ? 'docked' : 'overlay') : undefined}
+          data-sidebar-state={panelIsSidebar ? (sidebarOpenVisual ? 'open' : 'closed') : undefined}
+          aria-hidden={sidebarClosing ? true : undefined}
+          inert={sidebarClosing ? true : undefined}
+          role={panelIsSidebar ? 'navigation' : 'dialog'}
           aria-label={t('sessions.title')}
           tabIndex={-1}
+          onTransitionEnd={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              event.propertyName === 'transform' &&
+              !sidebarActive
+            ) {
+              setSidebarMounted(false)
+            }
+          }}
         >
           <header className="dsh-session-switcher__panel-header">
+            {panelIsSidebar ? (
+              sidebarDocked && props.sidebarTriggerRef !== undefined ? (
+                <span className="dsh-session-switcher__close-spacer" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  className="dsh-icon-button dsh-session-switcher__close"
+                  aria-label={t('sessions.closeNavigation')}
+                  title={t('sessions.closeNavigation')}
+                  onClick={closeSwitcherAndRefocus}
+                >
+                  <Icon name={sidebarDocked ? 'panel-left' : 'close'} />
+                </button>
+              )
+            ) : null}
             <span
-              className="dsh-session-switcher__panel-title"
+              className={`dsh-session-switcher__panel-title${panelIsSidebar ? ' dsh-sr-only' : ''}`}
               title={
-                docked || selectedWorkspace === undefined
+                panelIsSidebar || selectedWorkspace === undefined
                   ? t('sessions.title')
                   : displayWorkspaceName(selectedWorkspace.name)
               }
             >
-              {docked || selectedWorkspace === undefined
+              {panelIsSidebar || selectedWorkspace === undefined
                 ? t('sessions.title')
                 : displayWorkspaceName(selectedWorkspace.name)}
             </span>
-            {docked ? (
-              <button
-                type="button"
-                className="dsh-icon-button dsh-session-switcher__close"
-                aria-label={t('sessions.closeNavigation')}
-                title={t('sessions.closeNavigation')}
-                onClick={closeSwitcherAndRefocus}
-              >
-                <Icon name="close" />
-              </button>
-            ) : null}
             <div className="dsh-session-switcher__panel-actions">
               <button
                 className="dsh-icon-button"
@@ -795,24 +868,41 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               >
                 <Icon name={sorting === 'manual' ? 'list' : 'clock'} />
               </button>
+              {panelIsSidebar ? null : (
+                <button
+                  className="dsh-button dsh-button--primary dsh-button--compact dsh-session-switcher__new"
+                  type="button"
+                  aria-label={t('sessions.new')}
+                  title={t('sessions.new')}
+                  onClick={() => {
+                    setOpen(false)
+                    props.onCreate(
+                      selectedWorkspace?.pinnedFolder !== undefined ? undefined : selectedWorkspaceKey,
+                    )
+                  }}
+                >
+                  <Icon name="add" />
+                  <span className="dsh-sr-only">{t('sessions.new')}</span>
+                </button>
+              )}
+            </div>
+            {panelIsSidebar ? (
               <button
-                className="dsh-button dsh-button--primary dsh-button--compact dsh-session-switcher__new"
+                className="dsh-button dsh-session-switcher__new dsh-session-switcher__new--wide"
                 type="button"
                 aria-label={t('sessions.new')}
                 title={t('sessions.new')}
                 onClick={() => {
-                  if (!docked) setOpen(false)
+                  if (!sidebarDocked) setOpen(false)
                   props.onCreate(
                     selectedWorkspace?.pinnedFolder !== undefined ? undefined : selectedWorkspaceKey,
                   )
                 }}
               >
                 <Icon name="add" />
-                <span className={docked ? 'dsh-session-switcher__new-label' : 'dsh-sr-only'}>
-                  {t('sessions.new')}
-                </span>
+                <span className="dsh-session-switcher__new-label">{t('sessions.new')}</span>
               </button>
-            </div>
+            ) : null}
           </header>
           <AnimatedDisclosure
             id={archiveHelpId}
@@ -847,11 +937,13 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
               onChange={(event) => setSearchQuery(sanitizeSearchQuery(event.target.value))}
             />
             <SelectMenu
-              className="dsh-session-switcher__archive-filter"
+              className={`dsh-session-switcher__archive-filter${
+                archiveFilter !== 'hide' ? ' dsh-session-switcher__archive-filter--active' : ''
+              }`}
               icon="box"
               label={t(`sessions.archiveFilter.${archiveFilter}`)}
               ariaLabel={t('sessions.archiveFilter')}
-              title={t('sessions.archiveFilter')}
+              title={`${t('sessions.archiveFilter')} · ${t(`sessions.archiveFilter.${archiveFilter}`)}`}
               value={archiveFilter}
               options={ARCHIVE_FILTERS.map((value) => ({
                 value,
