@@ -83,11 +83,11 @@ describe('connection recovery screen', () => {
       />,
     )
     expect(screen.getByRole('heading', { name: 'Cannot connect to the saved address' })).toBeDefined()
-    expect(
-      screen.getByText(
-        /If the connection still fails, copy the address from Settings → General → VS Code connection/,
-      ),
-    ).toBeDefined()
+    const tips = screen.getAllByRole('listitem')
+    expect(tips).toHaveLength(3)
+    expect(tips[1]?.textContent).toContain('First connection on macOS or Linux')
+    expect(tips[1]?.textContent).toContain('Copy the address from Settings → General → VS Code connection')
+    expect(tips[2]?.textContent).toContain('Select Retry or Update connection address')
     expect(screen.getByText(/Desktop is open and the dsh-vscode-connect plugin is enabled/)).toBeDefined()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByText('Connection source: DSH Desktop')).toBeDefined()

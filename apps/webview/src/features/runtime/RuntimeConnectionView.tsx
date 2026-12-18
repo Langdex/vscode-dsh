@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { ConnectionLogEntry, ExtensionSettingsSummary } from '@dsh-vscode/domain'
+import { AnimatedDisclosure, DisclosureChevron } from '@dsh-vscode/ui'
 import type { WebviewBackendState } from '../../app/store.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 
 export interface RuntimeConnectionViewProps {
-  readonly state: WebviewBackendState
   readonly onGuidanceChange?: (visible: boolean) => void
+  readonly state: WebviewBackendState
   readonly output?: readonly ConnectionLogEntry[]
   readonly loadingSessionCatalog?: boolean
   readonly initializing?: boolean
@@ -104,7 +105,7 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
   if (failure || idle) subtitleKey = props.draftPending && !desktop ? 'runtime.posture.draftHelp' : helpKey
   if (savedAddressFailure) {
     title = t('runtime.posture.savedAddressTitle')
-    subtitleKey = updateAddress ? 'runtime.posture.savedAddressHelp' : 'runtime.posture.desktopHelp'
+    subtitleKey = 'runtime.posture.desktopHelp'
   } else if (desktopUnavailable) {
     title = t('runtime.posture.desktopUnavailableTitle')
   } else if (failure) {
@@ -144,13 +145,12 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
       .finally(() => setConnectionBusy(false))
   }
   const [expanded, setExpanded] = useState(false)
-  const pane = useRef<HTMLDivElement>(null)
   const [showRecovery, setShowRecovery] = useState(false)
+  const pane = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   useLayoutEffect(() => {
     if (follow.current && pane.current !== null) pane.current.scrollTop = pane.current.scrollHeight
   }, [props.output, expanded])
-  return (
   const checkingSettings = onReadSettings !== undefined && loadedSettings?.reader !== onReadSettings
   const guiding =
     compactRecovery && !showRecovery && (checkingSettings || settings?.connection.firstConnection === true)
@@ -218,6 +218,7 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
       )
     }
   }
+  return (
     <section
       className="dsh-runtime-connection dsh-runtime-connection--refined"
       aria-labelledby="runtime-connection-title"
@@ -227,11 +228,12 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
         <span
           className="dsh-runtime-connection__emblem"
           data-loading={loading}
+          data-disconnected={compactRecovery}
           role={loading ? 'progressbar' : undefined}
           aria-labelledby={loading ? 'runtime-connection-title' : undefined}
           aria-hidden={loading ? undefined : true}
         >
-          <Icon name={loading ? 'refresh' : 'open-in-editor'} />
+          <Icon name={loading ? 'refresh' : compactRecovery ? 'link-off' : 'open-in-editor'} />
         </span>
         <h2 id="runtime-connection-title" aria-live="polite">
           {title}
@@ -241,9 +243,26 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
             {t('runtime.posture.currentSource', { source: sourceLabel })}
           </p>
         )}
-        <p id="runtime-connection-subtitle" className="dsh-runtime-connection__subtitle">
-          {t(subtitleKey)}
-        </p>
+        {updateAddress ? (
+          <ul id="runtime-connection-subtitle" className="dsh-runtime-connection__guidance">
+            <li>
+              <strong>{t('runtime.posture.checkDesktop')}</strong>
+              {t('runtime.posture.desktopHelp')}
+            </li>
+            <li>
+              <strong>{t('runtime.posture.firstManual')}</strong>
+              {t('runtime.posture.savedAddressHelp')}
+            </li>
+            <li>
+              <strong>{t('runtime.posture.alreadyConfigured')}</strong>
+              {t('runtime.posture.savedAddressRetry')}
+            </li>
+          </ul>
+        ) : (
+          <p id="runtime-connection-subtitle" className="dsh-runtime-connection__subtitle">
+            {t(subtitleKey)}
+          </p>
+        )}
       </div>
       <div className="dsh-runtime-connection__actions">
         {startCli === undefined ? null : (
@@ -314,11 +333,12 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
           aria-controls="runtime-connection-output"
           onClick={() => setExpanded((value) => !value)}
         >
-          <Icon name={expanded ? 'chevron-down' : 'chevron-right'} />
+          <Icon name="terminal" />
           {t('runtime.posture.diagnostics')}
+          <DisclosureChevron expanded={expanded} />
         </button>
-        {expanded ? (
-          <div id="runtime-connection-output" className="dsh-runtime-connection__details">
+        <AnimatedDisclosure id="runtime-connection-output" open={expanded}>
+          <div className="dsh-runtime-connection__details">
             <div
               className="dsh-runtime-connection__output"
               data-expanded="true"
@@ -361,7 +381,7 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
               </p>
             )}
           </div>
-        ) : null}
+        </AnimatedDisclosure>
       </div>
     </section>
   )
