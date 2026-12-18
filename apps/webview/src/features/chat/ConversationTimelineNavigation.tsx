@@ -86,11 +86,16 @@ function readingMarker(viewport: HTMLDivElement, markers: readonly Marker[]): st
   const maxOffset = viewport.scrollHeight - viewport.clientHeight
   if (maxOffset > 1 && maxOffset - viewport.scrollTop <= 1) return markers.at(-1)?.id
   const fold = viewport.getBoundingClientRect().top + Math.min(READING_INSET, viewport.clientHeight / 2)
-  let rowIndex = -1
-  for (const row of viewport.querySelectorAll<HTMLElement>('.dsh-timeline__row[data-index]')) {
-    if (row.getBoundingClientRect().top > fold) break
-    rowIndex = Number(row.dataset.index)
+  const rows = viewport.querySelectorAll<HTMLElement>('.dsh-timeline__row[data-index]')
+  // Mounted rows are in reading order, but virtualized indexes can have gaps.
+  let low = 0
+  let high = rows.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (rows[middle]!.getBoundingClientRect().top > fold) high = middle
+    else low = middle + 1
   }
+  const rowIndex = low === 0 ? -1 : Number(rows[low - 1]!.dataset.index)
   return nearestMarker(markers, rowIndex)
 }
 
