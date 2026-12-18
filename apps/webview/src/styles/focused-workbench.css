@@ -812,11 +812,6 @@
   .dsh-app[data-conversation-layout='focused'] .dsh-session-controls--model .dsh-model-picker {
     max-width: 100%;
   }
-
-  /* The ring still opens the full context details without crowding the model. */
-  .dsh-app[data-conversation-layout='focused'] .dsh-context-meter__label {
-    display: none;
-  }
 }
 
 /* Use labelled icons in very narrow sidebars instead of sacrificing the model. */

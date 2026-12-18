@@ -135,23 +135,6 @@
   .dsh-unified-composer .dsh-session-controls--primary .dsh-session-controls__metrics {
     margin-inline-start: 0;
   }
-
-  .dsh-unified-composer .dsh-session-controls--primary .dsh-context-meter__label--full {
-    display: none;
-  }
-
-  .dsh-unified-composer .dsh-session-controls--primary .dsh-context-meter__label--compact {
-    display: inline;
-    max-width: 7.5rem;
-  }
-}
-
-/* The ring remains a labelled button opening the full token breakdown. At
- * compact widths it saves the space needed to keep the model readable. */
-@container dsh-composer (max-width: 30em) {
-  .dsh-app .dsh-unified-composer .dsh-context-meter__label {
-    display: none;
-  }
 }
 
 /* Two choices need a little more room than an existing session's model. Only

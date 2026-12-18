@@ -407,29 +407,53 @@
 
 .dsh-context-meter__ring circle {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 2.4;
 }
 
 .dsh-context-meter__track {
-  stroke: var(--dsh-border-color);
-  opacity: 0.72;
+  stroke: color-mix(in srgb, var(--dsh-text) 18%, transparent);
 }
 
 .dsh-context-meter__value {
-  stroke: color-mix(in srgb, var(--dsh-info) 72%, var(--dsh-border-color));
+  stroke: var(--dsh-chart-green, var(--dsh-success));
   stroke-linecap: round;
-  opacity: 0.82;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
 }
 
-/* The estimate exceeds the window: saturate the ring and tint the stated
-occupancy so the overflow is visible without opening the details. */
+/* 4-tier occupancy colour ramp: green (<50%) -> blue (50–69%) -> amber (70–89%) -> red (90%+ / overflow). */
+.dsh-context-meter[data-level='low'] .dsh-context-meter__value {
+  stroke: var(--dsh-chart-green, var(--dsh-success));
+}
+
+.dsh-context-meter[data-level='low'] .dsh-context-meter__label {
+  color: var(--dsh-chart-green, var(--dsh-success));
+}
+
+.dsh-context-meter[data-level='medium'] .dsh-context-meter__value {
+  stroke: var(--dsh-accent-line);
+}
+
+.dsh-context-meter[data-level='medium'] .dsh-context-meter__label {
+  color: var(--dsh-accent-line);
+}
+
+.dsh-context-meter[data-level='high'] .dsh-context-meter__value {
+  stroke: var(--dsh-chart-yellow, var(--dsh-warning));
+}
+
+.dsh-context-meter[data-level='high'] .dsh-context-meter__label {
+  color: var(--dsh-chart-yellow, var(--dsh-warning));
+}
+
+/* Critical occupancy (>=90%) or overflow saturates the ring and tints the label red. */
+.dsh-context-meter[data-level='critical'] .dsh-context-meter__value,
 .dsh-context-meter[data-overflow='true'] .dsh-context-meter__value {
   stroke: var(--dsh-error-text);
   opacity: 1;
 }
 
+.dsh-context-meter[data-level='critical'] .dsh-context-meter__label,
 .dsh-context-meter[data-overflow='true'] .dsh-context-meter__label {
   color: var(--dsh-error-text);
 }
@@ -466,73 +490,507 @@ occupancy so the overflow is visible without opening the details. */
 }
 
 .dsh-context-meter__label {
+  flex: 0 0 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.dsh-context-meter__label--compact {
-  display: none;
 }
 
 .dsh-context-meter__details {
   top: calc(100% + var(--dsh-space-2));
   inset-inline-end: 0;
   display: grid;
-  gap: var(--dsh-space-2);
-  min-width: 16rem;
+  gap: 7px;
+  width: min(23.5rem, calc(100vw - 1.5rem));
+  min-width: 15rem;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 10px 12px;
+  border-radius: var(--dsh-radius-lg);
 }
 
-.dsh-context-meter__header,
-.dsh-context-meter__breakdown > div {
+.dsh-context-meter__eyebrow {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--dsh-space-3);
+  gap: var(--dsh-space-2);
+  min-width: 0;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-context-meter__eyebrow-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.dsh-context-meter__eyebrow-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.dsh-context-meter__model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsh-muted);
+}
+
+.dsh-context-meter__hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.dsh-context-meter__headline {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-lg);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__totals {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dsh-context-meter__pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--dsh-border-color);
+  border-radius: var(--dsh-radius-sm);
+  background: var(--dsh-surface-soft);
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--dsh-space-2);
+  min-width: 0;
+}
+
+.dsh-context-meter__section-label {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-context-meter__section-label strong {
+  color: var(--dsh-text);
+  font-weight: 500;
+}
+
+.dsh-context-meter__scope {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-context-meter__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--dsh-border-color);
+  border-radius: var(--dsh-radius-sm);
+  background: var(--dsh-surface-soft);
+  color: var(--dsh-text);
+  font: inherit;
+  font-size: var(--dsh-font-size-2xs);
+  cursor: pointer;
+}
+
+.dsh-context-meter__action:hover,
+.dsh-context-meter__action:focus-visible {
+  border-color: var(--dsh-accent-line);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-context-meter__action-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--dsh-muted);
+}
+
+.dsh-context-meter__view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dsh-border-color);
+  border-radius: var(--dsh-radius-sm);
+  background: var(--dsh-surface-soft);
+  margin-inline-start: auto;
+}
+
+.dsh-context-meter__view-btn {
+  min-height: 20px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsh-muted);
+  font: inherit;
+  font-size: var(--dsh-font-size-2xs);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.dsh-context-meter__view-btn:hover {
+  color: var(--dsh-text);
+}
+
+.dsh-context-meter__view-btn--active {
+  border-color: color-mix(in srgb, var(--dsh-accent-line) 42%, transparent);
+  background: color-mix(in srgb, var(--dsh-accent-line) 14%, transparent);
+  color: var(--dsh-accent-line);
+  font-weight: 500;
+}
+
+.dsh-context-meter__donut-stage {
+  display: flex;
+  justify-content: center;
+  padding-block: 1px;
+}
+
+.dsh-context-meter__donut-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+}
+
+.dsh-context-meter__donut {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dsh-context-meter__donut-track,
+.dsh-context-meter__donut-arc {
+  fill: none;
+  stroke-width: 10.5;
+}
+
+.dsh-context-meter__donut-track {
+  stroke: color-mix(in srgb, var(--dsh-text) 12%, transparent);
+}
+
+.dsh-context-meter__donut-arc {
+  stroke-linecap: butt;
+}
+
+.dsh-context-meter__donut-arc--single {
+  stroke: var(--dsh-accent-line);
+}
+
+.dsh-context-meter[data-overflow='true'] .dsh-context-meter__donut-arc--single {
+  stroke: var(--dsh-error-text);
+}
+
+.dsh-context-meter__donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dsh-context-meter__donut-percent {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-md);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__donut-sub {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__donut-sub--overflow {
+  color: var(--dsh-error-text);
 }
 
 .dsh-context-meter__bar {
+  display: flex;
   width: 100%;
-  height: 0.5rem;
+  height: 0.625rem;
+  gap: 1.5px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--dsh-surface-soft);
+  background: color-mix(in srgb, var(--dsh-text) 12%, transparent);
 }
 
 .dsh-context-meter__segment {
   height: 100%;
-  float: inline-start;
 }
 
-/* One tone modifier colours both the bar segment and the breakdown swatch. */
+/* One tone modifier colours the donut arc, bar segment, and breakdown swatch. */
 .dsh-context-meter__tone--system {
-  background: var(--dsh-info);
+  background: var(--dsh-chart-blue, var(--dsh-info));
+  stroke: var(--dsh-chart-blue, var(--dsh-info));
 }
 
 .dsh-context-meter__tone--tools {
-  background: var(--dsh-warning);
+  background: var(--dsh-chart-yellow, var(--dsh-warning));
+  stroke: var(--dsh-chart-yellow, var(--dsh-warning));
 }
 
-.dsh-context-meter__tone--messages {
-  background: var(--dsh-success);
+.dsh-context-meter__tone--messages,
+.dsh-context-meter__tone--user {
+  background: var(--dsh-chart-green, var(--dsh-success));
+  stroke: var(--dsh-chart-green, var(--dsh-success));
 }
 
-.dsh-context-meter__breakdown dl {
+.dsh-context-meter__tone--injected {
+  background: color-mix(
+    in srgb,
+    var(--dsh-chart-blue, var(--dsh-info)) 52%,
+    var(--dsh-chart-red, var(--dsh-danger))
+  );
+  stroke: color-mix(
+    in srgb,
+    var(--dsh-chart-blue, var(--dsh-info)) 52%,
+    var(--dsh-chart-red, var(--dsh-danger))
+  );
+}
+
+.dsh-context-meter__tone--assistant {
+  background: color-mix(
+    in srgb,
+    var(--dsh-chart-blue, var(--dsh-info)) 68%,
+    var(--dsh-chart-green, var(--dsh-success))
+  );
+  stroke: color-mix(
+    in srgb,
+    var(--dsh-chart-blue, var(--dsh-info)) 68%,
+    var(--dsh-chart-green, var(--dsh-success))
+  );
+}
+
+.dsh-context-meter__tone--reasoning {
+  background: var(--dsh-chart-red, var(--dsh-danger));
+  stroke: var(--dsh-chart-red, var(--dsh-danger));
+}
+
+.dsh-context-meter__tone--tool-results {
+  background: color-mix(
+    in srgb,
+    var(--dsh-chart-green, var(--dsh-success)) 68%,
+    var(--dsh-chart-blue, var(--dsh-info))
+  );
+  stroke: color-mix(
+    in srgb,
+    var(--dsh-chart-green, var(--dsh-success)) 68%,
+    var(--dsh-chart-blue, var(--dsh-info))
+  );
+}
+
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--system,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--tools,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--messages,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--user,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--injected,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--assistant,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--reasoning,
+.dsh-context-meter__donut-arc.dsh-context-meter__tone--tool-results {
+  background: transparent;
+}
+
+.dsh-context-meter__breakdown {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--dsh-space-1) var(--dsh-space-3);
+  gap: 4px;
   margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--dsh-text) 10%, transparent);
 }
 
-.dsh-context-meter__breakdown dt,
-.dsh-context-meter__breakdown dd {
+.dsh-context-meter__breakdown--grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+@media (max-width: 20rem) {
+  .dsh-context-meter__breakdown--grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dsh-context-meter__breakdown > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-context-meter__breakdown dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
 }
 
+.dsh-context-meter__breakdown dt > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dsh-context-meter__breakdown dd {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  flex: 0 0 auto;
+  margin: 0;
   color: var(--dsh-text);
+  font-size: var(--dsh-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsh-context-meter__share {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+}
+
+.dsh-context-meter__telemetry {
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--dsh-text) 10%, transparent);
+}
+
+.dsh-context-meter__metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dsh-space-2);
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-context-meter__metric-accent {
+  color: var(--dsh-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__metric-muted {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-context-meter__trend {
+  display: grid;
+  gap: 2px;
+}
+
+.dsh-context-meter__sparkline {
+  display: block;
+  width: 100%;
+  height: 28px;
+  overflow: visible;
+}
+
+.dsh-context-meter__sparkline-line {
+  fill: none;
+  stroke: var(--dsh-accent-line);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dsh-context-meter__sparkline-dot {
+  fill: var(--dsh-accent-line);
+}
+
+.dsh-context-meter__sparkline-stop-top {
+  stop-color: var(--dsh-accent-line);
+  stop-opacity: 0.22;
+}
+
+.dsh-context-meter__sparkline-stop-bottom {
+  stop-color: var(--dsh-accent-line);
+  stop-opacity: 0;
+}
+
+.dsh-context-meter__usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 12px;
+  margin: 0;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in srgb, var(--dsh-text) 8%, transparent);
+}
+
+.dsh-context-meter__usage-grid > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-context-meter__usage-grid dt {
+  margin: 0;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-context-meter__usage-grid dd {
+  margin: 0;
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .dsh-stats-line {

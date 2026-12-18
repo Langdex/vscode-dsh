@@ -1,4 +1,12 @@
 import { Composer, type ComposerProps } from './Composer.js'
+import type { ContextTelemetry } from './ContextMeter.js'
+import { computeMessageCategoryWeights } from './context-breakdown.js'
+import { billedInputTokens, cacheHitPercent } from '@dsh-vscode/timeline'
+import {
+  readContextPressure,
+  readSessionStatsProjection,
+  readTokenUsageProjection,
+} from '../../app/session-metrics.js'
 import {
   removeDraftQuotes,
   selectDraftKey,
@@ -28,6 +36,7 @@ type ConnectedComposerProps = Omit<
   | 'onRemoveQuote'
   | 'onModelRetry'
   | 'readPromptHistory'
+  | 'readContextTelemetry'
   | keyof ComposerModelDirectory
 > & {
   readonly store: AppStateSource & Pick<AppStore, 'refreshSessionModels'>
@@ -85,6 +94,63 @@ export const ConnectedComposer = memo(function ConnectedComposer({
     }
     return prompts
   }, [modelScope, store])
+  const readContextTelemetry = useCallback((): ContextTelemetry | undefined => {
+    const { activeSessionId, projections, timeline } = store.getState()
+    if (modelScope !== 'session' || activeSessionId === undefined) return undefined
+    const sessionProjection = projections[activeSessionId]
+    const stats = readSessionStatsProjection(sessionProjection?.sessionStats)
+    const usage =
+      readTokenUsageProjection(sessionProjection?.tokenUsage) ??
+      (timeline.sessionId === activeSessionId ? timeline.tokenUsage : undefined)
+    const pressure = readContextPressure(sessionProjection?.contextPressure)
+    const hitPercent = usage === undefined ? undefined : (cacheHitPercent(usage) ?? undefined)
+    const decodeTokensPerSecond =
+      stats !== undefined && stats.decodeMs > 0 && stats.decodeTokens > 0
+        ? stats.decodeTokens / (stats.decodeMs / 1_000)
+        : undefined
+    const trendPoints: number[] = []
+    if (timeline.sessionId === activeSessionId) {
+      for (const node of timeline.nodes) {
+        if (node.kind !== 'assistant-message' || node.usage === undefined) continue
+        const promptSize = billedInputTokens(node.usage)
+        if (promptSize > 0) trendPoints.push(promptSize)
+      }
+    }
+    const boundedTrend = trendPoints.length > 60 ? trendPoints.slice(-60) : trendPoints
+    const messageWeights =
+      timeline.sessionId === activeSessionId ? computeMessageCategoryWeights(timeline.nodes) : undefined
+    const turns =
+      stats?.turns ??
+      (timeline.sessionId === activeSessionId
+        ? timeline.nodes.filter((node) => node.kind === 'user-message').length
+        : undefined)
+    const steps =
+      stats?.steps ??
+      (timeline.sessionId === activeSessionId
+        ? timeline.nodes.filter((node) => node.kind === 'assistant-message').length
+        : undefined)
+    if (
+      turns === undefined &&
+      steps === undefined &&
+      hitPercent === undefined &&
+      usage === undefined &&
+      pressure?.pressureTokens === undefined &&
+      decodeTokensPerSecond === undefined &&
+      boundedTrend.length === 0 &&
+      messageWeights === undefined
+    )
+      return undefined
+    return {
+      ...(turns === undefined ? {} : { turns }),
+      ...(steps === undefined ? {} : { steps }),
+      ...(hitPercent === undefined ? {} : { cacheHitPercent: hitPercent }),
+      ...(usage === undefined ? {} : { usage }),
+      ...(pressure?.pressureTokens === undefined ? {} : { pressureTokens: pressure.pressureTokens }),
+      ...(decodeTokensPerSecond === undefined ? {} : { decodeTokensPerSecond }),
+      ...(boundedTrend.length === 0 ? {} : { trendPoints: boundedTrend }),
+      ...(messageWeights === undefined ? {} : { messageWeights }),
+    }
+  }, [modelScope, store])
   return (
     <Composer
       key={draftKey}
@@ -95,6 +161,7 @@ export const ConnectedComposer = memo(function ConnectedComposer({
       onRemoveQuote={(id) => removeDraftQuotes(draftKey, [id])}
       onDraftChange={(action) => setDraft(draftKey, action)}
       readPromptHistory={readPromptHistory}
+      readContextTelemetry={readContextTelemetry}
       {...(modelScope === 'session' ? { onModelRetry: retryModels } : {})}
     />
   )

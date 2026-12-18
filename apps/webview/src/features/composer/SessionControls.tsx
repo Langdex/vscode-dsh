@@ -13,7 +13,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import type { IconName } from '../../ui/Icon.js'
 import { ModelPicker, type ModelPickerProps } from '../models/ModelPicker.js'
 import { useI18n, type Translate } from '../../i18n.js'
-import { ContextMeter } from './ContextMeter.js'
+import { ContextMeter, type ContextTelemetry } from './ContextMeter.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 
 export interface SessionControlsProps {
@@ -46,6 +46,7 @@ export interface SessionControlsProps {
   readonly estimatedContextTokens?: number
   readonly contextWindowTokens?: number
   readonly contextBreakdown?: ContextBreakdown
+  readonly readContextTelemetry?: () => ContextTelemetry | undefined
   readonly disabled: boolean
   readonly presetMutable: boolean
   readonly modelPickerOpenRequest?: number
@@ -188,6 +189,18 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
     props.configuration.model.modelId.trim() === '' && props.modelCurrent !== undefined
       ? props.modelCurrent
       : props.configuration.model
+  const currentModelLabel = useMemo(() => {
+    const matched = props.models.find(
+      (candidate) => candidate.id === model.modelId && candidate.providerId === model.providerId,
+    )
+    const label = matched?.label?.trim() || model.modelId.trim()
+    return label === '' ? undefined : label
+  }, [model.modelId, model.providerId, props.models])
+  const compactCommandAvailable =
+    props.configurationDraft !== true && !props.disabled && hasCommand(props.commands, 'compact')
+  const handleCompactContext = useCallback((): void => {
+    onCommand('/compact')
+  }, [onCommand])
   const contextLabel = useMemo(
     () =>
       props.estimatedContextTokens === undefined || contextWindowTokens === undefined
@@ -354,6 +367,11 @@ export const SessionControls = memo(function SessionControls(props: SessionContr
                 tokens={props.estimatedContextTokens!}
                 {...(contextWindowTokens === undefined ? {} : { maximum: contextWindowTokens })}
                 {...(props.contextBreakdown === undefined ? {} : { breakdown: props.contextBreakdown })}
+                {...(currentModelLabel === undefined ? {} : { modelLabel: currentModelLabel })}
+                {...(compactCommandAvailable ? { onCompact: handleCompactContext } : {})}
+                {...(props.readContextTelemetry === undefined
+                  ? {}
+                  : { readTelemetry: props.readContextTelemetry })}
               />
             </dd>
           </div>

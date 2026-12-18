@@ -128,6 +128,7 @@ export interface ComposerProps {
   readonly estimatedContextTokens?: number
   readonly contextWindowTokens?: number
   readonly contextBreakdown?: ContextBreakdown
+  readonly readContextTelemetry?: SessionControlsProps['readContextTelemetry']
   readonly configurationDisabled?: boolean
   readonly presetMutable?: boolean
   readonly attachmentPreviews?: Readonly<Record<string, string>>
@@ -413,6 +414,9 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         : { estimatedContextTokens: props.estimatedContextTokens }),
       ...(props.contextWindowTokens === undefined ? {} : { contextWindowTokens: props.contextWindowTokens }),
       ...(props.contextBreakdown === undefined ? {} : { contextBreakdown: props.contextBreakdown }),
+      ...(props.readContextTelemetry === undefined
+        ? {}
+        : { readContextTelemetry: props.readContextTelemetry }),
       ...(props.modelPickerOpenRequest === undefined
         ? {}
         : { modelPickerOpenRequest: props.modelPickerOpenRequest }),
