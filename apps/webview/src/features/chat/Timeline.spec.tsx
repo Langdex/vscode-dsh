@@ -455,6 +455,69 @@ describe('Timeline', () => {
     expect(beforeToggle).toEqual(['false', 'true'])
   })
 
+  it.each([
+    { rows: 24, initialHeight: 5707, offset: 4992, virtual: true },
+    { rows: 1, initialHeight: 1021, offset: 322.4, virtual: false },
+  ])(
+    'follows late footer growth only while pinned (virtual=$virtual)',
+    ({ rows, initialHeight, offset, virtual }) => {
+      let resizeFooter: (() => void) | undefined
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe(target: Element): void {
+            if (target.matches('.dsh-timeline__tail-footer'))
+              resizeFooter = () => this.callback([resizeEntry(target, 420, 55)], this)
+          }
+          unobserve(): void {}
+          disconnect(): void {}
+        },
+      )
+      const history = Array.from({ length: rows }, (_, index) => ({
+        kind: 'user-message' as const,
+        id: `user-${index}`,
+        markdown: 'hello',
+      }))
+      const reply = { kind: 'assistant-message', id: 'answer', markdown: 'ok', turn: 1 } as const
+      const { container, rerender } = render(
+        <Timeline
+          sessionId="session"
+          nodes={[...history, { ...reply, streaming: true }]}
+          streaming
+          activeTurn={1}
+        />,
+      )
+      rerender(
+        <Timeline
+          sessionId="session"
+          nodes={[...history, { ...reply, streaming: false, turnCompleted: true }]}
+          streaming={false}
+        />,
+      )
+      const viewport = container.querySelector<HTMLDivElement>('.dsh-timeline')!
+      const shell = container.querySelector<HTMLElement>('.dsh-timeline-shell')!
+      expect(Boolean(container.querySelector('.dsh-timeline__canvas--virtualized'))).toBe(virtual)
+      let height = initialHeight
+      const bottom = height - 696
+      Object.defineProperty(viewport, 'scrollHeight', { configurable: true, get: () => height })
+      Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 696 })
+      viewport.scrollTop = offset
+      shell.dataset.fadeBottom = 'true'
+      act(() => resizeFooter!())
+      expect(viewport.scrollTop).toBe(bottom)
+      expect(shell.dataset.fadeBottom).toBe('false')
+
+      fireEvent.wheel(viewport, { deltaY: -100 })
+      viewport.scrollTop = bottom - 100
+      fireEvent.scroll(viewport)
+      height += 19
+      act(() => resizeFooter!())
+      expect(viewport.scrollTop).toBe(bottom - 100)
+      expect(shell.dataset.fadeBottom).toBe('true')
+    },
+  )
+
   it('keeps the same tail slot when generation stops before usage arrives', () => {
     const reply = {
       kind: 'assistant-message',

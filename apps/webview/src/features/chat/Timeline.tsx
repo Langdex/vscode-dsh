@@ -226,6 +226,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const navigationId = openNavigationId ?? retainedId
   const shellRef = useRef<HTMLDivElement>(null)
   const historyMoreRef = useRef<HTMLDivElement>(null)
+  const tailFooterRef = useRef<HTMLDivElement>(null)
   const navigationRailRef = useRef<HTMLElement>(null)
   const scrollbarProbeRef = useRef<HTMLDivElement>(null)
   const navigationIndexState = useTranscriptNavigationIndex({
@@ -758,6 +759,28 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     virtualizedReady,
     virtualized.totalSize,
   ])
+  // The footer sits outside the canvas in both layouts. Its final height can
+  // settle after the last smooth follow step or virtual row measurement.
+  useLayoutEffect(() => {
+    const footer = tailFooterRef.current
+    if (running || !keepsTail || footer === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (navigationIndex < 0 && isPinnedToBottom && !isUserScrollActive())
+        scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+      syncEdgeFades()
+    })
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [
+    running,
+    keepsTail,
+    props.sessionId,
+    navigationIndex,
+    isPinnedToBottom,
+    isUserScrollActive,
+    scheduleScrollToLatest,
+    syncEdgeFades,
+  ])
   // `.dsh-timeline__history-more` renders above `contentRef`, so mounting or
   // resizing it increases `scrollHeight` without changing `contentRef`'s size.
   // Keep a pinned reader aligned to the true bottom when it appears or settles,
@@ -1232,7 +1255,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                 })}
           </div>
           {running || keepsTail ? (
-            <div className="dsh-timeline__tail-footer" data-running={running}>
+            <div ref={tailFooterRef} className="dsh-timeline__tail-footer" data-running={running}>
               <div className="dsh-timeline__tail-activity" inert={!running}>
                 <StreamingActivity
                   key={tailRun?.run}
