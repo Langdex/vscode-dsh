@@ -12,6 +12,7 @@ import type {
 } from '@dsh-vscode/domain'
 import type { AccountProfileDetailsSnapshotDto, WebviewRequest } from '@dsh-vscode/webview-protocol'
 import type { ProtocolClient } from '../../app/protocol-client.js'
+import * as protocol from '../../app/protocol-client.js'
 import { createAppStore, type DshSettingsSnapshot } from '../../app/store.js'
 import { I18nProvider } from '../../i18n.js'
 import { RECENT_UPDATES } from './recent-updates.js'
@@ -744,7 +745,6 @@ describe('SettingsDrawer', () => {
     expect(await screen.findByRole('status', { name: '' })).toBeDefined()
   })
 
-  it('allows Desktop discovery without requiring a saved or pasted address', async () => {
   it('reveals the companion instructions in place without opening GitHub', async () => {
     renderDrawer({ initialTab: 'connection', preferDesktopConnection: true })
     const link = await screen.findByRole('button', { name: 'dsh-vscode-connect' })
@@ -763,6 +763,7 @@ describe('SettingsDrawer', () => {
     expect(link.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('allows Desktop discovery without requiring a saved or pasted address', async () => {
     const onConfigureConnection = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onConfigureConnection, initialTab: 'connection', preferDesktopConnection: true })
     await screen.findByRole('heading', { name: 'Connection source' })
@@ -808,6 +809,28 @@ describe('SettingsDrawer', () => {
     expect(await screen.findByRole('radio', { name: /DSH CLI/ })).toHaveProperty('checked', true)
     const notice = screen.getByText('DSH 0.3.0-rc.4 is available.').closest('p')
     expect(notice?.classList.contains('dsh-settings__runtime-update-notice--available')).toBe(true)
+  })
+
+  it('shows Desktop recovery steps next to the action and clears them on retry', async () => {
+    const code = vi.spyOn(protocol, 'publicProtocolErrorCode').mockReturnValueOnce('BACKEND_UNREACHABLE')
+    try {
+      const onConfigureConnection = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('The local DSH instance is unreachable.'))
+        .mockResolvedValue(undefined)
+      renderDrawer({ initialTab: 'connection', preferDesktopConnection: true, onConfigureConnection })
+      const connect = await screen.findByRole('button', { name: 'Connect to Desktop' })
+      fireEvent.click(connect)
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toContain('Couldn’t connect to DSH Desktop')
+      expect(alert.textContent).toContain('enable dsh-vscode-connect')
+      expect(alert.textContent).not.toContain('unreachable')
+      expect(connect.parentElement?.nextElementSibling).toBe(alert)
+      fireEvent.click(connect)
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    } finally {
+      code.mockRestore()
+    }
   })
 
   it('clears a Desktop login address even when the Host rejects the connection', async () => {

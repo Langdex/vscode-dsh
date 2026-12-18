@@ -378,7 +378,15 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       })
       .catch((reason: unknown) => {
         if (openEpochRef.current !== epoch) return
-        if (publicProtocolErrorCode(reason) === 'DSH_NOT_FOUND') {
+        const code = publicProtocolErrorCode(reason)
+        if (
+          connectionChoice === 'custom' &&
+          (code === 'BACKEND_UNREACHABLE' || code === 'NO_RUNNING_INSTANCE')
+        ) {
+          setConnectionError(t(endpoint ? 'settings.desktopAddressHelp' : 'settings.desktopDiscoveryHelp'))
+          return
+        }
+        if (code === 'DSH_NOT_FOUND') {
           setConnectionError(cliMissingMessage)
           return
         }

@@ -250,6 +250,15 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                           )}
                     </button>
                   </div>
+                  {connectionError !== undefined && connectionChoice === 'custom' ? (
+                    <div className="dsh-settings__desktop-alert" role="alert">
+                      <Icon name="alert" />
+                      <div>
+                        <strong>{t('settings.desktopConnectionFailed')}</strong>
+                        <div>{connectionError}</div>
+                      </div>
+                    </div>
+                  ) : null}
                   {connectionChoice === 'custom' ? (
                     <ConnectionDisclosure
                       className="dsh-settings__connection-manual"
@@ -279,7 +288,7 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                       </label>
                     </ConnectionDisclosure>
                   ) : null}
-                  {connectionError === undefined ? null : (
+                  {connectionError === undefined || connectionChoice === 'custom' ? null : (
                     <p className="dsh-settings__error" role="alert">
                       {connectionError}
                     </p>
@@ -293,6 +302,8 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                 {connectionChoice === 'custom' ? (
                   <ConnectionDisclosure
                     className="dsh-settings__connect-about"
+                    disclosure={companion}
+                    onOpened={scrollToCompanion}
                     label={t('settings.connectionCompanionAbout')}
                   >
                     <p>{t('settings.connectionCompanionDescription')}</p>
@@ -302,8 +313,6 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                         <code>dsh-vscode-connect@latest</code>
                       </li>
                       <li>
-                    disclosure={companion}
-                    onOpened={scrollToCompanion}
                         {t('settings.connectionCompanionCommand')}
                         <code>dsh plugin --profile web add dsh-vscode-connect@latest</code>
                       </li>
@@ -447,15 +456,6 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
   )
 }
 
-function ConnectionDisclosure(props: {
-  readonly className: string
-  readonly label: string
-  readonly trailing?: ReactNode
-  readonly children: ReactNode
-}): ReactElement {
-  const local = useConnectionDisclosure()
-  const { id, ref, open, setOpen } = props.disclosure ?? local
-  const toggle = (
 interface ConnectionDisclosureState {
   readonly id: string
   readonly ref: React.RefObject<HTMLDivElement | null>
@@ -470,9 +470,18 @@ function useConnectionDisclosure(): ConnectionDisclosureState {
   return { id, ref, open, setOpen }
 }
 
-    <button
+function ConnectionDisclosure(props: {
   readonly disclosure?: ConnectionDisclosureState
   readonly onOpened?: () => void
+  readonly className: string
+  readonly label: string
+  readonly trailing?: ReactNode
+  readonly children: ReactNode
+}): ReactElement {
+  const local = useConnectionDisclosure()
+  const { id, ref, open, setOpen } = props.disclosure ?? local
+  const toggle = (
+    <button
       className="dsh-settings__connection-disclosure-toggle"
       type="button"
       aria-expanded={open}

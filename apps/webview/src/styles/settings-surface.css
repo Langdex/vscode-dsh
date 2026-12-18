@@ -388,6 +388,31 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-link);
 }
 
+.dsh-settings__desktop-alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsh-warning) 35%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsh-warning) 9%, transparent);
+  color: var(--dsh-text);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.dsh-settings__desktop-alert .dsh-icon {
+  margin-top: 2px;
+  color: var(--dsh-warning);
+}
+
+.dsh-settings__desktop-alert strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--dsh-warning);
+}
+
 .dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-actions {
   display: flex;
   align-items: center;
