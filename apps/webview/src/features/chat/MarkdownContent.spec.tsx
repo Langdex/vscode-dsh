@@ -28,6 +28,56 @@ describe('MarkdownContent', () => {
     await (await getWebviewHighlighter()).loadLanguage('typescript')
   }
 
+  it('reserves measured heights for settled transcript code and tables only after layout', () => {
+    let measure: ResizeObserverCallback = () => undefined
+    const observe = vi.fn()
+    const unobserve = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          measure = callback
+        }
+        observe = observe
+        unobserve = unobserve
+        disconnect = disconnect
+      },
+    )
+    const { container, unmount } = render(
+      <div className="dsh-timeline">
+        <MarkdownContent markdown={'~~~\nhello\n~~~\n\n| A | B |\n| --- | --- |\n| a | b |'} />
+      </div>,
+    )
+    const blocks = [...container.querySelectorAll<HTMLElement>('.dsh-markdown__copy-region')]
+    expect(blocks).toHaveLength(2)
+    for (const target of blocks) {
+      expect(observe).toHaveBeenCalledWith(target)
+      const resize = (height: number): void =>
+        measure(
+          [
+            {
+              target,
+              contentRect: new DOMRect(0, 0, 320, height),
+              borderBoxSize: [],
+              contentBoxSize: [],
+              devicePixelContentBoxSize: [],
+            },
+          ],
+          {} as ResizeObserver,
+        )
+      resize(0)
+      expect(target.dataset.measuredBlock).toBeUndefined()
+      resize(123.5)
+      expect(target.style.getPropertyValue('--dsh-block-height')).toBe('123.5px')
+      expect(target.dataset.measuredBlock).toBe('true')
+      expect(unobserve).toHaveBeenCalledWith(target)
+    }
+    unmount()
+    expect(disconnect).toHaveBeenCalled()
+    expect(blocks[0]?.dataset.measuredBlock).toBeUndefined()
+  })
+
   it('renders conversation Markdown as structured content', () => {
     const { container } = render(
       <MarkdownContent

@@ -302,6 +302,12 @@
   contain: layout style;
 }
 
+/* Use the measured content box until Chromium remembers a newer visible size. */
+.dsh-markdown__copy-region[data-measured-block='true'] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--dsh-block-height);
+}
+
 .dsh-markdown__copy-region--code > pre {
   color: var(--dsh-text);
   margin: 0;

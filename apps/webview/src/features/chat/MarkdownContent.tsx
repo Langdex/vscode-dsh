@@ -161,7 +161,7 @@ export const MarkdownContent = memo(function MarkdownContent({
         target.setAttribute('role', 'region')
         target.setAttribute('aria-label', ariaLabel)
       }
-      mounted.push({ mount, scrollPort, target, label, ariaLabel, details, codeAttributes })
+      mounted.push({ region, mount, scrollPort, target, label, ariaLabel, details, codeAttributes })
     }
     // Portals belong to the existing React tree. Separate roots per block made
     // parent cleanup synchronously unmount roots during React's own commit.
@@ -208,6 +208,29 @@ export const MarkdownContent = memo(function MarkdownContent({
       }
     }
   }, [onOpenLink, producedFiles, domRevision, plainText, streaming, t])
+
+  // A single mounted reply can contain dozens of highlighted blocks. Measure
+  // after the toolbar portals mount, without forcing layout during React commit.
+  useLayoutEffect(() => {
+    if (streaming || copyRegions.length === 0 || typeof ResizeObserver === 'undefined') return
+    if (!contentRef.current?.closest('.dsh-timeline')) return
+    const observer = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (!(target instanceof HTMLElement) || contentRect.height <= 0) continue
+        target.style.setProperty('--dsh-block-height', `${contentRect.height}px`)
+        target.dataset.measuredBlock = 'true'
+        observer.unobserve(target)
+      }
+    })
+    for (const { region } of copyRegions) observer.observe(region)
+    return () => {
+      observer.disconnect()
+      for (const { region } of copyRegions) {
+        delete region.dataset.measuredBlock
+        region.style.removeProperty('--dsh-block-height')
+      }
+    }
+  }, [copyRegions, streaming])
 
   const handleClick = (event: MouseEvent<HTMLDivElement>): void => {
     const target = event.target
@@ -925,6 +948,7 @@ function stripOuterTag(html: string, tag: 'tr' | 'li'): string {
 }
 
 interface MountedCopyRegion {
+  readonly region: HTMLDivElement
   readonly mount: HTMLDivElement
   readonly scrollPort: HTMLElement | null
   readonly target: HTMLElement
