@@ -26,6 +26,16 @@ interface VirtualizationCache {
   readonly totalSize: number
 }
 
+function shouldVirtualizeTimeline(rowCount: number, totalSize: number): boolean {
+  // Rich Markdown can produce thousands of elements well before the generic
+  // payload limit. Keep short threads and compact messages in normal flow.
+  return (
+    rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD ||
+    totalSize >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD ||
+    (rowCount >= 16 && totalSize >= 16_000)
+  )
+}
+
 export function createVirtualizationProjector(): (
   nodes: readonly DisplayTimelineNode[],
   textSize?: (node: DisplayTimelineNode) => number,
@@ -35,10 +45,7 @@ export function createVirtualizationProjector(): (
   return (nodes, textSize = displayNodeTextSize, rowCount = nodes.length) => {
     const previousCache = previous
     if (previousCache?.sourceNodes === nodes) {
-      return (
-        rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD ||
-        previousCache.totalSize >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD
-      )
+      return shouldVirtualizeTimeline(rowCount, previousCache.totalSize)
     }
 
     const commonPrefix =
@@ -54,9 +61,7 @@ export function createVirtualizationProjector(): (
     }
 
     previous = { sourceNodes: nodes, prefixSizes, totalSize }
-    return (
-      rowCount >= DEFAULT_VIRTUALIZATION_THRESHOLD || totalSize >= DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD
-    )
+    return shouldVirtualizeTimeline(rowCount, totalSize)
   }
 }
 

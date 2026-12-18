@@ -12,6 +12,8 @@ import type { TimelineNode, TimelineState } from '@dsh-vscode/timeline'
 import type { MessageFeedbackItem, MessageFeedbackRating, MessageImageReference } from '@dsh-vscode/domain'
 import {
   DEFAULT_UNMEASURED_ROW_WINDOW,
+  DEFAULT_VIRTUALIZATION_OVERSCAN,
+  DEFAULT_VIRTUALIZATION_THRESHOLD,
   ScrollToLatestButton,
   useVirtualizedCollection,
   useScrollFollow,
@@ -429,9 +431,9 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       : nodeSignatureProjector(latestNode)
   // Folded tools share a row. If even one overscan window covers the whole
   // conversation, absolute positioning saves no DOM and can overlap tall answers.
-  const overscan = 8
+  const fullOverscan = 8
   const virtualizeTimeline =
-    displayNodes.length > overscan &&
+    displayNodes.length > fullOverscan &&
     virtualizationProjector(displayProjection.nodes, displayNodeTextSizeProjector, displayNodes.length)
   const {
     scrollRef,
@@ -619,7 +621,9 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     scrollRef,
     enabled: virtualizeTimeline,
     directDomUpdates: true,
-    overscan,
+    // Eight extra rows on each side would mount nearly all of a medium history.
+    overscan:
+      displayNodes.length < DEFAULT_VIRTUALIZATION_THRESHOLD ? DEFAULT_VIRTUALIZATION_OVERSCAN : fullOverscan,
     getItemKey: getTimelineItemKey,
     getPinnedItemIndex: getPinnedTimelineIndex,
     onScrollAdjustment: applyScrollAdjustment,

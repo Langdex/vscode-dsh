@@ -1003,6 +1003,20 @@ describe('Timeline', () => {
     expect(content?.classList.contains('dsh-timeline__content--session-enter')).toBe(true)
   })
 
+  it('windows a medium history of long messages but keeps compact messages in flow', () => {
+    const nodes: readonly TimelineNode[] = Array.from({ length: 20 }, (_, index) => ({
+      kind: 'user-message' as const,
+      id: `user-${index}`,
+      markdown: 'message '.repeat(125),
+    }))
+    const { container, rerender } = render(<Timeline sessionId="long" nodes={nodes} streaming={false} />)
+    const virtualCanvas = '.dsh-timeline__canvas--virtualized'
+    expect(container.querySelector(virtualCanvas)).not.toBeNull()
+    const compact = nodes.map((node) => ({ ...node, markdown: 'short' }))
+    rerender(<Timeline sessionId="short" nodes={compact} streaming={false} />)
+    expect(container.querySelector(virtualCanvas)).toBeNull()
+  })
+
   it('drops count-based virtualization when the hinted history window shrinks', () => {
     const initialNodes: readonly TimelineNode[] = Array.from({ length: 24 }, (_, index) => ({
       kind: 'user-message' as const,
