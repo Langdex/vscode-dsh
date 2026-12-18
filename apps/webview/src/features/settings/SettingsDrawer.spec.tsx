@@ -745,6 +745,24 @@ describe('SettingsDrawer', () => {
   })
 
   it('allows Desktop discovery without requiring a saved or pasted address', async () => {
+  it('reveals the companion instructions in place without opening GitHub', async () => {
+    renderDrawer({ initialTab: 'connection', preferDesktopConnection: true })
+    const link = await screen.findByRole('button', { name: 'dsh-vscode-connect' })
+    const about = screen.getByRole('button', { name: 'About dsh-vscode-connect', expanded: false })
+    expect(screen.queryByRole('link', { name: 'dsh-vscode-connect' })).toBeNull()
+    const repo = screen.getByRole('link', { name: 'dsh-vscode-connect · GitHub' })
+    expect(repo.getAttribute('href')).toBe('https://github.com/mcdottok/dsh-vscode-connect')
+    expect(repo.getAttribute('target')).toBe('_blank')
+    expect(repo.textContent).toContain('↗')
+    fireEvent.click(link)
+    expect(about.getAttribute('aria-expanded')).toBe('true')
+    expect(await screen.findByText('dsh-vscode-connect@latest')).toBeDefined()
+    fireEvent.click(link)
+    expect(about.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(about)
+    expect(link.getAttribute('aria-expanded')).toBe('false')
+  })
+
     const onConfigureConnection = vi.fn().mockResolvedValue(undefined)
     renderDrawer({ onConfigureConnection, initialTab: 'connection', preferDesktopConnection: true })
     await screen.findByRole('heading', { name: 'Connection source' })

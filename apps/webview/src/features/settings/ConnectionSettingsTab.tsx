@@ -40,6 +40,13 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
   } = input
   const { onCheckDshUpdates, onInstallDshVersion, dshUpdate, preferLocalRuntimeUpdate } = props
   const runtimeUpdateRef = useRef<HTMLElement | null>(null)
+  const companion = useConnectionDisclosure()
+  const revealCompanion = useRef(false)
+  const scrollToCompanion = (): void => {
+    if (!revealCompanion.current) return
+    revealCompanion.current = false
+    companion.ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }
   const scrolledToRuntimeUpdateRef = useRef(false)
   useEffect(() => {
     if (
@@ -181,12 +188,29 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                       <>
                         <p className="dsh-settings__connection-notice">
                           {t('settings.connectionDesktopRequirement')}{' '}
+                          <button
+                            type="button"
+                            className="dsh-settings__companion-link"
+                            aria-controls={companion.id}
+                            aria-expanded={companion.open}
+                            onClick={() => {
+                              revealCompanion.current = true
+                              if (companion.open) scrollToCompanion()
+                              else companion.setOpen(true)
+                            }}
+                          >
+                            <strong>dsh-vscode-connect</strong>
+                          </button>{' '}
                           <a
+                            className="dsh-settings__companion-repo"
                             href="https://github.com/mcdottok/dsh-vscode-connect"
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label="dsh-vscode-connect · GitHub"
+                            title="dsh-vscode-connect · GitHub"
                           >
-                            <strong>dsh-vscode-connect</strong>
+                            <Icon name="github" />
+                            <span aria-hidden="true">↗</span>
                           </a>
                         </p>
                         <p className="dsh-settings__connection-notice">
@@ -278,6 +302,8 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                         <code>dsh-vscode-connect@latest</code>
                       </li>
                       <li>
+                    disclosure={companion}
+                    onOpened={scrollToCompanion}
                         {t('settings.connectionCompanionCommand')}
                         <code>dsh plugin --profile web add dsh-vscode-connect@latest</code>
                       </li>
@@ -427,10 +453,26 @@ function ConnectionDisclosure(props: {
   readonly trailing?: ReactNode
   readonly children: ReactNode
 }): ReactElement {
-  const id = useId()
-  const [open, setOpen] = useState(false)
+  const local = useConnectionDisclosure()
+  const { id, ref, open, setOpen } = props.disclosure ?? local
   const toggle = (
+interface ConnectionDisclosureState {
+  readonly id: string
+  readonly ref: React.RefObject<HTMLDivElement | null>
+  readonly open: boolean
+  readonly setOpen: React.Dispatch<React.SetStateAction<boolean>>
+}
+
+function useConnectionDisclosure(): ConnectionDisclosureState {
+  const id = useId()
+  const ref = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  return { id, ref, open, setOpen }
+}
+
     <button
+  readonly disclosure?: ConnectionDisclosureState
+  readonly onOpened?: () => void
       className="dsh-settings__connection-disclosure-toggle"
       type="button"
       aria-expanded={open}
@@ -442,7 +484,7 @@ function ConnectionDisclosure(props: {
     </button>
   )
   return (
-    <div className={props.className}>
+    <div className={props.className} ref={ref}>
       {props.trailing === undefined ? (
         toggle
       ) : (
@@ -451,7 +493,7 @@ function ConnectionDisclosure(props: {
           {props.trailing}
         </div>
       )}
-      <SettingsDisclosure id={id} open={open}>
+      <SettingsDisclosure id={id} open={open} onOpened={props.onOpened}>
         {props.children}
       </SettingsDisclosure>
     </div>

@@ -357,7 +357,34 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-muted);
 }
 
-.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__connection-notice a {
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__companion-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--dsh-link);
+  cursor: pointer;
+}
+
+.dsh-settings__companion-link:hover {
+  text-decoration: underline;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__companion-repo {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 2px;
+  padding-inline: 2px;
+  color: var(--dsh-muted);
+  text-decoration: none;
+  line-height: 1;
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-connection
+  .dsh-settings__companion-repo:is(:hover, :focus-visible) {
   color: var(--dsh-link);
 }
 
