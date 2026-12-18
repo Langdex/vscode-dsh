@@ -189,11 +189,13 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         setSettingsState({ value })
         if (value !== undefined) {
           setConnectionChoice(
-            props.preferDesktopConnection === true || value.connection.mode === 'custom'
-              ? 'custom'
-              : value.connection.mode === 'attach-only'
-                ? 'unchanged'
-                : 'auto',
+            props.preferLocalRuntimeUpdate === true
+              ? 'auto'
+              : props.preferDesktopConnection === true || value.connection.mode === 'custom'
+                ? 'custom'
+                : value.connection.mode === 'attach-only'
+                  ? 'unchanged'
+                  : 'auto',
           )
           setConnectionEndpoint('')
           setConnectionError(undefined)
@@ -203,7 +205,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     return () => {
       cancelled = true
     }
-  }, [open, onLoadSettings, props.preferDesktopConnection, settingsState])
+  }, [open, onLoadSettings, props.preferDesktopConnection, props.preferLocalRuntimeUpdate, settingsState])
 
   // The drawer stays mounted while closed; dropping the cached answer makes
   // the next open re-read extension settings, which can change elsewhere.

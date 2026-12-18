@@ -283,7 +283,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const connectionFailureKey =
     connectionFailure === undefined ? undefined : `${connectionFailure.kind}:${connectionFailure.message}`
   const [previousConnectionFailure, setPreviousConnectionFailure] = useState(connectionFailureKey)
-  const [connectionSettingsEntry, setConnectionSettingsEntry] = useState<'choose' | 'try-desktop'>()
+  const [connectionSettingsEntry, setConnectionSettingsEntry] = useState<
+    'choose' | 'try-desktop' | 'runtime-update'
+  >()
   const openConnectionSettings = useCallback((): void => {
     setConnectionSettingsEntry('choose')
     store.setDrawer('settings')
@@ -335,7 +337,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
         setDismissedRuntimeUpdateVersion(runtimeUpdateVersion)
         rememberRuntimeUpdateDismissal(runtimeUpdateVersion)
       },
-      action: { label: t('runtime.openSettings'), icon: 'settings', run: () => store.setDrawer('settings') },
+      action: {
+        label: t('runtime.openSettings'),
+        icon: 'settings',
+        run: () => {
+          setConnectionSettingsEntry('runtime-update')
+          store.setDrawer('settings')
+        },
+      },
     })
   }
   if (showWelcome) {
@@ -409,6 +418,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           key={settingsDrawerVersionKey}
           {...(connectionSettingsEntry === undefined ? {} : { initialTab: 'connection' })}
           preferDesktopConnection={connectionSettingsEntry === 'try-desktop'}
+          preferLocalRuntimeUpdate={connectionSettingsEntry === 'runtime-update'}
           state={state}
           store={store}
           themePreference={themePreference}

@@ -420,6 +420,13 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: transparent;
 }
 
+.dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__runtime-update-notice--available {
+  margin: 2px 0 8px;
+  border-color: color-mix(in srgb, var(--stg-blue) 42%, transparent);
+  background: color-mix(in srgb, var(--stg-blue) 12%, var(--stg-card));
+  color: var(--stg-blue-ink);
+}
+
 .dsh-app .dsh-settings #dsh-settings-panel-connection .dsh-settings__runtime-update .dsh-button--primary {
   min-block-size: 28px;
   padding: 4px 14px;

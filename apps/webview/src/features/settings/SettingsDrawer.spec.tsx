@@ -765,6 +765,33 @@ describe('SettingsDrawer', () => {
     expect(await screen.findByRole('radio', { name: /DSH CLI/ })).toHaveProperty('checked', true)
   })
 
+  it('opens Connection on DSH CLI with a highlighted update banner when jumping from a DSH update notice', async () => {
+    const base = settingsFixture()
+    renderDrawer({
+      initialTab: 'connection',
+      preferLocalRuntimeUpdate: true,
+      onLoadSettings: vi.fn().mockResolvedValue({
+        ...base,
+        connection: { ...base.connection, mode: 'custom' },
+      }),
+      onCheckDshUpdates: vi.fn().mockResolvedValue(undefined),
+      onInstallDshVersion: vi.fn().mockResolvedValue(undefined),
+      dshUpdate: {
+        status: 'ready',
+        checkedAt: '2026-12-18T00:00:00.000Z',
+        currentVersion: '0.3.0-rc.3',
+        latestVersion: '0.3.0-rc.4',
+        availableVersions: ['0.3.0-rc.4', '0.3.0-rc.3'],
+        updateAvailable: true,
+        restartRequired: false,
+      },
+    })
+    expect(screen.getByRole('tab', { name: 'Connection', selected: true })).toBeDefined()
+    expect(await screen.findByRole('radio', { name: /DSH CLI/ })).toHaveProperty('checked', true)
+    const notice = screen.getByText('DSH 0.3.0-rc.4 is available.').closest('p')
+    expect(notice?.classList.contains('dsh-settings__runtime-update-notice--available')).toBe(true)
+  })
+
   it('clears a Desktop login address even when the Host rejects the connection', async () => {
     const onConfigureConnection = vi.fn().mockRejectedValue(new Error('Connection rejected'))
     const onConnectDesktop = vi.fn().mockResolvedValue(undefined)

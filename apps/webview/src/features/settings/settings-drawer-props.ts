@@ -27,6 +27,7 @@ export interface SettingsDrawerProps {
   readonly open: boolean
   readonly initialTab?: 'connection'
   readonly preferDesktopConnection?: boolean
+  readonly preferLocalRuntimeUpdate?: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly connected: boolean
   readonly connectedDshVersion: string | undefined

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { SettingCard } from '../../components/common/SettingCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { Icon } from '../../ui/Icon.js'
@@ -38,7 +38,23 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
     selectedDshVersionAlreadyInstalled,
     setSelectedDshVersion,
   } = input
-  const { onCheckDshUpdates, onInstallDshVersion, dshUpdate } = props
+  const { onCheckDshUpdates, onInstallDshVersion, dshUpdate, preferLocalRuntimeUpdate } = props
+  const runtimeUpdateRef = useRef<HTMLElement | null>(null)
+  const scrolledToRuntimeUpdateRef = useRef(false)
+  useEffect(() => {
+    if (
+      preferLocalRuntimeUpdate !== true ||
+      connectionChoice !== 'auto' ||
+      scrolledToRuntimeUpdateRef.current
+    )
+      return
+    const section = runtimeUpdateRef.current
+    if (section === null) return
+    scrolledToRuntimeUpdateRef.current = true
+    if (typeof section.scrollIntoView === 'function') {
+      section.scrollIntoView({ block: 'nearest' })
+    }
+  }, [connectionChoice, preferLocalRuntimeUpdate])
   const incompatibleDshVersion =
     dshUpdate?.nodeWarningFor === undefined
       ? undefined
@@ -278,7 +294,11 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
         })()
       )}
       {connectionChoice === 'auto' && onCheckDshUpdates !== undefined && onInstallDshVersion !== undefined ? (
-        <section className="dsh-settings__runtime-update" aria-label={t('settings.dshUpdateTitle')}>
+        <section
+          ref={runtimeUpdateRef}
+          className="dsh-settings__runtime-update"
+          aria-label={t('settings.dshUpdateTitle')}
+        >
           <div className="dsh-settings__runtime-update-head">
             <h3>{t('settings.dshUpdateTitle')}</h3>
             <button
@@ -332,8 +352,9 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                 )}
               </>
             ) : dshUpdate?.updateAvailable ? (
-              <p className="dsh-settings__runtime-update-notice">
-                {t('settings.dshUpdateAvailable', { version: dshUpdate.latestVersion ?? '—' })}
+              <p className="dsh-settings__runtime-update-notice dsh-settings__runtime-update-notice--available">
+                <Icon name="arrow-up" />
+                <span>{t('settings.dshUpdateAvailable', { version: dshUpdate.latestVersion ?? '—' })}</span>
               </p>
             ) : null}
           </div>

@@ -243,6 +243,25 @@
   word-break: normal;
 }
 
+.dsh-settings__runtime-update-notice--available {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsh-accent-line) 38%, transparent);
+  border-radius: var(--dsh-radius-md);
+  background: color-mix(in srgb, var(--dsh-accent-line) 12%, transparent);
+  color: var(--dsh-accent-line);
+  font-weight: 500;
+}
+
+.dsh-settings__runtime-update-notice--available .dsh-icon {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+}
+
 .dsh-settings__provider,
 .dsh-settings__runtime-update,
 .dsh-plugin-configuration__card,
