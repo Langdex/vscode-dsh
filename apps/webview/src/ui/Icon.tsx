@@ -22,6 +22,8 @@ export type IconName =
   | 'copy'
   | 'edit'
   | 'external-link'
+  | 'link-off'
+  | 'monitor'
   | 'eye'
   | 'eye-closed'
   | 'file'
@@ -88,6 +90,17 @@ export function Icon({ name, className }: IconProps): ReactElement {
 
 function renderIcon(name: IconName): ReactElement {
   switch (name) {
+    case 'link-off':
+      return (
+        <path d="M8 11l-4 4a3.54 3.54 0 0 0 5 5l4-4M16 13l4-4a3.54 3.54 0 0 0-5-5l-4 4M4 4l2 2M2 9h2M9 2v2M18 18l2 2M20 15h2M15 20v2" />
+      )
+    case 'monitor':
+      return (
+        <>
+          <rect x="2" y="3.5" width="20" height="14" rx="2.5" />
+          <path d="M12 17.5V21m-4 0h8" />
+        </>
+      )
     case 'help':
       return (
         <>

@@ -52,6 +52,7 @@ export interface ExtensionSettingsSummary {
     readonly customEndpointConfigured: boolean
     /** Only a presence bit; the remembered Desktop origin stays in Host state. */
     readonly desktopEndpointConfigured?: boolean
+    readonly firstConnection?: true
   }
   readonly runtime: {
     readonly customExecutableConfigured: boolean

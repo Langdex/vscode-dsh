@@ -7,7 +7,7 @@ import * as vscode from 'vscode'
 import { openSkillDocument, publicSkills } from '../backend/skill-documents.js'
 import { LinkedFilePreviews } from '../navigation/linked-file-previews.js'
 import { resolveLinkTarget } from '../navigation/link-target.js'
-import { SIDEBAR_SURFACE_ID, VIEW_ID } from '../constants.js'
+import { CONNECTION_COMPLETED_KEY, SIDEBAR_SURFACE_ID, VIEW_ID } from '../constants.js'
 import { DshWebviewViewProvider } from '../view/dsh-webview-view-provider.js'
 import { EditorChatSurfaceManager } from '../view/editor-chat-surface-manager.js'
 import { WebviewMessageRouter } from '../view/message-router.js'
@@ -697,6 +697,8 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
           configuration.read(),
           extensionVersion,
           typeof context.workspaceState.get<unknown>('dsh.desktop.lastEndpoint') === 'string',
+          context.globalState?.get(CONNECTION_COMPLETED_KEY) !== true &&
+            context.workspaceState.get('dsh.lastEndpoint') === undefined,
         ),
         sessionFilter: vscode.workspace
           .getConfiguration(SESSION_FILTER_NAMESPACE)

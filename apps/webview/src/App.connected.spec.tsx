@@ -666,6 +666,41 @@ describe('App connected rendering', () => {
     expect(screen.getByRole('main')).toBeDefined()
   })
 
+  it('keeps automatic connection failures out of the toolbar during setup', async () => {
+    currentStore = {
+      ...storeFor({
+        ...connectedState(false),
+        backend: { kind: 'failed', retryable: true, message: 'Desktop unavailable' },
+        connectionOutput: [
+          {
+            id: 1,
+            time: '2026-10-27T02:44:08Z',
+            elapsedMs: 0,
+            phase: 'connect',
+            status: 'started',
+            mode: 'attach-only',
+          },
+          {
+            id: 2,
+            time: '2026-10-27T02:44:09Z',
+            elapsedMs: 1000,
+            phase: 'connect',
+            status: 'failed',
+            code: 'NO_RUNNING_INSTANCE',
+          },
+        ],
+      }),
+      initialize: vi.fn().mockRejectedValue(new Error('Desktop unavailable')),
+      readSettings: vi.fn().mockResolvedValue({ connection: { firstConnection: true, mode: 'attach-only' } }),
+    }
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Welcome to DSH Coding' })).toBeDefined()
+    expect(screen.queryByText('Connection failed')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Show notifications/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Already set up/ }))
+    expect(screen.getByRole('button', { name: 'Connection failed' })).toBeDefined()
+  })
+
   it('shows the project landing before a draft or conversation is selected', () => {
     currentStore = storeFor(connectedState(false))
     render(<App />)

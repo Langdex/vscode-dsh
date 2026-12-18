@@ -97,7 +97,7 @@ const useAppControllerImpl = () => {
   const [busyAction, setBusyAction] = useState<'install' | 'select' | undefined>()
   const [respondingInteractionId, setRespondingInteractionId] = useState<string | undefined>()
   const [branching, setBranching] = useState(false)
-  const [error, setErrorState] = useState<string | undefined>()
+  const [error, setErrorState] = useState<{ message: string; initializing: boolean }>()
   /**
    * Failures that the composer itself caused (a rejected prompt or queue steer)
    * stay anchored above the input instead of joining the timed toolbar toast:
@@ -112,8 +112,8 @@ const useAppControllerImpl = () => {
    * only for the remainder of it.
    */
   const [errorRevision, setErrorRevision] = useState(0)
-  const setError = useCallback((message: string | undefined): void => {
-    setErrorState(message)
+  const setError = useCallback((message: string | undefined, initializing = false): void => {
+    setErrorState(message === undefined ? undefined : { message, initializing })
     setErrorRevision((current) => current + 1)
   }, [])
   useEffect(() => {
@@ -232,7 +232,7 @@ const useAppControllerImpl = () => {
     void store
       .initialize()
       .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : t('app.error.initialize')),
+        setError(reason instanceof Error ? reason.message : t('app.error.initialize'), true),
       )
     return () => {
       disposeTimerRef.current = window.setTimeout(() => {

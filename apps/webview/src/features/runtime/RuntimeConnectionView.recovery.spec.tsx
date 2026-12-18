@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppErrorCode, ConnectionLogEntry } from '@dsh-vscode/domain'
 import { RuntimeConnectionView } from './RuntimeConnectionView.js'
+import { parseExtensionSettings } from '../../app/store/host-settings.js'
 
 afterEach(() => {
   cleanup()
@@ -17,6 +18,51 @@ describe('connection recovery screen', () => {
     { id: 1, time: '2026-10-27T02:44:08.000Z', elapsedMs: 0, phase: 'connect', status: 'started', mode },
     { id: 2, time: '2026-10-27T02:44:09.000Z', elapsedMs: 1000, phase: 'connect', status: 'failed', code },
   ]
+
+  it.each(['custom', 'attach-only'] as const)(
+    'guides first-time users after %s discovery and keeps recovery accessible',
+    async (mode) => {
+      const desktop = vi.fn()
+      const cli = vi.fn().mockResolvedValue(undefined)
+      const retry = vi.fn()
+      const settings = parseExtensionSettings({
+        extensionVersion: '0.2.2',
+        connection: { mode, firstConnection: true, customEndpointConfigured: mode === 'custom' },
+        runtime: { customExecutableConfigured: false, autoStart: false },
+        security: { defaultPermissionPreset: 'workspace-write' },
+        defaultAgent: {
+          preset: 'standard',
+          toolMode: 'native',
+          permissionPreset: 'workspace-write',
+          planMode: false,
+          model: { providerId: 'fixture', modelId: 'model' },
+        },
+      })
+      render(
+        <RuntimeConnectionView
+          state={{ kind: 'failed', retryable: true, message: 'Unavailable' }}
+          output={failedAttempt(mode, mode === 'custom' ? 'BACKEND_UNREACHABLE' : 'NO_RUNNING_INSTANCE')}
+          onReadSettings={() => Promise.resolve(settings)}
+          onStartCli={cli}
+          onOpenSettings={desktop}
+          onRetry={retry}
+        />,
+      )
+      expect(screen.queryByRole('heading')).toBeNull()
+      expect(await screen.findByRole('heading', { name: 'Welcome to DSH Coding' })).toBeDefined()
+      expect(screen.queryByRole('alert')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Connect to DSH Desktop/ }))
+      expect(desktop).toHaveBeenCalledWith('desktop')
+      const start = screen.getByRole('button', { name: /Start DSH CLI/ })
+      expect(start.textContent?.includes('clear the saved address')).toBe(mode === 'custom')
+      fireEvent.click(start)
+      expect(cli).toHaveBeenCalledOnce()
+      await waitFor(() => expect(start).toHaveProperty('disabled', false))
+      fireEvent.click(screen.getByRole('button', { name: /Already set up/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(retry).toHaveBeenCalledOnce()
+    },
+  )
 
   it('explains saved-address recovery and opens the paste prompt directly despite a settings callback', async () => {
     let reject!: (reason: Error) => void

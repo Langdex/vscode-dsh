@@ -8,6 +8,7 @@ import type { AppNotice } from './AppNotices.js'
 import { RuntimeStatus } from '../runtime/RuntimeStatus.js'
 
 export interface AppHeaderProps {
+  readonly hideRuntimeStatus?: boolean
   readonly notices?: readonly AppNotice[]
   readonly title?: string | undefined
   readonly titleContent?: ReactNode
@@ -53,12 +54,14 @@ export const AppHeader = memo(function AppHeader(props: AppHeaderProps): ReactEl
         </span>
       )}
       <div className="dsh-app-toolbar__actions">
-        <RuntimeStatus
-          state={props.runtime}
-          connectedDshVersion={props.connectedDshVersion}
-          compatibilityWarning={props.compatibilityWarning}
-          onRetry={props.onRetryConnection}
-        />
+        {props.hideRuntimeStatus ? null : (
+          <RuntimeStatus
+            state={props.runtime}
+            connectedDshVersion={props.connectedDshVersion}
+            compatibilityWarning={props.compatibilityWarning}
+            onRetry={props.onRetryConnection}
+          />
+        )}
         <ToolbarNotices notices={props.notices ?? []} />
         {props.runtime.kind === 'connected' ? (
           <>

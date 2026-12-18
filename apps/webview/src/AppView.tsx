@@ -290,10 +290,13 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   const [connectionSettingsEntry, setConnectionSettingsEntry] = useState<
     'choose' | 'try-desktop' | 'runtime-update'
   >()
-  const openConnectionSettings = useCallback((): void => {
-    setConnectionSettingsEntry('choose')
-    store.setDrawer('settings')
-  }, [store])
+  const openConnectionSettings = useCallback(
+    (source?: 'desktop'): void => {
+      setConnectionSettingsEntry(source === 'desktop' ? 'try-desktop' : 'choose')
+      store.setDrawer('settings')
+    },
+    [store],
+  )
   const settingsOpen = state.drawer === 'settings'
   const [settingsWereOpen, setSettingsWereOpen] = useState(settingsOpen)
   if (settingsWereOpen !== settingsOpen) {
@@ -307,11 +310,12 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   }
   const [dismissedTimelineNotices, setDismissedTimelineNotices] = useState<ReadonlySet<string>>(new Set())
   const notices: AppNotice[] = []
-  if (error !== undefined) {
+  const [guidingConnection, setGuidingConnection] = useState(false)
+  if (error !== undefined && !(guidingConnection && error.initializing)) {
     notices.push({
       id: 'error',
       tone: 'danger',
-      title: error,
+      title: error.message,
       dismissLabel: t('app.dismissError'),
       onDismiss: () => setError(undefined),
     })
@@ -398,6 +402,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
         data-has-compose-area={hasComposeArea ? 'true' : undefined}
       >
         <AppHeader
+          hideRuntimeStatus={guidingConnection}
           notices={notices}
           onRetryConnection={retryConnection}
           title={active?.title || (state.pendingSession === undefined ? 'DSH' : t('sessions.new'))}
@@ -499,6 +504,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       </>
                     ) : (
                       <RuntimeConnectionView
+                        onGuidanceChange={setGuidingConnection}
                         {...(state.connectionOutput === undefined ? {} : { output: state.connectionOutput })}
                         state={backend}
                         onReadSettings={readConnectionSettings}
@@ -573,6 +579,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                 <>
                   <div className="dsh-app__empty">
                     <RuntimeConnectionView
+                      onGuidanceChange={setGuidingConnection}
                       {...(state.connectionOutput === undefined ? {} : { output: state.connectionOutput })}
                       state={backend}
                       onReadSettings={readConnectionSettings}

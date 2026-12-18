@@ -1581,3 +1581,29 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   overflow-wrap: anywhere;
   padding: 0 6px;
 }
+.dsh-runtime-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: var(--dsh-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsh-text) 3%, transparent);
+  color: var(--dsh-text);
+  text-align: start;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.dsh-runtime-choice:enabled:hover,
+.dsh-runtime-choice:focus-visible {
+  background: color-mix(in srgb, var(--dsh-text) 8%, transparent);
+}
+.dsh-runtime-choice small {
+  display: block;
+  margin-top: 4px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 400;
+  line-height: 1.5;
+}

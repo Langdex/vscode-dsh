@@ -6,12 +6,13 @@ import { Icon } from '../../ui/Icon.js'
 
 export interface RuntimeConnectionViewProps {
   readonly state: WebviewBackendState
+  readonly onGuidanceChange?: (visible: boolean) => void
   readonly output?: readonly ConnectionLogEntry[]
   readonly loadingSessionCatalog?: boolean
   readonly initializing?: boolean
   readonly draftPending?: boolean
   readonly onRetry?: () => void
-  readonly onOpenSettings?: () => void
+  readonly onOpenSettings?: (source?: 'desktop') => void
   readonly onShowDiagnosticsOutput?: () => Promise<void>
   readonly onConnectDesktop?: () => Promise<void>
   readonly onStartCli?: () => Promise<void>
@@ -32,7 +33,9 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
       .then((value) => {
         if (current) setLoadedSettings({ reader: onReadSettings, value })
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (current) setLoadedSettings({ reader: onReadSettings, value: undefined })
+      })
     return () => {
       current = false
     }
@@ -142,11 +145,79 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
   }
   const [expanded, setExpanded] = useState(false)
   const pane = useRef<HTMLDivElement>(null)
+  const [showRecovery, setShowRecovery] = useState(false)
   const follow = useRef(true)
   useLayoutEffect(() => {
     if (follow.current && pane.current !== null) pane.current.scrollTop = pane.current.scrollHeight
   }, [props.output, expanded])
   return (
+  const checkingSettings = onReadSettings !== undefined && loadedSettings?.reader !== onReadSettings
+  const guiding =
+    compactRecovery && !showRecovery && (checkingSettings || settings?.connection.firstConnection === true)
+  const { onGuidanceChange } = props
+  useLayoutEffect(() => {
+    if (!guiding || !onGuidanceChange) return
+    onGuidanceChange(true)
+    return () => onGuidanceChange(false)
+  }, [guiding, onGuidanceChange])
+  if (guiding && props.onStartCli && props.onOpenSettings) {
+    const { onStartCli, onOpenSettings } = props
+    if (checkingSettings) {
+      return <p role="status">{t('runtime.posture.preparingTitle')}</p>
+    }
+    if (settings?.connection.firstConnection) {
+      return (
+        <section
+          className="dsh-runtime-connection dsh-runtime-connection--refined"
+          aria-labelledby="runtime-welcome"
+        >
+          <div className="dsh-runtime-connection__header">
+            <h2 id="runtime-welcome">{t('runtime.welcome.title')}</h2>
+            <p className="dsh-runtime-connection__subtitle">{t('runtime.welcome.subtitle')}</p>
+          </div>
+          <button
+            type="button"
+            className="dsh-runtime-choice"
+            disabled={connectionBusy}
+            onClick={() => onOpenSettings('desktop')}
+          >
+            <Icon name="monitor" />
+            <span>
+              {t('runtime.welcome.desktop')}
+              <small>{t('runtime.welcome.desktopHelp')}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="dsh-runtime-choice"
+            disabled={connectionBusy}
+            onClick={() => runConnectionAction(onStartCli, t('settings.connectionApplyFailed'))}
+          >
+            <Icon name="terminal" />
+            <span>
+              {t(connectionBusy ? 'runtime.status.starting' : 'runtime.welcome.cli')}
+              <small>
+                {t(
+                  settings.connection.customEndpointConfigured
+                    ? 'runtime.welcome.cliSwitch'
+                    : 'runtime.welcome.cliHelp',
+                )}
+              </small>
+            </span>
+          </button>
+          {connectionActionError && <p role="alert">{connectionActionError}</p>}
+          <button
+            type="button"
+            className="dsh-button dsh-button--ghost"
+            disabled={connectionBusy}
+            onClick={() => setShowRecovery(true)}
+          >
+            {t('runtime.welcome.recovery')}
+          </button>
+        </section>
+      )
+    }
+  }
     <section
       className="dsh-runtime-connection dsh-runtime-connection--refined"
       aria-labelledby="runtime-connection-title"
@@ -192,7 +263,7 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
             className={`dsh-button ${startCli === undefined ? 'dsh-button--primary' : 'dsh-button--secondary'}`}
             type="button"
             disabled={connectionBusy}
-            onClick={props.onOpenSettings}
+            onClick={() => props.onOpenSettings?.()}
           >
             <Icon name="open-in-editor" />
             {t('runtime.chooseConnection')}

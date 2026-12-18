@@ -123,6 +123,7 @@ export function publicExtensionSettings(
   settings: ExtensionSettings,
   extensionVersion: string,
   desktopEndpointConfigured = false,
+  firstConnection = false,
 ): ExtensionSettingsSummary {
   return {
     extensionVersion,
@@ -131,6 +132,7 @@ export function publicExtensionSettings(
       ...(settings.connection.awaitingCliStart === true ? { awaitingCliStart: true } : {}),
       customEndpointConfigured: settings.connection.serverUrl !== undefined,
       desktopEndpointConfigured,
+      ...(firstConnection ? { firstConnection: true } : {}),
     },
     runtime: {
       customExecutableConfigured: settings.runtime.executablePath !== undefined,

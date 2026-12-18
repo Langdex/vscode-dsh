@@ -1,3 +1,4 @@
+import { CONNECTION_COMPLETED_KEY } from '../constants.js'
 import { parseDesktopLaunchUrl } from '../vscode/connect-desktop.js'
 import { resetConnectionSettings } from '../config/reset-connection-settings.js'
 import {
@@ -766,6 +767,9 @@ export function createConnectionLifecycle(deps: ConnectionLifecycleDependencies)
     // A remote port must never become a remembered local discovery candidate.
     if (connectionRevision !== resetRevision) throw new DOMException('Connection was reset.', 'AbortError')
     // Persistence is optional and must not hold a healthy UI on the loading page.
+    if (context.globalState && context.globalState.get(CONNECTION_COMPLETED_KEY) !== true) {
+      void context.globalState.update(CONNECTION_COMPLETED_KEY, true).then(undefined, () => undefined)
+    }
     void context.workspaceState
       .update(
         'dsh.lastEndpoint',
