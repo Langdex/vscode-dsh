@@ -23,6 +23,7 @@ import type {
 } from '@dsh-vscode/domain'
 import { cacheHitRate } from '@dsh-vscode/timeline'
 import { StatsLine } from './features/chat/StatsLine.js'
+import { SidebarCostMeter } from './features/sessions/SidebarCostMeter.js'
 import { SessionDrawer } from './features/sessions/SessionDrawer.js'
 import { useWideSidebarViewport } from './features/sessions/useWideSidebarViewport.js'
 import { useScheduleSessionActions } from './app/useScheduleSessionActions.js'
@@ -935,10 +936,29 @@ const useAppControllerImpl = () => {
         onMoveWorkspace={sessionOnMoveWorkspace}
         onMoveSession={sessionOnMoveSession}
         onSearch={sessionOnSearch}
+        costMeter={
+          deletionCheckKey === undefined ? undefined : (
+            <SidebarCostMeter
+              key={deletionCheckKey + ':' + (state.accountProfileDetails?.accountScopeRevision ?? '')}
+              request={store.featureRequest}
+              openLink={timelineOnOpenLink}
+              wallets={
+                sidebarAccountFooter?.lifecycle?.status === 'credential-stored' &&
+                !sidebarAccountFooter.sessionExpired &&
+                sidebarAccountFooter.details?.balance.status === 'ready'
+                  ? sidebarAccountFooter.details.balance.value.wallets
+                  : []
+              }
+            />
+          )
+        }
         accountFooter={sidebarAccountFooter}
       />
     ),
     [
+      store.featureRequest,
+      timelineOnOpenLink,
+      state.accountProfileDetails?.accountScopeRevision,
       store.workspaceBrowser,
       store.forkSession,
       deletionCheckKey,

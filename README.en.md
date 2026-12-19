@@ -87,6 +87,7 @@ Select code in the editor, attach it to your prompt, and discuss or review chang
 - **Browse and search by workspace**: Group history by workspace, search titles across workspaces in batches, and hover or focus any row to see when it was last active.
 - **Conversation timeline**: Open the timeline rail from the chat toolbar to scan turns across the whole conversation and jump straight to earlier messages.
 - **Permanent deletion**: When the connected DSH host enables a compatible [Archive Manager](https://github.com/MichengAI/dsh-archive-manager) plugin, permanently delete active or archived conversations with confirmation.
+- **Cost tracking** — Enable [DSH Cost Meter](https://github.com/han-1413141/dsh-cost-meter) to see daily spending, tokens, official balance and DeepSeek peak pricing in the session sidebar. Select both daily metrics in the plugin to see spending and tokens together.
 
 <p align="center">
   <a href="docs/assets/session-list.png">

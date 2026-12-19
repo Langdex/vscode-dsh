@@ -114,6 +114,7 @@ export interface SessionDrawerProps {
   readonly onMoveSession: (workspaceId: string, sessionId: string, beforeSessionId?: string) => Promise<void>
   readonly browseWorkspaces?: AppStore['workspaceBrowser']
   readonly onSearch: (query: string, signal: AbortSignal) => Promise<SessionPage>
+  readonly costMeter?: ReactElement | undefined
   readonly accountFooter?: SidebarAccountFooterProps | undefined
 }
 
@@ -1444,6 +1445,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
             )}
             {query === '' ? null : workspaceNavigation}
           </SessionListMotion>
+          {panelIsSidebar ? props.costMeter : null}
           {panelIsSidebar && props.accountFooter !== undefined ? (
             <SidebarAccountFooter {...props.accountFooter} />
           ) : null}

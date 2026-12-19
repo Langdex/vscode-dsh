@@ -87,6 +87,7 @@ code --install-extension mcdottok.dsh-coding-for-vscode
 - **按工作区浏览与搜索**：按工作区分组查看历史会话、批量检索其他工作区标题，悬浮或键盘聚焦可查看上次活跃时间。
 - **右侧时间线定位**：点击对话栏右上角时间线图标，可快速浏览整段会话的提问轮次并按需加载跳转。
 - **支持永久删除**：当前连接的 DSH 启用兼容的 [Archive Manager](https://github.com/MichengAI/dsh-archive-manager) 插件后，可在会话列表中确认并永久删除普通或已归档会话。
+- **费用统计**　启用 [DSH Cost Meter](https://github.com/han-1413141/dsh-cost-meter) 后，会话侧栏按插件设置显示今日费用、Token 用量、官方余额和 DeepSeek 峰谷时段。要同时查看费用和用量，请在插件中选择两者同时显示。
 
 <p align="center">
   <a href="docs/assets/session-list.png">
