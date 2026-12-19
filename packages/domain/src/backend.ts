@@ -3,7 +3,7 @@ import type { ModsBandRepository } from './mods-band.js'
 import type { InspectorDevtoolsRepository } from './inspector.js'
 import type { BackendEvent, GoalView, JobFollowFrame, JobView, SubagentCatalog } from './events.js'
 import type { MessageFeedbackRepository } from './feedback.js'
-import type { ScheduleRepository } from './schedules.js'
+import type { AutomationRepository, ScheduleRepository } from './schedules.js'
 import type { PluginBundleRepository } from './plugin-bundles.js'
 import type { AccountLifecycleRepository } from './account-lifecycle.js'
 import type { ReferenceRepository } from './references.js'
@@ -374,6 +374,7 @@ export interface DshBackend {
   readonly pluginBundles?: PluginBundleRepository
   readonly presets: PresetRepository
   /** Optional until the connected exact DSH contract exposes Schedule Remote. */
+  readonly automations?: AutomationRepository
   readonly schedules?: ScheduleRepository
   readonly exports: ExportRepository
   readonly references: ReferenceRepository

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduleRecord } from '@dsh-vscode/domain'
 import type { DshTransport } from '../src/contracts.js'
+import { Rc221AutomationRepository } from '../src/versions/rc221/automation-repository.js'
 import { Rc172ScheduleRepository } from '../src/versions/rc172/schedule-repository.js'
 
 interface RemoteCall {
@@ -43,6 +44,61 @@ const at = {
   prompt: '[redacted prompt]',
   scheduledAt: '2026-10-02T09:00:00.000Z',
 } as const satisfies ScheduleRecord
+describe('Host automation migration', () => {
+  const task = { ...at, status: 'active', target: { kind: 'new', create: { cwd: '/example' } } }
+  it('uses typed create and optimistic edit requests without session-bound writes', async () => {
+    const { transport, calls } = recordingTransport([
+      { ok: true, value: task },
+      { ok: true, value: { id: task.id, code: 'schedule_conflict' } },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    await repo.execute(
+      {
+        action: 'create',
+        workspaceId: 'w',
+        title: task.title,
+        prompt: task.prompt,
+        timing: { kind: 'daily', time: '09:00:00', timeZone: 'UTC' },
+      },
+      '/example',
+    )
+    expect(calls[0]).toMatchObject({
+      endpoint: 'schedule/create',
+      args: {
+        request: {
+          target: task.target,
+          timing: { kind: 'daily', daily: { time: '09:00:00', time_zone: 'UTC' } },
+        },
+      },
+    })
+    expect(await repo.execute({ action: 'pause', id: task.id, revision: null }, undefined)).toBe('conflict')
+    expect(calls[1]).toMatchObject({
+      endpoint: 'schedule/edit',
+      args: { request: { id: task.id, action: 'update', expectedUpdatedAt: null, patch: { active: false } } },
+    })
+  })
+  it('projects RRULE tasks and rejects a malformed target', async () => {
+    const { transport } = recordingTransport([
+      {
+        ok: true,
+        value: [
+          {
+            ...task,
+            kind: 'rrule',
+            rrule: 'RRULE:FREQ=DAILY',
+            target: { ...task.target, kind: 'new_once', sessionId: 'reserved' },
+          },
+        ],
+      },
+      { ok: true, value: [{ ...task, target: null }] },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    const tasks = await repo.catalog()
+    expect(tasks).toMatchObject([{ record: { kind: 'rrule' }, target: 'new_once', cwd: '/example' }])
+    expect(tasks[0]).not.toHaveProperty('sessionId')
+    await expect(repo.catalog()).rejects.toMatchObject({ code: 'PROTOCOL_ERROR' })
+  })
+})
 const after = {
   ...at,
   id: 'schedule-after',

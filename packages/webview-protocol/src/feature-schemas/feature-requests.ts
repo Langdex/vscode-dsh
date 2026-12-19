@@ -19,6 +19,50 @@ import {
   scheduleTitle,
 } from './feature-schedule.js'
 
+const scheduleTiming = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('at'), at: scheduleAtInputSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('every'),
+      seconds: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('daily'),
+      time: scheduleTime,
+      timeZone: z.string().min(1).max(256),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('weekly'),
+      time: scheduleTime,
+      timeZone: z.string().min(1).max(256),
+      weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+    })
+    .strict()
+    .superRefine((value, context) => {
+      if (new Set(value.weekdays).size !== value.weekdays.length)
+        context.addIssue({
+          code: 'custom',
+          path: ['weekdays'],
+          message: 'Weekdays cannot repeat.',
+        })
+    }),
+  z
+    .object({
+      kind: z.literal('cron'),
+      expression: z.string().min(1).max(256),
+      timeZone: z.string().min(1).max(256),
+    })
+    .strict(),
+])
+const automationTiming = z.union([
+  scheduleTiming,
+  z.object({ kind: z.literal('after'), seconds: z.number().int().positive() }).strict(),
+])
+const automationRevision = { id, revision: z.string().datetime().nullable() }
 export const featureRequestBase = { requestId: id }
 export const contextKind = z.enum(['selection', 'open-document', 'diagnostic', 'symbol'])
 export const featureTemplateVariables = z
@@ -312,6 +356,34 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('automation.execute'),
+      ...featureRequestBase,
+      payload: z.discriminatedUnion('action', [
+        z
+          .object({
+            action: z.literal('create'),
+            workspaceId: id,
+            title: scheduleTitle,
+            prompt: schedulePrompt,
+            timing: automationTiming,
+          })
+          .strict(),
+        z
+          .object({
+            action: z.literal('update'),
+            ...automationRevision,
+            title: scheduleTitle,
+            prompt: schedulePrompt,
+            timing: automationTiming.optional(),
+          })
+          .strict(),
+        z.object({ action: z.enum(['pause', 'resume', 'delete', 'run']), ...automationRevision }).strict(),
+        z.object({ action: z.literal('history'), id }).strict(),
+      ]),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('schedule.catalog'),
       ...featureRequestBase,
       payload: z.object({}).strict(),
@@ -515,51 +587,10 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
           sessionId: id,
           id,
           expected: scheduleRecordSchema,
-          change: z
-            .discriminatedUnion('kind', [
-              z.object({ kind: z.literal('at'), at: scheduleAtInputSchema }).strict(),
-              z
-                .object({
-                  kind: z.literal('every'),
-                  seconds: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-                })
-                .strict(),
-              z
-                .object({
-                  kind: z.literal('daily'),
-                  time: scheduleTime,
-                  timeZone: z.string().min(1).max(256),
-                })
-                .strict(),
-              z
-                .object({
-                  kind: z.literal('weekly'),
-                  time: scheduleTime,
-                  timeZone: z.string().min(1).max(256),
-                  weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
-                })
-                .strict()
-                .superRefine((value, context) => {
-                  if (new Set(value.weekdays).size !== value.weekdays.length)
-                    context.addIssue({
-                      code: 'custom',
-                      path: ['weekdays'],
-                      message: 'Weekdays cannot repeat.',
-                    })
-                }),
-              z
-                .object({
-                  kind: z.literal('cron'),
-                  expression: z.string().min(1).max(256),
-                  timeZone: z.string().min(1).max(256),
-                })
-                .strict(),
-            ])
-            .optional()
-            .superRefine((change, context) => {
-              if (change?.kind === 'weekly' && new Set(change.weekdays).size !== change.weekdays.length)
-                context.addIssue({ code: 'custom', path: ['weekdays'], message: 'Weekdays cannot repeat.' })
-            }),
+          change: scheduleTiming.optional().superRefine((change, context) => {
+            if (change?.kind === 'weekly' && new Set(change.weekdays).size !== change.weekdays.length)
+              context.addIssue({ code: 'custom', path: ['weekdays'], message: 'Weekdays cannot repeat.' })
+          }),
           title: scheduleTitle.optional(),
           prompt: schedulePrompt.optional(),
         })

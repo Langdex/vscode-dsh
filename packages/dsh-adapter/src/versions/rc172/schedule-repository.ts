@@ -106,7 +106,7 @@ function catalogEntry(value: unknown): ScheduleCatalogEntry {
   }
 }
 
-function scheduleRecord(value: unknown): ScheduleRecord {
+export function scheduleRecord(value: unknown): ScheduleRecord {
   const record = requiredRecord(value, 'record')
   if (
     !isNonEmptyString(record.id) ||
@@ -184,7 +184,7 @@ function deliveryRecord(value: unknown): ScheduleHistoryPage['records'][number] 
   }
 }
 
-function historyPage(record: Record<string, unknown>): ScheduleHistoryPage {
+export function historyPage(record: Record<string, unknown>): ScheduleHistoryPage {
   if (
     !Array.isArray(record.records) ||
     typeof record.earlierRecordsUnavailable !== 'boolean' ||
@@ -292,7 +292,7 @@ function toRemoteRecord(record: ScheduleRecord): Record<string, unknown> {
   }
 }
 
-function toRemoteTimingChange(change: ScheduleTimingChange): Record<string, unknown> {
+export function toRemoteTimingChange(change: ScheduleTimingChange): Record<string, unknown> {
   switch (change.kind) {
     case 'at':
       return { kind: 'at', at: toRemoteAtValue(change.at) }

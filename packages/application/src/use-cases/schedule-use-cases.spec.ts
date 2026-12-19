@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ScheduleCatalogEntry, ScheduleRepository, ScheduleRecord } from '@dsh-vscode/domain'
 
-import { ScheduleUseCases } from './schedule-use-cases.js'
+import { AutomationUseCases, ScheduleUseCases } from './schedule-use-cases.js'
 
 const record: ScheduleRecord = {
   id: 'schedule-1',
@@ -13,6 +13,43 @@ const record: ScheduleRecord = {
 const entry: ScheduleCatalogEntry = { ...record, sessionId: 'session-1', status: 'active' }
 
 describe('ScheduleUseCases', () => {
+  it('keeps cwd in the host and rejects cross-workspace or stale automation writes', async () => {
+    const task = {
+      record,
+      status: 'active',
+      target: 'new',
+      revision: null,
+      running: false,
+      cwd: '/project',
+    } as const
+    const execute = vi.fn(() => Promise.resolve('changed' as const))
+    const tasks = new AutomationUseCases(
+      {
+        catalog: () =>
+          Promise.resolve([task, { ...task, cwd: '/other', record: { ...record, id: 'other' } }]),
+        execute,
+      },
+      [
+        {
+          id: 'w',
+          name: 'Project',
+          path: '/project',
+          createdAt: record.scheduledAt,
+          updatedAt: record.scheduledAt,
+          sessionCount: 0,
+        },
+      ],
+      (a, b) => a === b,
+    )
+    const items = await tasks.catalog()
+    expect(items).toHaveLength(1)
+    expect(items[0]).not.toHaveProperty('cwd')
+    expect(await tasks.execute({ action: 'delete', id: 'other', revision: null })).toBe('conflict')
+    expect(await tasks.execute({ action: 'resume', id: record.id, revision: record.scheduledAt })).toBe(
+      'conflict',
+    )
+    expect(execute).not.toHaveBeenCalled()
+  })
   it('delegates every Host Schedule operation with the caller signal and original binding', async () => {
     const methods = {
       catalog: vi.fn(() => Promise.resolve([entry])),

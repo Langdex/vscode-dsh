@@ -30,6 +30,9 @@ import {
   scheduleCatalogEntrySchema,
   scheduleDeletePayloadSchema,
   scheduleHistoryPayloadSchema,
+  scheduleTitle,
+  schedulePrompt,
+  scheduleTimestamp,
   scheduleRecordSchema,
   scheduleUpdatePayloadSchema,
 } from './feature-schedule.js'
@@ -62,6 +65,45 @@ const meterCalendar = z
   .strict()
 
 export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('automation.catalog'),
+      items: z
+        .array(
+          z
+            .object({
+              record: z.union([
+                scheduleRecordSchema,
+                z
+                  .object({
+                    kind: z.literal('rrule'),
+                    id,
+                    title: scheduleTitle,
+                    prompt: schedulePrompt,
+                    scheduledAt: scheduleTimestamp,
+                    rrule: z.string().min(1).max(16384),
+                  })
+                  .strict(),
+              ]),
+              target: z.enum(['new', 'session', 'new_once']),
+              status: z.enum(['active', 'paused', 'ended']),
+              sessionId: id.optional(),
+              revision: scheduleTimestamp.nullable(),
+              running: z.boolean(),
+              lastDelivery: scheduleTimestamp.optional(),
+            })
+            .strict(),
+        )
+        .max(10000),
+      workspaces: z.array(z.object({ id, name: z.string().max(1024) }).strict()),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('automation.result'),
+      result: z.union([z.enum(['changed', 'conflict', 'pending']), scheduleHistoryPayloadSchema]),
+    })
+    .strict(),
   editorIntegrationStatusSchema,
   z
     .object({

@@ -7,6 +7,232 @@
   color: var(--dsh-text);
 }
 
+.dsh-schedule-panel.dsh-automations {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dsh-automations .dsh-schedule-panel__actions,
+.dsh-automations .dsh-schedule-panel__filters {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.dsh-automation,
+.dsh-automation-templates {
+  display: grid;
+  gap: var(--dsh-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dsh-automation {
+  border-top: var(--dsh-border);
+  padding-block: var(--dsh-space-3);
+}
+.dsh-automation header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--dsh-space-2);
+}
+.dsh-automation p {
+  white-space: pre-wrap;
+  margin: 0;
+  max-height: 12rem;
+  overflow: auto;
+}
+.dsh-automation small,
+.dsh-automation-templates small,
+.dsh-automation-templates span {
+  color: var(--dsh-muted);
+  white-space: pre-wrap;
+}
+.dsh-automations .dsh-schedule-panel__catalog {
+  width: 100%;
+  max-width: 960px;
+  justify-self: center;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  gap: 14px;
+  padding: 0 clamp(4px, 3vw, 32px) 24px;
+  font-size: var(--dsh-font-size-sm);
+}
+.dsh-automations .dsh-schedule-panel__heading {
+  margin-bottom: 10px;
+}
+.dsh-automations .dsh-schedule-panel__heading h1 {
+  font-size: var(--dsh-markdown-heading-2);
+  font-weight: 500;
+}
+.dsh-automations .dsh-schedule-panel__filters button {
+  border: 0;
+  background: transparent;
+  color: var(--dsh-muted);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+}
+.dsh-automations .dsh-schedule-panel__filters button[aria-pressed='true'] {
+  background: var(--dsh-surface-hover);
+  color: var(--dsh-text);
+}
+.dsh-automations .dsh-schedule-panel__search {
+  background: transparent;
+  min-height: 36px;
+  border-radius: 8px;
+}
+.dsh-automations .dsh-schedule-panel__search input {
+  font: inherit;
+}
+.dsh-automation-create {
+  display: flex;
+  align-items: stretch;
+  border: var(--dsh-border);
+  border-radius: 8px;
+}
+.dsh-automations .dsh-automation-create .dsh-schedule-panel__new,
+.dsh-automations .dsh-automation-create .dsh-select-menu__trigger {
+  height: 32px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+  color: var(--dsh-text);
+  border: 0;
+  gap: 5px;
+  padding: 0 12px;
+  border-radius: 8px 0 0 8px;
+}
+.dsh-automations .dsh-automation-create .dsh-select-menu__trigger {
+  border-radius: 0 8px 8px 0;
+  border-inline-start: var(--dsh-border);
+  color: var(--dsh-muted);
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+.dsh-automation-more .dsh-select-menu__trigger span {
+  display: none;
+}
+.dsh-automation-more .dsh-select-menu__trigger .dsh-select-menu__chevron {
+  display: block;
+  color: inherit;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+}
+.dsh-automation-more .dsh-select-menu__menu {
+  min-width: min(10rem, calc(100vw - 2rem));
+  scrollbar-gutter: auto;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 10px;
+}
+.dsh-automation-more .dsh-select-menu__option {
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  min-height: 30px;
+  border-radius: 6px;
+  font: inherit;
+}
+.dsh-automation-more .dsh-select-menu__option:last-child {
+  position: relative;
+  margin-top: 7px;
+  color: var(--dsh-muted);
+}
+.dsh-automation-more .dsh-select-menu__option:last-child::before {
+  content: '';
+  position: absolute;
+  inset-inline: 6px;
+  top: -5px;
+  border-top: var(--dsh-border);
+}
+.dsh-automations .dsh-automation-create button:is(:hover, :focus-visible):not(:disabled),
+.dsh-automations .dsh-automation-create .dsh-select-menu__trigger[aria-expanded='true'] {
+  background: var(--dsh-surface-hover);
+  color: var(--dsh-text);
+}
+.dsh-automation-empty {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding: clamp(18px, 5vh, 44px) 0;
+  color: var(--dsh-muted);
+  text-align: center;
+}
+.dsh-automation-empty > svg {
+  color: color-mix(in srgb, var(--dsh-muted) 44%, var(--dsh-bg));
+  height: clamp(80px, 17vh, 136px);
+  width: auto;
+}
+.dsh-automation-empty p {
+  margin: 0;
+}
+.dsh-automations .dsh-automation-empty button {
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font: inherit;
+}
+.dsh-automation-recommended {
+  padding-inline: 12px;
+  color: var(--dsh-muted);
+}
+.dsh-automations .dsh-automation-templates {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(45%, 19rem)), 1fr));
+  gap: 8px 16px;
+}
+.dsh-automations .dsh-automation-templates button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-content: start;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  line-height: 1.55;
+  border-radius: 9px;
+}
+.dsh-automation-templates button > :not(.dsh-automation-icon) {
+  grid-column: 2;
+}
+.dsh-automation-templates strong {
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+}
+.dsh-automation-templates small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--dsh-font-size-xs);
+}
+.dsh-automation-templates small .dsh-icon {
+  width: 14px;
+  height: 14px;
+}
+.dsh-automation-templates .dsh-automation-icon {
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--dsh-accent-line);
+  background: color-mix(in srgb, var(--dsh-accent-line) 7%, var(--dsh-bg));
+}
+.dsh-automations
+  :is(.dsh-automation-templates, .dsh-automation-empty, .dsh-schedule-panel__filters, .dsh-automation)
+  button:hover:not(:disabled) {
+  background: var(--dsh-surface-hover);
+}
+.dsh-automations .dsh-schedule-panel__primary {
+  background: var(--dsh-primary);
+  color: var(--dsh-primary-text);
+}
+.dsh-automations .dsh-schedule-panel__editor input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+}
+
 .dsh-schedule-panel__catalog,
 .dsh-schedule-panel__detail {
   display: grid;

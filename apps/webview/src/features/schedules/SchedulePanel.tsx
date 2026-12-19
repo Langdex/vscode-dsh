@@ -13,6 +13,7 @@ import type { FeatureHostEvent, FeatureRequest } from '@dsh-vscode/webview-proto
 
 import { useI18n } from '../../i18n.js'
 import type { ScheduleSessionLink } from './session-link.js'
+import { AutomationPanel, type AutomationCatalog } from './AutomationPanel.js'
 import { ScheduleCreateForm } from './ScheduleCreateForm.js'
 import { ScheduleDetail } from './ScheduleDetail.js'
 import {
@@ -69,6 +70,7 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
   const labelId = useId()
   const featureRequestRef = useRef(props.featureRequest)
 
+  const [automations, setAutomations] = useState<AutomationCatalog>()
   const [records, setRecords] = useState<readonly ScheduleCatalogEntry[]>([])
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error' | 'unavailable'>('loading')
   const [catalogSettled, setCatalogSettled] = useState(false)
@@ -168,14 +170,22 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
   }
 
   const refreshCatalog = (): void => {
+    if (!mounted.current) return
     const generation = ++catalogGeneration.current
     if (currentCatalogRequest.current !== undefined) cancelRequest(currentCatalogRequest.current)
     const requestId = newRequestId()
     currentCatalogRequest.current = requestId
     setCatalogStatus('loading')
-    void send<CatalogPayload>({ type: 'schedule.catalog', requestId, payload: {} })
+    void send<CatalogPayload | AutomationCatalog>({ type: 'schedule.catalog', requestId, payload: {} })
       .then((payload) => {
         if (!mounted.current || generation !== catalogGeneration.current) return
+        if (payload.kind === 'automation.catalog') {
+          setAutomations(payload)
+          setCatalogStatus('ready')
+          setCatalogSettled(true)
+          return
+        }
+        setAutomations(undefined)
         if (payload.kind !== 'schedule.catalog') throw new Error('malformed-catalog')
         if (selectedKeyRef.current !== undefined) {
           const refreshedSelection = payload.items.find(
@@ -232,6 +242,7 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
           // still authoritative. Keep the selected key and edit draft so a
           // later re-enable can rehydrate the same record without discarding
           // user input.
+          setAutomations(undefined)
           setRecords([])
           rememberSelectedRecord(undefined)
           historyGeneration.current += 1
@@ -698,6 +709,23 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
     showRetentionDetails,
     setShowRetentionDetails,
   }
+  if (!catalogSettled && catalogStatus === 'loading')
+    return (
+      <p className="dsh-schedule-panel__empty" role="status">
+        {t('schedules.loading')}
+      </p>
+    )
+  if (automations)
+    return (
+      <AutomationPanel
+        catalog={automations}
+        status={catalogStatus}
+        refresh={refreshCatalog}
+        request={send}
+        getLinkedSession={props.getLinkedSession}
+        onOpenLinkedSession={props.onOpenLinkedSession}
+      />
+    )
   return (
     <section className="dsh-schedule-panel" aria-labelledby={`${labelId}-title`} onKeyDown={onKeyDown}>
       <div
@@ -840,11 +868,6 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
               {t('schedules.retry')}
             </button>
           </div>
-        ) : null}
-        {catalogStatus === 'loading' && !catalogSettled ? (
-          <p className="dsh-schedule-panel__empty" role="status">
-            {t('schedules.loading')}
-          </p>
         ) : null}
         {catalogStatus === 'ready' && records.length === 0 ? (
           <p className="dsh-schedule-panel__empty">{t('schedules.empty')}</p>

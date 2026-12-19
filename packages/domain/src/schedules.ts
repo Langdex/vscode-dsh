@@ -1,3 +1,35 @@
+/** Host-wide automations use revision checks and may create a new Session per run. */
+export interface Automation {
+  readonly record: ScheduleRecord | (ScheduleBaseRecord & { readonly kind: 'rrule'; readonly rrule: string })
+  readonly status: 'active' | 'paused' | 'ended'
+  readonly revision: string | null
+  readonly target: 'session' | 'new' | 'new_once'
+  readonly sessionId?: string
+  readonly lastDelivery?: string
+  readonly running: boolean
+}
+export type AutomationTiming = ScheduleTimingChange | { readonly kind: 'after'; readonly seconds: number }
+export type AutomationAction =
+  | { action: 'create'; workspaceId: string; title: string; prompt: string; timing: AutomationTiming }
+  | {
+      action: 'update'
+      id: string
+      revision: string | null
+      title: string
+      prompt: string
+      timing?: AutomationTiming | undefined
+    }
+  | { action: 'pause' | 'resume' | 'delete' | 'run'; id: string; revision: string | null }
+  | { action: 'history'; id: string }
+export interface AutomationRepository {
+  catalog(signal?: AbortSignal): Promise<readonly (Automation & { readonly cwd?: string })[]>
+  execute(
+    action: AutomationAction,
+    cwd: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<ScheduleHistoryResult | 'changed' | 'conflict' | 'pending'>
+}
+
 /** Host-owned scheduled tasks exposed by the pinned DSH Schedule Remote. */
 
 export interface ScheduleBaseRecord {

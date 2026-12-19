@@ -450,6 +450,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           loadAccountDetailsFromSettings={loadAccountDetailsFromSettings}
         />
         <ScheduleDrawer
+          key={state.connectionEpoch}
           open={state.drawer === 'schedules'}
           onClose={() => store.setDrawer(undefined)}
           featureRequest={store.featureRequest}

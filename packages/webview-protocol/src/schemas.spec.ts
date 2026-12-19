@@ -740,6 +740,29 @@ describe('Schedule feature protocol', () => {
     weekdays: [1, 3, 5],
   }
 
+  it('accepts automation snapshots and refuses paths on either side of the boundary', () => {
+    const item = { record, target: 'new', status: 'paused', revision: null, running: false }
+    const snapshot = (value: unknown): boolean =>
+      featureResponseSchema.safeParse({
+        type: 'feature.response',
+        requestId: 'catalog',
+        ok: true,
+        payload: { kind: 'automation.catalog', items: [value], workspaces: [{ id: 'w', name: 'Example' }] },
+      }).success
+    expect(snapshot(item)).toBe(true)
+    expect(snapshot({ ...item, cwd: '/example' })).toBe(false)
+    const create = {
+      action: 'create',
+      workspaceId: 'w',
+      title: record.title,
+      prompt: record.prompt,
+      timing: { kind: 'after', seconds: 60 },
+    }
+    const submit = (payload: unknown): boolean =>
+      featureRequestSchema.safeParse({ type: 'automation.execute', requestId: 'create', payload }).success
+    expect(submit(create)).toBe(true)
+    expect(submit({ ...create, cwd: '/example' })).toBe(false)
+  })
   it('accepts only the pinned Schedule catalog, list, history, update, and delete requests', () => {
     const requests = [
       { type: 'schedule.catalog', payload: {} },

@@ -148,6 +148,62 @@ function chooseTiming(timing: string): void {
 }
 
 describe('SchedulePanel', () => {
+  it('opens a template without scheduling until explicitly submitted', async () => {
+    const { requests } = mountPanel({
+      resolve: (r) =>
+        r.type === 'schedule.catalog'
+          ? { kind: 'automation.catalog', items: [], workspaces: [{ id: 'w', name: 'Project' }] }
+          : { kind: 'automation.result', result: 'changed' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /Daily briefing/u }))
+    expect(requests).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }))
+    await waitFor(() =>
+      expect(requests[1]).toMatchObject({
+        type: 'automation.execute',
+        payload: {
+          action: 'create',
+          workspaceId: 'w',
+          timing: { kind: 'weekly', weekdays: [1, 2, 3, 4, 5], time: '09:00:00' },
+        },
+      }),
+    )
+  })
+  it('offers templates from the split button even with active tasks', async () => {
+    const { requests } = mountPanel({
+      resolve: () => ({
+        kind: 'automation.catalog',
+        items: [{ record: active, status: 'active', revision: null, target: 'session', running: false }],
+        workspaces: [{ id: 'w', name: 'Project' }],
+      }),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /New: Recommended/u }))
+    fireEvent.click(screen.getByRole('option', { name: 'Weekly review' }))
+    expect(screen.getByDisplayValue('Weekly review')).toBeDefined()
+    expect(requests).toHaveLength(1)
+  })
+  it('filters paused tasks and resumes with the read revision', async () => {
+    const { requests } = mountPanel({
+      resolve: (r) =>
+        r.type === 'schedule.catalog'
+          ? {
+              kind: 'automation.catalog',
+              items: [
+                { record: active, status: 'paused', revision: null, target: 'session', running: false },
+              ],
+              workspaces: [],
+            }
+          : { kind: 'automation.result', result: 'changed' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Paused' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await waitFor(() =>
+      expect(requests[1]).toMatchObject({
+        type: 'automation.execute',
+        payload: { action: 'resume', id: active.id, revision: null },
+      }),
+    )
+  })
   afterEach(() => {
     cleanup()
     vi.useRealTimers()

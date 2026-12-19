@@ -1,4 +1,6 @@
 import * as vscode from 'vscode'
+import { sameWorkspacePath } from './workspace-state.js'
+import { AutomationUseCases } from '@dsh-vscode/application'
 import type { EditorBridgeHost } from '../editor/editor-bridge-host.js'
 import {
   AppError,
@@ -281,6 +283,26 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       const backend = backendService.requireBackend()
       const bundles = new PluginBundleUseCases(backend)
       return handlePluginBundleFeatureRequest(request, bundles, signal, undefined, pluginInstallRequests)
+    }
+    if (request.type === 'automation.execute' || request.type === 'schedule.catalog') {
+      const repo = backendService.requireBackend().automations
+      if (repo) {
+        const workspaces = await listCurrentWorkspaces(signal)
+        const tasks = new AutomationUseCases(repo, workspaces, sameWorkspacePath)
+        if (request.type === 'automation.execute')
+          return { kind: 'automation.result', result: await tasks.execute(request.payload, signal) }
+        return {
+          kind: 'automation.catalog',
+          items: await tasks.catalog(signal),
+          workspaces: workspaces.filter((w) => w.path).map(({ id, name }) => ({ id, name })),
+        }
+      }
+      if (request.type === 'automation.execute')
+        throw new AppError({
+          code: 'CAPABILITY_UNAVAILABLE',
+          message: 'Automation unavailable.',
+          retryable: false,
+        })
     }
     if (
       request.type === 'schedule.catalog' ||

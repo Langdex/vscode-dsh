@@ -12,6 +12,7 @@ import {
   type PluginRepository,
   type PluginBundleRepository,
   type PresetRepository,
+  type AutomationRepository,
   type ScheduleRepository,
   type UserQuestionRepository,
   type SessionProjectionValues,
@@ -253,6 +254,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
     })
     const goals = new Rc6GoalRepository(transport, this.supportsLiveGoal)
     const jobs = this.createJobRepository(transport)
+    const automations = this.createAutomationRepository(transport)
     const schedules = this.createScheduleRepository(transport)
     const pluginBundles = this.createPluginBundleRepository(transport)
     const account = this.createAccountLifecycleRepository(transport)
@@ -306,6 +308,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
       ...(pluginBundles === undefined ? {} : { pluginBundles }),
       ...(account === undefined ? {} : { account }),
       presets: this.createPresetRepository(transport),
+      ...(automations === undefined ? {} : { automations }),
       ...(schedules === undefined ? {} : { schedules }),
       exports: new Rc6ExportRepository(transport, this.options.exportFileSystem),
       references: new Rc6ReferenceRepository(transport),
@@ -375,6 +378,10 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
 
   /** Each watched Session owns its version-specific transient projection state. */
   protected createSessionEventNormalizer(): ((frame: unknown) => BackendEvent | undefined) | undefined {
+    return undefined
+  }
+
+  protected createAutomationRepository(_transport: AlphaLoopbackApiClient): AutomationRepository | undefined {
     return undefined
   }
 

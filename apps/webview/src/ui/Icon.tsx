@@ -18,6 +18,8 @@ export type IconName =
   | 'chevron-left'
   | 'chevron-right'
   | 'clock'
+  | 'plugin-pinwheel'
+  | 'automation-clock'
   | 'close'
   | 'code'
   | 'copy'
@@ -229,6 +231,19 @@ function renderIcon(name: IconName): ReactElement {
       return <path d="m15 6-6 6 6 6" />
     case 'chevron-right':
       return <path d="m9 6 6 6-6 6" />
+    case 'plugin-pinwheel':
+      return (
+        <g transform="scale(1.5)" strokeWidth="1" strokeLinecap="butt">
+          <path d="M7.84 5.06C11.66 4.94 14.8 6.15 14.85 7.76C14.89 8.97 13.18 10.07 10.72 10.59M5.13 8.08C5 4.26 6.21 1.13 7.83 1.07C9.04 1.03 10.14 2.74 10.66 5.2M8.02 10.68C4.21 10.8 1.07 9.59 1.02 7.98C.98 6.77 2.69 5.67 5.15 5.15M10.75 7.9C10.87 11.71 9.66 14.85 8.05 14.9C6.83 14.94 5.74 13.23 5.22 10.77" />
+        </g>
+      )
+    case 'automation-clock':
+      return (
+        <g transform="scale(1.5)" strokeWidth="1" strokeLinecap="butt">
+          <circle cx="8" cy="8" r="6.5" />
+          <path d="M8 4V8.5L11 10" />
+        </g>
+      )
     case 'clock':
       return (
         <>
