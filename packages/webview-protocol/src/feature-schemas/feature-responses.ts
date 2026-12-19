@@ -41,6 +41,26 @@ import {
 import { contextKind, promptTemplateVariable } from './feature-requests.js'
 import { modsBandSnapshotSchema } from './feature-mods-band.js'
 
+const usageCount = z.number().int().nonnegative()
+const meterUsage = z
+  .object({
+    input: usageCount,
+    output: usageCount,
+    cacheRead: usageCount,
+    cacheWrite: usageCount,
+    calls: usageCount,
+  })
+  .strict()
+const meterCalendar = z
+  .object({
+    today: z.iso.date(),
+    total: meterUsage,
+    days: z
+      .array(meterUsage.extend({ date: z.iso.date(), cost: z.number().finite().nonnegative().nullable() }))
+      .max(91),
+  })
+  .strict()
+
 export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
   editorIntegrationStatusSchema,
   z
@@ -141,6 +161,7 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
       kind: z.literal('plugin.costMeter'),
       summary: z
         .object({
+          calendar: meterCalendar.optional(),
           cost: z.number().finite().nonnegative().nullable(),
           currency: z.string().regex(/^[A-Z]{3}$/),
           decimals: z.number().int().min(0).max(10),

@@ -1,4 +1,4 @@
-import type { CostMeterSummary } from '@dsh-vscode/domain'
+import type { CostMeterSummary, MeterCalendar, MeterUsage } from '@dsh-vscode/domain'
 import { recordOrUndefined as record } from '../../repositories/shared/guards.js'
 
 type Fields = Record<string, unknown>
@@ -23,6 +23,37 @@ function dailyCost(today: Fields, config: Fields): number | null {
   if (finite(local) && local > 0) return local
   if (config.currency === 'USD') return usd
   return finite(config.exchangeRate) && config.exchangeRate > 0 ? usd * config.exchangeRate : null
+}
+
+function usageCounts(row: Fields | undefined): MeterUsage | undefined {
+  if (!row) return undefined
+  const { input, output, cacheRead, cacheWrite, calls } = row
+  const count = (n: unknown): n is number => finite(n) && Number.isSafeInteger(n) && n >= 0
+  if (!count(input) || !count(output) || !count(cacheRead) || !count(cacheWrite) || !count(calls))
+    return undefined
+  return { input, output, cacheRead, cacheWrite, calls }
+}
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const stamp = Date.parse(value)
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === value
+}
+
+// The plugin returns up to 90 recorded dates, not necessarily consecutive days.
+function usageCalendar(state: Fields, config: Fields): MeterCalendar | undefined {
+  const today = record(state.meta)?.dayKey
+  const total = usageCounts(record(state.total))
+  if (!validDate(today) || !total || !Array.isArray(state.history)) return undefined
+  const days = new Map<string, MeterCalendar['days'][number]>()
+  const history: readonly unknown[] = state.history
+  for (const raw of [...history.slice(0, 90), state.today]) {
+    const row = record(raw)
+    if (!row || !validDate(row.date) || row.date > today) continue
+    const counts = usageCounts(row)
+    if (counts) days.set(row.date, { ...counts, date: row.date, cost: dailyCost(row, config) })
+  }
+  return { today, total, days: [...days.values()] }
 }
 
 function officialBalance(value: unknown, config: Fields): CostMeterSummary['balance'] {
@@ -108,8 +139,10 @@ export function projectCostMeter(value: unknown, now: number): CostMeterSummary 
   }
   const balance = officialBalance(state?.balance, config)
   const period = phase(config, now)
+  const calendar = state && show ? usageCalendar(state, config) : undefined
   if (cost === null && tokens === null && !balance && !period) return null
   return {
+    ...(calendar ? { calendar } : {}),
     cost,
     tokens,
     currency: config.currency,

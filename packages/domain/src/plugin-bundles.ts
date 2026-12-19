@@ -232,8 +232,23 @@ export interface PluginMarketSearchResult {
   readonly error?: 'network' | 'unavailable'
 }
 
+export interface MeterUsage {
+  readonly input: number
+  readonly output: number
+  readonly cacheRead: number
+  readonly cacheWrite: number
+  readonly calls: number
+}
+
+export interface MeterCalendar {
+  readonly today: string
+  readonly total: MeterUsage
+  readonly days: readonly (MeterUsage & { readonly date: string; readonly cost: number | null })[]
+}
+
 /** Sidebar projection only. The ledger and provider settings stay inside the adapter. */
 export interface CostMeterSummary {
+  readonly calendar?: MeterCalendar | undefined
   readonly cost: number | null
   readonly currency: string
   readonly decimals: number

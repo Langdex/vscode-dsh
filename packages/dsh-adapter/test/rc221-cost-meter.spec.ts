@@ -55,6 +55,34 @@ function fixture(
   return { repo: new Rc221PluginBundleRepository(transport), remote }
 }
 describe('optional cost meter', () => {
+  it('only projects calendar counts and converted cost, preferring fresh today values', () => {
+    const counts = { input: 200000, output: 300000, cacheRead: 300000, cacheWrite: 100000, calls: 12 }
+    const today = { ...state.today, date: '2026-12-19', calls: 12, sessions: ['private'] }
+    const snapshot = projectCostMeter(
+      {
+        ...state,
+        today,
+        total: today,
+        meta: { dayKey: today.date },
+        history: [
+          { ...today, input: 0 },
+          { ...today, date: '2026-12-18', apiCostCny: 0.21 },
+          { ...today, date: '2026-12-20' },
+          { ...today, date: '2026-02-30' },
+          { ...today, date: '2026-12-11', calls: -1 },
+        ],
+      },
+      now,
+    )
+    expect(snapshot?.calendar).toEqual({
+      today: today.date,
+      total: counts,
+      days: [
+        { ...counts, date: today.date, cost: 0.0469 },
+        { ...counts, date: '2026-12-18', cost: 0.21 },
+      ],
+    })
+  })
   it('projects only sidebar values and computes weekend boundaries in Beijing', () => {
     expect(projectCostMeter(state, now)).toEqual({
       cost: 0.0469,
