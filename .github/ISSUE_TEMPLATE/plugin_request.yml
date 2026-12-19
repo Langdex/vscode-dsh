@@ -1,0 +1,39 @@
+name: 🔌 插件适配需求
+description: 希望在 VS Code 中使用某个 DSH 插件的功能
+title: '[插件适配] '
+labels: [enhancement]
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: 插件名称或包名
+      placeholder: 例如 dsh-cost-meter
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: 插件仓库或发布页面
+      description: 请提供公开的 GitHub 仓库、npm 页面或文档链接。
+      placeholder: https://github.com/owner/repo
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 插件用途
+      placeholder: 这个插件在 DSH 中帮你做什么？
+    validations:
+      required: true
+  - type: textarea
+    id: integration
+    attributes:
+      label: 希望适配的功能
+      placeholder: 例如，希望在会话侧边栏查看今日用量，点击后展开统计图。
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: 补充资料
+      description: 可附插件版本、文档或桌面端截图。请先遮盖账号和敏感内容。

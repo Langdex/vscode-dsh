@@ -29,7 +29,7 @@ import { RecentUpdatesDialog } from './RecentUpdatesDialog.js'
 import { PluginsSettingsTab, PresetsSettingsTab } from './OtherSettingsTabs.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import { useProviderSettingsFlows } from './provider-settings-flows.js'
-import { SettingsTabs } from './settings-tabs.js'
+import { SettingsTabs, type SettingsTab } from './settings-tabs.js'
 
 export type { SettingsDrawerProps } from './settings-drawer-props.js'
 
@@ -90,6 +90,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const [riskPending, setRiskPending] = useState<RiskPending | undefined>(undefined)
   const [riskAcknowledged, setRiskAcknowledged] = useState(false)
   const [recentUpdatesOpen, setRecentUpdatesOpen] = useState(false)
+  const [tabRequest, setTabRequest] = useState<
+    { readonly tab: SettingsTab; readonly nonce: number } | undefined
+  >(undefined)
+  const [aboutFeedbackRequest, setAboutFeedbackRequest] = useState(0)
   const [busyField, setBusyField] = useState<string | undefined>(undefined)
   const [documentError, setDocumentError] = useState<string | undefined>(undefined)
   const [keyboardShortcutsError, setKeyboardShortcutsError] = useState<string | undefined>(undefined)
@@ -677,6 +681,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     openKeyboardShortcuts,
     keyboardShortcutsError,
     openRecentUpdates: () => setRecentUpdatesOpen(true),
+    aboutFeedbackRequest,
+    consumeAboutFeedbackRequest: () => setAboutFeedbackRequest(0),
   }
   const modelsView = {
     props,
@@ -727,15 +733,17 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
           <h2 id="settings-title">{t('settings.title')}</h2>
           <div className="dsh-settings__header-actions">
             <span className="dsh-settings__feedback-anchor">
-              <a
+              <button
                 className="dsh-settings__feedback"
-                href="https://github.com/mcdottok/vscode-dsh/issues"
-                target="_blank"
-                rel="noopener noreferrer"
+                type="button"
                 aria-describedby={feedbackHintId}
+                onClick={() => {
+                  setTabRequest((current) => ({ tab: 'general', nonce: (current?.nonce ?? 0) + 1 }))
+                  setAboutFeedbackRequest((current) => current + 1)
+                }}
               >
                 <span>{t('settings.feedback')}</span>
-              </a>
+              </button>
               <span id={feedbackHintId} className="dsh-settings__feedback-tip" role="tooltip">
                 {t('settings.feedbackHint')}
               </span>
@@ -754,6 +762,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         </header>
         <SettingsTabs
           {...(props.initialTab === undefined ? {} : { initialTab: props.initialTab })}
+          activeTabRequest={tabRequest}
           panels={{
             connection: <ConnectionSettingsTab {...generalView} />,
             general: <GeneralSettingsTab {...generalView} />,

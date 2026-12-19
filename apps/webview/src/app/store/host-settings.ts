@@ -35,6 +35,22 @@ export function parseExtensionSettings(value: unknown): ExtensionSettingsSummary
     return undefined
   return {
     extensionVersion,
+    ...(typeof settings?.vscodeVersion === 'string' && settings.vscodeVersion.length <= 128
+      ? { vscodeVersion: settings.vscodeVersion }
+      : {}),
+    ...(settings?.hostArch === 'x64' ||
+    settings?.hostArch === 'arm64' ||
+    settings?.hostArch === 'ia32' ||
+    settings?.hostArch === 'arm'
+      ? { hostArch: settings.hostArch }
+      : {}),
+    ...(settings?.hostOS === 'Windows 10' ||
+    settings?.hostOS === 'Windows 11' ||
+    settings?.hostOS === 'Windows' ||
+    settings?.hostOS === 'macOS' ||
+    settings?.hostOS === 'Linux'
+      ? { hostOS: settings.hostOS }
+      : {}),
     ...(typeof settings?.sessionFilter === 'string' && settings.sessionFilter.length <= 2000
       ? { sessionFilter: settings.sessionFilter }
       : {}),

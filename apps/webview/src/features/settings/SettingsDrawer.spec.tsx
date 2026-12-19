@@ -336,6 +336,83 @@ describe('SettingsDrawer', () => {
     )
   })
 
+  it('opens the repository bug form from the About feedback menu with only public environment fields', async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <ConversationLayoutProvider>
+        {drawerElement({
+          onOpenChange,
+          connectionSource: 'desktop',
+          connectedDshVersion: '0.3.0-rc.4',
+          onLoadSettings: vi.fn().mockResolvedValue({
+            ...settingsFixture(),
+            hostOS: 'Windows 11',
+            hostArch: 'x64',
+            vscodeVersion: '1.107.0',
+            sessionFilter: 'private-filter',
+          }),
+        })}
+      </ConversationLayoutProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'About', expanded: false }))
+    const aboutRegion = screen.getByRole('region', { name: 'About' })
+    const feedbackTrigger = within(aboutRegion).getByRole('button', { name: 'Feedback', expanded: false })
+    expect(feedbackTrigger.closest('.dsh-settings__about-actions')).toBe(
+      within(aboutRegion).getByRole('button', { name: "What's new" }).closest('.dsh-settings__about-actions'),
+    )
+    fireEvent.click(feedbackTrigger)
+    const menu = screen.getByRole('menu', { name: 'Feedback' })
+    const link = within(menu).getByRole<HTMLAnchorElement>('menuitem', { name: 'Report a bug' })
+    await waitFor(() => expect(new URL(link.href).searchParams.get('environment')).toContain('0.1.3'))
+    const url = new URL(link.href)
+    expect(url.origin + url.pathname).toBe('https://github.com/mcdottok/vscode-dsh/issues/new')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      template: 'bug_report.yml',
+      environment:
+        '扩展版本：0.1.3\nVS Code：1.107.0\nDSH 版本：0.3.0-rc.4\n扩展主机系统：Windows 11 (x64)\n连接方式：DSH Desktop\n连接配置：new-isolated\n界面布局：专注模式\n界面语言：English',
+    })
+    for (const [name, template] of [
+      ['Suggest a feature', 'feature_request.yml'],
+      ['Request plugin support', 'plugin_request.yml'],
+    ] as const) {
+      expect(within(menu).getByRole<HTMLAnchorElement>('menuitem', { name }).href).toBe(
+        `https://github.com/mcdottok/vscode-dsh/issues/new?template=${template}`,
+      )
+    }
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: 'Feedback' })).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('guides users from the header Feedback button to General About without linking directly to GitHub', async () => {
+    renderDrawer({ initialTab: 'connection' })
+    expect(screen.queryByRole('link', { name: 'Feedback' })).toBeNull()
+    const headerFeedback = screen.getByRole('button', { name: 'Feedback' })
+    expect(screen.getByRole('tooltip').textContent).toContain('General → About')
+    fireEvent.click(headerFeedback)
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'General' }).getAttribute('aria-selected')).toBe('true'),
+    )
+    expect(screen.getByRole('button', { name: 'About', expanded: true })).toBeDefined()
+    const aboutRegion = screen.getByRole('region', { name: 'About' })
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(aboutRegion).getByRole('button', { name: 'Feedback', expanded: false }),
+      ),
+    )
+  })
+
+  it('omits untrusted version text from GitHub links', async () => {
+    renderDrawer({ connectedDshVersion: '0.3.0-rc.4&body=private' })
+    fireEvent.click(screen.getByRole('button', { name: 'About', expanded: false }))
+    const aboutRegion = screen.getByRole('region', { name: 'About' })
+    fireEvent.click(within(aboutRegion).getByRole('button', { name: 'Feedback', expanded: false }))
+    const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'Report a bug' })
+    await waitFor(() => expect(new URL(link.href).searchParams.get('environment')).toContain('0.1.3'))
+    expect(link.href).not.toContain('private')
+    expect(new URL(link.href).searchParams.get('environment')).not.toContain('DSH 版本')
+  })
+
   it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', () => {
     const onOpenChange = vi.fn()
     renderDrawer({ onOpenChange })

@@ -137,7 +137,7 @@ code --install-extension mcdottok.dsh-coding-for-vscode
 ## 开发与反馈
 
 - 本地开发与规范见[构建说明](BUILD.md)、[贡献指南](CONTRIBUTING.md)和[开发者文档](docs/README.md)。
-- 遇到问题或有功能建议，欢迎提交 [GitHub Issue](https://github.com/mcdottok/vscode-dsh/issues)（请附上连接方式与复现步骤）。
+- 在「设置 → 常规 → 关于」选择 Bug 反馈、功能建议或插件适配需求，也可以直接[在 GitHub 选择反馈模板](https://github.com/mcdottok/vscode-dsh/issues/new/choose)。从扩展打开 Bug 表单时会预填可用的版本、系统、连接方式、布局和语言。请在提交前检查公开内容，尤其是截图和日志。
 - 版本记录与计划见[更新日志](CHANGELOG.md)和[路线图](ROADMAP.md)。
 
 ## 许可与致谢

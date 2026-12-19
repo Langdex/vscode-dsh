@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { TabUnderline } from '../../components/common/TabUnderline.js'
@@ -28,6 +28,7 @@ function settingsTabOrientation(): SettingsTabOrientation {
 
 export interface SettingsTabsProps {
   readonly initialTab?: SettingsTab
+  readonly activeTabRequest?: { readonly tab: SettingsTab; readonly nonce: number } | undefined
   readonly panels: Readonly<Record<SettingsTab, ReactElement>>
 }
 
@@ -38,6 +39,7 @@ export function SettingsTabs(props: SettingsTabsProps): ReactElement {
     () => props.initialTab ?? (focused ? previousSection() : 'general'),
   )
   const [pluginsVisited, setPluginsVisited] = useState(tab === 'plugins')
+  const consumedTabRequestRef = useRef(props.activeTabRequest?.nonce ?? 0)
   const selectTab = (next: SettingsTab): void => {
     setTab(next)
     if (next === 'plugins') setPluginsVisited(true)
@@ -49,6 +51,12 @@ export function SettingsTabs(props: SettingsTabsProps): ReactElement {
       }
     }
   }
+  useEffect(() => {
+    const request = props.activeTabRequest
+    if (request === undefined || request.nonce <= consumedTabRequestRef.current) return
+    consumedTabRequestRef.current = request.nonce
+    selectTab(request.tab)
+  }, [props.activeTabRequest])
   const [tabOrientation, setTabOrientation] = useState<SettingsTabOrientation>(settingsTabOrientation)
 
   useEffect(() => {

@@ -110,6 +110,7 @@ export function AppSettingsDrawer({
       onOpenChange={(open) => store.setDrawer(open ? 'settings' : undefined)}
       connected={state.backend.kind === 'connected'}
       connectedDshVersion={state.connectedDshVersion}
+      connectionSource={state.backend.kind === 'connected' ? state.backend.connectionSource : undefined}
       onConfigureConnection={(mode, endpoint) => store.configureConnection(mode, endpoint)}
       onConnectDesktop={() => store.runtimeAction('connect-desktop')}
       dshUpdate={state.dshUpdate}

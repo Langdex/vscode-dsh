@@ -1,3 +1,4 @@
+import { version as osVersion } from 'node:os'
 import { sessionTargets } from './session-targets.js'
 import { SidebarHandoff } from './sidebar-handoff.js'
 import { workspaceBrowser, workspaceMenuAction } from './workspace-browser.js'
@@ -700,6 +701,16 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
           context.globalState?.get(CONNECTION_COMPLETED_KEY) !== true &&
             context.workspaceState.get('dsh.lastEndpoint') === undefined,
         ),
+        vscodeVersion: vscode.version,
+        hostArch: process.arch,
+        hostOS:
+          process.platform === 'win32'
+            ? (/^Windows (?:10|11)\b/u.exec(osVersion())?.[0] ?? 'Windows')
+            : process.platform === 'darwin'
+              ? 'macOS'
+              : process.platform === 'linux'
+                ? 'Linux'
+                : undefined,
         sessionFilter: vscode.workspace
           .getConfiguration(SESSION_FILTER_NAMESPACE)
           .get<string>(SESSION_FILTER_KEY, DEFAULT_SESSION_FILTER),

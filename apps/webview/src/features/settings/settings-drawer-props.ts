@@ -7,6 +7,7 @@ import type {
   DshUpdateSnapshot,
   DiscoveredModel,
   ExtensionSettingsSummary,
+  RuntimeConnectionSource,
   ModelDescriptor,
   ModelDiscoveryInput,
   ModelProvider,
@@ -30,6 +31,7 @@ export interface SettingsDrawerProps {
   readonly preferLocalRuntimeUpdate?: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly connected: boolean
+  readonly connectionSource?: RuntimeConnectionSource | undefined
   readonly connectedDshVersion: string | undefined
   readonly onConfigureConnection: (
     mode: 'auto' | 'custom' | 'desktop' | 'local',

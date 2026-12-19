@@ -132,6 +132,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   font-weight: 400;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .dsh-app .dsh-settings .dsh-settings__feedback:hover {
@@ -656,7 +657,12 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   gap: 6px;
 }
 
-.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__about-actions > .dsh-button {
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__about-actions > .dsh-button,
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-general
+  .dsh-settings__about-actions
+  .dsh-settings__about-feedback-trigger {
   min-height: 26px;
   padding: 2px 9px;
   border-color: var(--stg-line-soft);
@@ -671,9 +677,81 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   .dsh-settings
   #dsh-settings-panel-general
   .dsh-settings__about-actions
-  > .dsh-button:hover:not(:disabled) {
+  > .dsh-button:hover:not(:disabled),
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-general
+  .dsh-settings__about-actions
+  .dsh-settings__about-feedback-trigger:hover:not(:disabled),
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-general
+  .dsh-settings__about-actions
+  .dsh-settings__about-feedback-trigger[aria-expanded='true'] {
   border-color: var(--stg-line);
   background: var(--stg-hover);
+  color: var(--dsh-text);
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__about-feedback-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.dsh-app .dsh-settings #dsh-settings-panel-general .dsh-settings__about-feedback-chevron {
+  inline-size: 12px;
+  block-size: 12px;
+  margin-inline-start: 2px;
+  color: var(--dsh-muted);
+  transition: rotate var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-app
+  .dsh-settings
+  #dsh-settings-panel-general
+  .dsh-settings__about-feedback-trigger[aria-expanded='true']
+  .dsh-settings__about-feedback-chevron {
+  rotate: 180deg;
+}
+
+.dsh-app .dsh-settings .dsh-settings__about-feedback-list {
+  min-width: 10.5rem;
+}
+
+.dsh-app .dsh-settings .dsh-settings__about-feedback-item {
+  outline: none;
+  text-decoration: none;
+}
+
+.dsh-app .dsh-settings .dsh-settings__about-feedback-item:focus-visible {
+  outline: none;
+  background: var(--dsh-surface-hover);
+  box-shadow: inset 0 0 0 1px var(--stg-line);
+}
+
+.dsh-app .dsh-settings .dsh-settings__about-feedback-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-app .dsh-settings .dsh-settings__about-feedback-item > .dsh-settings__about-feedback-item-icon {
+  flex: 0 0 auto;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-inline-start: 0;
+  color: var(--dsh-muted);
+}
+
+.dsh-app
+  .dsh-settings
+  .dsh-settings__about-feedback-item:hover
+  > .dsh-settings__about-feedback-item-icon,
+.dsh-app
+  .dsh-settings
+  .dsh-settings__about-feedback-item:focus-visible
+  > .dsh-settings__about-feedback-item-icon {
   color: var(--dsh-text);
 }
 

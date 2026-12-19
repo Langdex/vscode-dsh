@@ -1,76 +1,65 @@
-name: Bug report
-description: Report a problem with DSH Coding For Vscode
+name: 🐛 Bug 反馈
+description: 报告功能异常、报错、界面或性能问题
+title: '[Bug] '
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to file a bug. Please **never include API keys, passwords,
-        access tokens, or prompt bodies**. For safe output, run the command
-        `DSH: Show Redacted Diagnostics` and paste that instead.
+        请先搜索已有问题。如果从扩展「设置 → 常规 → 关于」打开，环境信息会自动填写，可在提交前修改。
+        **这是公开反馈。** 请遮住截图和日志中的密钥、账号、私人对话及本地路径。
   - type: dropdown
-    id: os
+    id: category
     attributes:
-      label: Operating system
+      label: 问题类型
       options:
-        - Windows
-        - Linux
-        - macOS
+        - 连接与启动
+        - 登录与账号
+        - 会话与历史记录
+        - 消息与工具调用
+        - 插件与自动化任务
+        - 界面与显示
+        - 性能与资源占用
+        - 其他
     validations:
       required: true
-  - type: input
-    id: vscode-version
+  - type: textarea
+    id: problem
     attributes:
-      label: VS Code version
-      placeholder: e.g. 1.107.0 (Help → About)
-    validations:
-      required: true
-  - type: input
-    id: extension-version
-    attributes:
-      label: Extension version
-      placeholder: e.g. 0.0.8
-    validations:
-      required: true
-  - type: input
-    id: dsh-version
-    attributes:
-      label: DSH version
-      description: 'Output of `dsh --version`, or "not installed".'
-      placeholder: e.g. 0.1.1-rc.2
-    validations:
-      required: true
-  - type: dropdown
-    id: connection-mode
-    attributes:
-      label: Connection mode (`dsh.connection.mode`)
-      options:
-        - auto
-        - attach-only
-        - new-isolated
-        - custom
+      label: 问题描述
+      placeholder: 例如，在运行中的会话里向上翻看工具调用时，画面突然跳回底部。
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
-      description: Minimal, deterministic steps starting from a clean VS Code window.
-    validations:
-      required: true
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 出现……
   - type: textarea
     id: outcome
     attributes:
-      label: Expected vs actual behavior
-    validations:
-      required: true
+      label: 预期表现与实际表现
+      placeholder: |
+        我希望看到……
+        实际看到……
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏
+      description: 可以直接粘贴截图或拖入文件，请先遮盖敏感信息。
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境信息
+      description: 请核对自动填写的内容。如果从 GitHub 打开，填写已知项目即可。
+      placeholder: 扩展版本、VS Code 版本、DSH 版本、操作系统、连接方式、界面布局和语言
+      render: text
   - type: textarea
     id: diagnostics
     attributes:
-      label: Redacted diagnostics
-      description: 'Output of `DSH: Show Redacted Diagnostics`, if available.'
-  - type: textarea
-    id: logs
-    attributes:
-      label: Extension Host log excerpt
-      description: The `DSH Coding For Vscode` output channel. Redact anything sensitive before sharing.
+      label: 补充诊断信息
+      description: '可运行命令 `DSH: Show Redacted Diagnostics`，检查并粘贴与问题相关的片段。'
+      render: text

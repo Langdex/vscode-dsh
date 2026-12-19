@@ -65,6 +65,8 @@ export interface GeneralSettingsTabProps {
   readonly openKeyboardShortcuts: () => void
   readonly keyboardShortcutsError: string | undefined
   readonly openRecentUpdates: () => void
+  readonly aboutFeedbackRequest?: number | undefined
+  readonly consumeAboutFeedbackRequest?: (() => void) | undefined
 }
 
 export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement {
@@ -89,6 +91,8 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     openKeyboardShortcuts,
     keyboardShortcutsError,
     openRecentUpdates,
+    aboutFeedbackRequest,
+    consumeAboutFeedbackRequest,
   } = input
   const preference = useConversationLayout()
   return (
@@ -101,8 +105,15 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     >
       <AboutSection
         t={t}
-        extensionVersion={settingsState?.value?.extensionVersion}
+        settings={settingsState?.value}
+        connectionSource={props.connectionSource}
+        layout={preference?.layout}
+        locale={props.locale}
+        dshVersion={props.connected ? props.connectedDshVersion : undefined}
+        connected={props.connected}
         onOpenRecentUpdates={openRecentUpdates}
+        feedbackFocusRequest={aboutFeedbackRequest}
+        onConsumeFeedbackFocusRequest={consumeAboutFeedbackRequest}
       />
       <SettingCard
         ariaLabel={t('settings.extensionPreferences')}

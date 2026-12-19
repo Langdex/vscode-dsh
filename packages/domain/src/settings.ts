@@ -45,6 +45,10 @@ export interface ExtensionSettings {
 export interface ExtensionSettingsSummary {
   /** The installed VS Code extension version, sourced from its manifest. */
   readonly extensionVersion: string
+  /** Coarse host information for the optional GitHub bug report. */
+  readonly vscodeVersion?: string
+  readonly hostOS?: 'Windows' | 'Windows 10' | 'Windows 11' | 'macOS' | 'Linux'
+  readonly hostArch?: 'x64' | 'arm64' | 'ia32' | 'arm'
   /** Comma-separated Session-id fragments the workspace browser hides. */
   readonly sessionFilter?: string
   readonly connection: Pick<ConnectionSettings, 'mode' | 'awaitingCliStart'> & {
