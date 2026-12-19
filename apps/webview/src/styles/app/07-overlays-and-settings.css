@@ -20,7 +20,6 @@
   gap: var(--dsh-space-2);
   padding: var(--dsh-space-3);
   overflow: auto;
-  scrollbar-gutter: stable;
 }
 
 .dsh-feedback-dialog__categories {
@@ -134,7 +133,6 @@
   padding: var(--dsh-space-3);
   border-inline-end: var(--dsh-border);
   overflow: auto;
-  scrollbar-gutter: stable;
 }
 
 .dsh-settings__tab {
@@ -642,7 +640,6 @@
   max-width: min(42rem, calc(100vw - 2rem));
   max-height: min(36rem, calc(100vh - 2rem));
   overflow: auto;
-  scrollbar-gutter: stable;
   padding: var(--dsh-space-3);
   border: var(--dsh-border);
   border-radius: var(--dsh-radius-md);

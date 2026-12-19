@@ -1021,7 +1021,6 @@ button.dsh-timeline__produced-chip:hover {
   gap: var(--dsh-space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 /* The queue is a dock above the composer, not a full-size content card. A

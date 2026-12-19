@@ -18,7 +18,6 @@
   margin: 0;
   padding: var(--dsh-dialog-padding);
   overflow: auto;
-  scrollbar-gutter: stable;
   border: 1px solid var(--dsh-border-color);
   border-radius: 12px;
   color: var(--dsh-text);

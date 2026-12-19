@@ -273,7 +273,6 @@
   margin: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .dsh-goal-strip__list {
@@ -281,7 +280,6 @@
   margin-top: var(--dsh-space-1);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .dsh-goal-strip__list li {
@@ -897,7 +895,6 @@
   padding: var(--dsh-space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .dsh-goals-tasks__disclosure > .dsh-disclosure__inner > * {
