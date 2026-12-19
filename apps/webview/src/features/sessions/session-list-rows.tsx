@@ -19,9 +19,21 @@ import {
   sessionStatusIcon,
   sessionStatusTone,
   workspaceDisplayName,
+  type OrderDrag,
   type SessionSorting,
 } from './session-drawer-model.js'
+import type { ReorderDropEdge } from './reorder-drag.js'
 import { displaySessionTitle } from './session-title.js'
+
+export interface ReorderRowFeedback {
+  readonly dragging: boolean
+  readonly shiftY: number
+  readonly dropEdge?: ReorderDropEdge | undefined
+  readonly onDragStart: (element: HTMLElement) => void
+  readonly onDragOver: (element: HTMLElement, clientY: number) => void
+  readonly onDrop: (element: HTMLElement, clientY: number, drag: OrderDrag) => boolean
+  readonly onDragEnd: () => void
+}
 
 export interface SessionRowProps {
   readonly actions?: RowActions
@@ -48,7 +60,8 @@ export interface SessionRowProps {
   readonly onRestore: (session: SessionSummary) => void
   readonly onDelete?: (session: SessionSummary, trigger: HTMLElement) => void
   readonly onRename: (session: SessionSummary, trigger: HTMLElement) => void
-  readonly onMove: (workspaceId: string, sessionId: string, beforeSessionId: string) => void
+  readonly onMove: (workspaceId: string, sessionId: string, beforeSessionId?: string) => void
+  readonly reorderFeedback?: ReorderRowFeedback | undefined
 }
 
 export function SessionRow({
@@ -74,6 +87,7 @@ export function SessionRow({
   onDelete,
   onRename,
   onMove,
+  reorderFeedback,
 }: SessionRowProps): ReactElement {
   const { locale, t } = useI18n()
   const moreRef = useRef<HTMLButtonElement>(null)
@@ -124,6 +138,14 @@ export function SessionRow({
     <li
       aria-busy={removing}
       data-archived={archived}
+      data-reorderable={canReorder && !disabled ? 'true' : undefined}
+      data-reorder-dragging={reorderFeedback?.dragging ? 'true' : undefined}
+      data-drop-edge={reorderFeedback?.dropEdge}
+      style={
+        reorderFeedback !== undefined && reorderFeedback.shiftY !== 0
+          ? { transform: `translateY(${reorderFeedback.shiftY}px)` }
+          : undefined
+      }
       draggable={!disabled && (canReorder || canOpenInEditor)}
       title={dragHint}
       onContextMenu={(event) => {
@@ -146,7 +168,7 @@ export function SessionRow({
             JSON.stringify([sessionEditorResource(session.id)]),
           )
         }
-        if (canReorder)
+        if (canReorder) {
           event.dataTransfer.setData(
             ORDER_DRAG_MIME,
             JSON.stringify({
@@ -155,19 +177,29 @@ export function SessionRow({
               itemId: session.id,
             }),
           )
+          reorderFeedback?.onDragStart(event.currentTarget)
+        }
       }}
       onDragOver={(event) => {
         if (!canReorder) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
+        reorderFeedback?.onDragOver(event.currentTarget, event.clientY)
       }}
       onDrop={(event) => {
         if (!canReorder) return
         const drag = readOrderDrag(event.dataTransfer)
-        if (drag?.kind !== 'session' || drag.workspaceId !== reorderWorkspaceId || drag.itemId === session.id)
+        if (drag?.kind !== 'session' || drag.workspaceId !== reorderWorkspaceId) return
+        if (reorderFeedback !== undefined) {
+          if (reorderFeedback.onDrop(event.currentTarget, event.clientY, drag)) event.preventDefault()
           return
+        }
+        if (drag.itemId === session.id) return
         event.preventDefault()
         onMove(reorderWorkspaceId, drag.itemId, session.id)
+      }}
+      onDragEnd={() => {
+        reorderFeedback?.onDragEnd()
       }}
     >
       <button
@@ -326,7 +358,8 @@ export interface WorkspaceCardProps {
   readonly sessionCount: number
   readonly actions: ReactElement
   readonly onSelect: (workspace: WorkspaceSummary) => void
-  readonly onMove: (workspaceId: string, beforeWorkspaceId: string) => void
+  readonly onMove: (workspaceId: string, beforeWorkspaceId?: string) => void
+  readonly reorderFeedback?: ReorderRowFeedback | undefined
 }
 
 export function WorkspaceCard({
@@ -338,6 +371,7 @@ export function WorkspaceCard({
   actions,
   onSelect,
   onMove,
+  reorderFeedback,
 }: WorkspaceCardProps): ReactElement {
   const { t } = useI18n()
   const displayName = workspaceDisplayName(workspace.name, t)
@@ -345,6 +379,14 @@ export function WorkspaceCard({
     <div
       className={`dsh-session-switcher__workspace${selected ? ' dsh-session-switcher__workspace--active' : ''}`}
       data-workspace-menu-row=""
+      data-reorderable={sorting === 'manual' ? 'true' : undefined}
+      data-reorder-dragging={reorderFeedback?.dragging ? 'true' : undefined}
+      data-drop-edge={reorderFeedback?.dropEdge}
+      style={
+        reorderFeedback !== undefined && reorderFeedback.shiftY !== 0
+          ? { transform: `translateY(${reorderFeedback.shiftY}px)` }
+          : undefined
+      }
       draggable={sorting === 'manual'}
       title={sorting === 'manual' ? t('sessions.dragWorkspace') : undefined}
       onDragStart={(event) => {
@@ -354,18 +396,28 @@ export function WorkspaceCard({
           ORDER_DRAG_MIME,
           JSON.stringify({ kind: 'workspace', itemId: workspace.id }),
         )
+        reorderFeedback?.onDragStart(event.currentTarget)
       }}
       onDragOver={(event) => {
         if (sorting !== 'manual') return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
+        reorderFeedback?.onDragOver(event.currentTarget, event.clientY)
       }}
       onDrop={(event) => {
         if (sorting !== 'manual') return
         const drag = readOrderDrag(event.dataTransfer)
-        if (drag?.kind !== 'workspace' || drag.itemId === workspace.id) return
+        if (drag?.kind !== 'workspace') return
+        if (reorderFeedback !== undefined) {
+          if (reorderFeedback.onDrop(event.currentTarget, event.clientY, drag)) event.preventDefault()
+          return
+        }
+        if (drag.itemId === workspace.id) return
         event.preventDefault()
         onMove(drag.itemId, workspace.id)
+      }}
+      onDragEnd={() => {
+        reorderFeedback?.onDragEnd()
       }}
     >
       <button

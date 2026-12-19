@@ -8,6 +8,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -35,9 +36,19 @@ import {
   SessionRow,
   WorkspaceCard,
   WorkspaceMenuButton,
+  type ReorderRowFeedback,
   type WorkspaceTarget,
   type WorkspaceDisclosure,
 } from './session-list-rows.js'
+import {
+  applyOptimisticOrder,
+  detectDropEdge,
+  measureRowStepHeight,
+  reorderDisplacementY,
+  resolveBeforeId,
+  resolveTargetIndex,
+  type ActiveReorderDrag,
+} from './reorder-drag.js'
 import { SessionListMotion } from './SessionListMotion.js'
 import { useI18n } from '../../i18n.js'
 import {
@@ -130,6 +141,18 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const [removeError, setRemoveError] = useState<string>()
   const [archiveError, setArchiveError] = useState<string>()
   const [moveError, setMoveError] = useState<string>()
+  const [activeDrag, setActiveDrag] = useState<ActiveReorderDrag>()
+  const activeDragRef = useRef<ActiveReorderDrag | undefined>(undefined)
+  const [pendingSessionOrder, setPendingSessionOrder] = useState<{
+    readonly token: number
+    readonly workspaceId: string
+    readonly sessionIds: readonly string[]
+  }>()
+  const [pendingWorkspaceOrder, setPendingWorkspaceOrder] = useState<{
+    readonly token: number
+    readonly workspaceIds: readonly string[]
+  }>()
+  const reorderTokenRef = useRef(0)
   const [archivedOpen, setArchivedOpen] = useState(false)
   const [archivedLoading, setArchivedLoading] = useState(false)
   const [archivedError, setArchivedError] = useState<string>()
@@ -155,9 +178,19 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   const sidebarActive = open && sidebarPresentation
   const [sidebarMounted, setSidebarMounted] = useState(sidebarActive)
   const [sidebarVisible, setSidebarVisible] = useState(false)
+  const updateActiveDrag = (next: ActiveReorderDrag | undefined): void => {
+    activeDragRef.current = next
+    setActiveDrag(next)
+  }
   useEffect(() => {
     if (!open) setArchiveHelpOpen(false)
   }, [open])
+  useEffect(() => {
+    if (!open || sorting !== 'manual') {
+      activeDragRef.current = undefined
+      setActiveDrag(undefined)
+    }
+  }, [open, sorting])
   useEffect(() => {
     if (!sidebarPresentation) {
       setSidebarMounted(false)
@@ -241,19 +274,39 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       .catch(() => setMoveError(t('sessions.organizerError')))
       .finally(() => setMutationBusy(false))
   }
+  const effectiveWorkspaces = useMemo(() => {
+    let list = props.workspaces
+    if (pendingWorkspaceOrder !== undefined) {
+      const byId = new Map(list.map((workspace) => [workspace.id, workspace]))
+      const ordered = pendingWorkspaceOrder.workspaceIds
+        .map((id) => byId.get(id))
+        .filter((workspace): workspace is WorkspaceSummary => workspace !== undefined)
+      const seen = new Set(ordered.map((workspace) => workspace.id))
+      list = [...ordered, ...list.filter((workspace) => !seen.has(workspace.id))]
+    }
+    if (pendingSessionOrder !== undefined) {
+      list = list.map((workspace) =>
+        workspace.id === pendingSessionOrder.workspaceId
+          ? { ...workspace, sessionIds: pendingSessionOrder.sessionIds }
+          : workspace,
+      )
+    }
+    return list
+  }, [props.workspaces, pendingWorkspaceOrder, pendingSessionOrder])
   const activeSession = props.sessions.find((session) => session.id === props.activeSessionId)
   const activeWorkspace =
-    props.workspaces.find((workspace) => workspace.id === activeSession?.workspaceId) ?? props.workspaces[0]
+    effectiveWorkspaces.find((workspace) => workspace.id === activeSession?.workspaceId) ??
+    effectiveWorkspaces[0]
   const archivedWorkspaceIds = new Set(props.archivedSessions.map((session) => session.workspaceId))
   const archivedSessionIds = new Set(props.archivedSessions.map((session) => session.id))
   const visibleWorkspaces =
     archiveFilter === 'archived'
-      ? props.workspaces.filter(
+      ? effectiveWorkspaces.filter(
           (workspace) =>
             archivedWorkspaceIds.has(workspace.id) ||
             workspace.sessionIds?.some((sessionId) => archivedSessionIds.has(sessionId)) === true,
         )
-      : props.workspaces
+      : effectiveWorkspaces
   const selectedWorkspace =
     visibleWorkspaces.find((workspace) => workspace.id === selectedWorkspaceId) ??
     visibleWorkspaces.find((workspace) => workspace.id === props.preferredWorkspaceId) ??
@@ -501,18 +554,207 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
    * the list unchanged, so without a report the drag is indistinguishable from
    * a no-op.
    */
-  const moveSession = (workspaceId: string, sessionId: string, beforeSessionId: string): void => {
+  const moveSession = (
+    workspaceId: string,
+    sessionId: string,
+    beforeSessionId?: string,
+    orderedIds?: readonly string[],
+  ): void => {
     setMoveError(undefined)
-    void props.onMoveSession(workspaceId, sessionId, beforeSessionId).catch((reason: unknown) => {
-      setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
-    })
+    const token = ++reorderTokenRef.current
+    if (orderedIds !== undefined) {
+      setPendingSessionOrder({
+        token,
+        workspaceId,
+        sessionIds: applyOptimisticOrder(orderedIds, sessionId, beforeSessionId),
+      })
+    }
+    void props
+      .onMoveSession(workspaceId, sessionId, beforeSessionId)
+      .catch((reason: unknown) => {
+        setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
+      })
+      .finally(() => {
+        setPendingSessionOrder((current) => (current?.token === token ? undefined : current))
+      })
   }
 
-  const moveWorkspace = (workspaceId: string, beforeWorkspaceId: string): void => {
+  const moveWorkspace = (
+    workspaceId: string,
+    beforeWorkspaceId?: string,
+    orderedIds?: readonly string[],
+  ): void => {
     setMoveError(undefined)
-    void props.onMoveWorkspace(workspaceId, beforeWorkspaceId).catch((reason: unknown) => {
-      setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
-    })
+    const token = ++reorderTokenRef.current
+    if (orderedIds !== undefined) {
+      setPendingWorkspaceOrder({
+        token,
+        workspaceIds: applyOptimisticOrder(orderedIds, workspaceId, beforeWorkspaceId),
+      })
+    }
+    void props
+      .onMoveWorkspace(workspaceId, beforeWorkspaceId)
+      .catch((reason: unknown) => {
+        setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
+      })
+      .finally(() => {
+        setPendingWorkspaceOrder((current) => (current?.token === token ? undefined : current))
+      })
+  }
+
+  const sessionReorderFeedback = (
+    sessionId: string,
+    workspaceId: string | undefined,
+    orderedIds: readonly string[] | undefined,
+    rowIndex: number | undefined,
+  ): ReorderRowFeedback | undefined => {
+    if (workspaceId === undefined || orderedIds === undefined || rowIndex === undefined) return undefined
+    const sameList = activeDrag?.kind === 'session' && activeDrag.workspaceId === workspaceId
+    const shiftY = sameList ? reorderDisplacementY(activeDrag, rowIndex) : 0
+    const dragging = sameList && activeDrag.itemId === sessionId
+    const dropEdge =
+      sameList && activeDrag.dropTargetId === sessionId && activeDrag.targetIndex !== activeDrag.sourceIndex
+        ? activeDrag.dropEdge
+        : undefined
+    return {
+      dragging,
+      shiftY,
+      dropEdge,
+      onDragStart: (element) => {
+        updateActiveDrag({
+          kind: 'session',
+          workspaceId,
+          itemId: sessionId,
+          orderedIds,
+          sourceIndex: rowIndex,
+          targetIndex: rowIndex,
+          stepHeight: measureRowStepHeight(element),
+        })
+      },
+      onDragOver: (element, clientY) => {
+        const current = activeDragRef.current
+        if (current?.kind !== 'session' || current.workspaceId !== workspaceId) return
+        if (current.itemId === sessionId) return
+        const currentShift = reorderDisplacementY(current, rowIndex)
+        const edge = detectDropEdge(element, clientY, currentShift)
+        const nextTargetIndex = resolveTargetIndex(current.sourceIndex, rowIndex, edge)
+        if (
+          nextTargetIndex === current.targetIndex &&
+          current.dropTargetId === sessionId &&
+          current.dropEdge === edge
+        )
+          return
+        updateActiveDrag({
+          ...current,
+          targetIndex: nextTargetIndex,
+          dropTargetId: sessionId,
+          dropEdge: edge,
+        })
+      },
+      onDrop: (element, clientY, drag) => {
+        const current = activeDragRef.current
+        updateActiveDrag(undefined)
+        if (
+          current?.kind === 'session' &&
+          current.workspaceId === workspaceId &&
+          current.itemId === drag.itemId
+        ) {
+          const targetIndex =
+            sessionId === drag.itemId
+              ? current.targetIndex
+              : resolveTargetIndex(
+                  current.sourceIndex,
+                  rowIndex,
+                  detectDropEdge(element, clientY, reorderDisplacementY(current, rowIndex)),
+                )
+          if (targetIndex === current.sourceIndex) return false
+          moveSession(
+            workspaceId,
+            drag.itemId,
+            resolveBeforeId(orderedIds, drag.itemId, targetIndex),
+            orderedIds,
+          )
+          return true
+        }
+        if (drag.itemId === sessionId) return false
+        moveSession(workspaceId, drag.itemId, sessionId, orderedIds)
+        return true
+      },
+      onDragEnd: () => {
+        updateActiveDrag(undefined)
+      },
+    }
+  }
+
+  const workspaceReorderFeedback = (
+    workspaceId: string,
+    orderedIds: readonly string[],
+    rowIndex: number,
+  ): ReorderRowFeedback => {
+    const sameList = activeDrag?.kind === 'workspace'
+    const shiftY = sameList ? reorderDisplacementY(activeDrag, rowIndex) : 0
+    const dragging = sameList && activeDrag.itemId === workspaceId
+    const dropEdge =
+      sameList && activeDrag.dropTargetId === workspaceId && activeDrag.targetIndex !== activeDrag.sourceIndex
+        ? activeDrag.dropEdge
+        : undefined
+    return {
+      dragging,
+      shiftY,
+      dropEdge,
+      onDragStart: (element) => {
+        updateActiveDrag({
+          kind: 'workspace',
+          itemId: workspaceId,
+          orderedIds,
+          sourceIndex: rowIndex,
+          targetIndex: rowIndex,
+          stepHeight: measureRowStepHeight(element),
+        })
+      },
+      onDragOver: (element, clientY) => {
+        const current = activeDragRef.current
+        if (current?.kind !== 'workspace' || current.itemId === workspaceId) return
+        const currentShift = reorderDisplacementY(current, rowIndex)
+        const edge = detectDropEdge(element, clientY, currentShift)
+        const nextTargetIndex = resolveTargetIndex(current.sourceIndex, rowIndex, edge)
+        if (
+          nextTargetIndex === current.targetIndex &&
+          current.dropTargetId === workspaceId &&
+          current.dropEdge === edge
+        )
+          return
+        updateActiveDrag({
+          ...current,
+          targetIndex: nextTargetIndex,
+          dropTargetId: workspaceId,
+          dropEdge: edge,
+        })
+      },
+      onDrop: (element, clientY, drag) => {
+        const current = activeDragRef.current
+        updateActiveDrag(undefined)
+        if (current?.kind === 'workspace' && current.itemId === drag.itemId) {
+          const targetIndex =
+            workspaceId === drag.itemId
+              ? current.targetIndex
+              : resolveTargetIndex(
+                  current.sourceIndex,
+                  rowIndex,
+                  detectDropEdge(element, clientY, reorderDisplacementY(current, rowIndex)),
+                )
+          if (targetIndex === current.sourceIndex) return false
+          moveWorkspace(drag.itemId, resolveBeforeId(orderedIds, drag.itemId, targetIndex), orderedIds)
+          return true
+        }
+        if (drag.itemId === workspaceId) return false
+        moveWorkspace(drag.itemId, workspaceId, orderedIds)
+        return true
+      },
+      onDragEnd: () => {
+        updateActiveDrag(undefined)
+      },
+    }
   }
 
   const startRename = (target: RenameTarget): void => {
@@ -591,10 +833,13 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     session: SessionSummary,
     workspaceName?: string,
     reorderWorkspaceId?: string,
+    orderedIds?: readonly string[],
+    rowIndex?: number,
   ): ReactElement => (
     <SessionRow
       key={session.id}
       session={session}
+      reorderFeedback={sessionReorderFeedback(session.id, reorderWorkspaceId, orderedIds, rowIndex)}
       {...(archivedSessionIds.has(session.id) || session.blank
         ? {}
         : {
@@ -697,33 +942,43 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       }}
     />
   )
+  const visibleWorkspaceIds = visibleWorkspaces.map((workspace) => workspace.id)
   const renderWorkspaceCard = (
     workspace: WorkspaceSummary,
     disclosure?: WorkspaceDisclosure,
-  ): ReactElement => (
-    <WorkspaceCard
-      key={workspace.id}
-      workspace={workspace}
-      selected={workspace.id === selectedWorkspaceKey}
-      disclosure={disclosure}
-      sorting={sorting}
-      sessionCount={
-        archiveFilter === 'archived'
-          ? props.archivedSessions.filter(
-              (session) =>
-                session.origin !== 'subagent' &&
-                (session.workspaceId === workspace.id || workspace.sessionIds?.includes(session.id) === true),
-            ).length
-          : workspaceSessions(workspace).length
-      }
-      actions={renderWorkspaceActions(workspace)}
-      onSelect={(target) => {
-        setSelectedWorkspaceId(target.id)
-        setWorkspaceDisplay('current')
-      }}
-      onMove={moveWorkspace}
-    />
-  )
+  ): ReactElement => {
+    const workspaceIndex = visibleWorkspaceIds.indexOf(workspace.id)
+    return (
+      <WorkspaceCard
+        key={workspace.id}
+        workspace={workspace}
+        selected={workspace.id === selectedWorkspaceKey}
+        disclosure={disclosure}
+        sorting={sorting}
+        sessionCount={
+          archiveFilter === 'archived'
+            ? props.archivedSessions.filter(
+                (session) =>
+                  session.origin !== 'subagent' &&
+                  (session.workspaceId === workspace.id ||
+                    workspace.sessionIds?.includes(session.id) === true),
+              ).length
+            : workspaceSessions(workspace).length
+        }
+        actions={renderWorkspaceActions(workspace)}
+        onSelect={(target) => {
+          setSelectedWorkspaceId(target.id)
+          setWorkspaceDisplay('current')
+        }}
+        onMove={moveWorkspace}
+        reorderFeedback={
+          workspaceIndex >= 0
+            ? workspaceReorderFeedback(workspace.id, visibleWorkspaceIds, workspaceIndex)
+            : undefined
+        }
+      />
+    )
+  }
 
   const renderContentSearchResults = (): ReactElement | null => {
     if (contentSearchResults.length === 0) return null
@@ -752,7 +1007,12 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
   })
   const workspaceNavigation =
     !panelOpen || visibleWorkspaces.length === 0 ? null : (
-      <div role="group" className="dsh-session-switcher__workspaces" aria-label={t('sessions.workspaces')}>
+      <div
+        role="group"
+        className="dsh-session-switcher__workspaces"
+        data-reordering={activeDrag?.kind === 'workspace' ? 'true' : undefined}
+        aria-label={t('sessions.workspaces')}
+      >
         {visibleWorkspaces.map((workspace) => renderWorkspaceCard(workspace))}
       </div>
     )
@@ -989,11 +1249,11 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   key={browserRevision}
                   open={open}
                   request={props.browseWorkspaces}
-                  workspaces={props.workspaces}
+                  workspaces={effectiveWorkspaces}
                   activeWorkspaceId={
                     props.preferredWorkspaceId ??
                     activeSession?.workspaceId ??
-                    props.workspaces.find((workspace) =>
+                    effectiveWorkspaces.find((workspace) =>
                       workspace.sessionIds?.some((id) => id === props.activeSessionId),
                     )?.id
                   }
@@ -1003,21 +1263,23 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   renderHeader={renderWorkspaceCard}
                   renderActions={renderWorkspaceActions}
                   renderUngrouped={() => {
-                    const rows = ungroupedSessions(listProjectionInput, props.workspaces)
+                    const rows = ungroupedSessions(listProjectionInput, effectiveWorkspaces)
                     return rows.length ? (
                       <ul className="dsh-session-switcher__list" aria-label={t('sessions.ungrouped')}>
                         {rows.map((session) => renderSessionRow(session))}
                       </ul>
                     ) : null
                   }}
-                  renderCurrent={(workspace) => (
-                    <ul className="dsh-session-switcher__list" aria-label={workspace.name}>
-                      {(archiveFilter === 'hide'
-                        ? filterWorkspaceSessions(listProjectionInput, workspace)
+                  renderCurrent={(workspace) => {
+                    const activeRows = filterWorkspaceSessions(listProjectionInput, workspace)
+                    const reorderableWorkspaceId =
+                      workspace.pinnedFolder !== undefined ? undefined : workspace.id
+                    const orderedIds = activeRows.map((session) => session.id)
+                    const rows =
+                      archiveFilter === 'hide'
+                        ? activeRows
                         : [
-                            ...(archiveFilter === 'all'
-                              ? filterWorkspaceSessions(listProjectionInput, workspace)
-                              : []),
+                            ...(archiveFilter === 'all' ? activeRows : []),
                             ...props.archivedSessions.filter(
                               (session) =>
                                 session.origin !== 'subagent' &&
@@ -1026,15 +1288,28 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                                 (!query || session.title.toLowerCase().includes(query)),
                             ),
                           ]
-                      ).map((session) =>
-                        renderSessionRow(
-                          session,
-                          undefined,
-                          workspace.pinnedFolder !== undefined ? undefined : workspace.id,
-                        ),
-                      )}
-                    </ul>
-                  )}
+                    return (
+                      <ul
+                        className="dsh-session-switcher__list"
+                        data-reordering={
+                          activeDrag?.kind === 'session' && activeDrag.workspaceId === workspace.id
+                            ? 'true'
+                            : undefined
+                        }
+                        aria-label={workspace.name}
+                      >
+                        {rows.map((session, index) =>
+                          renderSessionRow(
+                            session,
+                            undefined,
+                            reorderableWorkspaceId,
+                            archivedSessionIds.has(session.id) ? undefined : orderedIds,
+                            archivedSessionIds.has(session.id) ? undefined : index,
+                          ),
+                        )}
+                      </ul>
+                    )
+                  }}
                 />
                 {renderContentSearchResults()}
               </>
@@ -1065,10 +1340,21 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                           </header>
                           <ul
                             className="dsh-session-switcher__list"
+                            data-reordering={
+                              activeDrag?.kind === 'session' && activeDrag.workspaceId === workspace.id
+                                ? 'true'
+                                : undefined
+                            }
                             aria-label={displayWorkspaceName(workspace.name)}
                           >
-                            {groupSessions.map((session) =>
-                              renderSessionRow(session, undefined, workspace.id),
+                            {groupSessions.map((session, index) =>
+                              renderSessionRow(
+                                session,
+                                undefined,
+                                workspace.id,
+                                groupSessions.map((item) => item.id),
+                                index,
+                              ),
                             )}
                           </ul>
                         </section>
@@ -1082,9 +1368,23 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                   </p>
                 ) : (
                   <>
-                    <ul className="dsh-session-switcher__list" aria-label={t('sessions.title')}>
-                      {currentWorkspaceSessions.map((session) =>
-                        renderSessionRow(session, undefined, selectedWorkspace?.id),
+                    <ul
+                      className="dsh-session-switcher__list"
+                      data-reordering={
+                        activeDrag?.kind === 'session' && activeDrag.workspaceId === selectedWorkspace?.id
+                          ? 'true'
+                          : undefined
+                      }
+                      aria-label={t('sessions.title')}
+                    >
+                      {currentWorkspaceSessions.map((session, index) =>
+                        renderSessionRow(
+                          session,
+                          undefined,
+                          selectedWorkspace?.id,
+                          currentWorkspaceSessions.map((item) => item.id),
+                          index,
+                        ),
                       )}
                     </ul>
                     {renderContentSearchResults()}
