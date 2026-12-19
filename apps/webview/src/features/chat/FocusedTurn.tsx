@@ -200,6 +200,9 @@ interface ProcessMember {
   readonly node: FocusedWorkNode
 }
 
+const WORK_PAGE_SIZE = 60
+const WORK_PRELOAD_DISTANCE = 80
+
 const FocusedProcess = memo(function FocusedProcess(props: {
   readonly processId: string
   readonly members: readonly ProcessMember[]
@@ -210,8 +213,10 @@ const FocusedProcess = memo(function FocusedProcess(props: {
   const { processId, members, context, live, ended } = props
   const bodyId = useId()
   const summaryId = useId()
-  const earlierWorkAnchor = useRef<ScrollAnchor | undefined>(undefined)
-  const [visibleWork, setVisibleWork] = useState(60)
+  const earlierWorkAnchor = useRef<{ anchor: ScrollAnchor; row: HTMLElement } | undefined>(undefined)
+  const lastTop = useRef<number | undefined>(undefined)
+  const [visibleWork, setVisibleWork] = useState(WORK_PAGE_SIZE)
+  const [readingStart, setReadingStart] = useState<number | undefined>(undefined)
   const summary = useMemo(() => summarizeFocusedWork(members.map((member) => member.node)), [members])
   const finished = ended && summary.settled
   const failedCount = summary.failedCount
@@ -238,6 +243,7 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     contentRef: processContentRef,
     captureScrollAnchor,
     restoreScrollAnchor,
+    isUserScrollActive,
   } = useScrollFollow({
     sessionId: processId,
     contentKey: typeof ResizeObserver === 'undefined' ? projectSignature(lastWork) : (lastWork?.id ?? ''),
@@ -247,18 +253,84 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     smoothTailGrowth: true,
     bottomThreshold: 1,
   })
+  // Keep the start fixed while reading. A new tool result must not evict a row
+  // above the reader or change the identity of the first grouped tool row.
+  let workStart = followLiveWork
+    ? Math.max(0, Math.min(readingStart ?? Infinity, members.length - visibleWork))
+    : 0
+  while (
+    workStart > 0 &&
+    members[workStart]?.node.kind === 'tool' &&
+    members[workStart - 1]?.node.kind === 'tool'
+  )
+    workStart--
+
   useLayoutEffect(() => {
-    const anchor = earlierWorkAnchor.current
-    if (anchor === undefined) return
+    const pending = earlierWorkAnchor.current
     earlierWorkAnchor.current = undefined
-    restoreScrollAnchor(anchor)
-  }, [restoreScrollAnchor, visibleWork])
-  // Every open process reads as the same bounded, compact work log, so no
-  // transcript view ever pours a whole Turn into the page at once.
+    if (pending && open)
+      restoreScrollAnchor(pending.anchor, pending.row.isConnected ? pending.row : undefined)
+    // Initial tail placement may happen after this layout effect.
+    lastTop.current = open ? processRef.current?.scrollTop || undefined : undefined
+  }, [open, processRef, restoreScrollAnchor, workStart])
+
+  // A run of grouped calls may be too short to scroll. Fill one page per frame
+  // until the reader can scroll, without mounting the entire log at once.
+  useLayoutEffect(() => {
+    const viewport = processRef.current
+    if (
+      !viewport ||
+      workStart === 0 ||
+      readingStart !== undefined ||
+      !viewport.clientHeight ||
+      viewport.scrollHeight > viewport.clientHeight + 1
+    )
+      return
+    const frame = window.requestAnimationFrame(() => {
+      if (viewport.clientHeight && viewport.scrollHeight <= viewport.clientHeight + 1)
+        setVisibleWork(members.length - workStart + WORK_PAGE_SIZE)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [members.length, processRef, readingStart, workStart])
+
+  const onProcessScroll = (): void => {
+    const viewport = processRef.current
+    if (!viewport || !followLiveWork) return
+    const top = viewport.scrollTop
+    const previous = lastTop.current
+    lastTop.current = top
+    if (viewport.scrollHeight - viewport.clientHeight - top <= 1) {
+      if (readingStart !== undefined) {
+        setVisibleWork(members.length - workStart)
+        setReadingStart(undefined)
+      }
+      return
+    }
+    if (!isUserScrollActive()) return
+    if (readingStart === undefined) setReadingStart(workStart)
+    if (
+      !workStart ||
+      top > WORK_PRELOAD_DISTANCE ||
+      (previous !== undefined && top >= previous) ||
+      earlierWorkAnchor.current
+    )
+      return
+    const row = processContentRef.current?.firstElementChild
+    if (!(row instanceof HTMLElement)) return
+    const anchor = captureScrollAnchor(row)
+    if (!anchor) return
+    // Use a real row offset so concurrent growth at the tail is not counted as
+    // prepended height. Do not add nested transcript data-node-id attributes.
+    earlierWorkAnchor.current = {
+      row,
+      anchor: {
+        ...anchor,
+        nodeOffset: row.getBoundingClientRect().top - viewport.getBoundingClientRect().top,
+      },
+    }
+    setReadingStart(Math.max(0, workStart - WORK_PAGE_SIZE))
+  }
   const process: ReactElement[] = []
-  // A live run mounts only its latest window; a reopened settled turn keeps the
-  // whole log scrollable inside the same bounded box.
-  const workStart = context.running && live && !revealed ? Math.max(0, members.length - visibleWork) : 0
   if (open)
     for (let index = workStart; index < members.length; index++) {
       const { key, node: member } = members[index]!
@@ -360,24 +432,13 @@ const FocusedProcess = memo(function FocusedProcess(props: {
       <AnimatedDisclosure id={bodyId} open={open} className="dsh-focused-turn__disclosure">
         <div
           ref={processRef}
+          onScroll={onProcessScroll}
           className="dsh-focused-turn__process"
           role="region"
           aria-labelledby={summaryId}
           tabIndex={open ? 0 : undefined}
         >
           <div ref={processContentRef} className="dsh-focused-turn__process-content">
-            {workStart > 0 ? (
-              <button
-                type="button"
-                className="dsh-button dsh-button--secondary dsh-button--compact"
-                onClick={() => {
-                  earlierWorkAnchor.current = captureScrollAnchor()
-                  setVisibleWork((count) => count + 60)
-                }}
-              >
-                {context.t('timeline.loadOlder')}
-              </button>
-            ) : null}
             {process}
           </div>
         </div>

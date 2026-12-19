@@ -677,7 +677,7 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('Progress item 0')).toBeTruthy()
     expect(screen.getByText('Progress item 54')).toBeTruthy()
   })
-  it('mounts only the latest window of a long running process', () => {
+  it('prepends live work on upward scroll without moving the reading position or showing a button', () => {
     localStorage.setItem('dsh-webview-reasoning', 'folded')
     const source: TimelineNode[] = Array.from({ length: 200 }, (_, index) => ({
       kind: 'assistant-message',
@@ -697,9 +697,56 @@ describe('focused conversation interactions', () => {
     fireEvent.click(view.container.querySelector<HTMLButtonElement>('.dsh-focused-turn__summary')!)
     expect(screen.getByText('Running step 199')).toBeTruthy()
     expect(screen.queryByText('Running step 0')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Load earlier' }))
+    const process = view.container.querySelector<HTMLElement>('.dsh-focused-turn__process')!
+    const content = process.querySelector<HTMLElement>('.dsh-focused-turn__process-content')!
+    expect(within(process).queryByRole('button', { name: 'Load earlier' })).toBeNull()
+    Object.defineProperties(process, {
+      clientHeight: { value: 200 },
+      scrollHeight: { get: () => content.children.length * 20 },
+    })
+    const first = content.firstElementChild!
+    vi.spyOn(first, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, Array.from(content.children).indexOf(first) * 20 - process.scrollTop, 100, 20),
+    )
+    const scrollTo = (top: number): void => {
+      fireEvent.wheel(process, { deltaY: top - process.scrollTop })
+      process.scrollTop = top
+      fireEvent.scroll(process)
+    }
+    scrollTo(1000)
+    scrollTo(120)
+    expect(screen.queryByText('Running step 80')).toBeNull()
+    scrollTo(30)
+    expect(process.scrollTop).toBe(1230)
+    expect(first.getBoundingClientRect().top).toBe(-30)
     expect(screen.getByText('Running step 80')).toBeTruthy()
     expect(screen.queryByText('Running step 79')).toBeNull()
+    view.rerender(
+      <ConversationLayoutProvider initialLayout="focused">
+        <Timeline
+          sessionId="fixture"
+          nodes={[
+            ...source,
+            {
+              kind: 'assistant-message',
+              id: 'new',
+              markdown: '',
+              reasoning: { markdown: 'New step', streaming: true },
+              streaming: true,
+              turn: 1,
+              step: 201,
+              turnCompleted: false,
+            },
+          ]}
+          streaming
+          transcriptView="verbose"
+        />
+      </ConversationLayoutProvider>,
+    )
+    expect(screen.getByText('Running step 80')).toBeTruthy()
+    expect(first.getBoundingClientRect().top).toBe(-30)
+    scrollTo(0)
+    expect(screen.getByText('Running step 20')).toBeTruthy()
   })
   it('retains the reader close choice on updates and reopens the same process', () => {
     localStorage.setItem('dsh-webview-reasoning', 'folded')
