@@ -1579,6 +1579,35 @@ describe('Composer model availability notice', () => {
 
     expect(screen.getByRole('button', { name: 'Model and reasoning: Served Chat' })).toBeDefined()
   })
+
+  it('shows a transient send ghost when a submitted draft clears and removes it after motion or retyping', async () => {
+    vi.useFakeTimers()
+    try {
+      const onSubmit = vi.fn()
+      const props = { ...baseProps(), draft: 'Ship this smoothly', onSubmit }
+      const view = render(<Composer {...props} />)
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), { key: 'Enter' })
+      expect(onSubmit).toHaveBeenCalledOnce()
+
+      view.rerender(<Composer {...props} draft="" />)
+      expect(view.container.querySelector('.dsh-composer__send-ghost')?.textContent).toBe('Ship this smoothly')
+
+      await act(async () => {
+        vi.advanceTimersByTime(260)
+        await Promise.resolve()
+      })
+      expect(view.container.querySelector('.dsh-composer__send-ghost')).toBeNull()
+
+      view.rerender(<Composer {...props} draft="Second message" />)
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), { key: 'Enter' })
+      view.rerender(<Composer {...props} draft="" />)
+      expect(view.container.querySelector('.dsh-composer__send-ghost')?.textContent).toBe('Second message')
+      view.rerender(<Composer {...props} draft="N" />)
+      expect(view.container.querySelector('.dsh-composer__send-ghost')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 function commandFixtures(): readonly DynamicCommand[] {

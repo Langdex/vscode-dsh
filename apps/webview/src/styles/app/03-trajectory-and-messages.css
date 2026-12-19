@@ -355,6 +355,32 @@
   animation: dsh-rise-in var(--dsh-motion-duration-message) var(--dsh-motion-ease-enter) backwards;
 }
 
+.dsh-timeline__row--user-enter > .dsh-timeline__message-stack--user {
+  transform-origin: bottom right;
+  animation: dsh-user-bubble-enter var(--dsh-motion-duration-slow) var(--dsh-motion-ease-enter) backwards;
+}
+
+:dir(rtl) .dsh-timeline__row--user-enter > .dsh-timeline__message-stack--user {
+  transform-origin: bottom left;
+}
+
+.dsh-timeline__row--user-enter-staggered > .dsh-timeline__message-stack--user {
+  animation-delay: calc(
+    50ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)
+  );
+}
+
+@keyframes dsh-user-bubble-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .dsh-timeline__message-stack {
   display: flex;
   flex-direction: column;

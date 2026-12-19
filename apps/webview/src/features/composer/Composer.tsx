@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -227,11 +228,35 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
     props.attachments,
   )
   const [extrasOpen, setExtrasOpen] = useState(false)
+  const [sendGhost, setSendGhost] = useState<{ readonly id: number; readonly text: string } | undefined>(
+    undefined,
+  )
+  const previousDraftRef = useRef(props.draft)
+  const pendingGhostDraftRef = useRef<{ readonly text: string; readonly at: number } | undefined>(undefined)
+  const ghostSequenceRef = useRef(0)
+  const submitWithMotion = (mode: RunningInputMode): void => {
+    if (props.draft.trim() !== '') {
+      pendingGhostDraftRef.current = { text: props.draft, at: Date.now() }
+    }
+    submit(mode)
+  }
   const changeExtrasOpen = (open: boolean): void => {
     setExtrasOpen(open)
     props.onExtrasOpenChange?.(open)
   }
   useLayoutEffect(() => {
+    const previousDraft = previousDraftRef.current
+    previousDraftRef.current = props.draft
+    if (props.draft !== '') {
+      setSendGhost(undefined)
+    } else {
+      const pending = pendingGhostDraftRef.current
+      if (previousDraft.trim() !== '' && pending !== undefined && Date.now() - pending.at < 5000) {
+        pendingGhostDraftRef.current = undefined
+        ghostSequenceRef.current += 1
+        setSendGhost({ id: ghostSequenceRef.current, text: previousDraft.slice(0, 600) })
+      }
+    }
     if (textareaRef.current !== null) {
       fitComposerTextarea(textareaRef.current, focused ? { minimum: 42, maximum: 240 } : undefined)
       if (pendingCursorRef.current !== undefined) {
@@ -241,6 +266,13 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }
     }
   }, [props.draft, focused])
+  useEffect(() => {
+    if (sendGhost === undefined) return
+    const timer = window.setTimeout(() => {
+      setSendGhost((current) => (current?.id === sendGhost.id ? undefined : current))
+    }, 260)
+    return () => window.clearTimeout(timer)
+  }, [sendGhost])
   useLayoutEffect(() => {
     const previous = previousQuotes.current
     previousQuotes.current = quotes
@@ -636,7 +668,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       steerQueuedInputs()
       return
     }
-    submit(resolveSubmitMode(props.running, accelerated, busyEnter))
+    submitWithMotion(resolveSubmitMode(props.running, accelerated, busyEnter))
   }
   const previews = props.attachmentPreviews ?? EMPTY_ATTACHMENT_PREVIEWS
   return (
@@ -664,7 +696,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!stoppable) submit(sendMode)
+        if (!stoppable) submitWithMotion(sendMode)
       }}
     >
       {dropState !== undefined ? (
@@ -808,6 +840,18 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             placeholder={t(focused ? 'composer.focusedPlaceholder' : 'composer.placeholder')}
             rows={1}
           />
+          {sendGhost === undefined ? null : (
+            <div
+              key={sendGhost.id}
+              className="dsh-composer__send-ghost"
+              aria-hidden="true"
+              onAnimationEnd={() =>
+                setSendGhost((current) => (current?.id === sendGhost.id ? undefined : current))
+              }
+            >
+              {sendGhost.text}
+            </div>
+          )}
           {shortcutHint === undefined ? null : (
             <div className="dsh-composer__command-hint" id={commandHintId}>
               <span aria-hidden="true">{props.draft}</span>
@@ -1038,7 +1082,11 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                 <path d="m9 9 6 6m0-6-6 6" />
               </svg>
             ) : (
-              <Icon name={stoppable ? 'stop' : focused ? 'arrow-up' : 'send'} />
+              <Icon
+                key={stoppable ? 'stop' : 'send'}
+                name={stoppable ? 'stop' : focused ? 'arrow-up' : 'send'}
+                className="dsh-composer__submit-icon"
+              />
             )}
             <span className="dsh-composer__send-label">
               {stoppable

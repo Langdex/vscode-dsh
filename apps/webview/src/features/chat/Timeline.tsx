@@ -110,6 +110,9 @@ export interface TimelineProps {
   readonly onLoadOlderHistory?: () => Promise<void> | void
   readonly pagedHistory?: boolean
   readonly revealTarget?: { readonly nodeId: string; readonly requestId: string }
+  /** Pulse emitted on local composer send so the newly appended user bubble animates even while running. */
+  readonly localSendPulse?: { readonly seq: number; readonly fromDraft: boolean } | undefined
+  readonly onConsumeLocalSendPulse?: ((seq: number) => void) | undefined
 }
 
 /** Keep row handlers stable while still dispatching to the latest parent callback. */
@@ -731,6 +734,84 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const unmeasuredRowStart = Math.max(0, displayNodes.length - DEFAULT_UNMEASURED_ROW_WINDOW)
   const latestRowKey = displayNodes.length > 0 ? stableRowKeys[displayNodes.length - 1] : undefined
   const enteredRowKey = useTailEntrance(latestRowKey, props.sessionId, props.streaming || running)
+  const [userBubbleEntrance, setUserBubbleEntrance] = useState<{
+    readonly sessionId: string
+    readonly rowKey: string
+    readonly staggered: boolean
+  }>()
+  const userEntranceTrackerRef = useRef<{
+    sessionId: string
+    seenUserKeys: Set<string>
+    consumedSeq: number
+    pending?:
+      | {
+          readonly seq: number
+          readonly fromDraft: boolean
+          readonly baseline: Set<string>
+          readonly at: number
+        }
+      | undefined
+  }>({
+    sessionId: props.sessionId,
+    seenUserKeys: new Set(),
+    consumedSeq: 0,
+  })
+  const consumeLocalSendPulse = useStableOptionalCallback(props.onConsumeLocalSendPulse)
+  useLayoutEffect(() => {
+    const tracker = userEntranceTrackerRef.current
+    const currentUserKeys: string[] = []
+    for (let index = 0; index < displayNodes.length; index += 1) {
+      if (displayNodes[index]?.kind === 'user-message') {
+        const key = stableRowKeys[index] ?? displayNodes[index]!.id
+        currentUserKeys.push(key)
+      }
+    }
+    const pulse = props.localSendPulse
+    const sessionChanged = tracker.sessionId !== props.sessionId
+    if (sessionChanged) {
+      tracker.sessionId = props.sessionId
+      if (tracker.pending !== undefined && !tracker.pending.fromDraft) tracker.pending = undefined
+      if (pulse === undefined || !pulse.fromDraft || pulse.seq <= tracker.consumedSeq) {
+        tracker.seenUserKeys = new Set(currentUserKeys)
+        setUserBubbleEntrance(undefined)
+        return
+      }
+      tracker.seenUserKeys = new Set()
+    }
+    if (pulse !== undefined && pulse.seq > tracker.consumedSeq) {
+      tracker.consumedSeq = pulse.seq
+      tracker.pending = {
+        seq: pulse.seq,
+        fromDraft: pulse.fromDraft,
+        baseline: pulse.fromDraft ? new Set() : new Set(tracker.seenUserKeys),
+        at: Date.now(),
+      }
+    }
+    if (tracker.pending !== undefined && Date.now() - tracker.pending.at > 8000) {
+      tracker.pending = undefined
+    }
+    if (tracker.pending !== undefined) {
+      let newlyAddedKey: string | undefined
+      for (let index = currentUserKeys.length - 1; index >= 0; index -= 1) {
+        const key = currentUserKeys[index]!
+        if (!tracker.pending.baseline.has(key)) {
+          newlyAddedKey = key
+          break
+        }
+      }
+      if (newlyAddedKey !== undefined) {
+        const { seq, fromDraft } = tracker.pending
+        tracker.pending = undefined
+        setUserBubbleEntrance({ sessionId: props.sessionId, rowKey: newlyAddedKey, staggered: fromDraft })
+        consumeLocalSendPulse(seq)
+      }
+    }
+    tracker.seenUserKeys = new Set(currentUserKeys)
+  }, [consumeLocalSendPulse, displayNodes, props.localSendPulse, props.sessionId, stableRowKeys])
+  const enteredUserRowKey =
+    userBubbleEntrance?.sessionId === props.sessionId ? userBubbleEntrance.rowKey : undefined
+  const enteredUserRowStaggered =
+    enteredUserRowKey !== undefined && userBubbleEntrance?.staggered === true
   const measuredSessionRef = useRef<string | undefined>(undefined)
   const pendingInitialFillSnapRef = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
@@ -1213,6 +1294,12 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                   const node = displayNodes[item.index]
                   if (node === undefined) return null
                   const rowKey = stableRowKeys[item.index] ?? node.id
+                  const isUserEntered = rowKey === enteredUserRowKey
+                  const rowEnterClass = isUserEntered
+                    ? ` dsh-timeline__row--user-enter${enteredUserRowStaggered ? ' dsh-timeline__row--user-enter-staggered' : ''}`
+                    : rowKey === enteredRowKey
+                      ? ' dsh-timeline__row--enter'
+                      : ''
                   return (
                     <div
                       key={item.key}
@@ -1220,7 +1307,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       data-index={item.index}
                       data-node-id={node.id}
                       data-tail-message={node.id === latestRowId ? '' : undefined}
-                      className={`dsh-timeline__row${rowKey === enteredRowKey ? ' dsh-timeline__row--enter' : ''}`}
+                      className={`dsh-timeline__row${rowEnterClass}`}
                     >
                       <TimelineRow
                         node={node}
@@ -1235,13 +1322,19 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
               : displayNodes.slice(unmeasuredRowStart).map((node, offset) => {
                   const index = unmeasuredRowStart + offset
                   const rowKey = stableRowKeys[index] ?? node.id
+                  const isUserEntered = rowKey === enteredUserRowKey
+                  const rowEnterClass = isUserEntered
+                    ? ` dsh-timeline__row--user-enter${enteredUserRowStaggered ? ' dsh-timeline__row--user-enter-staggered' : ''}`
+                    : rowKey === enteredRowKey
+                      ? ' dsh-timeline__row--enter'
+                      : ''
                   return (
                     <div
                       key={rowKey}
                       data-index={index}
                       data-node-id={node.id}
                       data-tail-message={node.id === latestRowId ? '' : undefined}
-                      className={`dsh-timeline__row${rowKey === enteredRowKey ? ' dsh-timeline__row--enter' : ''}`}
+                      className={`dsh-timeline__row${rowEnterClass}`}
                     >
                       <TimelineRow
                         node={node}

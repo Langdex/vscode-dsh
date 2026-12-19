@@ -1841,6 +1841,68 @@ describe('Timeline', () => {
     expect(container.querySelectorAll('.dsh-timeline__row--enter')).toHaveLength(0)
   })
 
+  it('animates a locally sent user bubble even while streaming and staggers the first draft message', () => {
+    const onConsume = vi.fn()
+    const { container, rerender } = render(
+      <Timeline
+        sessionId="session-1"
+        nodes={[
+          { kind: 'user-message', id: 'user-1', markdown: 'first' },
+          { kind: 'assistant-message', id: 'assistant-1', markdown: 'answer', streaming: false },
+        ]}
+        streaming={false}
+        onConsumeLocalSendPulse={onConsume}
+      />,
+    )
+    expect(container.querySelectorAll('.dsh-timeline__row--user-enter')).toHaveLength(0)
+
+    rerender(
+      <Timeline
+        sessionId="session-1"
+        nodes={[
+          { kind: 'user-message', id: 'user-1', markdown: 'first' },
+          { kind: 'assistant-message', id: 'assistant-1', markdown: 'answer', streaming: false },
+          { kind: 'user-message', id: 'user-2', markdown: 'follow up' },
+        ]}
+        streaming
+        running
+        localSendPulse={{ seq: 1, fromDraft: false }}
+        onConsumeLocalSendPulse={onConsume}
+      />,
+    )
+    const entered = container.querySelectorAll('.dsh-timeline__row--user-enter')
+    expect(entered).toHaveLength(1)
+    expect(entered[0]?.getAttribute('data-node-id')).toBe('user-2')
+    expect(entered[0]?.classList.contains('dsh-timeline__row--user-enter-staggered')).toBe(false)
+    expect(onConsume).toHaveBeenCalledExactlyOnceWith(1)
+
+    rerender(
+      <Timeline
+        sessionId="session-2"
+        nodes={[{ kind: 'user-message', id: 'user-draft', markdown: 'brand new' }]}
+        streaming
+        running
+        localSendPulse={{ seq: 2, fromDraft: true }}
+        onConsumeLocalSendPulse={onConsume}
+      />,
+    )
+    const draftEntered = container.querySelector('.dsh-timeline__row--user-enter')
+    expect(draftEntered?.getAttribute('data-node-id')).toBe('user-draft')
+    expect(draftEntered?.classList.contains('dsh-timeline__row--user-enter-staggered')).toBe(true)
+    expect(onConsume).toHaveBeenLastCalledWith(2)
+
+    rerender(
+      <Timeline
+        sessionId="session-3"
+        nodes={[{ kind: 'user-message', id: 'user-history', markdown: 'opened from list' }]}
+        streaming={false}
+        localSendPulse={{ seq: 2, fromDraft: true }}
+        onConsumeLocalSendPulse={onConsume}
+      />,
+    )
+    expect(container.querySelectorAll('.dsh-timeline__row--user-enter')).toHaveLength(0)
+  })
+
   it('keeps completed reasoning collapsed until the reader opens it', () => {
     const nodes: readonly TimelineNode[] = [
       {

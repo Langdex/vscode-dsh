@@ -1,7 +1,8 @@
 import { DraftDestination } from './features/sessions/DraftDestination.js'
 import { SessionStartupView } from './features/sessions/SessionStartupView.js'
 import { ConversationBody } from './features/sessions/ConversationBody.js'
-import { useCallback, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { motionScale } from './app/motion.js'
 import { AppErrorBoundary } from './features/errors/AppErrorBoundary.js'
 import { AppSettingsDrawer } from './features/settings/AppSettingsDrawer.js'
 import { ScheduleDrawer } from './features/schedules/ScheduleDrawer.js'
@@ -161,6 +162,61 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     visibleReferenceLoading,
     welcomeVisible,
   } = props
+  const [localSendPulse, setLocalSendPulse] = useState<
+    { readonly seq: number; readonly fromDraft: boolean } | undefined
+  >(undefined)
+  const localSendSeqRef = useRef(0)
+  const draftComposeAreaRef = useRef<HTMLDivElement>(null)
+  const activeComposeAreaRef = useRef<HTMLDivElement>(null)
+  const pendingDockRectRef = useRef<{ readonly top: number; readonly left: number } | undefined>(undefined)
+  const consumeLocalSendPulse = useCallback((seq: number): void => {
+    setLocalSendPulse((current) => (current?.seq === seq ? undefined : current))
+  }, [])
+  const handleComposerSubmit = useCallback(
+    (mode: 'queue' | 'steer', signal?: AbortSignal) => {
+      const fromDraft = active === undefined && state.pendingSession !== undefined
+      if (fromDraft) {
+        const rect = draftComposeAreaRef.current?.getBoundingClientRect()
+        if (rect !== undefined && rect.height > 0) {
+          pendingDockRectRef.current = { top: rect.top, left: rect.left }
+        }
+      }
+      localSendSeqRef.current += 1
+      setLocalSendPulse({ seq: localSendSeqRef.current, fromDraft })
+      const submission = composerOnSubmit(mode, signal)
+      void Promise.resolve(submission).catch(() => {
+        if (fromDraft) pendingDockRectRef.current = undefined
+      })
+      return submission
+    },
+    [active, composerOnSubmit, state.pendingSession],
+  )
+  const activeSessionId = active?.id
+  useLayoutEffect(() => {
+    if (activeSessionId === undefined) return
+    const origin = pendingDockRectRef.current
+    const target = activeComposeAreaRef.current
+    if (origin === undefined || target === null) return
+    pendingDockRectRef.current = undefined
+    const scale = motionScale()
+    if (scale === 0 || typeof target.animate !== 'function') return
+    const rect = target.getBoundingClientRect()
+    const dx = origin.left - rect.left
+    const dy = origin.top - rect.top
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 4) return
+    const style = getComputedStyle(target)
+    const durationToken = style.getPropertyValue('--dsh-motion-base-slow').trim()
+    const duration =
+      (Number.parseFloat(durationToken) || 240) *
+      (durationToken.endsWith('ms') ? 1 : durationToken ? 1000 : 1)
+    const easing = style.getPropertyValue('--dsh-motion-ease-enter').trim() || 'cubic-bezier(0.16, 1, 0.3, 1)'
+    const animation = target.animate(
+      [{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+      { duration, easing },
+    )
+    animation.playbackRate = 1 / scale
+    return () => animation.cancel()
+  }, [activeSessionId])
   const renameHeaderSession = useCallback(
     async (sessionId: string, title: string) => {
       try {
@@ -536,7 +592,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       />
                     )}
                   </div>
-                  <div className="dsh-compose-area">
+                  <div ref={draftComposeAreaRef} className="dsh-compose-area">
                     <ConnectedComposer
                       store={store}
                       modelScope="global"
@@ -578,7 +634,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onToggleOpenFilePicker={() => undefined}
                       onSelectOpenFile={() => undefined}
                       onRemoveAttachment={composerOnRemoveAttachment}
-                      onSubmit={composerOnSubmit}
+                      onSubmit={handleComposerSubmit}
                       onCancel={() => undefined}
                       onSteerQueue={() => undefined}
                       queue={[]}
@@ -800,6 +856,8 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onFeedback={timelineOnFeedback}
                       onFeedbackPrepare={timelineOnFeedbackPrepare}
                       onFeedbackSubmit={timelineOnFeedbackSubmit}
+                      localSendPulse={localSendPulse}
+                      onConsumeLocalSendPulse={consumeLocalSendPulse}
                     />
                   ) : (
                     <TrajectoryView
@@ -869,7 +927,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       ))}
                     </div>
                   ) : null}
-                  <div className="dsh-compose-area">
+                  <div ref={activeComposeAreaRef} className="dsh-compose-area">
                     {backend.kind === 'connected' ? (
                       <ModsBand
                         key={`${state.connectionEpoch}:${active.id}`}
@@ -976,7 +1034,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           onExtrasOpenChange={composerOnExtrasOpenChange}
                           onSelectOpenFile={composerOnSelectOpenFile}
                           onRemoveAttachment={composerOnRemoveAttachment}
-                          onSubmit={composerOnSubmit}
+                          onSubmit={handleComposerSubmit}
                           onCancel={composerOnCancel}
                           onSteerQueue={composerOnSteerQueue}
                           queue={state.queue}
