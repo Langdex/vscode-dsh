@@ -34,6 +34,7 @@ export type IconName =
   | 'fork'
   | 'github'
   | 'help'
+  | 'info'
   | 'image'
   | 'list'
   | 'model'
@@ -100,6 +101,13 @@ function renderIcon(name: IconName): ReactElement {
         <>
           <rect x="2" y="3.5" width="20" height="14" rx="2.5" />
           <path d="M12 17.5V21m-4 0h8" />
+        </>
+      )
+    case 'info':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5m0-9h.01" />
         </>
       )
     case 'help':

@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import type { AccountWallet, CostMeterSummary } from '@dsh-vscode/domain'
 import { featureResponsePayloadSchema, type FeatureRequest } from '@dsh-vscode/webview-protocol'
 import { requestId } from '../../app/store/ids.js'
+import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { MeterHeatmap } from './MeterHeatmap.js'
@@ -10,6 +11,62 @@ interface Props {
   readonly wallets?: readonly AccountWallet[]
   readonly request: (request: FeatureRequest) => Promise<unknown>
   readonly openLink: (href: string) => Promise<void>
+}
+
+const repository = 'https://github.com/han-1413141/dsh-cost-meter'
+
+function MeterAbout({ openLink }: Pick<Props, 'openLink'>): ReactElement {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLSpanElement>(null)
+  const id = useId()
+  const close = (): void => {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+  useDismissibleLayer({ open, refs: [trigger, panel], onDismiss: () => setOpen(false), onEscape: close })
+  const label = t('costMeter.about')
+  return (
+    <>
+      <button
+        type="button"
+        className="dsh-meter__info"
+        ref={trigger}
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="info" />
+      </button>
+      {open && (
+        <span className="dsh-meter__about" ref={panel} id={id} role="dialog" aria-label={label}>
+          <span className="dsh-meter__about-head">
+            <strong>{label}</strong>
+            <button type="button" aria-label={t('common.close')} onClick={close}>
+              <Icon name="close" />
+            </button>
+          </span>
+          <span>{t('costMeter.source')}</span>
+          <button
+            type="button"
+            title={repository}
+            onClick={() => {
+              close()
+              void openLink(repository).catch(() => undefined)
+            }}
+          >
+            <Icon name="github" />
+            {t('costMeter.repository')}
+            <Icon name="external-link" />
+          </button>
+        </span>
+      )}
+    </>
+  )
 }
 
 function money(amount: number, currency: string, decimals: number, locale: string): string {
@@ -138,11 +195,14 @@ export function SidebarCostMeter({ request, openLink, wallets }: Props): ReactEl
     <section className="dsh-meter" aria-label="DSH Cost Meter">
       {daily ? (
         <div className="dsh-meter__row">
-          {balance && !showBalance ? (
-            usageLink(t('costMeter.today'))
-          ) : (
-            <strong>{t('costMeter.today')}</strong>
-          )}
+          <span>
+            {balance && !showBalance ? (
+              usageLink(t('costMeter.today'))
+            ) : (
+              <strong>{t('costMeter.today')}</strong>
+            )}
+            {!showBalance && <MeterAbout openLink={openLink} />}
+          </span>
           <span>
             {cost !== null ? <strong>{money(cost, currency, decimals, locale)}</strong> : null}
             {tokens !== null ? (
@@ -161,18 +221,21 @@ export function SidebarCostMeter({ request, openLink, wallets }: Props): ReactEl
       {balance && showBalance ? (
         <div className="dsh-meter__row">
           {usageLink(t('account.profile.balance'))}
-          {balance.quickHide ? (
-            <button
-              type="button"
-              aria-label={t('costMeter.toggle')}
-              aria-pressed={revealed}
-              onClick={() => setRevealed(!revealed)}
-            >
-              {revealed ? money(balance.amount, balance.currency, Math.max(2, decimals), locale) : '••••'}
-            </button>
-          ) : (
-            <span>{money(balance.amount, balance.currency, Math.max(2, decimals), locale)}</span>
-          )}
+          <span>
+            {balance.quickHide ? (
+              <button
+                type="button"
+                aria-label={t('costMeter.toggle')}
+                aria-pressed={revealed}
+                onClick={() => setRevealed(!revealed)}
+              >
+                {revealed ? money(balance.amount, balance.currency, Math.max(2, decimals), locale) : '••••'}
+              </button>
+            ) : (
+              <span>{money(balance.amount, balance.currency, Math.max(2, decimals), locale)}</span>
+            )}
+            <MeterAbout openLink={openLink} />
+          </span>
         </div>
       ) : null}
       {phase ? <PricePeriod phase={phase} now={snapshot.now} /> : null}
