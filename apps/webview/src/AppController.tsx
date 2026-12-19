@@ -896,9 +896,16 @@ const useAppControllerImpl = () => {
       state.accountSessionExpired,
     ],
   )
+  const [pluginsRequested, setPluginsRequested] = useState(false)
+  if (pluginsRequested && state.drawer !== 'settings') setPluginsRequested(false)
   const sessionControl = useMemo(
     () => (
       <SessionDrawer
+        onPlugins={() => {
+          setPluginsRequested(true)
+          store.setDrawer('settings')
+        }}
+        onAutomations={() => store.setDrawer('schedules')}
         browseWorkspaces={store.workspaceBrowser}
         permissions={state.permissions}
         questions={state.questions}
@@ -956,11 +963,9 @@ const useAppControllerImpl = () => {
       />
     ),
     [
-      store.featureRequest,
+      store,
       timelineOnOpenLink,
       state.accountProfileDetails?.accountScopeRevision,
-      store.workspaceBrowser,
-      store.forkSession,
       deletionCheckKey,
       sessionOnArchive,
       sessionOnAddWorkspace,
@@ -1136,6 +1141,7 @@ const useAppControllerImpl = () => {
     goalOnUpdate,
     headerOnNewSession,
     headerOnOpenSchedules,
+    pluginsRequested,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx: localConversationFontSizePx,

@@ -250,6 +250,18 @@ describe('DSH workspace navigation posture', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
   })
 
+  it('opens plugins and automations from the focused sidebar', () => {
+    const onPlugins = vi.fn(),
+      onAutomations = vi.fn()
+    renderDrawer(
+      { open: true, presentation: 'sidebar', sidebarDocked: true, onPlugins, onAutomations },
+      'focused',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Plugins' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Automations' }))
+    expect(onPlugins).toHaveBeenCalledOnce()
+    expect(onAutomations).toHaveBeenCalledOnce()
+  })
   it('docks the sidebar side-by-side on wide viewports and keeps it open until collapsed', () => {
     const onOpen = vi.fn()
     const onOpenChange = vi.fn()

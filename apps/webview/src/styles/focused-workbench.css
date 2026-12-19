@@ -424,6 +424,35 @@ html[data-dsh-theme='system']:has(body.vscode-light)
   border-bottom: 0;
 }
 
+.dsh-session-switcher__shortcuts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 4px;
+}
+.dsh-session-switcher__shortcuts button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--dsh-text);
+  background: transparent;
+  font-size: var(--dsh-font-size-sm);
+  cursor: pointer;
+}
+.dsh-session-switcher__shortcuts .dsh-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.dsh-session-switcher__shortcuts button:is(:hover, :focus-visible) {
+  background: var(--dsh-surface-hover);
+}
+
 .dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__close-spacer {
   grid-column: 1;
   width: 28px;

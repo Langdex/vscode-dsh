@@ -25,7 +25,7 @@ import type { ConversationFontSize, ThemePreference } from '../../app/ui-prefere
 import type { Locale } from '../../i18n.js'
 export interface SettingsDrawerProps {
   readonly open: boolean
-  readonly initialTab?: 'connection'
+  readonly initialTab?: 'connection' | 'plugins'
   readonly preferDesktopConnection?: boolean
   readonly preferLocalRuntimeUpdate?: boolean
   readonly onOpenChange: (open: boolean) => void

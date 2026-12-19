@@ -85,6 +85,8 @@ export interface SessionDrawerProps {
   /** Controls whether the focused surface renders as the left sidebar or anchored popover. */
   readonly presentation?: 'popover' | 'sidebar' | undefined
   /** Docks the focused sidebar alongside the conversation when viewport width allows. */
+  readonly onPlugins?: () => void
+  readonly onAutomations?: () => void
   readonly sidebarDocked?: boolean | undefined
   readonly sidebarTriggerRef?: RefObject<HTMLButtonElement | null> | undefined
   readonly showTrigger?: boolean
@@ -1170,6 +1172,18 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                 <Icon name="add" />
                 <span className="dsh-session-switcher__new-label">{t('sessions.new')}</span>
               </button>
+            ) : null}
+            {panelIsSidebar && props.onPlugins && props.onAutomations ? (
+              <div className="dsh-session-switcher__shortcuts">
+                <button type="button" onClick={props.onPlugins}>
+                  <Icon name="plugin-pinwheel" />
+                  {t('settings.plugins')}
+                </button>
+                <button type="button" onClick={props.onAutomations}>
+                  <Icon name="automation-clock" />
+                  {t('automation.title')}
+                </button>
+              </div>
             ) : null}
           </header>
           <AnimatedDisclosure

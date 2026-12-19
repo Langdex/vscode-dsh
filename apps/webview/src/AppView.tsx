@@ -90,6 +90,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     goalOnClear,
     goalOnUpdate,
     headerOnNewSession,
+    pluginsRequested,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx,
@@ -429,7 +430,11 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
         />
         <AppSettingsDrawer
           key={settingsDrawerVersionKey}
-          {...(connectionSettingsEntry === undefined ? {} : { initialTab: 'connection' })}
+          {...(pluginsRequested
+            ? { initialTab: 'plugins' }
+            : connectionSettingsEntry === undefined
+              ? {}
+              : { initialTab: 'connection' })}
           preferDesktopConnection={connectionSettingsEntry === 'try-desktop'}
           preferLocalRuntimeUpdate={connectionSettingsEntry === 'runtime-update'}
           state={state}
