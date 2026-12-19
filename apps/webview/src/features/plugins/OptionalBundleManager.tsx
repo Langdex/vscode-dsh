@@ -12,6 +12,7 @@ import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js'
+import { PluginAbout } from './PluginAbout.js'
 import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
@@ -749,6 +750,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
             ) : (
               <span className="dsh-plugin-manager__heading-text">{t('plugins.bundles.title')}</span>
             )}
+            <PluginAbout />
           </div>
         ) : (
           <h2 id="dsh-optional-bundles-title">
@@ -871,6 +873,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                       {t('plugins.tabs.marketplace')}
                     </button>
                   </div>
+                  <PluginAbout />
                 </div>
               ) : null}
 

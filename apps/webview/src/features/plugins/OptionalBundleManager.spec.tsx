@@ -225,6 +225,20 @@ function defaultResponse(request: FeatureRequest): unknown {
 }
 
 describe('OptionalBundleManager', () => {
+  it('explains supported plugins beside the view tabs without changing tabs', async () => {
+    mountManager(defaultResponse)
+    const trigger = await screen.findByRole('button', { name: 'Supported plugins' })
+    fireEvent.click(trigger)
+    const panel = screen.getByRole('dialog', { name: 'Supported plugins' })
+    expect(within(panel).getByText('dsh-cost-meter')).toBeDefined()
+    expect(within(panel).getByText('Archive Manager')).toBeDefined()
+    expect(within(panel).getByText('dsh-vscode-connect')).toBeDefined()
+    expect(within(panel).getByText(/keyboard and mouse control/u)).toBeDefined()
+    fireEvent.keyDown(panel, { key: 'Escape' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger)
+  })
+
   it('groups bundles by DSH official experimental vs installed origin and hides empty groups during search', async () => {
     const official = { ...bundle, name: 'read-aloud', title: 'Read aloud', official: true, rows: [] }
     const experimental = {
