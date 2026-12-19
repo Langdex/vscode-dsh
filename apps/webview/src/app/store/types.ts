@@ -298,7 +298,7 @@ export interface AppActions {
   featureRequest<T>(this: void, request: FeatureRequest): Promise<T>
   subscribeFeature(this: void, listener: (message: FeatureHostEvent) => void): () => void
   loadAccountLifecycle(): Promise<void>
-  startAccountSignIn(): Promise<void>
+  startAccountSignIn(openAttemptId?: string): Promise<void>
   cancelAccountSignIn(attemptId: string): Promise<void>
   checkAccountSignOutImpact(): Promise<void>
   signOutAccount(): Promise<void>

@@ -76,6 +76,7 @@ function harness(
   enableDefaultModelInitialization = true,
   now: () => number = Date.now,
   fetchAvatar?: AccountLifecycleHostDependencies['fetchAvatar'],
+  desktopOpensBrowser = false,
 ): AccountLifecycleHarness {
   const launchListeners = new Set<(launch: AccountAuthorizationLaunch) => void>()
   const streamReleases: string[] = []
@@ -116,6 +117,7 @@ function harness(
   const reportDiagnostic = vi.fn()
   const host = new AccountLifecycleHost({
     useCases,
+    desktopOpensBrowser,
     endpoint: () => ({ host: '127.0.0.1', port: 3080, baseUrl: 'http://127.0.0.1:3080' }),
     client: () => client,
     openExternal,
@@ -195,6 +197,18 @@ describe('AccountLifecycleHost', () => {
     await expect(invalid.host.startSignIn()).rejects.toMatchObject({ code: 'INVALID_ENDPOINT' })
     expect(invalid.repo.startSignIn.mock.calls).toHaveLength(0)
     await invalid.host.dispose()
+  })
+
+  it('defers browser launch to Desktop unless the user requests the matching waiting attempt', async () => {
+    const active = harness({ getState: vi.fn().mockResolvedValue(waiting) }, true, Date.now, undefined, true)
+    active.host.start()
+    await active.host.startSignIn()
+    for (const listener of active.launchListeners) listener({ attemptId, url: authorizeUrl })
+    await active.host.openSignInPage('other')
+    expect(active.openExternal).not.toHaveBeenCalled()
+    await active.host.openSignInPage(attemptId)
+    expect(active.openExternal).toHaveBeenCalledExactlyOnceWith(authorizeUrl)
+    await active.host.dispose()
   })
 
   it('opens the Host-only authorization effect only for a user-started attempt and preserves its query', async () => {

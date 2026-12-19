@@ -180,6 +180,23 @@ describe('account lifecycle store', () => {
     store.dispose()
   })
 
+  it('keeps expired credentials marked until reauthorization succeeds', async () => {
+    const client = new AccountStoreClient()
+    vi.spyOn(client, 'featureRequest').mockRejectedValueOnce(new Error('offline'))
+    const store = createAppStore(client as unknown as ProtocolClient)
+    client.connected(1, true)
+    const stored = { status: 'credential-stored' as const, attempt: null }
+    client.update(stored)
+    client.expire()
+    await store.startAccountSignIn()
+    expect(store.getState().accountSessionExpired).toBe(true)
+    client.update({ ...stored, attempt: { id: attemptId, phase: 'cancelled' } })
+    expect(store.getState().accountSessionExpired).toBe(true)
+    client.update({ ...stored, attempt: { id: attemptId, phase: 'succeeded' } })
+    expect(store.getState().accountSessionExpired).toBe(false)
+    store.dispose()
+  })
+
   it('shows balances immediately and discards late avatars after expiry', async () => {
     const client = new AccountStoreClient()
     let resolveAvatar!: (value: unknown) => void

@@ -32,7 +32,13 @@ export async function handleAccountFeatureRequest(
   if (request.type === 'account.state')
     return { kind: 'account.lifecycle', snapshot: await account.getState(signal) }
   if (request.type === 'account.signIn')
-    return { kind: 'account.lifecycle', snapshot: await account.startSignIn(signal) }
+    return {
+      kind: 'account.lifecycle',
+      snapshot:
+        request.payload.openAttemptId === undefined
+          ? await account.startSignIn(signal)
+          : await account.openSignInPage(request.payload.openAttemptId, signal),
+    }
   if (request.type === 'account.cancelSignIn')
     return {
       kind: 'account.lifecycle',

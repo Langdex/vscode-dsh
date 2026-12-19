@@ -25,6 +25,7 @@ export interface AccountLifecycleHostDependencies {
   readonly endpoint: () => BackendEndpoint | undefined
   readonly client: () => AccountClientMetadata
   readonly openExternal: (url: string) => Promise<boolean>
+  readonly desktopOpensBrowser?: boolean
   readonly fetchAvatar?: (avatarUrl: string, signal: AbortSignal) => Promise<string | undefined>
   readonly initializeDefaultModel?: (signal: AbortSignal) => Promise<void>
   readonly reportDiagnostic?: () => void
@@ -39,6 +40,7 @@ export interface AccountLifecycleHostDependencies {
 export class AccountLifecycleHost {
   private readonly lifetime = new AbortController()
   private readonly now: () => number
+  private desktopAuthorization: { attemptId: string; url: string } | undefined
   private readonly pendingAuthorization = new Map<string, { url: string; expiresAt: number }>()
   private readonly launchableAttempts = new Map<string, number>()
   private readonly launchedAttempts = new Set<string>()
@@ -115,6 +117,23 @@ export class AccountLifecycleHost {
       this.activeSignInCalls -= 1
       if (this.activeSignInCalls === 0) this.pendingAuthorization.clear()
     }
+  }
+
+  /** Explicit fallback when Desktop did not launch a browser. Never trust a URL from the view. */
+  public async openSignInPage(attemptId: string, signal?: AbortSignal): Promise<AccountLifecycleSnapshot> {
+    const snapshot = await this.getState(signal)
+    this.pruneAuthorizationState()
+    const pending = this.desktopAuthorization
+    if (
+      !this.disposed &&
+      pending?.attemptId === attemptId &&
+      snapshot.attempt?.id === attemptId &&
+      snapshot.attempt.phase === 'waiting-browser' &&
+      this.launchableAttempts.has(attemptId)
+    ) {
+      await this.openAuthorization(attemptId, pending.url)
+    }
+    return this.getState(signal)
   }
 
   public cancelSignIn(attemptId: string, signal?: AbortSignal): Promise<AccountLifecycleSnapshot> {
@@ -275,6 +294,7 @@ export class AccountLifecycleHost {
     this.unsubscribeAuthorization?.()
     this.unsubscribeAuthorization = undefined
     this.lifetime.abort()
+    this.desktopAuthorization = undefined
     this.pendingAuthorization.clear()
     this.launchableAttempts.clear()
     this.launchedAttempts.clear()
@@ -417,6 +437,10 @@ export class AccountLifecycleHost {
     if (this.disposed || this.launchedAttempts.has(attemptId)) return
     this.pruneAuthorizationState()
     if (!this.launchableAttempts.has(attemptId)) return
+    if (this.dependencies.desktopOpensBrowser) {
+      this.desktopAuthorization = { attemptId, url }
+      return
+    }
     this.launchedAttempts.add(attemptId)
     void this.openAuthorization(attemptId, url)
   }
@@ -437,6 +461,7 @@ export class AccountLifecycleHost {
   }
 
   private clearAuthorization(attemptId: string): void {
+    if (this.desktopAuthorization?.attemptId === attemptId) this.desktopAuthorization = undefined
     this.pendingAuthorization.delete(attemptId)
     this.launchableAttempts.delete(attemptId)
     this.launchedAttempts.delete(attemptId)

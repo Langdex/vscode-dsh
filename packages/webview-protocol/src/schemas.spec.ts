@@ -996,6 +996,7 @@ describe('RC2 Account Profile feature protocol', () => {
     const requests = [
       { type: 'account.details.read', payload: {} },
       { type: 'account.avatar.read', payload: { generation: 1 } },
+      { type: 'account.signIn', payload: { openAttemptId: 'd80ff092-0cdd-4a34-b5fb-05503d8574d8' } },
       { type: 'account.bonus.ack', payload: { orderId: 'd80ff092-0cdd-4a34-b5fb-05503d8574d8' } },
       { type: 'account.page.open', payload: { page: 'top-up' } },
     ]

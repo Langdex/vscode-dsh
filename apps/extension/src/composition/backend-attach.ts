@@ -151,6 +151,9 @@ export function createBackendAttach(deps: BackendAttachDependencies): BackendAtt
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         }),
         openExternal: async (url) => await vscode.env.openExternal(vscode.Uri.parse(url)),
+        desktopOpensBrowser:
+          backend.connection.connectionSource === 'desktop' ||
+          backend.connection.localDesktopPairing === true,
         fetchAvatar: fetchAccountAvatar,
         ...(backend.sessions.initializeDefaultModel === undefined
           ? {}

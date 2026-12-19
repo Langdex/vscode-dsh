@@ -432,7 +432,11 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .object({ type: z.literal('account.state'), ...featureRequestBase, payload: z.object({}).strict() })
     .strict(),
   z
-    .object({ type: z.literal('account.signIn'), ...featureRequestBase, payload: z.object({}).strict() })
+    .object({
+      type: z.literal('account.signIn'),
+      ...featureRequestBase,
+      payload: z.object({ openAttemptId: z.string().uuid().optional() }).strict(),
+    })
     .strict(),
   z
     .object({

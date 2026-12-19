@@ -82,7 +82,13 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     return parsed
   }
   const commitAccountSnapshot = (snapshot: AccountLifecycleSnapshotDto): void => {
-    const credentialsChanged = snapshot.credentialsChanged === true
+    const credentialsChanged =
+      snapshot.credentialsChanged === true ||
+      (snapshot.status === 'credential-stored' &&
+        snapshot.attempt?.phase === 'succeeded' &&
+        readState().accountSessionExpired &&
+        (readState().accountLifecycle?.attempt?.id !== snapshot.attempt.id ||
+          readState().accountLifecycle?.attempt?.phase !== 'succeeded'))
     const clearDetails =
       credentialsChanged ||
       snapshot.status !== 'credential-stored' ||
@@ -93,9 +99,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
       accountLifecycle: snapshot,
       accountLifecycleError: undefined,
       accountLifecycleRequestFailed: false,
-      ...(credentialsChanged && snapshot.status === 'credential-stored'
-        ? { accountSessionExpired: false }
-        : {}),
+      ...(credentialsChanged || snapshot.status === 'signed-out' ? { accountSessionExpired: false } : {}),
       ...(clearDetails
         ? { accountProfileDetails: null, accountProfileLoading: false, accountProfileRequestFailed: false }
         : {}),
@@ -106,7 +110,6 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
       FeatureRequest,
       { readonly type: 'account.signIn' | 'account.cancelSignIn' | 'account.signOut' }
     >,
-    clearExpired = false,
   ): Promise<void> => {
     if (!readState().accountLifecycleAvailable) return
     const epoch = accountOperationEpoch
@@ -115,7 +118,6 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
       accountLifecycleBusy: true,
       accountLifecycleRequestFailed: false,
       accountLifecycleError: undefined,
-      ...(clearExpired ? { accountSessionExpired: false } : {}),
     }))
     try {
       const snapshot = await requestAccountSnapshot(request)
@@ -230,8 +232,12 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
           setState((current) => ({ ...current, accountLifecycleLoading: false }))
       }
     },
-    startAccountSignIn: () =>
-      runAccountSnapshotAction({ type: 'account.signIn', requestId: requestId(), payload: {} }, true),
+    startAccountSignIn: (openAttemptId) =>
+      runAccountSnapshotAction({
+        type: 'account.signIn',
+        requestId: requestId(),
+        payload: openAttemptId ? { openAttemptId } : {},
+      }),
     cancelAccountSignIn: (attemptId) =>
       runAccountSnapshotAction({
         type: 'account.cancelSignIn',
