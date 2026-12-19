@@ -5,6 +5,7 @@ export type IconName =
   | 'add'
   | 'alert'
   | 'analysis'
+  | 'compress'
   | 'archive'
   | 'archive-restore'
   | 'arrow-down'
@@ -140,6 +141,8 @@ function renderIcon(name: IconName): ReactElement {
           <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
         </>
       )
+    case 'compress':
+      return <path d="M4 4l5 5M4 9h5V4m11 0-5 5m0-5v5h5M4 20l5-5m-5 0h5v5m11 0-5-5m0 5v-5h5" />
     case 'archive':
     case 'archive-restore':
       return (

@@ -5,7 +5,8 @@
  * shared --dsh-* tokens, so light, dark and high-contrast themes all follow.
  */
 
-.dsh-app .dsh-settings {
+.dsh-app .dsh-settings,
+.dsh-context-meter__toolbar {
   --stg-panel: var(--dsh-widget-bg);
   --stg-line: color-mix(in srgb, var(--dsh-text) 10%, transparent);
   --stg-line-soft: color-mix(in srgb, var(--dsh-text) 7%, transparent);
@@ -13,6 +14,9 @@
   --stg-card: color-mix(in srgb, var(--dsh-text) 3.5%, var(--stg-panel));
   --stg-hover: color-mix(in srgb, var(--dsh-text) 5%, transparent);
   --stg-selected: color-mix(in srgb, var(--dsh-text) 8%, var(--stg-panel));
+}
+
+.dsh-app .dsh-settings {
   --stg-accent: var(--dsh-accent-line, var(--dsh-focus));
   /* One accent for the three content tabs: the blue the connection picker uses
    * for its selected option. `--stg-blue-ink` mixes it towards the foreground
@@ -31,7 +35,9 @@
  * VS Code widget palette. Forced light/dark on the opposite host family uses
  * the local tokens above. */
 html[data-dsh-theme='system'] .dsh-app .dsh-settings,
-html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .dsh-app .dsh-settings {
+html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .dsh-app .dsh-settings,
+html[data-dsh-theme='system'] .dsh-context-meter__toolbar,
+html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .dsh-context-meter__toolbar {
   --stg-panel: var(--vscode-editorWidget-background, var(--dsh-widget-bg));
   --stg-line: color-mix(in srgb, var(--vscode-foreground, var(--dsh-text)) 17%, transparent);
   --stg-line-soft: color-mix(in srgb, var(--vscode-foreground, var(--dsh-text)) 12%, transparent);
@@ -804,7 +810,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   max-width: 100%;
 }
 
-.dsh-app .dsh-settings :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins) .dsh-settings__segment {
+.dsh-app .dsh-settings :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins) .dsh-settings__segment,
+.dsh-context-meter__toolbar .dsh-settings__segment {
   position: relative;
   display: inline-flex;
   flex-wrap: wrap;
@@ -821,7 +828,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-  .dsh-settings__segment-thumb {
+  .dsh-settings__segment-thumb,
+.dsh-context-meter__toolbar .dsh-settings__segment-thumb {
   position: absolute;
   top: 0;
   left: 0;
@@ -839,14 +847,16 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-  .dsh-settings__segment-thumb[data-visible='true'] {
+  .dsh-settings__segment-thumb[data-visible='true'],
+.dsh-context-meter__toolbar .dsh-settings__segment-thumb[data-visible='true'] {
   opacity: 1;
 }
 
 .dsh-app
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-  .dsh-settings__segment-thumb[data-animated='true'] {
+  .dsh-settings__segment-thumb[data-animated='true'],
+.dsh-context-meter__toolbar .dsh-settings__segment-thumb[data-animated='true'] {
   transition:
     transform var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
     width var(--dsh-motion-duration-standard) var(--dsh-motion-ease-standard),
@@ -856,7 +866,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-  .dsh-settings__segment-item {
+  .dsh-settings__segment-item,
+.dsh-context-meter__toolbar .dsh-settings__segment-item {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
@@ -874,6 +885,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
+  .dsh-settings__segment-item:hover:not(:disabled):not([aria-pressed='true']):not([aria-selected='true']),
+.dsh-context-meter__toolbar
   .dsh-settings__segment-item:hover:not(:disabled):not([aria-pressed='true']):not([aria-selected='true']) {
   color: var(--dsh-text);
   background: var(--stg-hover);
@@ -882,7 +895,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 .dsh-app
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-  .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']) {
+  .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']),
+.dsh-context-meter__toolbar .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']) {
   border-color: transparent;
   background: var(--stg-selected);
   color: var(--dsh-text);
@@ -893,12 +907,16 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   .dsh-settings
   :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
   .dsh-settings__segment[data-thumb='ready']
+  > .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']),
+.dsh-context-meter__toolbar
+  .dsh-settings__segment[data-thumb='ready']
   > .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']) {
   border-color: transparent;
   background: transparent;
 }
 
-:is(#dsh-settings-panel-general, #dsh-settings-panel-plugins) .dsh-settings__segment-item:focus-visible {
+:is(#dsh-settings-panel-general, #dsh-settings-panel-plugins) .dsh-settings__segment-item:focus-visible,
+.dsh-context-meter__toolbar .dsh-settings__segment-item:focus-visible {
   outline: 2px solid var(--dsh-focus-ring);
   outline-offset: 2px;
 }
@@ -992,7 +1010,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   .dsh-app
     .dsh-settings
     :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
-    .dsh-settings__segment-thumb {
+    .dsh-settings__segment-thumb,
+  .dsh-context-meter__toolbar .dsh-settings__segment-thumb {
     display: none;
   }
 
@@ -1003,6 +1022,10 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   .dsh-app
     .dsh-settings
     :is(#dsh-settings-panel-general, #dsh-settings-panel-plugins)
+    .dsh-settings__segment[data-thumb='ready']
+    > .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']),
+  .dsh-context-meter__toolbar .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']),
+  .dsh-context-meter__toolbar
     .dsh-settings__segment[data-thumb='ready']
     > .dsh-settings__segment-item:is([aria-pressed='true'], [aria-selected='true']) {
     forced-color-adjust: none;

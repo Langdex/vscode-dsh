@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } 
 import type { ContextBreakdown, TokenUsage } from '@dsh-vscode/domain'
 import { useI18n, type Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import type { MessageCategoryWeights } from './context-breakdown.js'
@@ -101,8 +102,10 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
     anchorRef: triggerRef,
     menuRef: detailsRef,
     placement: 'above',
+    fitHeight: true,
+    observeMenuResize: false,
     align: 'end',
-    refreshKey: `${current}:${maximum ?? ''}:${percent ?? ''}:${segments.length}:${chartView}:${sparkline === undefined ? 0 : 1}`,
+    refreshKey: `${current}:${maximum ?? ''}:${percent ?? ''}:${segments.length}:${sparkline === undefined ? 0 : 1}`,
   })
   const detailsPositionReady = detailsPosition?.visibility === 'visible'
 
@@ -132,6 +135,7 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
   const usageRows = buildUsageRows(telemetry, t)
   const hasTelemetrySummary =
     telemetry?.cacheHitPercent !== undefined || usageRows.length > 0 || sparkline !== undefined
+  const view = segments.length === 0 ? 'ring' : chartView
   const showToolbar = hasTurnBadge || props.onCompact !== undefined || segments.length > 0
 
   return (
@@ -214,6 +218,74 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
                 </p>
               ) : null}
 
+              <div className="dsh-context-meter__chart" data-view={view}>
+                {view === 'ring' ? (
+                  <div className="dsh-context-meter__donut-stage">
+                    <div className="dsh-context-meter__donut-wrap">
+                      <svg
+                        className="dsh-context-meter__donut"
+                        viewBox="0 0 96 96"
+                        role="img"
+                        aria-label={t('controls.contextBreakdownAria')}
+                      >
+                        <circle className="dsh-context-meter__donut-track" cx="48" cy="48" r={DONUT_RADIUS} />
+                        <g transform="rotate(-90 48 48)">
+                          {donutSlices.length > 0 ? (
+                            donutSlices.map((slice) => (
+                              <circle
+                                key={slice.segment.key}
+                                className={`dsh-context-meter__donut-arc dsh-context-meter__segment ${slice.segment.className}`}
+                                cx="48"
+                                cy="48"
+                                r={DONUT_RADIUS}
+                                strokeDasharray={`${slice.length} ${DONUT_CIRCUMFERENCE - slice.length}`}
+                                strokeDashoffset={-slice.offset}
+                              />
+                            ))
+                          ) : (
+                            <circle
+                              className="dsh-context-meter__donut-arc dsh-context-meter__donut-arc--single"
+                              cx="48"
+                              cy="48"
+                              r={DONUT_RADIUS}
+                              strokeDasharray={`${DONUT_CIRCUMFERENCE * singleDonutRatio} ${DONUT_CIRCUMFERENCE * (1 - singleDonutRatio)}`}
+                            />
+                          )}
+                        </g>
+                      </svg>
+                      <div className="dsh-context-meter__donut-center">
+                        <strong className="dsh-context-meter__donut-percent">
+                          {exactPercent ?? `~${formatDetailCount(current)}`}
+                        </strong>
+                        {remaining !== undefined ? (
+                          <span className="dsh-context-meter__donut-sub">
+                            {t('controls.contextRemaining', { value: formatDetailCount(remaining) })}
+                          </span>
+                        ) : exceeded !== undefined ? (
+                          <span className="dsh-context-meter__donut-sub dsh-context-meter__donut-sub--overflow">
+                            {t('controls.contextExceeded', { value: formatDetailCount(exceeded) })}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="dsh-context-meter__bar"
+                    role="img"
+                    aria-label={t('controls.contextBreakdownAria')}
+                  >
+                    {donutSegments.map((segment) => (
+                      <span
+                        key={segment.key}
+                        className={`dsh-context-meter__segment ${segment.className}`}
+                        style={{ width: `${segmentWidth(segment, donutSegments)}%` }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {showToolbar ? (
                 <div className="dsh-context-meter__toolbar">
                   <div className="dsh-context-meter__pills">
@@ -234,103 +306,33 @@ export function ContextMeter(props: ContextMeterProps): ReactElement {
                           props.onCompact?.()
                         }}
                       >
-                        <Icon name="archive" className="dsh-context-meter__action-icon" />
+                        <Icon name="compress" className="dsh-context-meter__action-icon" />
                         <span>{t('controls.contextCompact')}</span>
                       </button>
                     ) : null}
                   </div>
                   {segments.length > 0 ? (
                     <div
-                      className="dsh-context-meter__view-switch"
+                      className="dsh-settings__segment"
                       role="group"
                       aria-label={t('controls.contextViewAria')}
                     >
-                      <button
-                        type="button"
-                        className={`dsh-context-meter__view-btn${chartView === 'ring' ? ' dsh-context-meter__view-btn--active' : ''}`}
-                        aria-pressed={chartView === 'ring'}
-                        onClick={() => setChartView('ring')}
-                      >
-                        {t('controls.contextViewRing')}
-                      </button>
-                      <button
-                        type="button"
-                        className={`dsh-context-meter__view-btn${chartView === 'bar' ? ' dsh-context-meter__view-btn--active' : ''}`}
-                        aria-pressed={chartView === 'bar'}
-                        onClick={() => setChartView('bar')}
-                      >
-                        {t('controls.contextViewBar')}
-                      </button>
+                      <SegmentThumb activeKey={view} />
+                      {(['ring', 'bar'] as const).map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          className="dsh-settings__segment-item"
+                          aria-pressed={view === option}
+                          onClick={() => setChartView(option)}
+                        >
+                          {t(option === 'ring' ? 'controls.contextViewRing' : 'controls.contextViewBar')}
+                        </button>
+                      ))}
                     </div>
                   ) : null}
                 </div>
               ) : null}
-
-              {chartView === 'ring' || segments.length === 0 ? (
-                <div className="dsh-context-meter__donut-stage">
-                  <div className="dsh-context-meter__donut-wrap">
-                    <svg
-                      className="dsh-context-meter__donut"
-                      viewBox="0 0 96 96"
-                      role="img"
-                      aria-label={t('controls.contextBreakdownAria')}
-                    >
-                      <circle className="dsh-context-meter__donut-track" cx="48" cy="48" r={DONUT_RADIUS} />
-                      <g transform="rotate(-90 48 48)">
-                        {donutSlices.length > 0 ? (
-                          donutSlices.map((slice) => (
-                            <circle
-                              key={slice.segment.key}
-                              className={`dsh-context-meter__donut-arc dsh-context-meter__segment ${slice.segment.className}`}
-                              cx="48"
-                              cy="48"
-                              r={DONUT_RADIUS}
-                              strokeDasharray={`${slice.length} ${DONUT_CIRCUMFERENCE - slice.length}`}
-                              strokeDashoffset={-slice.offset}
-                            />
-                          ))
-                        ) : (
-                          <circle
-                            className="dsh-context-meter__donut-arc dsh-context-meter__donut-arc--single"
-                            cx="48"
-                            cy="48"
-                            r={DONUT_RADIUS}
-                            strokeDasharray={`${DONUT_CIRCUMFERENCE * singleDonutRatio} ${DONUT_CIRCUMFERENCE * (1 - singleDonutRatio)}`}
-                          />
-                        )}
-                      </g>
-                    </svg>
-                    <div className="dsh-context-meter__donut-center">
-                      <strong className="dsh-context-meter__donut-percent">
-                        {exactPercent ?? `~${formatDetailCount(current)}`}
-                      </strong>
-                      {remaining !== undefined ? (
-                        <span className="dsh-context-meter__donut-sub">
-                          {t('controls.contextRemaining', { value: formatDetailCount(remaining) })}
-                        </span>
-                      ) : exceeded !== undefined ? (
-                        <span className="dsh-context-meter__donut-sub dsh-context-meter__donut-sub--overflow">
-                          {t('controls.contextExceeded', { value: formatDetailCount(exceeded) })}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="dsh-context-meter__bar"
-                  role="img"
-                  aria-label={t('controls.contextBreakdownAria')}
-                >
-                  {donutSegments.map((segment) => (
-                    <span
-                      key={segment.key}
-                      className={`dsh-context-meter__segment ${segment.className}`}
-                      style={{ width: `${segmentWidth(segment, donutSegments)}%` }}
-                    />
-                  ))}
-                </div>
-              )}
 
               {segments.length === 0 ? (
                 <dl className="dsh-context-meter__breakdown dsh-context-meter__breakdown--facts">
