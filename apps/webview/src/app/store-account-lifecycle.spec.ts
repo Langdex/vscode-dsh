@@ -180,6 +180,34 @@ describe('account lifecycle store', () => {
     store.dispose()
   })
 
+  it('shows balances immediately and discards late avatars after expiry', async () => {
+    const client = new AccountStoreClient()
+    let resolveAvatar!: (value: unknown) => void
+    const pending = new Promise<unknown>((resolve) => {
+      resolveAvatar = resolve
+    })
+    const request = vi
+      .spyOn(client, 'featureRequest')
+      .mockResolvedValueOnce({
+        kind: 'account.details',
+        snapshot: { ...accountDetails, avatarGeneration: 2 },
+      })
+      .mockReturnValueOnce(pending)
+    const store = createAppStore(client as unknown as ProtocolClient)
+    client.connected(1, true)
+    client.update({ status: 'credential-stored', attempt: null })
+    await store.loadAccountDetails()
+    expect(store.getState().accountProfileDetails?.balance).toEqual(accountDetails.balance)
+    expect(request).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'account.avatar.read', payload: { generation: 2 } }),
+    )
+    client.expire()
+    resolveAvatar({ kind: 'account.avatar', avatarDataUri: 'data:image/png;base64,AA==' })
+    await pending
+    expect(store.getState().accountProfileDetails).toBeNull()
+    store.dispose()
+  })
+
   it('reuses recent balances, deduplicates pending reads, and lets refresh bypass the cache', async () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(100_000)
     const client = new AccountStoreClient()

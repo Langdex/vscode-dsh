@@ -45,17 +45,31 @@ const accountReadFailure = z.union([
   z.object({ status: z.literal('failed') }).strict(),
 ])
 
-/** Safe RC2 account panel DTO; account IDs, avatar URLs, and credentials are excluded. */
+export const accountAvatarDataUri = z
+  .string()
+  .max(720_000)
+  .regex(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/u)
+
+/** Safe RC2 account panel DTO; account IDs, remote avatar URLs, and credentials are excluded. */
 export const accountProfileDetailsSnapshotSchema = z
   .object({
+    avatarGeneration: z.number().int().positive().safe().optional(),
     accountScopeRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     profile: z.union([
       z
         .object({
           status: z.literal('ready'),
           value: z
-            .object({ name: z.string().max(512).nullable(), contact: z.string().max(512).nullable() })
-            .strict(),
+            .object({
+              name: z.string().max(512).nullable(),
+              contact: z.string().max(512).nullable(),
+              avatarDataUri: accountAvatarDataUri.optional(),
+            })
+            .strict()
+            .transform(({ avatarDataUri, ...profile }) => ({
+              ...profile,
+              ...(avatarDataUri === undefined ? {} : { avatarDataUri }),
+            })),
         })
         .strict(),
       accountReadFailure,

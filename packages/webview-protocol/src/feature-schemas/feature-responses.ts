@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { editorIntegrationStatusSchema } from './feature-editor.js'
 import {
+  accountAvatarDataUri,
   accountLifecycleSnapshotSchema,
   accountProfileDetailsSnapshotSchema,
   accountSignOutImpactSchema,
@@ -60,6 +61,7 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('empty') }).strict(),
   z.object({ kind: z.literal('account.lifecycle'), snapshot: accountLifecycleSnapshotSchema }).strict(),
   z.object({ kind: z.literal('account.impact'), impact: accountSignOutImpactSchema }).strict(),
+  z.object({ kind: z.literal('account.avatar'), avatarDataUri: accountAvatarDataUri.nullable() }).strict(),
   z.object({ kind: z.literal('account.details'), snapshot: accountProfileDetailsSnapshotSchema }).strict(),
   z.object({ kind: z.literal('account.bonus.ack'), accepted: z.boolean() }).strict(),
   z.object({ kind: z.literal('account.page.opened'), page: z.enum(['usage', 'top-up']) }).strict(),

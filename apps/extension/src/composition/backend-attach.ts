@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import type { AccountLifecycleSnapshot, BackendEvent, DshBackend } from '@dsh-vscode/domain'
 import { AccountLifecycleUseCases, type BackendService, type SessionUseCases } from '@dsh-vscode/application'
 import { AccountLifecycleHost } from '../account/account-lifecycle-host.js'
+import { fetchAccountAvatar } from '../account/fetch-account-avatar.js'
 import { projectPluginInstallProgress } from '../plugins/plugin-manager-event-projection.js'
 import type { ChangeSetTracker } from '../changes/change-set-tracker.js'
 import type { TaskCenterRegistry } from '../tasks/task-center-registry.js'
@@ -150,6 +151,7 @@ export function createBackendAttach(deps: BackendAttachDependencies): BackendAtt
           timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
         }),
         openExternal: async (url) => await vscode.env.openExternal(vscode.Uri.parse(url)),
+        fetchAvatar: fetchAccountAvatar,
         ...(backend.sessions.initializeDefaultModel === undefined
           ? {}
           : {

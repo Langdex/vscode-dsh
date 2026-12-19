@@ -113,4 +113,31 @@ describe('account lifecycle Webview DTO schemas', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('accepts a safe inline raster avatarDataUri and rejects SVG or remote URLs', () => {
+    const validAvatar = 'data:image/png;base64,iVBORw0KGgo='
+    const base = {
+      accountScopeRevision: 1,
+      profile: {
+        status: 'ready' as const,
+        value: { name: 'Ada', contact: null, avatarDataUri: validAvatar },
+      },
+      balance: { status: 'unavailable' as const },
+      bonus: { status: 'unavailable' as const },
+    }
+    expect(accountProfileDetailsSnapshotSchema.parse(base)).toEqual(base)
+
+    for (const invalidAvatar of [
+      'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      'https://example.test/a.png',
+      'data:image/png;base64,not valid base64!',
+    ]) {
+      expect(
+        accountProfileDetailsSnapshotSchema.safeParse({
+          ...base,
+          profile: { status: 'ready', value: { name: 'Ada', contact: null, avatarDataUri: invalidAvatar } },
+        }).success,
+      ).toBe(false)
+    }
+  })
 })

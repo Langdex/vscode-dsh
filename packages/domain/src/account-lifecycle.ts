@@ -91,6 +91,8 @@ export type AccountReadView<T> =
 export interface AccountProfileDisplay {
   readonly name: string | null
   readonly contact: string | null
+  /** Host-fetched inline raster data URI (`data:image/...;base64,...`); never a remote URL. */
+  readonly avatarDataUri?: string
 }
 
 export interface AccountBonusNoticeDisplay {
@@ -106,6 +108,7 @@ export interface AccountBonusNoticeDisplay {
 export interface AccountProfileDetailsSnapshot {
   /** Non-sensitive Host-local revision used to isolate account-specific panel state. */
   readonly accountScopeRevision: number
+  readonly avatarGeneration?: number
   readonly profile: AccountReadView<AccountProfileDisplay>
   readonly balance: AccountReadView<{
     readonly wallets: readonly AccountWallet[]

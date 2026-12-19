@@ -75,6 +75,7 @@ function harness(
   overrides: Partial<MockedObject<AccountLifecycleRepository>> = {},
   enableDefaultModelInitialization = true,
   now: () => number = Date.now,
+  fetchAvatar?: AccountLifecycleHostDependencies['fetchAvatar'],
 ): AccountLifecycleHarness {
   const launchListeners = new Set<(launch: AccountAuthorizationLaunch) => void>()
   const streamReleases: string[] = []
@@ -118,6 +119,7 @@ function harness(
     endpoint: () => ({ host: '127.0.0.1', port: 3080, baseUrl: 'http://127.0.0.1:3080' }),
     client: () => client,
     openExternal,
+    ...(fetchAvatar === undefined ? {} : { fetchAvatar }),
     ...(enableDefaultModelInitialization ? { initializeDefaultModel, reportDiagnostic } : {}),
     publishSnapshot: (value) => published.push(value),
     publishSessionExpired,
@@ -458,6 +460,39 @@ describe('AccountLifecycleHost', () => {
     const serialized = JSON.stringify(await active.host.readDetails())
     expect(serialized).not.toContain('account-1')
     expect(serialized).not.toContain('private-avatar')
+    await active.host.dispose()
+  })
+
+  it('proxies and caches a safe inline avatarDataUri when fetchAvatar is provided', async () => {
+    const dataUri = 'data:image/png;base64,iVBORw0KGgo='
+    const fetchAvatar = vi.fn().mockResolvedValue(dataUri)
+    const active = harness(
+      {
+        getState: vi.fn().mockResolvedValue(signedIn),
+        getProfile: vi.fn().mockResolvedValue({
+          status: 'ready',
+          value: {
+            id: 'account-1',
+            name: 'ottokim',
+            contact: null,
+            avatarUrl: 'https://images.example.test/avatar.png',
+          },
+        }),
+      },
+      true,
+      Date.now,
+      fetchAvatar,
+    )
+    active.host.start()
+
+    const details = await active.host.readDetails()
+    expect(fetchAvatar).not.toHaveBeenCalled()
+    expect(details.avatarGeneration).toBeDefined()
+    await expect(active.host.readAvatar(details.avatarGeneration!)).resolves.toBe(dataUri)
+    await expect(active.host.readDetails()).resolves.toMatchObject({
+      profile: { status: 'ready', value: { name: 'ottokim', contact: null, avatarDataUri: dataUri } },
+    })
+    expect(fetchAvatar).toHaveBeenCalledTimes(1)
     await active.host.dispose()
   })
 

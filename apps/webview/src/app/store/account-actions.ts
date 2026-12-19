@@ -5,6 +5,7 @@ import type {
   FeatureRequest,
 } from '@dsh-vscode/webview-protocol'
 import {
+  accountAvatarDataUri,
   accountLifecycleSnapshotSchema,
   accountProfileDetailsSnapshotSchema,
   accountSignOutImpactSchema,
@@ -175,6 +176,34 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
     return true
   }
 
+  const loadAvatar = async (generation: number, epoch: number): Promise<void> => {
+    try {
+      const response = object(
+        await host.client.featureRequest<unknown>({
+          type: 'account.avatar.read',
+          requestId: requestId(),
+          payload: { generation },
+        }),
+      )
+      if (epoch !== accountDetailsEpoch || response?.kind !== 'account.avatar') return
+      const avatar = accountAvatarDataUri.safeParse(response.avatarDataUri)
+      if (!avatar.success) return
+      setState((current) => {
+        const details = current.accountProfileDetails
+        if (details?.avatarGeneration !== generation || details.profile.status !== 'ready') return current
+        return {
+          ...current,
+          accountProfileDetails: {
+            ...details,
+            profile: { status: 'ready', value: { ...details.profile.value, avatarDataUri: avatar.data } },
+          },
+        }
+      })
+    } catch {
+      // A missing avatar leaves the initials visible without failing the wallet read.
+    }
+  }
+
   const methods: AccountActionMethods = {
     loadAccountLifecycle: async () => {
       if (!readState().accountLifecycleAvailable) return
@@ -273,6 +302,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
             accountProfileDetails: details,
             accountProfileRequestFailed: false,
           }))
+          if (details.avatarGeneration !== undefined) void loadAvatar(details.avatarGeneration, epoch)
         }
       } catch {
         if (epoch === accountDetailsEpoch) {

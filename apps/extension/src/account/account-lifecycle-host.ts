@@ -17,12 +17,15 @@ import type { AccountLifecycleUseCases } from '@dsh-vscode/application'
 const MAX_PENDING_AUTHORIZATIONS = 8
 const AUTHORIZATION_LIFETIME_MS = 10 * 60 * 1000
 const MAX_PENDING_BONUS_ACKNOWLEDGEMENTS = 128
+const MAX_CACHED_AVATARS = 8
+const SAFE_AVATAR_DATA_URI = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/u
 
 export interface AccountLifecycleHostDependencies {
   readonly useCases: AccountLifecycleUseCases
   readonly endpoint: () => BackendEndpoint | undefined
   readonly client: () => AccountClientMetadata
   readonly openExternal: (url: string) => Promise<boolean>
+  readonly fetchAvatar?: (avatarUrl: string, signal: AbortSignal) => Promise<string | undefined>
   readonly initializeDefaultModel?: (signal: AbortSignal) => Promise<void>
   readonly reportDiagnostic?: () => void
   readonly publishSnapshot: (snapshot: AccountLifecycleSnapshot) => void
@@ -42,6 +45,8 @@ export class AccountLifecycleHost {
   private readonly initializedDefaultModelAttempts = new Set<string>()
   private readonly bonusAccountByOrderId = new Map<string, string>()
   private readonly acknowledgingBonusKeys = new Set<string>()
+  private avatarUrl: string | undefined
+  private readonly avatarCache = new Map<string, { uri: string | undefined; expires: number }>()
   private bonusAccountScopeId: string | undefined
   private unsubscribeAuthorization: (() => void) | undefined
   private previousSnapshot: AccountLifecycleSnapshot | undefined
@@ -141,11 +146,13 @@ export class AccountLifecycleHost {
   public async readDetails(signal?: AbortSignal): Promise<AccountProfileDetailsSnapshot> {
     this.assertActive()
     const operationSignal = this.operationSignal(signal)
+    this.avatarUrl = undefined
     const generation = ++this.detailsGeneration
     const state = await this.dependencies.useCases.getState(operationSignal)
     operationSignal.throwIfAborted()
     if (generation !== this.detailsGeneration) return unavailableAccountDetails(this.accountScopeRevision)
     if (state.status !== 'credential-stored') {
+      this.avatarCache.clear()
       this.clearBonusScope()
       return unavailableAccountDetails(this.accountScopeRevision)
     }
@@ -160,7 +167,10 @@ export class AccountLifecycleHost {
     // A sign-out/expiry or a newer read can supersede these responses while they are in flight.
     if (generation !== this.detailsGeneration) return unavailableAccountDetails(this.accountScopeRevision)
 
-    const profile = profileView(profileResult)
+    const rawAvatarUrl =
+      fulfilled(profileResult) && profileResult.value?.status === 'ready'
+        ? profileResult.value.value.avatarUrl
+        : undefined
     const balance = balanceView(balanceResult)
     const profileId =
       fulfilled(profileResult) && profileResult.value?.status === 'ready'
@@ -198,7 +208,17 @@ export class AccountLifecycleHost {
       }
     }
 
-    return { profile, balance, bonus, accountScopeRevision: this.accountScopeRevision }
+    this.avatarUrl = this.dependencies.fetchAvatar && rawAvatarUrl?.trim() ? rawAvatarUrl : undefined
+    const cached = this.avatarUrl ? this.avatarCache.get(this.avatarUrl) : undefined
+    const available = cached !== undefined && cached.expires > this.now()
+    const profile = profileView(profileResult, available ? cached.uri : undefined)
+    return {
+      profile,
+      balance,
+      bonus,
+      accountScopeRevision: this.accountScopeRevision,
+      ...(this.avatarUrl && !available ? { avatarGeneration: this.detailsGeneration } : {}),
+    }
   }
 
   /** Acknowledge only a bonus notice returned by this Host's latest account read. */
@@ -261,8 +281,10 @@ export class AccountLifecycleHost {
     this.initializedDefaultModelAttempts.clear()
     this.bonusAccountByOrderId.clear()
     this.acknowledgingBonusKeys.clear()
+    this.avatarCache.clear()
     if (this.bonusAccountScopeId !== undefined) this.accountScopeRevision += 1
     this.bonusAccountScopeId = undefined
+    this.avatarUrl = undefined
     this.detailsGeneration += 1
     this.previousSnapshot = undefined
     await Promise.allSettled([this.stateTask, this.expiryTask].filter(isPromise))
@@ -299,8 +321,10 @@ export class AccountLifecycleHost {
   }
 
   private observeSnapshot(snapshot: AccountLifecycleSnapshot): void {
-    if (snapshot.credentialsChanged === true || snapshot.status !== 'credential-stored')
+    if (snapshot.credentialsChanged === true || snapshot.status !== 'credential-stored') {
+      this.avatarCache.clear()
       this.clearBonusScope()
+    }
     const previous = this.previousSnapshot
     if (
       previous !== undefined &&
@@ -313,16 +337,44 @@ export class AccountLifecycleHost {
 
   private clearBonusScope(): void {
     this.bonusAccountByOrderId.clear()
-    if (this.bonusAccountScopeId !== undefined) this.accountScopeRevision += 1
+    if (this.bonusAccountScopeId !== undefined) {
+      this.avatarCache.clear()
+      this.accountScopeRevision += 1
+    }
     this.bonusAccountScopeId = undefined
+    this.avatarUrl = undefined
     this.detailsGeneration += 1
   }
 
   private useBonusAccountScope(accountId: string): void {
     if (this.bonusAccountScopeId === accountId) return
     this.bonusAccountByOrderId.clear()
+    if (this.bonusAccountScopeId !== undefined) this.avatarCache.clear()
     this.bonusAccountScopeId = accountId
     this.accountScopeRevision += 1
+  }
+
+  public async readAvatar(generation: number, signal?: AbortSignal): Promise<string | undefined> {
+    this.assertActive()
+    const avatarUrl = this.avatarUrl
+    const fetchAvatar = this.dependencies.fetchAvatar
+    if (!avatarUrl || !fetchAvatar || generation !== this.detailsGeneration) return undefined
+    const cached = this.avatarCache.get(avatarUrl)
+    if (cached && cached.expires > this.now()) return cached.uri
+    const operation = this.operationSignal(signal)
+    const fetched = await fetchAvatar(avatarUrl, operation).catch(() => undefined)
+    if (operation.aborted || generation !== this.detailsGeneration) return undefined
+    const safe =
+      typeof fetched === 'string' && fetched.length <= 720_000 && SAFE_AVATAR_DATA_URI.test(fetched)
+        ? fetched
+        : undefined
+    this.avatarCache.set(avatarUrl, { uri: safe, expires: this.now() + (safe ? 300_000 : 15_000) })
+    while (this.avatarCache.size > MAX_CACHED_AVATARS) {
+      const oldest = this.avatarCache.keys().next().value
+      if (oldest === undefined) break
+      this.avatarCache.delete(oldest)
+    }
+    return safe
   }
 
   private initializeDefaultModel(attemptId: string): void {
@@ -439,6 +491,7 @@ function isTerminal(phase: string): boolean {
 
 function profileView(
   result: PromiseSettledResult<AccountProfileQuery | null>,
+  avatarDataUri?: string,
 ): AccountProfileDetailsSnapshot['profile'] {
   if (!fulfilled(result)) return { status: 'failed' }
   if (result.value === null) return { status: 'unavailable' }
@@ -448,6 +501,7 @@ function profileView(
     value: {
       name: displayText(result.value.value.name),
       contact: displayText(result.value.value.contact),
+      ...(avatarDataUri === undefined ? {} : { avatarDataUri }),
     },
   }
 }

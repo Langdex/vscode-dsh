@@ -252,6 +252,7 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       request.type === 'account.cancelSignIn' ||
       request.type === 'account.signOutImpact' ||
       request.type === 'account.signOut' ||
+      request.type === 'account.avatar.read' ||
       request.type === 'account.details.read' ||
       request.type === 'account.bonus.ack' ||
       request.type === 'account.page.open'

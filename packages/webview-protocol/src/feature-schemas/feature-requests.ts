@@ -453,6 +453,13 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('account.avatar.read'),
+      ...featureRequestBase,
+      payload: z.object({ generation: z.number().int().positive().safe() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('account.details.read'),
       ...featureRequestBase,
       payload: z.object({}).strict(),

@@ -11,6 +11,7 @@ type AccountFeatureRequest = Extract<
       | 'account.cancelSignIn'
       | 'account.signOutImpact'
       | 'account.signOut'
+      | 'account.avatar.read'
       | 'account.details.read'
       | 'account.bonus.ack'
       | 'account.page.open'
@@ -39,6 +40,11 @@ export async function handleAccountFeatureRequest(
     }
   if (request.type === 'account.signOutImpact')
     return { kind: 'account.impact', impact: await account.getSignOutImpact(signal) }
+  if (request.type === 'account.avatar.read')
+    return {
+      kind: 'account.avatar',
+      avatarDataUri: (await account.readAvatar(request.payload.generation, signal)) ?? null,
+    }
   if (request.type === 'account.details.read')
     return { kind: 'account.details', snapshot: await account.readDetails(signal) }
   if (request.type === 'account.bonus.ack')
