@@ -148,6 +148,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [searchText, setSearchText] = useState('')
   const [spec, setSpec] = useState('')
   const specInputRef = useRef<HTMLInputElement>(null)
+  const pendingSpecFocusRef = useRef(false)
   const [dismissedRecoveryRequestId, setDismissedRecoveryRequestId] = useState<string>()
   const [inspection, setInspection] = useState<PluginSpecInspection>()
   const [checking, setChecking] = useState(false)
@@ -205,6 +206,21 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const showInstall = installOpen || installBusy
   const sectionRevealed = sectionOpen || installBusy
   const embeddedSurface = props.defaultExpanded === true
+
+  useEffect(() => {
+    if (!showInstall || !pendingSpecFocusRef.current) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled || !pendingSpecFocusRef.current) return
+      const input = specInputRef.current
+      if (input === null) return
+      pendingSpecFocusRef.current = false
+      input.focus()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [showInstall])
 
   useEffect(() => {
     if (!sectionRevealed || currentCatalogLoadState !== undefined) return
@@ -877,12 +893,20 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                 </div>
               ) : null}
 
-              <section
+              <SettingsDisclosure
                 id="dsh-plugin-install"
-                hidden={!showInstall}
-                className="dsh-plugin-manager__install"
-                aria-labelledby="dsh-plugin-install-title"
+                className="dsh-plugin-manager__install-disclosure"
+                open={showInstall}
+                onOpened={() => {
+                  if (!pendingSpecFocusRef.current) return
+                  pendingSpecFocusRef.current = false
+                  specInputRef.current?.focus()
+                }}
               >
+                <section
+                  className="dsh-plugin-manager__install"
+                  aria-labelledby="dsh-plugin-install-title"
+                >
                 <div className="dsh-plugin-manager__install-head">
                   <h3 id="dsh-plugin-install-title">{t('plugins.manager.install.title')}</h3>
                   {!installBusy ? (
@@ -1097,7 +1121,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                     </button>
                   </div>
                 ) : null}
-              </section>
+                </section>
+              </SettingsDisclosure>
 
               {pendingUpdateApproval !== undefined ? (
                 <div className="dsh-optional-bundles__warning" role="status">
@@ -1155,6 +1180,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   onInstallMarketItem={props.onStartInstall === undefined ? undefined : installFromMarket}
                   onUpdateBundle={(bundle, version) => void runBundleUpdate(bundle, version)}
                   onOpenManualInstall={() => {
+                    pendingSpecFocusRef.current = true
                     setInstallOpen(true)
                     specInputRef.current?.focus()
                   }}

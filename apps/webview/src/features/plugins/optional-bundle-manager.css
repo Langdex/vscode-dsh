@@ -784,9 +784,10 @@
 
 /* Expanded bundle detail body */
 .dsh-optional-bundles__section-body {
+  --dsh-plugin-section-gap: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--dsh-plugin-section-gap);
   min-width: 0;
   margin-block-start: var(--dsh-space-3);
   padding-block-start: var(--dsh-space-2);
@@ -897,6 +898,48 @@
 }
 
 /* Manual install card */
+.dsh-plugin-manager__install-disclosure {
+  margin-block-end: 0;
+  transition:
+    grid-template-rows var(--dsh-motion-duration-disclosure, 200ms)
+      var(--dsh-motion-ease-disclosure, cubic-bezier(0.22, 1, 0.36, 1)),
+    margin-block-end var(--dsh-motion-duration-disclosure, 200ms)
+      var(--dsh-motion-ease-disclosure, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.dsh-plugin-manager__install-disclosure[data-open='false'] {
+  margin-block-end: calc(-1 * var(--dsh-plugin-section-gap, 10px));
+}
+
+.dsh-plugin-manager__install-disclosure > .dsh-disclosure__inner > .dsh-plugin-manager__install {
+  transition:
+    opacity var(--dsh-motion-duration-disclosure, 200ms)
+      var(--dsh-motion-ease-disclosure, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dsh-motion-duration-disclosure, 200ms)
+      var(--dsh-motion-ease-disclosure, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.dsh-plugin-manager__install-disclosure[data-open='true'][data-moving='true']
+  > .dsh-disclosure__inner
+  > .dsh-plugin-manager__install {
+  animation: dsh-plugin-install-enter var(--dsh-motion-duration-disclosure, 200ms)
+    var(--dsh-motion-ease-disclosure, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.dsh-plugin-manager__install-disclosure[data-open='false']
+  > .dsh-disclosure__inner
+  > .dsh-plugin-manager__install {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+@keyframes dsh-plugin-install-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
 .dsh-plugin-manager__install {
   display: grid;
   gap: 10px;
@@ -1413,10 +1456,6 @@
   margin-inline-start: 0;
 }
 
-#dsh-plugin-install[hidden] {
-  display: none;
-}
-
 .dsh-optional-bundles button:focus-visible,
 .dsh-plugin-advanced__summary:focus-visible {
   outline: 2px solid var(--dsh-focus);
@@ -1429,7 +1468,9 @@
   .dsh-optional-bundles__toggle .dsh-plugin-disclosure-chevron,
   .dsh-plugin-advanced__chevron,
   .dsh-plugin-market__skeleton-line,
-  .dsh-plugin-icon-btn[data-refreshing='true'] .dsh-icon {
+  .dsh-plugin-icon-btn[data-refreshing='true'] .dsh-icon,
+  .dsh-plugin-manager__install-disclosure,
+  .dsh-plugin-manager__install-disclosure > .dsh-disclosure__inner > .dsh-plugin-manager__install {
     transition: none;
     animation: none;
   }

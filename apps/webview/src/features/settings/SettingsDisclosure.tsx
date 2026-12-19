@@ -5,6 +5,7 @@ import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.j
 export function SettingsDisclosure(props: {
   readonly id: string
   readonly open: boolean
+  readonly className?: string | undefined
   readonly children: ReactNode
   readonly onOpened?: (() => void) | undefined
 }): ReactElement {
@@ -12,7 +13,11 @@ export function SettingsDisclosure(props: {
     <AnimatedDisclosure
       id={props.id}
       open={props.open}
-      className="dsh-settings__disclosure"
+      className={
+        props.className === undefined
+          ? 'dsh-settings__disclosure'
+          : `dsh-settings__disclosure ${props.className}`
+      }
       onOpened={props.onOpened}
     >
       {props.children}
