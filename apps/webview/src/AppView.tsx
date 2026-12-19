@@ -161,6 +161,16 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     visibleReferenceLoading,
     welcomeVisible,
   } = props
+  const renameHeaderSession = useCallback(
+    async (sessionId: string, title: string) => {
+      try {
+        await store.renameSession(sessionId, title)
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : t('sessions.renameFailed'))
+      }
+    },
+    [store, setError, t],
+  )
   const agentTeamMode = active === undefined ? undefined : state.projections[active.id]?.agentTeam
   const subagentDetails =
     activeSubagent === undefined
@@ -408,8 +418,10 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           onRetryConnection={retryConnection}
           title={active?.title || (state.pendingSession === undefined ? 'DSH' : t('sessions.new'))}
           titleContent={
-            active !== undefined && (activeSubagent !== undefined || active.parentSessionId !== undefined) ? (
+            active !== undefined ? (
               <SessionLineage
+                key={`${state.connectionEpoch}:${active.id}`}
+                onRename={backend.kind === 'connected' ? renameHeaderSession : undefined}
                 active={active}
                 activeSubagent={activeSubagent}
                 ancestors={activeSubagentState?.ancestors}

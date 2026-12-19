@@ -23,6 +23,35 @@
   color: var(--dsh-text);
 }
 
+.dsh-app-toolbar .dsh-session-title-trigger,
+.dsh-app-toolbar .dsh-session-title-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--dsh-radius-sm);
+  background: transparent;
+  font-family: inherit;
+  text-align: start;
+}
+
+.dsh-app-toolbar .dsh-session-title-trigger {
+  flex: 0 1 auto;
+  margin-inline-end: auto;
+  cursor: text;
+}
+
+.dsh-app-toolbar .dsh-session-title-trigger:hover {
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-app-toolbar .dsh-session-title-input {
+  flex: 1 1 0%;
+  outline: none;
+  box-shadow: none;
+  color: var(--dsh-text);
+}
+
 .dsh-app-toolbar__actions,
 .dsh-app-toolbar__history {
   display: inline-flex;

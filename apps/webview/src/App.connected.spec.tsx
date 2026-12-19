@@ -709,6 +709,20 @@ describe('App connected rendering', () => {
     expect(screen.queryByRole('button', { name: 'New session here' })).toBeNull()
   })
 
+  it('renames the active session from the toolbar on blur and ignores blank drafts', async () => {
+    const renameSession = vi.fn().mockResolvedValue(undefined)
+    currentStore = { ...storeFor(connectedState(true)), renameSession }
+    render(<App />)
+    const header = within(screen.getByRole('toolbar', { name: 'DSH toolbar' }))
+    for (const value of ['   ', 'Updated']) {
+      fireEvent.click(header.getByRole('button', { name: 'Rename session Session' }))
+      const input = header.getByRole('textbox', { name: 'Rename session' })
+      fireEvent.change(input, { target: { value } })
+      fireEvent.blur(input)
+    }
+    await waitFor(() => expect(renameSession).toHaveBeenCalledExactlyOnceWith('s1', 'Updated'))
+  })
+
   it('keeps sidebar composition and new-session controls available beside editor chats', () => {
     const stageSession = vi.fn().mockResolvedValue(undefined)
     currentStore = {
