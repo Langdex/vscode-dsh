@@ -90,10 +90,7 @@ const useAppControllerImpl = () => {
       mountedRef.current = false
     }
   }, [])
-  useEffect(() => {
-    if (state.accountLifecycleAvailable && state.drawer === 'settings' && state.accountLifecycle === null)
-      void store.loadAccountLifecycle()
-  }, [state.accountLifecycleAvailable, state.accountLifecycle, state.drawer, store])
+
   const [busyAction, setBusyAction] = useState<'install' | 'select' | undefined>()
   const [respondingInteractionId, setRespondingInteractionId] = useState<string | undefined>()
   const [branching, setBranching] = useState(false)
@@ -139,6 +136,36 @@ const useAppControllerImpl = () => {
   )
   const [modelPickerOpenRequest, setModelPickerOpenRequest] = useState(0)
   const [sessionPresentation, setSessionPresentation] = useState<'popover' | 'sidebar'>('popover')
+  const sidebarAccountVisible = state.drawer === 'sessions' && sessionPresentation === 'sidebar'
+  useEffect(() => {
+    if (
+      state.accountLifecycleAvailable &&
+      (state.drawer === 'settings' || sidebarAccountVisible) &&
+      state.accountLifecycle === null
+    )
+      void store.loadAccountLifecycle()
+  }, [sidebarAccountVisible, state.accountLifecycleAvailable, state.accountLifecycle, state.drawer, store])
+  useEffect(() => {
+    if (
+      state.accountLifecycleAvailable &&
+      sidebarAccountVisible &&
+      !state.accountSessionExpired &&
+      state.accountLifecycle?.status === 'credential-stored' &&
+      state.accountProfileDetails === null &&
+      !state.accountProfileLoading &&
+      !state.accountProfileRequestFailed
+    )
+      void store.loadAccountDetails()
+  }, [
+    sidebarAccountVisible,
+    state.accountSessionExpired,
+    state.accountLifecycle?.status,
+    state.accountLifecycleAvailable,
+    state.accountProfileDetails,
+    state.accountProfileLoading,
+    state.accountProfileRequestFailed,
+    store,
+  ])
   const wideSidebarViewport = useWideSidebarViewport()
   const sidebarTriggerRef = useRef<HTMLButtonElement>(null)
   const conversationActionsTriggerRef = useRef<HTMLButtonElement>(null)
@@ -807,6 +834,67 @@ const useAppControllerImpl = () => {
       state.timeline.nodes,
     ],
   )
+  const sidebarAccountRefresh = useStableCallback((): void => {
+    void store.loadAccountDetails({ force: true })
+  })
+  const sidebarAccountOpenSettings = useStableCallback((): void => {
+    store.setDrawer('settings')
+  })
+  const sidebarAccountOpenPage = useStableCallback((page: 'usage' | 'top-up'): void => {
+    void store.openAccountPage(page)
+  })
+  const sidebarAccountCheckImpact = useStableCallback(async (): Promise<void> => {
+    await store.checkAccountSignOutImpact()
+  })
+  const sidebarAccountStartSignIn = useStableCallback((openAttemptId?: string): void => {
+    void store.startAccountSignIn(openAttemptId)
+  })
+  const sidebarAccountCancelSignIn = useStableCallback((attemptId: string): void => {
+    void store.cancelAccountSignIn(attemptId)
+  })
+  const sidebarAccountSignOut = useStableCallback((): void => {
+    void store.signOutAccount()
+  })
+  const sidebarAccountFooter = useMemo(
+    () =>
+      state.accountLifecycleAvailable
+        ? {
+            desktop: backend.kind === 'connected' && backend.connectionSource === 'desktop',
+            onCheckSignOutImpact: sidebarAccountCheckImpact,
+            lifecycle: state.accountLifecycle,
+            lifecycleLoading: state.accountLifecycleLoading,
+            lifecycleBusy: state.accountLifecycleBusy,
+            signOutImpact: state.accountLifecycleImpact,
+            sessionExpired: state.accountSessionExpired,
+            details: state.accountProfileDetails,
+            detailsLoading: state.accountProfileLoading,
+            onRefresh: sidebarAccountRefresh,
+            onOpenSettings: sidebarAccountOpenSettings,
+            onOpenPage: sidebarAccountOpenPage,
+            onStartSignIn: sidebarAccountStartSignIn,
+            onCancelSignIn: sidebarAccountCancelSignIn,
+            onSignOut: sidebarAccountSignOut,
+          }
+        : undefined,
+    [
+      backend,
+      sidebarAccountCheckImpact,
+      sidebarAccountCancelSignIn,
+      sidebarAccountOpenPage,
+      sidebarAccountOpenSettings,
+      sidebarAccountRefresh,
+      sidebarAccountSignOut,
+      sidebarAccountStartSignIn,
+      state.accountLifecycle,
+      state.accountLifecycleAvailable,
+      state.accountLifecycleBusy,
+      state.accountLifecycleImpact,
+      state.accountLifecycleLoading,
+      state.accountProfileDetails,
+      state.accountProfileLoading,
+      state.accountSessionExpired,
+    ],
+  )
   const sessionControl = useMemo(
     () => (
       <SessionDrawer
@@ -847,6 +935,7 @@ const useAppControllerImpl = () => {
         onMoveWorkspace={sessionOnMoveWorkspace}
         onMoveSession={sessionOnMoveSession}
         onSearch={sessionOnSearch}
+        accountFooter={sidebarAccountFooter}
       />
     ),
     [
@@ -871,6 +960,7 @@ const useAppControllerImpl = () => {
       sessionOnRenameWorkspace,
       sessionOnRestore,
       sessionOnSearch,
+      sidebarAccountFooter,
       state.activeSessionId,
       state.pendingSession,
       state.archivedSessions,

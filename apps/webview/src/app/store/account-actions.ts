@@ -245,6 +245,7 @@ export function createAccountActions(host: AccountActionHost): AccountActions {
         payload: { attemptId },
       }),
     checkAccountSignOutImpact: async () => {
+      setState((current) => ({ ...current, accountLifecycleImpact: 'unknown' }))
       if (!readState().accountLifecycleAvailable) return
       const epoch = accountOperationEpoch
       try {

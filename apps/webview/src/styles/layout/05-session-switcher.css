@@ -836,6 +836,181 @@
   }
 }
 
+.dsh-sidebar-account {
+  position: relative;
+  flex: 0 0 auto;
+  padding: var(--dsh-space-2);
+  border-top: var(--dsh-border);
+  border-top-color: var(--dsh-border-color);
+  background: var(--dsh-session-surface, var(--dsh-widget-bg));
+}
+
+.dsh-sidebar-account::before {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  z-index: 2;
+  block-size: 10px;
+  background: linear-gradient(to top, var(--dsh-session-surface, var(--dsh-widget-bg)), transparent);
+  pointer-events: none;
+  content: '';
+}
+
+.dsh-sidebar-account__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--dsh-space-1);
+  min-width: 0;
+}
+
+.dsh-sidebar-account__trigger {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--dsh-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: var(--dsh-space-1) var(--dsh-space-2);
+  border: 0;
+  border-radius: var(--dsh-radius-md);
+  background: transparent;
+  color: var(--dsh-text);
+  font-family: inherit;
+  font-size: var(--dsh-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-sidebar-account__trigger:hover:not(:disabled),
+.dsh-sidebar-account__trigger:focus-visible:not(:disabled) {
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-sidebar-account__trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dsh-sidebar-account__avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border: var(--dsh-border);
+  border-color: var(--dsh-border-color);
+  border-radius: 999px;
+  background: var(--dsh-surface);
+  color: var(--dsh-muted);
+}
+
+.dsh-sidebar-account__avatar-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dsh-sidebar-account__avatar-initial {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+}
+
+.dsh-sidebar-account__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-sidebar-account__balance {
+  flex: 0 0 auto;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsh-sidebar-account__expired-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--dsh-space-1);
+  color: var(--dsh-warning);
+  font-size: var(--dsh-font-size-xs);
+  white-space: nowrap;
+}
+
+.dsh-sidebar-account__caret {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--dsh-muted);
+}
+
+.dsh-sidebar-account__settings-btn {
+  flex: 0 0 auto;
+}
+
+.dsh-sidebar-account__menu {
+  position: absolute;
+  inset-block-end: calc(100% + var(--dsh-space-1));
+  inset-inline: 0;
+  z-index: 65;
+  display: grid;
+  gap: 2px;
+  padding: var(--dsh-space-1);
+  border: var(--dsh-border);
+  border-color: var(--dsh-border-color);
+  border-radius: var(--dsh-radius-md);
+  background: var(--dsh-widget-bg);
+  box-shadow: var(--dsh-shadow);
+}
+
+.dsh-sidebar-account__menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--dsh-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dsh-menu-item-height);
+  padding: var(--dsh-space-1) var(--dsh-space-2);
+  border: 0;
+  border-radius: var(--dsh-radius-sm);
+  background: transparent;
+  color: var(--dsh-text);
+  font-family: inherit;
+  font-size: var(--dsh-menu-font-size);
+  line-height: var(--dsh-menu-line-height);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-sidebar-account__menu-item:hover:not(:disabled),
+.dsh-sidebar-account__menu-item:focus-visible:not(:disabled) {
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-sidebar-account__menu-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dsh-sidebar-account__menu-item--danger {
+  color: var(--dsh-danger);
+}
+
 /* One compact entry point for low-frequency conversation tools. The panel is
  * a shell surface; feature drawers inside it keep their own state and may
  * open a viewport-level menu without being clipped by this card. */
