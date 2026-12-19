@@ -12,6 +12,7 @@ export type IconName =
   | 'bell'
   | 'box'
   | 'branch'
+  | 'chart'
   | 'check'
   | 'chevron-down'
   | 'chevron-left'
@@ -119,6 +120,8 @@ function renderIcon(name: IconName): ReactElement {
       )
     case 'code':
       return <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
+    case 'chart':
+      return <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8" />
     case 'analysis':
       return (
         <>

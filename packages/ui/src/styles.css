@@ -182,6 +182,37 @@
   }
 }
 
+@keyframes dsh-meter-wave {
+  from {
+    opacity: 0;
+    transform: translateY(55%) scale(0.35);
+  }
+  54% {
+    opacity: 1;
+    transform: translateY(-18%) scale(1.06);
+  }
+  78% {
+    transform: translateY(5%) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes dsh-meter-ripple {
+  from {
+    opacity: 0;
+    transform: perspective(90px) rotateY(-90deg) scale(0.65);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(90px) rotateY(18deg) scale(1.08);
+  }
+  to {
+    transform: perspective(90px) rotateY(0deg) scale(1);
+  }
+}
+
 @keyframes dsh-pop-once {
   from {
     transform: scale(var(--dsh-motion-scale-from));

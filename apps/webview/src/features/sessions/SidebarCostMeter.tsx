@@ -4,6 +4,7 @@ import { featureResponsePayloadSchema, type FeatureRequest } from '@dsh-vscode/w
 import { requestId } from '../../app/store/ids.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { MeterHeatmap } from './MeterHeatmap.js'
 
 interface Props {
   readonly wallets?: readonly AccountWallet[]
@@ -147,6 +148,13 @@ export function SidebarCostMeter({ request, openLink, wallets }: Props): ReactEl
             {tokens !== null ? (
               <span title={tokens.toLocaleString(locale) + ' tokens'}>{compact(tokens)} tokens</span>
             ) : null}
+            {snapshot.summary.calendar && (
+              <MeterHeatmap
+                calendar={snapshot.summary.calendar}
+                compact={compact}
+                formatCost={(amount) => money(amount, currency, decimals, locale)}
+              />
+            )}
           </span>
         </div>
       ) : null}

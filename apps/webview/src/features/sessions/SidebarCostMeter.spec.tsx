@@ -21,9 +21,88 @@ const summary = {
 const response = { kind: 'plugin.costMeter', summary }
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 describe('sidebar cost meter', () => {
+  it('delays previews, supports direct opening and keeps a selected date after hover', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-19T09:20Z'))
+    const total = { input: 100, output: 300, cacheRead: 200, cacheWrite: 400, calls: 6 }
+    const calendar = {
+      today: '2026-12-19',
+      total,
+      days: [
+        { ...total, date: '2026-12-18', cost: 0.05 },
+        { ...total, date: '2026-12-19', input: 200, cost: 0.18 },
+      ],
+    }
+    const request = vi.fn().mockResolvedValue({ ...response, summary: { ...summary, calendar } })
+    render(
+      <I18nProvider>
+        <SidebarCostMeter request={request} openLink={vi.fn()} />
+      </I18nProvider>,
+    )
+    await act(() => Promise.resolve())
+    const trigger = screen.getByRole('button', { name: /Token/ })
+    expect(trigger.previousElementSibling?.textContent).toBe('900K tokens')
+    expect(trigger.nextElementSibling).toBeNull()
+    fireEvent.mouseEnter(trigger)
+    act(() => {
+      vi.advanceTimersByTime(1999)
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.mouseLeave(trigger)
+    act(() => {
+      vi.advanceTimersByTime(10)
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.2)
+    fireEvent.mouseEnter(trigger)
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    const dialog = screen.getByRole('dialog')
+    const grid = dialog.querySelector('.dsh-usage__grid')
+    expect(grid?.getAttribute('data-entrance')).toBe('wave')
+    expect(grid?.querySelector('button')?.style.getPropertyValue('--cell-delay')).toBe('0')
+    random.mockReturnValue(0.8)
+    fireEvent.mouseLeave(trigger)
+    fireEvent.mouseEnter(dialog)
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(dialog.isConnected).toBe(true)
+    expect(dialog.querySelectorAll('[data-date]')).toHaveLength(181)
+    const date = screen.getByRole('button', { name: /2026-12-18/ })
+    const detail = dialog.querySelector('.dsh-usage__detail')
+    fireEvent.mouseEnter(date)
+    expect(detail?.textContent).toContain('1,000 tokens')
+    expect(detail?.textContent).toContain('0.05')
+    fireEvent.pointerDown(date)
+    fireEvent.click(date)
+    fireEvent.mouseLeave(date)
+    fireEvent.mouseLeave(dialog)
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(date.getAttribute('aria-pressed')).toBe('true')
+    expect(dialog.querySelector('.dsh-usage__grid')).toBe(grid)
+    expect(grid?.getAttribute('data-entrance')).toBe('wave')
+    fireEvent.keyDown(date, { key: 'ArrowUp' })
+    expect(document.activeElement?.getAttribute('data-date')).toBe('2026-12-17')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(trigger)
+    const reopened = screen.getByRole('dialog')
+    expect(reopened.querySelector('.dsh-usage__grid')?.getAttribute('data-entrance')).toBe('ripple')
+    expect(
+      reopened.querySelector<HTMLElement>('[aria-current="date"]')?.style.getPropertyValue('--cell-delay'),
+    ).toBe('0')
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
   it('shows a compact summary, masks the balance and removes a disabled plugin', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-12-19T09:20Z'))
