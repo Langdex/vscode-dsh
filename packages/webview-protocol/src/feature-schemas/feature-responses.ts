@@ -138,6 +138,37 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('schedule.deleted'), result: scheduleDeletePayloadSchema }).strict(),
   z
     .object({
+      kind: z.literal('plugin.costMeter'),
+      summary: z
+        .object({
+          cost: z.number().finite().nonnegative().nullable(),
+          currency: z.string().regex(/^[A-Z]{3}$/),
+          decimals: z.number().int().min(0).max(10),
+          tokens: z.number().int().nonnegative().nullable(),
+          balance: z
+            .object({
+              amount: z.number().finite(),
+              currency: z.string().regex(/^[A-Z]{3}$/),
+              quickHide: z.boolean(),
+            })
+            .strict()
+            .nullable(),
+          phase: z
+            .object({
+              kind: z.enum(['peak', 'offPeak', 'weekend', 'holiday']),
+              start: z.number().int().nonnegative(),
+              end: z.number().int().nonnegative(),
+              timeZone: z.string().max(64).nullable(),
+            })
+            .strict()
+            .nullable(),
+        })
+        .strict()
+        .nullable(),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('plugin.bundles'),
       available: z.boolean(),
       bundles: z.array(managedPluginBundleSchema).max(5_000),

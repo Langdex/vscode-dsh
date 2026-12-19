@@ -232,8 +232,24 @@ export interface PluginMarketSearchResult {
   readonly error?: 'network' | 'unavailable'
 }
 
+/** Sidebar projection only. The ledger and provider settings stay inside the adapter. */
+export interface CostMeterSummary {
+  readonly cost: number | null
+  readonly currency: string
+  readonly decimals: number
+  readonly tokens: number | null
+  readonly balance: { readonly amount: number; readonly currency: string; readonly quickHide: boolean } | null
+  readonly phase: {
+    readonly kind: 'peak' | 'offPeak' | 'weekend' | 'holiday'
+    readonly start: number
+    readonly end: number
+    readonly timeZone: string | null
+  } | null
+}
+
 /** Complete RC2 Plugin Manager boundary. Older DSH adapters do not expose it. */
 export interface PluginBundleRepository {
+  readCostMeter?(signal?: AbortSignal): Promise<CostMeterSummary | null>
   listBundles(signal?: AbortSignal): Promise<readonly PluginManagerBundle[]>
   listPlugins(signal?: AbortSignal): Promise<readonly ManagedPluginEntry[]>
   registries(signal?: AbortSignal): Promise<PluginRegistryCatalog>

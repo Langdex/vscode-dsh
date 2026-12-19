@@ -11,6 +11,7 @@ import {
   type PluginRegistry,
   type PluginRegistryCatalog,
   type PluginSpecInspection,
+  type CostMeterSummary,
   type PluginManagerSnapshot,
 } from '@dsh-vscode/domain'
 import type { DshBackend } from '@dsh-vscode/domain'
@@ -29,6 +30,10 @@ export type PluginInstallCancellationRemote = (requestId: string) => Promise<Plu
 /** Application boundary for the exact RC2 profile Plugin Manager. */
 export class PluginBundleUseCases {
   public constructor(private readonly backend: DshBackend) {}
+
+  public async readCostMeter(signal?: AbortSignal): Promise<CostMeterSummary | null> {
+    return this.backend.pluginBundles?.readCostMeter?.(signal) ?? null
+  }
 
   public async list(signal?: AbortSignal): Promise<PluginManagerSnapshot> {
     const repository = await this.availableRepository(signal, false)

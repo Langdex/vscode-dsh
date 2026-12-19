@@ -6,6 +6,16 @@ import {
 } from './plugin-bundle-feature-handler.js'
 
 describe('Plugin Manager feature route', () => {
+  it('keeps the optional meter independent of plugin management', async () => {
+    const readCostMeter = vi.fn(() => Promise.resolve(null))
+    const bundles = { readCostMeter } as unknown as PluginBundleUseCases
+    const signal = new AbortController().signal
+    await expect(
+      handlePluginBundleFeatureRequest({ type: 'plugin.costMeter.read', payload: {} }, bundles, signal),
+    ).resolves.toEqual({ kind: 'plugin.costMeter', summary: null })
+    expect(readCostMeter).toHaveBeenCalledWith(signal)
+  })
+
   it('returns the live bundle and plugin inventory with availability', async () => {
     const snapshot = {
       available: true,

@@ -319,6 +319,13 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('plugin.costMeter.read'),
+      ...featureRequestBase,
+      payload: z.object({}).strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('plugin.bundles.list'),
       ...featureRequestBase,
       payload: z.object({}).strict(),

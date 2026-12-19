@@ -16,6 +16,7 @@ import {
 import { featureResponseSchema } from '@dsh-vscode/webview-protocol'
 
 export type PluginBundleFeatureRequest =
+  | { readonly type: 'plugin.costMeter.read'; readonly payload: Record<string, never> }
   | { readonly type: 'plugin.bundles.list'; readonly payload: Record<string, never> }
   | { readonly type: 'plugin.registries.list'; readonly payload: Record<string, never> }
   | {
@@ -74,6 +75,8 @@ export async function handlePluginBundleFeatureRequest(
   coordinator?: PluginInstallRequestCoordinator,
 ): Promise<unknown> {
   switch (request.type) {
+    case 'plugin.costMeter.read':
+      return { kind: 'plugin.costMeter', summary: await bundles.readCostMeter(signal) }
     case 'plugin.bundles.list':
       return { kind: 'plugin.bundles', ...(await bundles.list(signal)) }
     case 'plugin.registries.list': {
