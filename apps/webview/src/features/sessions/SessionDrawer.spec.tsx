@@ -689,6 +689,24 @@ describe('SessionDrawer', () => {
     expect(await screen.findByText('Fresh note')).toBeDefined()
   })
 
+  it('marks computer-use questions as pending approvals', () => {
+    renderDrawer({
+      sessions: sessions.map((entry) => ({ ...entry, workspaceId: 'w1', status: 'running' })),
+      questions: [
+        {
+          id: 'approval-question:1',
+          sessionId: 's1',
+          prompt: 'Control this app?',
+          detail: 'Session only',
+          allowFreeText: false,
+          intent: { kind: 'approval', approve: 'Allow', reject: 'Deny' },
+        },
+      ],
+    })
+    expect(screen.getByRole('img', { name: 'Waiting for approval' })).toBeDefined()
+    expect(screen.queryByRole('img', { name: 'Waiting for answer' })).toBeNull()
+  })
+
   it('prioritizes approval, plan review and answers over running indicators', () => {
     renderDrawer({
       sessions: sessions.map((entry) => ({ ...entry, workspaceId: 'w1', status: 'running' })),

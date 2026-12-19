@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserQuestion } from '@dsh-vscode/domain'
 import { UserQuestionCard } from './UserQuestionCard.js'
 import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { parseUserQuestion } from '../../app/store/event-values.js'
 import { I18nProvider } from '../../i18n.js'
 
 function batchQuestion(): UserQuestion {
@@ -51,6 +52,62 @@ describe('UserQuestionCard', () => {
     window.localStorage.clear()
   })
 
+  it('renders application scope and only remembers a decision after explicit selection', () => {
+    window.localStorage.setItem('dsh-webview-locale', 'zh')
+    const onRespond = vi.fn()
+    const question = parseUserQuestion({
+      id: 'approval-question:1',
+      sessionId: 's',
+      prompt: 'Control?',
+      detail: 'Scope',
+      allowFreeText: false,
+      intent: {
+        kind: 'approval',
+        subjectName: 'Editor',
+        questionZh: '允许操作吗？',
+        detailZh: '可以读取和操作窗口',
+        approveZh: '本会话允许',
+        approve: 'Session',
+        reject: 'No',
+        remember: { approve: 'Save yes', reject: 'Save no' },
+      },
+    })
+    if (!question) throw new Error('missing approval')
+    render(
+      <I18nProvider>
+        <UserQuestionCard question={question} disabled={false} onRespond={onRespond} onCancel={vi.fn()} />
+      </I18nProvider>,
+    )
+    expect(screen.getByText('Editor')).toBeDefined()
+    expect(screen.getByText('可以读取和操作窗口')).toBeDefined()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('button', { name: '本会话允许' })).toBeDefined()
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(onRespond).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '始终拒绝' }))
+    expect(onRespond).toHaveBeenCalledWith('Save no')
+  })
+  it('offers only session decisions for system input', () => {
+    const onRespond = vi.fn()
+    render(
+      <UserQuestionCard
+        question={{
+          id: 'input',
+          sessionId: 's',
+          prompt: 'Keyboard and mouse?',
+          detail: 'Session only',
+          allowFreeText: false,
+          intent: { kind: 'approval', approve: 'For this session', reject: 'No' },
+        }}
+        disabled={false}
+        onRespond={onRespond}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'For this session' }))
+    expect(onRespond).toHaveBeenCalledWith('For this session')
+  })
   it('renders every question of one ask with header, detail, and option descriptions', () => {
     render(
       <UserQuestionCard question={batchQuestion()} disabled={false} onRespond={vi.fn()} onCancel={vi.fn()} />,

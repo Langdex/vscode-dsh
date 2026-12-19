@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BackendEvent, UserQuestion } from '@dsh-vscode/domain'
+import { rc6Mapper } from '../src/versions/rc6/mapper.js'
 import type { DshTransport } from '../src/contracts.js'
 import { Rc6InteractionRepository } from '../src/repositories/interaction-repository.js'
 
@@ -68,6 +69,83 @@ function rememberQuestion(repository: Rc6InteractionRepository, question: UserQu
   const event: BackendEvent = { type: 'question.requested', question }
   repository.remember(event)
 }
+
+describe('computer use approval questions', () => {
+  const approval = { kind: 'approval', approve: 'Allow for this session', reject: 'Deny' }
+  const item = {
+    id: 'cua-app-access',
+    question: 'Control Editor?',
+    detail: 'View and control Editor',
+    options: ['Deny', 'Always allow', 'Allow for this session', 'Always deny'].map((label) => ({ label })),
+    intent: {
+      ...approval,
+      remember: { approve: 'Always allow', reject: 'Always deny' },
+      subject: { name: 'Editor', icon: 'https://invalid.example/icon' },
+      display: { question: { zh: '允许操作吗？' }, approve: { zh: '本会话允许' } },
+    },
+  }
+  it('isolates repeated application ids and restores the wire id and exact answer label', async () => {
+    const { transport, responses } = recordingTransport()
+    const repository = new Rc6InteractionRepository(transport)
+    const ids = ['one', 'two'].map((sessionId) => {
+      const event = rc6Mapper.event('question/requested', {
+        sessionId,
+        rpcId: 'rpc-' + sessionId,
+        questions: [item],
+      })
+      if (event.type !== 'question.requested') throw new Error('missing approval')
+      expect(event.question).toMatchObject({
+        allowFreeText: false,
+        intent: { subjectName: 'Editor', questionZh: '允许操作吗？', approveZh: '本会话允许' },
+      })
+      expect(JSON.stringify(event)).not.toContain('invalid.example')
+      repository.remember(event)
+      return event.question.id
+    })
+    const [first, second] = ids
+    if (!first || !second) throw new Error('missing id')
+    expect(first).not.toBe(second)
+    await expect(repository.respondToQuestion(first, [])).rejects.toThrow()
+    await expect(repository.respondToQuestion(first, 'free text')).rejects.toThrow()
+    await repository.respondToQuestion(second, 'Always deny')
+    await repository.respondToQuestion(first, approval.approve)
+    expect(responses).toEqual(
+      ['two', 'one'].map((sessionId) => ({
+        rpcId: 'rpc-' + sessionId,
+        payload: {
+          ok: true,
+          value: {
+            sessionId,
+            answer: {
+              answers: [{ id: item.id, selected: [sessionId === 'two' ? 'Always deny' : approval.approve] }],
+            },
+          },
+        },
+      })),
+    )
+  })
+  it('handles system input without persistent options and rejects invalid scopes', () => {
+    const input = {
+      ...item,
+      id: 'cua-system-input',
+      intent: approval,
+      options: [{ label: approval.reject }, { label: approval.approve }],
+    }
+    const event = { sessionId: 's', rpcId: 'rpc', questions: [input] }
+    expect(rc6Mapper.event('question/requested', event)).toMatchObject({
+      question: { intent: approval, allowFreeText: false },
+    })
+    for (const bad of [
+      { questions: [item, input] },
+      { wait: { callId: 'call' } },
+      { questions: [{ ...input, multiSelect: true }] },
+      { questions: [{ ...input, options: item.options }] },
+      { questions: [{ ...input, detail: undefined }] },
+    ]) {
+      expect(() => rc6Mapper.event('question/requested', { ...event, ...bad })).toThrow()
+    }
+  })
+})
 
 describe('Rc6InteractionRepository question batch answers', () => {
   it('answers every question of one ask in a single client-response', async () => {

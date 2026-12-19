@@ -97,15 +97,17 @@ export function SessionRow({
   const activity = formatSessionActivity(session.updatedAt, locale)
   const visibleActivity = compactActivity ? formatCompactSessionActivity(session.updatedAt, locale) : activity
   const activityLabel = activity === undefined ? undefined : t('sessions.lastActivity', { time: activity })
-  const waiting = permissions?.some((request) => request.sessionId === session.id)
-    ? 'approval'
-    : questions?.some(
-          (question) => question.sessionId === session.id && question.intent?.kind === 'plan-review',
-        )
-      ? 'plan-review'
-      : questions?.some((question) => question.sessionId === session.id)
-        ? 'answer'
-        : undefined
+  const waiting =
+    permissions?.some((request) => request.sessionId === session.id) ||
+    questions?.some((question) => question.sessionId === session.id && question.intent?.kind === 'approval')
+      ? 'approval'
+      : questions?.some(
+            (question) => question.sessionId === session.id && question.intent?.kind === 'plan-review',
+          )
+        ? 'plan-review'
+        : questions?.some((question) => question.sessionId === session.id)
+          ? 'answer'
+          : undefined
   const showUnreadCompletion =
     unreadCompleted && (session.status === 'idle' || session.status === 'completed')
   const status = archived

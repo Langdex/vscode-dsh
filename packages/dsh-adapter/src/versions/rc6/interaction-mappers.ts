@@ -1,4 +1,5 @@
 import type {
+  ApprovalQuestionIntent,
   BackendEvent,
   PermissionRequest,
   QueuedInput,
@@ -256,8 +257,16 @@ export function question(value: Record<string, unknown>): UserQuestion {
   const firstItem = items[0]
   if (firstItem === undefined) throw new Error('Malformed question/requested questions')
   const choices = firstItem.choices ?? []
+  const rpcId = value.questionRpcId ?? value.rpcId
+  const approval = items.some((item) => item.intent?.kind === 'approval')
+  if (
+    approval &&
+    (items.length !== 1 || value.wait !== undefined || typeof rpcId !== 'string' || !rpcId.trim())
+  )
+    throw new Error('Malformed blocking approval')
   return {
-    id: firstItem.id,
+    // Application and system-input prompts reuse the same item ID across sessions.
+    id: approval ? `approval-question:${String(rpcId)}` : firstItem.id,
     ...(typeof value.questionRpcId === 'string' || typeof value.rpcId === 'string'
       ? { rpcId: stringOr(value.questionRpcId ?? value.rpcId, '') }
       : {}),
@@ -292,7 +301,23 @@ function questionItem(value: Record<string, unknown>): UserQuestionItem {
               : { description: requiredQuestionString(option.description, 'question option description') }),
           }
         })
-  const intent = planReviewIntent(value.intent)
+  const intent = questionIntent(value.intent)
+  if (intent?.kind === 'approval') {
+    const labels = [
+      intent.approve,
+      intent.reject,
+      ...(intent.remember ? [intent.remember.approve, intent.remember.reject] : []),
+    ]
+    if (
+      value.multiSelect === true ||
+      typeof value.detail !== 'string' ||
+      !value.detail.trim() ||
+      labels.length !== choices.length ||
+      new Set(labels).size !== labels.length ||
+      !labels.every((label) => choices.some((choice) => choice.label === label))
+    )
+      throw new Error('Malformed approval options')
+  }
   return {
     id: requiredQuestionString(value.id, 'question id'),
     prompt: requiredQuestionString(
@@ -309,20 +334,46 @@ function questionItem(value: Record<string, unknown>): UserQuestionItem {
     ...(value.multiSelect === undefined
       ? {}
       : { multiSelect: requiredQuestionBoolean(value.multiSelect, 'question multiSelect') }),
-    // rc.6 has no allowFreeText wire flag. The official generic question UI
-    // always offers custom input; plan-review narrowing is presentation-only.
-    allowFreeText: true,
+    allowFreeText: intent?.kind !== 'approval',
     ...(intent === undefined ? {} : { intent }),
   }
 }
 
-/** Upstream intents are a strict tagged union; unknown tags must not be
- * silently rendered as a generic question. */
-function planReviewIntent(value: unknown): UserQuestionItem['intent'] | undefined {
+/** Keep display text separate from answer labels and discard external icon sources. */
+function approvalIntent(intent: Record<string, unknown>): ApprovalQuestionIntent {
+  const label = (value: unknown): string => {
+    if (typeof value !== 'string' || !value.trim() || value.length > 512)
+      throw new Error('Malformed approval label')
+    return value
+  }
+  const remember = intent.remember === undefined ? undefined : object(intent.remember, 'approval actions')
+  const subject = intent.subject === undefined ? undefined : object(intent.subject, 'approval subject')
+  const display = objectOrUndefined(intent.display)
+  const zh = (value: unknown): string | undefined => {
+    const text = objectOrUndefined(value)?.zh
+    return typeof text === 'string' && text.trim() && text.length <= 10000 ? text : undefined
+  }
+  const questionZh = zh(display?.question)
+  const detailZh = zh(display?.detail)
+  const approveZh = zh(display?.approve)
+  return {
+    kind: 'approval',
+    approve: label(intent.approve),
+    reject: label(intent.reject),
+    ...(remember ? { remember: { approve: label(remember.approve), reject: label(remember.reject) } } : {}),
+    ...(subject ? { subjectName: label(subject.name) } : {}),
+    ...(questionZh ? { questionZh } : {}),
+    ...(detailZh ? { detailZh } : {}),
+    ...(approveZh ? { approveZh } : {}),
+  }
+}
+
+function questionIntent(value: unknown): UserQuestionItem['intent'] | undefined {
   if (value === undefined) return undefined
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Malformed question intent')
   const intent = value as Record<string, unknown>
+  if (intent.kind === 'approval') return approvalIntent(intent)
   if (intent.kind !== 'plan-review' || typeof intent.approve !== 'string')
     throw new Error('Malformed question intent')
   return { kind: 'plan-review', approve: intent.approve }

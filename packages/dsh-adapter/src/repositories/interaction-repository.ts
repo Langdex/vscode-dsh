@@ -107,7 +107,10 @@ export class Rc6InteractionRepository implements InteractionRepository {
           allowFreeText: event.question.allowFreeText,
         },
       ]
-      const questionIds = [...new Set(items.map((item) => item.id))]
+      const questionIds =
+        event.question.intent?.kind === 'approval'
+          ? [event.question.id]
+          : [...new Set(items.map((item) => item.id))]
       for (const id of questionIds) {
         this.answered.delete(id)
         this.questions.set(id, {
@@ -193,9 +196,15 @@ export class Rc6InteractionRepository implements InteractionRepository {
         message: 'The DSH question request contains multiple questions; submit one batch response.',
         retryable: false,
       })
+    const approval = pending.items[0]?.intent?.kind === 'approval' ? pending.items[0] : undefined
     const answers = isBatch
-      ? batchAnswers(response, pending)
-      : [singleAnswer({ id: questionId, response: response as string | readonly string[] }, pending.items)]
+      ? batchAnswers(response, approval ? { items: pending.items, questionIds: [approval.id] } : pending)
+      : [
+          singleAnswer(
+            { id: approval?.id ?? questionId, response: response as string | readonly string[] },
+            pending.items,
+          ),
+        ]
     const payload = { ok: true, value: { sessionId: pending.sessionId, answer: { answers } } }
     return this.shareResponse(
       `question:${pending.rpcId}`,
@@ -442,6 +451,11 @@ function singleAnswer(
   const item = items.find((candidate) => candidate.id === entry.id)
   if (item === undefined) throw staleInteraction('question item')
   const { response } = entry
+  if (
+    item.intent?.kind === 'approval' &&
+    (entry.custom !== undefined || (typeof response !== 'string' && response.length !== 1))
+  )
+    throw invalidQuestionAnswer()
   const choices = new Set((item.choices ?? []).map((choice) => choice.id))
   const custom = typeof response === 'string' && !choices.has(response) ? response : entry.custom
   const hasCustom = custom !== undefined && custom.trim().length > 0

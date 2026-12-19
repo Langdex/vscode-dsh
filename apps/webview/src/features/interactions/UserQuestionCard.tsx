@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type ReactElement } from 'react'
 import type { QuestionAnswer, QuestionChoice, UserQuestion, UserQuestionItem } from '@dsh-vscode/domain'
+import { Icon } from '../../ui/Icon.js'
 import { useI18n } from '../../i18n.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 
@@ -35,7 +36,8 @@ interface TimedWaitState {
 // A pending card docks above the composer while the conversation streams;
 // memo keeps those frames from re-rendering the card.
 export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuestionCardProps): ReactElement {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const [remember, setRemember] = useState(false)
   const items = questionItems(props.question)
   const planReview = isPlanReview(items)
   const timedForeground = props.question.state === 'open' && props.question.timed === true
@@ -137,6 +139,73 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
     } catch {
       // The owning hook reports the Host error; keep the draft editable here.
     }
+  }
+  const intent = props.question.intent
+  if (intent?.kind === 'approval') {
+    const persistent = remember && intent.remember !== undefined
+    const actions = remember ? (intent.remember ?? intent) : intent
+    const zh = locale === 'zh'
+    return (
+      <section
+        className="dsh-interaction dsh-interaction--approval"
+        role="group"
+        aria-labelledby={`question-${props.question.id}`}
+      >
+        <header className="dsh-interaction__header">
+          <span className="dsh-interaction__icon" aria-hidden="true">
+            <Icon name="alert" />
+          </span>
+          <div>
+            <h2 id={`question-${props.question.id}`} tabIndex={0}>
+              {zh ? (intent.questionZh ?? props.question.prompt) : props.question.prompt}
+            </h2>
+          </div>
+        </header>
+        <div className="dsh-interaction__body" tabIndex={0}>
+          {intent.subjectName && (
+            <strong>
+              <bdi>{intent.subjectName}</bdi>
+            </strong>
+          )}
+          <p className="dsh-interaction__description">
+            {zh ? (intent.detailZh ?? props.question.detail) : props.question.detail}
+          </p>
+        </div>
+        <div className="dsh-interaction__actions">
+          {intent.remember && (
+            <label>
+              <input
+                type="checkbox"
+                disabled={inputsFrozen}
+                checked={remember}
+                onChange={(event) => setRemember(event.currentTarget.checked)}
+              />{' '}
+              {t('question.rememberDecision')}
+            </label>
+          )}
+          <button
+            type="button"
+            className="dsh-button dsh-button--secondary dsh-button--compact"
+            disabled={inputsFrozen}
+            onClick={() => void submit(actions.reject)}
+          >
+            {t(persistent ? 'question.alwaysDeny' : 'question.deny')}
+          </button>
+          <button
+            type="button"
+            className="dsh-button dsh-button--primary dsh-button--compact"
+            disabled={inputsFrozen}
+            onClick={() => void submit(actions.approve)}
+          >
+            {persistent
+              ? t('question.alwaysAllow')
+              : zh
+                ? (intent.approveZh ?? intent.approve)
+                : intent.approve}
+          </button>
+        </div>
+      </section>
+    )
   }
   return (
     <section

@@ -324,6 +324,28 @@ export function questionItem(value: unknown): UserQuestionItem | undefined {
 export function questionIntent(value: unknown): QuestionIntent | undefined {
   if (value === undefined) return undefined
   const intent = object(value)
+  if (intent?.kind === 'approval') {
+    const remember = object(intent.remember)
+    if (
+      typeof intent.approve !== 'string' ||
+      typeof intent.reject !== 'string' ||
+      (intent.remember !== undefined &&
+        (typeof remember?.approve !== 'string' || typeof remember.reject !== 'string'))
+    )
+      return undefined
+    return {
+      kind: 'approval',
+      approve: intent.approve,
+      reject: intent.reject,
+      ...(typeof remember?.approve === 'string' && typeof remember.reject === 'string'
+        ? { remember: { approve: remember.approve, reject: remember.reject } }
+        : {}),
+      ...(typeof intent.subjectName === 'string' ? { subjectName: intent.subjectName } : {}),
+      ...(typeof intent.questionZh === 'string' ? { questionZh: intent.questionZh } : {}),
+      ...(typeof intent.detailZh === 'string' ? { detailZh: intent.detailZh } : {}),
+      ...(typeof intent.approveZh === 'string' ? { approveZh: intent.approveZh } : {}),
+    }
+  }
   if (intent === undefined || intent.kind !== 'plan-review' || typeof intent.approve !== 'string')
     return undefined
   return { kind: 'plan-review', approve: intent.approve }

@@ -37,7 +37,17 @@ const questionItemSchema = z.object({
   options: z.array(z.object({ label: z.string(), description: z.string().optional() })).optional(),
   multiSelect: z.boolean().optional(),
   intent: z
-    .discriminatedUnion('kind', [z.object({ kind: z.literal('plan-review'), approve: z.string() })])
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('plan-review'), approve: z.string() }),
+      z.object({
+        kind: z.literal('approval'),
+        approve: z.string(),
+        reject: z.string(),
+        remember: z.object({ approve: z.string(), reject: z.string() }).optional(),
+        subject: z.object({ name: z.string() }).optional(),
+        display: z.object({ question: z.unknown(), detail: z.unknown(), approve: z.unknown() }).optional(),
+      }),
+    ])
     .optional(),
 })
 

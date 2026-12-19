@@ -203,6 +203,8 @@ Legacy Host 的 `view` envelope 存在时，它是工具卡的权威投影。无
 
 命令附件按版本化 `CommandAttachmentWire` 映射：没有附件参数的版本须在 Host 拒绝带附件请求；旧 `images` 接受裸图片，后续 `submittedAttachments` 使用有类型标签的图片或 receipt，参数一经声明即使为空也必须发送空数组。组件和用例不判断版本，也不静默丢弃附件。
 
+自动电脑操作通过 `user-questions/request` 发送阻塞式 `intent.kind = approval`。适配器校验单题、单选、范围说明和完整且互异的操作标签。应用授权可带 `remember`，键鼠控制仅提供会话选项。以请求 RPC ID 区分重复的题目 ID，回传原题 ID 和一个原始选项标签。界面仅使用应用名称和本地化文案，不加载上游应用图标。
+
 Alpha Remote Event 的发起客户端在交互结算后可能不会收到取消帧。适配层对本地已接受的审批/问题必须按真实 request identity 补发 resolved；其他客户端的结构化结算也应使待处理卡消失。审批、Goal、Plan、Workflow、Job 和 Tool 状态只由结构化响应或事件推进，不从模型文本推断。
 
 ## 队列、标题与模型

@@ -253,8 +253,7 @@ export interface UserQuestionItem {
   readonly choices?: readonly QuestionChoice[]
   readonly multiSelect?: boolean
   readonly allowFreeText: boolean
-  /** Upstream presentation intent; a UI that does not know the tag renders
-   * the generic option flow. Only `plan-review` exists in the pinned rc.6. */
+  /** Presentation and fixed action labels supplied by DSH. */
   readonly intent?: QuestionIntent
 }
 
@@ -266,10 +265,22 @@ export interface QuestionChoice {
   readonly description?: string
 }
 
-export interface QuestionIntent {
-  readonly kind: 'plan-review'
-  /** The option label that approves the plan; every other label declines. */
+export type QuestionIntent =
+  | ApprovalQuestionIntent
+  | {
+      readonly kind: 'plan-review'
+      readonly approve: string
+    }
+
+export interface ApprovalQuestionIntent {
+  readonly kind: 'approval'
   readonly approve: string
+  readonly reject: string
+  readonly remember?: { readonly approve: string; readonly reject: string }
+  readonly subjectName?: string
+  readonly questionZh?: string
+  readonly detailZh?: string
+  readonly approveZh?: string
 }
 
 export interface QuestionAnswer {
