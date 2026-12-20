@@ -1041,16 +1041,19 @@ function CompactionDisclosure({
       )}
     </span>
   )
-  if (!summary?.trim())
+  if (!summary?.trim()) {
+    if (compaction.phase !== 'start')
+      return <div className="dsh-timeline__compaction dsh-compaction-divider">{label}</div>
     return (
       <p className="dsh-timeline__compaction dsh-timeline__compaction-result">
         <Icon name="terminal" />
-        {compaction.phase === 'start' ? t('timeline.compactionRunning') : label}
+        {t('timeline.compactionRunning')}
       </p>
     )
+  }
   return (
     <div className="dsh-timeline__compaction">
-      <div className="dsh-compaction-actions">
+      <div className="dsh-compaction-divider">
         <button
           className="dsh-timeline__turn-usage-toggle dsh-timeline__compaction-toggle"
           type="button"

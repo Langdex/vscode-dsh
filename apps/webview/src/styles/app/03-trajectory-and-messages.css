@@ -529,11 +529,29 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   color: var(--dsh-danger);
 }
 
-.dsh-compaction-actions {
-  display: flex;
+.dsh-compaction-divider {
+  display: grid;
+  grid-template-columns: minmax(12px, 1fr) minmax(0, auto) minmax(12px, 1fr);
   align-items: center;
-  gap: var(--dsh-space-2);
-  container: dsh-compaction / inline-size;
+  column-gap: var(--dsh-space-2);
+}
+
+.dsh-compaction-divider::before,
+.dsh-compaction-divider::after {
+  content: '';
+  grid-row: 1;
+  border-block-start: 1px solid color-mix(in srgb, var(--dsh-muted) 30%, transparent);
+}
+
+.dsh-compaction-divider::after {
+  grid-column: 3;
+}
+
+.dsh-compaction-divider > :first-child {
+  grid-area: 1 / 2;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dsh-timeline__compaction-toggle {
@@ -541,13 +559,13 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   min-block-size: var(--dsh-work-header-size, 28px);
 }
 
-.dsh-timeline__compaction-toggle .dsh-timeline__compaction-result {
+.dsh-compaction-divider .dsh-timeline__compaction-result {
   min-width: 0;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
 
-.dsh-timeline__compaction-toggle .dsh-timeline__compaction-result > span:first-child {
+.dsh-compaction-divider .dsh-timeline__compaction-result > span:first-child {
   flex: none;
   max-width: 100%;
   overflow: hidden;
@@ -569,7 +587,8 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
 
 .dsh-compaction-preview-button {
   display: inline-flex;
-  flex: none;
+  grid-area: 2 / 1 / 3 / -1;
+  justify-self: center;
   align-items: center;
   gap: var(--dsh-space-1);
   min-height: 26px;
@@ -590,12 +609,6 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
 .dsh-compaction-preview-button:is(:hover, :focus-visible) {
   background: var(--dsh-surface-hover);
   color: var(--dsh-text);
-}
-
-@container dsh-compaction (max-width: 26rem) {
-  .dsh-compaction-preview-button > span {
-    display: none;
-  }
 }
 
 .dsh-timeline__compaction-detail {
