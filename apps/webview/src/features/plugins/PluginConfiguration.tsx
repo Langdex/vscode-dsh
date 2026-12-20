@@ -4,6 +4,7 @@ import type { DshSettingsSnapshot } from '../../app/store.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { Icon } from '../../ui/Icon.js'
 import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 
@@ -141,7 +142,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
           !isKnownRejectedSettingsWrite(reason)
         )
           setDrafts((current) => withoutNamespace(current, plugin.namespace))
-        setError(reason instanceof Error ? reason.message : t('plugins.config.saveFailed'))
+        setError(formatDshError(reason, t, t('plugins.config.saveFailed')))
         return
       }
       setDrafts((current) => withoutNamespace(current, plugin.namespace))
@@ -152,7 +153,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
       try {
         await props.onReload()
       } catch (reason: unknown) {
-        setError(reason instanceof Error ? reason.message : t('plugins.config.saveFailed'))
+        setError(formatDshError(reason, t, t('plugins.config.saveFailed')))
       }
     } finally {
       setSaving(undefined)
@@ -170,7 +171,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
       const configured = await props.onConfigureCredential(credential.reference)
       if (configured) await props.onReload()
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('plugins.config.credentialFailed'))
+      setError(formatDshError(reason, t, t('plugins.config.credentialFailed')))
     } finally {
       setCredentialBusy(undefined)
     }
@@ -184,7 +185,7 @@ export function PluginConfiguration(props: PluginConfigurationProps): ReactEleme
       await props.onRemoveCredential(credential.reference)
       await props.onReload()
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('plugins.config.credentialFailed'))
+      setError(formatDshError(reason, t, t('plugins.config.credentialFailed')))
     } finally {
       setCredentialBusy(undefined)
     }

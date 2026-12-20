@@ -22,6 +22,7 @@ import type {
   RunningInputMode,
 } from '@dsh-vscode/domain'
 import { cacheHitRate } from '@dsh-vscode/timeline'
+import { formatDshErrorMessage } from './app/friendly-error.js'
 import { StatsLine } from './features/chat/StatsLine.js'
 import { SidebarCostMeter } from './features/sessions/SidebarCostMeter.js'
 import { SessionDrawer } from './features/sessions/SessionDrawer.js'
@@ -110,10 +111,15 @@ const useAppControllerImpl = () => {
    * only for the remainder of it.
    */
   const [errorRevision, setErrorRevision] = useState(0)
-  const setError = useCallback((message: string | undefined, initializing = false): void => {
-    setErrorState(message === undefined ? undefined : { message, initializing })
-    setErrorRevision((current) => current + 1)
-  }, [])
+  const setError = useCallback(
+    (message: string | undefined, initializing = false): void => {
+      setErrorState(
+        message === undefined ? undefined : { message: formatDshErrorMessage(message, t), initializing },
+      )
+      setErrorRevision((current) => current + 1)
+    },
+    [t],
+  )
   useEffect(() => {
     let previous: { readonly message: string } | undefined
     const publishFailure = (): void => {

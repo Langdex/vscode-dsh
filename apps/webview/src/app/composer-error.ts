@@ -1,8 +1,10 @@
 import type { Translate } from '../i18n.js'
+import { formatDshErrorMessage } from './friendly-error.js'
 import { publicProtocolErrorCode, publicProtocolErrorMessage } from './protocol-client.js'
 
 export function composerErrorMessage(reason: unknown, t: Translate, fallback: string): string {
-  switch (publicProtocolErrorCode(reason)) {
+  const code = publicProtocolErrorCode(reason)
+  switch (code) {
     case 'SESSION_WRITER_HELD':
       return t('app.error.sessionWriterHeld')
     case 'BACKEND_BUSY':
@@ -25,7 +27,9 @@ export function composerErrorMessage(reason: unknown, t: Translate, fallback: st
       return t('app.error.sendImageData')
     case 'ATTACHMENT_REJECTED':
       return t('app.error.sendAttachmentRejected')
-    default:
-      return publicProtocolErrorMessage(reason) ?? fallback
+    default: {
+      const message = publicProtocolErrorMessage(reason)
+      return message === undefined ? fallback : formatDshErrorMessage(message, t, code)
+    }
   }
 }

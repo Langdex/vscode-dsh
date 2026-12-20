@@ -1379,6 +1379,17 @@ it.each([false, true])('offers permanent deletion in each filter when available:
 })
 
 describe('session archive failures', () => {
+  it('explains how to archive a session with active work in the drawer', async () => {
+    const onArchive = vi
+      .fn()
+      .mockRejectedValue(new Error('The DSH instance is busy. DSH code: workspace-session-active.'))
+    renderDrawer({ onArchive })
+    fireEvent.click(screen.getByRole('button', { name: 'Archive session Fix login bug' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This session still has active work. Stop it before archiving.',
+    )
+  })
+
   it('shows the upstream active-session rejection and releases the row action', async () => {
     const message = "cannot archive session 's1': the session is active (turn)"
     const onArchive = vi.fn().mockRejectedValue(new Error(message))

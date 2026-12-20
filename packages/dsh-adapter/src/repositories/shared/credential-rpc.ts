@@ -7,8 +7,8 @@ export type CredentialRpcMethod = 'credentials.describe' | 'credentials.set' | '
 
 /**
  * Credential providers can echo values in rejection details. Keep the trusted
- * error classification but discard message, cause and context at the adapter
- * boundary before any Host route can expose them to the Webview or logs.
+ * error classification, never the original message, cause or context.
+ * Rebuild only the known rejection marker for credential writes.
  */
 export async function callCredentialRpc<T>(
   transport: DshTransport,
@@ -31,7 +31,16 @@ function safeCredentialRpcError(method: CredentialRpcMethod, error: unknown, sig
   }[method]
 
   if (error instanceof AppError)
-    return new AppError({ code: error.code, message, retryable: error.retryable })
+    return new AppError({
+      code: error.code,
+      message,
+      retryable: error.retryable,
+      ...(method !== 'credentials.describe' &&
+      error.code === 'PERMISSION_DENIED' &&
+      error.context?.rpcCode === 'credential-rejected'
+        ? { context: { rpcCode: 'credential-rejected' } }
+        : {}),
+    })
   if (signal?.aborted === true)
     return new AppError({
       code: 'REQUEST_CANCELLED',

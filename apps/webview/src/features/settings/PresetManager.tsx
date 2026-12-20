@@ -9,6 +9,7 @@ import type {
 import { PresetCard } from '../../components/common/PresetCard.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useI18n } from '../../i18n.js'
 import { PresetCompositionModal, type PresetView } from './PresetCompositionModal.js'
 import { PresetCopyDialog, copyBlocker, type CopyDraft } from './PresetCopyDialog.js'
@@ -224,7 +225,7 @@ export function PresetManager(props: PresetManagerProps): ReactElement | null {
       .catch((reason: unknown) =>
         setRoster((current) => ({
           ...current,
-          error: reason instanceof Error ? reason.message : t('presets.rosterError'),
+          error: formatDshError(reason, t, t('presets.rosterError')),
         })),
       )
       .finally(() => setDefaultingId(undefined))
@@ -245,7 +246,7 @@ export function PresetManager(props: PresetManagerProps): ReactElement | null {
         setView({ id, title: document.name ?? document.id, content: document.content })
       })
       .catch((reason: unknown) =>
-        setViewError(reason instanceof Error ? reason.message : t('presets.compositionError')),
+        setViewError(formatDshError(reason, t, t('presets.compositionError'))),
       )
       .finally(() => setViewLoading(false))
   }
@@ -283,7 +284,7 @@ export function PresetManager(props: PresetManagerProps): ReactElement | null {
             : {
                 ...current,
                 saving: false,
-                error: reason instanceof Error ? reason.message : t('presets.copyError'),
+                error: formatDshError(reason, t, t('presets.copyError')),
               },
         )
         return undefined
@@ -309,7 +310,7 @@ export function PresetManager(props: PresetManagerProps): ReactElement | null {
       .catch((reason: unknown) =>
         setRoster((current) => ({
           ...current,
-          error: reason instanceof Error ? reason.message : t('presets.rosterError'),
+          error: formatDshError(reason, t, t('presets.rosterError')),
         })),
       )
       .finally(() => setDeleting(false))

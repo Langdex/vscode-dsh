@@ -15,6 +15,7 @@ import type {
 } from '@dsh-vscode/domain'
 
 import { useI18n, type Translate } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import { Icon } from '../../ui/Icon.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
@@ -153,7 +154,7 @@ export function CheckpointDrawer(props: CheckpointDrawerProps): ReactElement {
     if (busy || props.loading) return
     setError(undefined)
     void props.onRefresh().catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : t('checkpoints.error'))
+      setError(formatDshError(reason, t, t('checkpoints.error')))
     })
   }
 
@@ -173,7 +174,7 @@ export function CheckpointDrawer(props: CheckpointDrawerProps): ReactElement {
       })
       .catch((reason: unknown) => {
         if (generation === previewGeneration.current)
-          setError(reason instanceof Error ? reason.message : t('checkpoints.error'))
+          setError(formatDshError(reason, t, t('checkpoints.error')))
       })
       .finally(() => {
         if (generation === previewGeneration.current) setPreviewLoading(false)
@@ -194,7 +195,7 @@ export function CheckpointDrawer(props: CheckpointDrawerProps): ReactElement {
         setNotice(t('checkpoints.created'))
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : t('checkpoints.error'))
+        setError(formatDshError(reason, t, t('checkpoints.error')))
       })
       .finally(() => setBusy(false))
   }
@@ -211,7 +212,7 @@ export function CheckpointDrawer(props: CheckpointDrawerProps): ReactElement {
         setNotice(t('checkpoints.deleted'))
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : t('checkpoints.error'))
+        setError(formatDshError(reason, t, t('checkpoints.error')))
       })
       .finally(() => setBusy(false))
   }
@@ -234,7 +235,7 @@ export function CheckpointDrawer(props: CheckpointDrawerProps): ReactElement {
         setNotice(t(result === 'partial' ? 'checkpoints.restorePartial' : 'checkpoints.restoreCompleted'))
       })
       .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : t('checkpoints.error'))
+        setError(formatDshError(reason, t, t('checkpoints.error')))
       })
       .finally(() => setBusy(false))
   }

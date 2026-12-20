@@ -8,6 +8,7 @@ import type {
 } from '@dsh-vscode/domain'
 import type { DshSettingsSnapshot } from '../../app/store.js'
 import { useI18n, type Translate } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { ModelListEditor, type EditableModel } from './ModelListEditor.js'
 import { validateReasoningEfforts } from './ModelReasoningEfforts.js'
@@ -163,7 +164,7 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
       }
       props.onClose(true)
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('settings.updateFailed'))
+      setError(formatDshError(reason, t, t('settings.updateFailed')))
     }
   }
 

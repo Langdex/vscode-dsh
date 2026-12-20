@@ -523,6 +523,14 @@ function unexpectedErrorEntry(requestType: string, error: unknown): UnexpectedEr
   return entry
 }
 
+const PUBLIC_PRESET_ERRORS = new Set([
+  'agent-preset-read-only',
+  'agent-preset-locked',
+  'agent-preset-conflict',
+  'agent-preset-not-found',
+  'agent-preset-invalid',
+])
+
 function publicErrorMessage(
   code: string,
   message: string,
@@ -560,6 +568,7 @@ function publicErrorMessage(
     PROTOCOL_ERROR: 'The DSH returned an invalid response.',
     REQUEST_CANCELLED: 'The DSH request was cancelled.',
     INVALID_CONFIGURATION: 'The DSH configuration is invalid.',
+    SETTINGS_CONFLICT: 'The DSH settings changed; reload and retry.',
     FEATURE_DISABLED: 'This feature is not enabled for the connected DSH instance.',
     CONTEXT_LIMIT: 'The editor context is too large.',
     CONTEXT_EXPIRED: 'The editor context has expired. Capture it again.',
@@ -581,6 +590,16 @@ function publicErrorMessage(
     INTERNAL_ERROR: 'DSH returned an internal error.',
   }
   const base = fallback[code] ?? `DSH operation failed (${code}).`
+  // These routes only need the known reason. Keep methods and diagnostics private.
+  const rpcCode = context?.rpcCode
+  if (
+    typeof rpcCode === 'string' &&
+    (((requestType.startsWith('preset.') || requestType === 'session.configure') &&
+      PUBLIC_PRESET_ERRORS.has(rpcCode)) ||
+      (requestType.startsWith('plugin.credential.') && rpcCode === 'credential-rejected') ||
+      (requestType === 'session.archive' && rpcCode === 'workspace-session-active'))
+  )
+    return `${base} DSH code: ${rpcCode}.`
   if (requestType === 'command.execute') return withFailureDetail(base, context, message)
   // Settings and model configuration failures are actionable in the drawer.
   // Keep the same bounded/redacted diagnostic used for commands; otherwise a
@@ -610,8 +629,7 @@ function publicErrorMessage(
   if (requestType === 'user-question.answer') return withFailureDetail(base, context, message)
   if (requestType === 'session.open' || context?.operation === 'session.open') {
     const stage = typeof context?.stage === 'string' ? context.stage : 'session open'
-    const rpcCode = typeof context?.rpcCode === 'string' ? context.rpcCode : undefined
-    const rpcSuffix = rpcCode === undefined ? '' : ` DSH code: ${rpcCode}.`
+    const rpcSuffix = typeof rpcCode === 'string' ? ` DSH code: ${rpcCode}.` : ''
     return `Unable to open this DSH session during ${stage}. ${base}${rpcSuffix}`
   }
   return base

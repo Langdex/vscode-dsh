@@ -1549,7 +1549,7 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
     expect(safeError).toMatchObject({ code: 'PERMISSION_DENIED', retryable: false })
     expect(safeError.message).not.toContain('sk-test-value')
     expect(safeError.message).not.toContain('password')
-    expect(safeError.context).toBeUndefined()
+    expect(safeError.context).toStrictEqual({ rpcCode: 'credential-rejected' })
     expect((safeError as AppError & { readonly cause?: unknown }).cause).toBeUndefined()
     const serializedErrorResponse = JSON.stringify({
       code: safeError.code,

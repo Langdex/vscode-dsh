@@ -14,6 +14,7 @@ import type {
   ModelProvider,
 } from '@dsh-vscode/domain'
 import type { Translate } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { Icon } from '../../ui/Icon.js'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
@@ -213,7 +214,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
             void props
               .onRefreshCatalog()
               .catch((reason: unknown) =>
-                setSaveError(reason instanceof Error ? reason.message : t('settings.updateFailed')),
+                setSaveError(formatDshError(reason, t, t('settings.updateFailed'))),
               )
               .finally(() => setBusyField(undefined))
           }}

@@ -8,6 +8,7 @@ import {
   type ModelInputModality,
 } from '@dsh-vscode/domain'
 import { publicProtocolErrorCode } from '../../app/protocol-client.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { Icon } from '../../ui/Icon.js'
@@ -201,7 +202,7 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
       setEditingCapacity(new Map())
       setSaved(true)
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('settings.updateFailed'))
+      setError(formatDshError(reason, t, t('settings.updateFailed')))
     }
   }
 

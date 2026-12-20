@@ -7,6 +7,7 @@ import type { CustomProviderTemplate } from './CustomProviderCard.js'
 import { useI18n } from '../../i18n.js'
 import { runtimeEnvironment } from '../../vscode-api.js'
 import { publicProtocolErrorCode } from '../../app/protocol-client.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useStableCallback } from '../../app/useStableCallback.js'
 import {
   deriveCustomProviderTemplate,
@@ -302,7 +303,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         accepted = true
       } catch (reason: unknown) {
         if (openEpochRef.current !== epoch) return
-        setSaveError(reason instanceof Error ? reason.message : t('settings.updateFailed'))
+        setSaveError(formatDshError(reason, t, t('settings.updateFailed')))
       }
       if (openEpochRef.current !== epoch) return
 
@@ -394,7 +395,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
           setConnectionError(cliMissingMessage)
           return
         }
-        setConnectionError(reason instanceof Error ? reason.message : t('settings.connectionApplyFailed'))
+        setConnectionError(formatDshError(reason, t, t('settings.connectionApplyFailed')))
       })
       .finally(() => setConnectionBusy(false))
   })
@@ -528,7 +529,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     void props
       .onOpenDshSettingsDocument()
       .catch((reason: unknown) =>
-        setDocumentError(reason instanceof Error ? reason.message : t('settings.openDocumentFailed')),
+        setDocumentError(formatDshError(reason, t, t('settings.openDocumentFailed'))),
       )
       .finally(() => setBusyField(undefined))
   }
@@ -540,9 +541,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     void props
       .onOpenKeyboardShortcuts()
       .catch((reason: unknown) =>
-        setKeyboardShortcutsError(
-          reason instanceof Error ? reason.message : t('settings.keyboardShortcutsFailed'),
-        ),
+        setKeyboardShortcutsError(formatDshError(reason, t, t('settings.keyboardShortcutsFailed'))),
       )
       .finally(() => setBusyField(undefined))
   }
@@ -559,7 +558,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         setConnectionError((message) => (message === cliMissingMessage ? undefined : message))
       })
       .catch((reason: unknown) =>
-        setDshUpdateError(reason instanceof Error ? reason.message : t('settings.dshUpdateFailed')),
+        setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))),
       )
       .finally(() => setDshUpdateBusy(undefined))
   }
@@ -583,7 +582,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         if (snapshot.status === 'unavailable') setDshUpdateError(dshUpdateFailureMessage(snapshot.failure, t))
       })
       .catch((reason: unknown) =>
-        setDshUpdateError(reason instanceof Error ? reason.message : t('settings.dshUpdateFailed')),
+        setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))),
       )
       .finally(() => setDshUpdateBusy(undefined))
   }

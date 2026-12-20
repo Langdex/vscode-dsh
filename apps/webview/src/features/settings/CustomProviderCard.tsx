@@ -10,6 +10,7 @@ import { isValidCustomProviderId } from '@dsh-vscode/domain'
 import { useI18n, type Translate } from '../../i18n.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { publicProtocolErrorCode } from '../../app/protocol-client.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { Icon } from '../../ui/Icon.js'
 import { ModelListEditor, type EditableModel } from './ModelListEditor.js'
 import { validateReasoningEfforts } from './ModelReasoningEfforts.js'
@@ -139,7 +140,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactElement
       } else {
         if (!committed) setUnconfirmedDraft(undefined)
         if (code === 'SETTINGS_CONFLICT') setRetryWithLatestRevision(true)
-        setError(reason instanceof Error ? reason.message : t('settings.updateFailed'))
+        setError(formatDshError(reason, t, t('settings.updateFailed')))
       }
     } finally {
       setBusy(false)

@@ -2,6 +2,7 @@ import type { CustomProviderCreateResult, CustomProviderDraft, ModelProvider } f
 import type { RefObject } from 'react'
 import type { ProviderCredentialDraft, ProviderSettingChange } from './ProviderSettingsEditor.js'
 import type { Translate } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useStableCallback } from '../../app/useStableCallback.js'
 import type { DshSettingsState } from './general-controls.js'
 import {
@@ -65,7 +66,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
       })
       .catch((reason: unknown) => {
         if (deps.openEpochRef.current === epoch)
-          deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+          deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
       })
       .finally(() => {
         if (applied && deps.openEpochRef.current === epoch) onApplied?.()
@@ -121,7 +122,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
               deps.setEditingProviderId(undefined)
               if (ensureProvider) deps.closeProviderAddition()
             }
-            deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+            deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
           }
           throw reason
         }
@@ -155,7 +156,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
           deps.setEditingProviderId(undefined)
           if (ensureProvider) deps.closeProviderAddition()
           if (!credentialFailed)
-            deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+            deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
         }
       } finally {
         deps.setBusyField(undefined)
@@ -176,7 +177,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
       await deps.onRefreshCatalog()
     } catch (reason: unknown) {
       if (deps.openEpochRef.current === epoch)
-        deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+        deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
     }
   }
 
@@ -255,7 +256,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
         await deps.onRefreshCatalog()
       } catch (reason: unknown) {
         if (deps.openEpochRef.current !== epoch) return
-        deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+        deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
       }
     } catch (reason: unknown) {
       if (deps.openEpochRef.current === epoch) {
@@ -264,7 +265,7 @@ export function useProviderSettingsFlows(deps: ProviderSettingsFlowsDependencies
         deps.setDshState(snapshot === undefined ? { status: 'unavailable' } : { status: 'ready', snapshot })
         deps.setDshSettingsSnapshotFresh(snapshot !== undefined)
         if (isSettingsConflict(reason)) deps.closeRemoval()
-        deps.setSaveError(reason instanceof Error ? reason.message : deps.t('settings.updateFailed'))
+        deps.setSaveError(formatDshError(reason, deps.t, deps.t('settings.updateFailed')))
       }
     } finally {
       deps.setBusyField(undefined)

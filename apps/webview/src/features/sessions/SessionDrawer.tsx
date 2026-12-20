@@ -1,4 +1,5 @@
 import { object } from '../../app/store/unknown-record.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useSessionOrganizer, type SessionAction } from './useSessionOrganizer.js'
 import { WorkspaceBrowserGroups } from './WorkspaceBrowserGroups.js'
 import type { AppStore } from '../../app/store.js'
@@ -434,7 +435,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     void onLoadArchived()
       .catch((reason: unknown) => {
         if (cancelled) return
-        setArchivedError(reason instanceof Error ? reason.message : t('sessions.archivedLoadFailed'))
+        setArchivedError(formatDshError(reason, t, t('sessions.archivedLoadFailed')))
       })
       .finally(() => {
         if (!cancelled) setArchivedLoading(false)
@@ -512,8 +513,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     void props
       .onArchive(session.id)
       .catch((reason: unknown) => {
-        const message = reason instanceof Error ? reason.message : ''
-        setArchiveError(message.trim() === '' ? t('app.error.archiveSession') : message)
+        setArchiveError(formatDshError(reason, t, t('app.error.archiveSession')))
       })
       .finally(() => setRemovingSessionId((current) => (current === session.id ? undefined : current)))
   }
@@ -536,7 +536,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     void props
       .onRestore(session.id)
       .catch((reason: unknown) => {
-        setArchivedError(reason instanceof Error ? reason.message : t('sessions.restoreFailed'))
+        setArchivedError(formatDshError(reason, t, t('sessions.restoreFailed')))
       })
       .finally(() => setRestoringSessionId((current) => (current === session.id ? undefined : current)))
   }
@@ -549,7 +549,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
       .onDelete(deleteTarget.id)
       .then(() => setDeleteTarget(undefined))
       .catch((reason: unknown) => {
-        setDeleteError(reason instanceof Error ? reason.message : t('sessions.deleteFailed'))
+        setDeleteError(formatDshError(reason, t, t('sessions.deleteFailed')))
       })
       .finally(() => setMutationBusy(false))
   }
@@ -577,7 +577,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     void props
       .onMoveSession(workspaceId, sessionId, beforeSessionId)
       .catch((reason: unknown) => {
-        setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
+        setMoveError(formatDshError(reason, t, t('sessions.moveFailed')))
       })
       .finally(() => {
         setPendingSessionOrder((current) => (current?.token === token ? undefined : current))
@@ -600,7 +600,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
     void props
       .onMoveWorkspace(workspaceId, beforeWorkspaceId)
       .catch((reason: unknown) => {
-        setMoveError(reason instanceof Error ? reason.message : t('sessions.moveFailed'))
+        setMoveError(formatDshError(reason, t, t('sessions.moveFailed')))
       })
       .finally(() => {
         setPendingWorkspaceOrder((current) => (current?.token === token ? undefined : current))
@@ -798,7 +798,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
         closeRenameDialog()
       })
       .catch((reason: unknown) => {
-        setRenameError(reason instanceof Error ? reason.message : t('sessions.renameFailed'))
+        setRenameError(formatDshError(reason, t, t('sessions.renameFailed')))
       })
       .finally(() => setMutationBusy(false))
   }

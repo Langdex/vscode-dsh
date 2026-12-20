@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import type { TaskListScope, TaskSummary } from '@dsh-vscode/domain'
 import { useI18n } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import { Icon } from '../../ui/Icon.js'
 
@@ -79,7 +80,7 @@ export function TasksDrawer(props: TasksDrawerProps): ReactElement | null {
       await action()
     } catch (reason) {
       if (generation === actionGeneration.current)
-        setFailure(reason instanceof Error ? reason.message : t('tasks.actionFailed'))
+        setFailure(formatDshError(reason, t, t('tasks.actionFailed')))
     } finally {
       pendingAction.current = false
       setBusy(false)

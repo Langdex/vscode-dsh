@@ -12,6 +12,7 @@ import type { DshSettingsSnapshot } from '../../app/store.js'
 import { ContentFlow } from '../../components/common/ContentFlow.js'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
+import { formatDshError } from '../../app/friendly-error.js'
 import { Icon } from '../../ui/Icon.js'
 import { SettingsDisclosure } from '../settings/SettingsDisclosure.js'
 import { PluginIconTile, type BuiltinPluginIconId } from './PluginIconTile.js'
@@ -240,7 +241,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
         }
         setErrorByItem((current) => ({
           ...current,
-          [itemId]: reason instanceof Error ? reason.message : t('plugins.config.saveFailed'),
+          [itemId]: formatDshError(reason, t, t('plugins.config.saveFailed')),
         }))
         return
       }
@@ -250,7 +251,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
       } catch (reason: unknown) {
         setErrorByItem((current) => ({
           ...current,
-          [itemId]: reason instanceof Error ? reason.message : t('plugins.config.saveFailed'),
+          [itemId]: formatDshError(reason, t, t('plugins.config.saveFailed')),
         }))
       }
     } finally {
@@ -275,7 +276,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
     } catch (reason: unknown) {
       setErrorByItem((current) => ({
         ...current,
-        [item.definition.id]: reason instanceof Error ? reason.message : t('plugins.config.saveFailed'),
+        [item.definition.id]: formatDshError(reason, t, t('plugins.config.saveFailed')),
       }))
     } finally {
       setTogglingId(undefined)
@@ -296,7 +297,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
     } catch (reason: unknown) {
       setErrorByItem((current) => ({
         ...current,
-        [itemId]: reason instanceof Error ? reason.message : t('plugins.config.credentialFailed'),
+        [itemId]: formatDshError(reason, t, t('plugins.config.credentialFailed')),
       }))
     } finally {
       setCredentialBusy(undefined)
@@ -317,7 +318,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
     } catch (reason: unknown) {
       setErrorByItem((current) => ({
         ...current,
-        [itemId]: reason instanceof Error ? reason.message : t('plugins.config.credentialFailed'),
+        [itemId]: formatDshError(reason, t, t('plugins.config.credentialFailed')),
       }))
     } finally {
       setCredentialBusy(undefined)
