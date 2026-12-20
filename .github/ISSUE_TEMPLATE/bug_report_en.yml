@@ -1,0 +1,51 @@
+name: 🐛 Report a bug
+description: Report unexpected behavior, errors, display or performance issues
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. You can attach screenshots or recordings to the description.
+        **This issue will be public.** Remove keys, account details, private conversations and local paths.
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Connection and startup
+        - Sign-in and accounts
+        - Sessions and history
+        - Messages and tool calls
+        - Plugins and automation
+        - Interface and display
+        - Performance and resource usage
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe what you expected and what happened. Include the exact error if available.
+      placeholder: For example, I expected to keep reading earlier tool calls, but each new message scrolled me to the bottom.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the actions in order. If it happens intermittently, mention how often or what triggers it.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Review the details prefilled by the extension. If you opened this on GitHub, fill in what you know.
+      placeholder: Extension, VS Code and DSH versions, OS, connection and UI language
+      render: text
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: 'Run `DSH: Show Redacted Diagnostics` from the Command Palette. Review the output and paste only the relevant lines.'
+      render: text

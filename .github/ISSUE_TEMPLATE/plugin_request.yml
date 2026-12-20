@@ -3,6 +3,11 @@ description: 希望在 VS Code 中使用某个 DSH 插件的功能
 title: '[插件适配] '
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        请描述你最希望在 VS Code 中使用的插件功能。
+        **内容将公开发布。** 请先遮盖密钥、账号、私人对话和本地路径。
   - type: input
     id: plugin
     attributes:
@@ -13,27 +18,18 @@ body:
   - type: input
     id: repository
     attributes:
-      label: 插件仓库或发布页面
-      description: 请提供公开的 GitHub 仓库、npm 页面或文档链接。
+      label: 插件仓库、发布页或文档
       placeholder: https://github.com/owner/repo
-    validations:
-      required: true
-  - type: textarea
-    id: purpose
-    attributes:
-      label: 插件用途
-      placeholder: 这个插件在 DSH 中帮你做什么？
-    validations:
-      required: true
   - type: textarea
     id: integration
     attributes:
-      label: 希望适配的功能
-      placeholder: 例如，希望在会话侧边栏查看今日用量，点击后展开统计图。
+      label: 使用场景与期望的功能
+      description: 插件帮你做什么？希望在 VS Code 的哪个位置使用它？
+      placeholder: 例如，在会话侧边栏查看今日用量，点击后展开统计图。
     validations:
       required: true
   - type: textarea
     id: reference
     attributes:
       label: 补充资料
-      description: 可附插件版本、文档或桌面端截图。请先遮盖账号和敏感内容。
+      description: 可附插件版本、桌面端截图或录屏。

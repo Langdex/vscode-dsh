@@ -5,23 +5,25 @@ labels: [enhancement]
 body:
   - type: markdown
     attributes:
-      value: 如果希望扩展支持某个 DSH 插件，请选择「插件适配需求」。请勿提交敏感信息。
+      value: |
+        如需适配某个 DSH 插件，请选择「插件适配需求」。
+        **内容将公开发布。** 请先遮盖密钥、账号、私人对话和本地路径。
   - type: textarea
     id: problem
     attributes:
       label: 使用场景
-      placeholder: 你想完成什么？目前哪一步不方便？
+      description: 你想完成什么？目前哪一步不方便？
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: 期望的改进
-      placeholder: 例如，希望在会话列表右键菜单里直接复制会话标题。
+      description: 希望怎样操作？可附截图或示意图。
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
       label: 补充说明
-      description: 可附上替代方案、参考链接、截图或示意图。
+      description: 可以分享目前的替代做法或参考链接。

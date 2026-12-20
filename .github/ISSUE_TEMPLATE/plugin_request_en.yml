@@ -1,0 +1,35 @@
+name: 🔌 Request plugin support
+description: Request support for a DSH plugin in VS Code
+title: '[Plugin] '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us which plugin features you would use in VS Code.
+        **This issue will be public.** Remove keys, account details, private conversations and local paths.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin or package name
+      placeholder: e.g. dsh-cost-meter
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: Public repository, package page or docs
+      placeholder: https://github.com/owner/repo
+  - type: textarea
+    id: integration
+    attributes:
+      label: Use case and requested behavior
+      description: What does the plugin help you do, and where would you use it in VS Code?
+      placeholder: For example, show daily usage in the session sidebar and open a chart on click.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Additional context
+      description: Include the plugin version, screenshots or recordings if available.

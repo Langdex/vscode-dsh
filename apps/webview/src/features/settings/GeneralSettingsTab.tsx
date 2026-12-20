@@ -107,7 +107,6 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
         t={t}
         settings={settingsState?.value}
         connectionSource={props.connectionSource}
-        layout={preference?.layout}
         locale={props.locale}
         dshVersion={props.connected ? props.connectedDshVersion : undefined}
         connected={props.connected}

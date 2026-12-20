@@ -367,13 +367,13 @@ describe('SettingsDrawer', () => {
     const url = new URL(link.href)
     expect(url.origin + url.pathname).toBe('https://github.com/mcdottok/vscode-dsh/issues/new')
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      template: 'bug_report.yml',
+      template: 'bug_report_en.yml',
       environment:
-        '扩展版本：0.1.3\nVS Code：1.107.0\nDSH 版本：0.3.0-rc.4\n扩展主机系统：Windows 11 (x64)\n连接方式：DSH Desktop\n连接配置：new-isolated\n界面布局：专注模式\n界面语言：English',
+        'Extension version: 0.1.3\nVS Code: 1.107.0\nDSH version: 0.3.0-rc.4\nExtension host OS: Windows 11 (x64)\nConnection source: DSH Desktop\nConnection mode: new-isolated\nUI language: English',
     })
     for (const [name, template] of [
-      ['Suggest a feature', 'feature_request.yml'],
-      ['Request plugin support', 'plugin_request.yml'],
+      ['Suggest a feature', 'feature_request_en.yml'],
+      ['Request plugin support', 'plugin_request_en.yml'],
     ] as const) {
       expect(within(menu).getByRole<HTMLAnchorElement>('menuitem', { name }).href).toBe(
         `https://github.com/mcdottok/vscode-dsh/issues/new?template=${template}`,
@@ -382,6 +382,25 @@ describe('SettingsDrawer', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('menu', { name: 'Feedback' })).toBeNull()
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('opens the Chinese feedback forms with localized environment details and no layout', async () => {
+    window.localStorage.setItem('dsh-webview-locale', 'zh')
+    renderDrawer({ locale: 'zh', connected: false }, true)
+    fireEvent.click(screen.getByRole('button', { name: '关于', expanded: false }))
+    const about = screen.getByRole('region', { name: '关于' })
+    fireEvent.click(within(about).getByRole('button', { name: '使用反馈', expanded: false }))
+    const menu = screen.getByRole('menu', { name: '使用反馈' })
+    const params = (name: string): URLSearchParams =>
+      new URL(within(menu).getByRole<HTMLAnchorElement>('menuitem', { name }).href).searchParams
+    await waitFor(() => expect(params('Bug 反馈').get('environment')).toContain('扩展版本：0.1.3'))
+    expect(params('Bug 反馈').get('template')).toBe('bug_report.yml')
+    const environment = params('Bug 反馈').get('environment')
+    expect(environment).toContain('连接方式：未连接')
+    expect(environment).toContain('界面语言：简体中文')
+    expect(environment).not.toMatch(/界面布局|DSH 版本/u)
+    expect(params('功能建议').get('template')).toBe('feature_request.yml')
+    expect(params('插件适配需求').get('template')).toBe('plugin_request.yml')
   })
 
   it('guides users from the header Feedback button to General About without linking directly to GitHub', async () => {
@@ -410,7 +429,7 @@ describe('SettingsDrawer', () => {
     const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'Report a bug' })
     await waitFor(() => expect(new URL(link.href).searchParams.get('environment')).toContain('0.1.3'))
     expect(link.href).not.toContain('private')
-    expect(new URL(link.href).searchParams.get('environment')).not.toContain('DSH 版本')
+    expect(new URL(link.href).searchParams.get('environment')).not.toContain('DSH version')
   })
 
   it('opens the recent updates dialog from About without closing the settings drawer on Escape and remembers star dismissal', () => {

@@ -1,4 +1,3 @@
-import type { ConversationLayout } from '../../app/conversation-layout.js'
 import type { ExtensionSettingsSummary, RuntimeConnectionSource } from '@dsh-vscode/domain'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
@@ -33,56 +32,66 @@ export interface AboutSectionProps {
   readonly dshVersion: string | undefined
   readonly connected: boolean
   readonly connectionSource: RuntimeConnectionSource | undefined
-  readonly layout: ConversationLayout | undefined
   readonly locale: Locale
   readonly onOpenRecentUpdates: () => void
   readonly feedbackFocusRequest?: number | undefined
   readonly onConsumeFeedbackFocusRequest?: (() => void) | undefined
 }
 
-// Keep query keys aligned with .github/ISSUE_TEMPLATE/bug_report.yml.
+// Keep the original Chinese filenames for existing links.
+function feedbackUrl(template: 'bug_report' | 'feature_request' | 'plugin_request', locale: Locale): URL {
+  const url = new URL(`${REPOSITORY_URL}/issues/new`)
+  url.searchParams.set('template', `${template}${locale === 'en' ? '_en' : ''}.yml`)
+  return url
+}
+
 // This link leaves the webview. Never serialize settings, event logs or endpoint details.
 function bugReportUrl({
   settings,
   dshVersion,
   connected,
   connectionSource,
-  layout,
+  t,
   locale,
 }: AboutSectionProps): string {
-  const url = new URL(`${REPOSITORY_URL}/issues/new`)
-  url.searchParams.set('template', 'bug_report.yml')
+  const url = feedbackUrl('bug_report', locale)
   const lines: string[] = []
+  const add = (label: string, value: string): void => {
+    lines.push(`${label}${locale === 'zh' ? '：' : ': '}${value}`)
+  }
   const addVersion = (key: string, value: string | undefined): void => {
     if (
       value &&
       value.length <= 64 &&
       /^v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|insider|insiders|dev|stable)(?:\.\d+)*)?$/iu.test(value)
     )
-      lines.push(`${key}：${value}`)
+      add(key, value)
   }
-  addVersion('扩展版本', settings?.extensionVersion)
+  addVersion(t('settings.about.report.extension'), settings?.extensionVersion)
   addVersion('VS Code', settings?.vscodeVersion)
-  if (connected) addVersion('DSH 版本', dshVersion)
+  if (connected) addVersion(t('settings.about.report.dsh'), dshVersion)
   if (settings?.hostOS)
-    lines.push(`扩展主机系统：${settings.hostOS}${settings.hostArch ? ` (${settings.hostArch})` : ''}`)
-  const sources = { desktop: 'DSH Desktop', cli: 'DSH CLI', external: '外部服务' }
-  lines.push(`连接方式：${!connected ? '未连接' : connectionSource ? sources[connectionSource] : '已连接'}`)
-  if (settings) lines.push(`连接配置：${settings.connection.mode}`)
-  if (layout) lines.push(`界面布局：${layout === 'focused' ? '专注模式' : '经典模式'}`)
-  lines.push(`界面语言：${locale === 'zh' ? '简体中文' : 'English'}`)
+    add(
+      t('settings.about.report.host'),
+      `${settings.hostOS}${settings.hostArch ? ` (${settings.hostArch})` : ''}`,
+    )
+  const sources = { desktop: 'DSH Desktop', cli: 'DSH CLI', external: t('settings.about.report.external') }
+  add(
+    t('settings.about.report.source'),
+    !connected
+      ? t('runtime.status.idle')
+      : connectionSource
+        ? sources[connectionSource]
+        : t('runtime.status.connected'),
+  )
+  if (settings) add(t('settings.about.report.mode'), settings.connection.mode)
+  add(t('settings.about.report.language'), locale === 'zh' ? '简体中文' : 'English')
   url.searchParams.set('environment', lines.join('\n'))
   return url.href
 }
 
 export function AboutSection(props: AboutSectionProps): ReactElement {
-  const {
-    t,
-    settings,
-    onOpenRecentUpdates,
-    feedbackFocusRequest,
-    onConsumeFeedbackFocusRequest,
-  } = props
+  const { t, settings, onOpenRecentUpdates, feedbackFocusRequest, onConsumeFeedbackFocusRequest } = props
   const extensionVersion = settings?.extensionVersion
   const panelId = useId()
   const feedbackMenuId = useId()
@@ -116,13 +125,13 @@ export function AboutSection(props: AboutSectionProps): ReactElement {
       id: 'feature',
       icon: 'new-chat',
       label: t('settings.about.feature'),
-      href: `${REPOSITORY_URL}/issues/new?template=feature_request.yml`,
+      href: feedbackUrl('feature_request', props.locale).href,
     },
     {
       id: 'plugin',
       icon: 'plugin-pinwheel',
       label: t('settings.about.plugin'),
-      href: `${REPOSITORY_URL}/issues/new?template=plugin_request.yml`,
+      href: feedbackUrl('plugin_request', props.locale).href,
     },
   ]
 

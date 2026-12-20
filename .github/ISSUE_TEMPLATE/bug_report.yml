@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        请先搜索已有问题。如果从扩展「设置 → 常规 → 关于」打开，环境信息会自动填写，可在提交前修改。
-        **这是公开反馈。** 请遮住截图和日志中的密钥、账号、私人对话及本地路径。
+        请先搜索已有问题。可以直接在问题描述中粘贴截图或录屏。
+        **内容将公开发布。** 请先遮盖密钥、账号、私人对话和本地路径。
   - type: dropdown
     id: category
     attributes:
@@ -26,40 +26,26 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: 问题描述
-      placeholder: 例如，在运行中的会话里向上翻看工具调用时，画面突然跳回底部。
+      label: 遇到了什么问题？
+      description: 请说明预期结果和实际表现。如有报错，请附上原文。
+      placeholder: 例如，向上翻看工具调用时，希望停在当前位置，但每次收到新消息都会跳到底部。
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: 复现步骤
-      placeholder: |
-        1. 打开……
-        2. 点击……
-        3. 出现……
-  - type: textarea
-    id: outcome
-    attributes:
-      label: 预期表现与实际表现
-      placeholder: |
-        我希望看到……
-        实际看到……
-  - type: textarea
-    id: media
-    attributes:
-      label: 截图或录屏
-      description: 可以直接粘贴截图或拖入文件，请先遮盖敏感信息。
+      description: 按顺序列出操作。如果只偶尔发生，请说明频率或触发条件。
   - type: textarea
     id: environment
     attributes:
       label: 环境信息
-      description: 请核对自动填写的内容。如果从 GitHub 打开，填写已知项目即可。
-      placeholder: 扩展版本、VS Code 版本、DSH 版本、操作系统、连接方式、界面布局和语言
+      description: 从扩展打开时会自动填写，请核对。直接从 GitHub 打开时，填写已知信息即可。
+      placeholder: 扩展版本、VS Code 版本、DSH 版本、系统、连接方式和界面语言
       render: text
   - type: textarea
     id: diagnostics
     attributes:
-      label: 补充诊断信息
-      description: '可运行命令 `DSH: Show Redacted Diagnostics`，检查并粘贴与问题相关的片段。'
+      label: 诊断片段
+      description: '在命令面板运行 `DSH: Show Redacted Diagnostics`，检查后仅粘贴相关片段。'
       render: text
