@@ -2,7 +2,7 @@
   "name": "dsh-coding-for-vscode",
   "displayName": "DSH Coding For Vscode",
   "description": "%extension.description%",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": "mcdottok",
   "icon": "resources/dsh.png",
   "license": "MIT",

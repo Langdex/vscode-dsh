@@ -2844,9 +2844,14 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 .dsh-settings__model-dialog-body .dsh-settings__recent-update-title {
+  margin: 0;
   color: var(--dsh-text);
   font-size: var(--dsh-font-size-xs);
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.dsh-settings__recent-update-list + .dsh-settings__recent-update-title {
+  margin-block-start: var(--dsh-space-1);
 }
 
 .dsh-settings__recent-update-list {

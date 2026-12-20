@@ -446,7 +446,11 @@ describe('SettingsDrawer', () => {
     fireEvent.click(recentButton)
     const dialog = screen.getByRole('dialog', { name: "What's new" })
     expect(RECENT_UPDATES.length).toBeGreaterThan(0)
-    for (const entry of RECENT_UPDATES) expect(within(dialog).getByText('v' + entry.version)).toBeDefined()
+    for (const entry of RECENT_UPDATES) {
+      expect(within(dialog).getByText('v' + entry.version)).toBeDefined()
+      for (const group of entry.groups)
+        expect(within(dialog).getAllByRole('heading', { name: group.title.en }).length).toBeGreaterThan(0)
+    }
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: "What's new" })).toBeNull()

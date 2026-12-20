@@ -1,4 +1,4 @@
-import { useId, type ReactElement, type Ref } from 'react'
+import { Fragment, useId, type ReactElement, type Ref } from 'react'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { Icon } from '../../ui/Icon.js'
 import { RELEASES_URL } from './AboutSection.js'
@@ -67,12 +67,16 @@ export function RecentUpdatesDialog({
                     </span>
                   ) : null}
                 </div>
-                <p className="dsh-settings__recent-update-title">{entry.title[locale]}</p>
-                <ul className="dsh-settings__recent-update-list">
-                  {entry.highlights[locale].map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
+                {entry.groups.map((group) => (
+                  <Fragment key={group.title.en}>
+                    <h4 className="dsh-settings__recent-update-title">{group.title[locale]}</h4>
+                    <ul className="dsh-settings__recent-update-list">
+                      {group.highlights[locale].map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </Fragment>
+                ))}
               </section>
             )
           })}
