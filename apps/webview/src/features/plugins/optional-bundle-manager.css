@@ -1124,9 +1124,23 @@
   background: var(--stg-hover, color-mix(in srgb, var(--dsh-text) 4%, transparent));
 }
 
+.dsh-plugin-market__icon {
+  display: flex;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  font-weight: 600;
+}
+
+.dsh-plugin-market__icon .dsh-plugin-icon-tile {
+  flex-basis: 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
 .dsh-plugin-market__card-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px;
   min-width: 0;

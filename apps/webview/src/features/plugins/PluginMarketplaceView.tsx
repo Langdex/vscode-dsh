@@ -1,5 +1,6 @@
 import { pluginMarketKey } from '@dsh-vscode/domain'
 import type {
+  ManagedPluginEntry,
   PluginManagerBundle,
   PluginMarketCategory,
   PluginMarketItem,
@@ -11,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { PluginIconTile } from './PluginIconTile.js'
 import {
   formatCompactCount,
   isNewerSemver,
@@ -20,6 +22,7 @@ import {
 } from './optional-bundle-model.js'
 
 export interface PluginMarketplaceViewProps {
+  readonly pluginsByEntryId: ReadonlyMap<string, ManagedPluginEntry>
   readonly bundles: readonly PluginManagerBundle[]
   readonly busyKey: string | undefined
   readonly installBusy: boolean
@@ -46,6 +49,80 @@ function registryVersions(items: readonly PluginMarketItem[]): Map<string, strin
     if (item.version && !item.installSpec.includes('://')) versions.set(item.name.toLowerCase(), item.version)
   }
   return versions
+}
+
+function MarketIcon({
+  item,
+  installedIcon,
+  featureRequest,
+}: {
+  readonly item: PluginMarketItem
+  readonly installedIcon: string | undefined
+  readonly featureRequest: PluginMarketplaceViewProps['featureRequest']
+}): ReactElement {
+  const target = useRef<HTMLSpanElement>(null)
+  const [remote, setRemote] = useState<{ id: string; src: string }>()
+  const [failedLocal, setFailedLocal] = useState<string>()
+  const [failedIconId, setFailedIconId] = useState<string>()
+  const local = installedIcon !== failedLocal ? installedIcon : undefined
+  const id = item.iconId && item.iconId !== failedIconId ? item.iconId : item.avatarId
+  useEffect(() => {
+    if (local || !id || !target.current) return
+    let active = true
+    const load = (): void => {
+      void featureRequest<{ icon: string | null }>({
+        type: 'plugin.market.icon',
+        requestId: newRequestId(),
+        payload: { iconId: id },
+      })
+        .then(({ icon }) => {
+          if (!active) return
+          if (icon) setRemote({ id, src: icon })
+          else if (id === item.iconId) setFailedIconId(id)
+        })
+        .catch(() => {
+          if (active && id === item.iconId) setFailedIconId(id)
+        })
+    }
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? undefined
+        : new IntersectionObserver(
+            (entries) => {
+              if (active && entries.some((entry) => entry.isIntersecting)) {
+                observer?.disconnect()
+                load()
+              }
+            },
+            { rootMargin: '120px' },
+          )
+    if (observer) observer.observe(target.current)
+    else load()
+    return () => {
+      active = false
+      observer?.disconnect()
+    }
+  }, [featureRequest, id, item.iconId, local])
+  const name = item.name.replace(/^@[^/]+\//u, '').replace(/^dsh[-_.]/iu, '')
+  const initials = name
+    .split(/[-_.\s]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join('')
+    .toUpperCase()
+  return (
+    <span className="dsh-plugin-market__icon" ref={target}>
+      <PluginIconTile
+        src={local ?? (remote?.id === id ? remote?.src : undefined)}
+        onImageError={() => {
+          if (local) setFailedLocal(local)
+          else if (id === item.iconId) setFailedIconId(id)
+        }}
+        initials={initials}
+      />
+    </span>
+  )
 }
 
 const PAGE_SIZE = 24
@@ -455,6 +532,15 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
               const installed = bundlesBySource.get(item.sourceId ?? pluginMarketKey(item))
               const source = registry ? 'npm' : /\.(tgz|tar\.gz)$/iu.test(item.installSpec) ? 'tar.gz' : 'Git'
               const isInstalled = installed !== undefined && installed.availability !== 'missing'
+              const installedIcon =
+                installed?.icon ??
+                installed?.rows
+                  .map(
+                    (row) =>
+                      row.meta?.icon ??
+                      (row.entryId ? props.pluginsByEntryId.get(row.entryId)?.meta?.icon : undefined),
+                  )
+                  .find(Boolean)
               const hasUpdate =
                 registry &&
                 isInstalled &&
@@ -468,6 +554,11 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
               return (
                 <li key={pluginMarketKey(item)} className="dsh-plugin-market__card">
                   <div className="dsh-plugin-market__card-top">
+                    <MarketIcon
+                      item={item}
+                      installedIcon={installedIcon}
+                      featureRequest={props.featureRequest}
+                    />
                     <div className="dsh-plugin-market__card-heading">
                       <div className="dsh-plugin-market__card-title-row">
                         <strong title={title}>{title}</strong>

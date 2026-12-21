@@ -247,6 +247,14 @@ const safeHttpsUrlSchema = z
 
 export const pluginMarketItemSchema = z
   .object({
+    avatarId: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
+    iconId: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
     name: safeLabel,
     title: pluginBundleTextSchema,
     description: pluginBundleTextSchema.optional(),

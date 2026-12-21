@@ -28,6 +28,7 @@ const MAX_CATEGORIES = 64
 export type MarketFetch = (input: string, init?: RequestInit) => Promise<Response>
 
 interface CachedCatalog {
+  readonly icons: ReadonlyMap<string, string>
   readonly fetchedAt: string
   readonly expiresAt: number
   readonly items: readonly PluginMarketItem[]
@@ -50,6 +51,9 @@ export class PluginMarketService {
   private readonly fetchImpl: MarketFetch
   private readonly now: () => number
   private cache: CachedCatalog | undefined
+  private readonly iconCache = new Map<string, Promise<string | null>>()
+  private readonly iconWorkers = Array.from({ length: 4 }, () => Promise.resolve())
+  private nextWorker = 0
   private lastSearch?: {
     readonly catalog: CachedCatalog
     readonly key: string
@@ -61,6 +65,25 @@ export class PluginMarketService {
     this.sources = options.sources ?? DEFAULT_CATALOG_SOURCES
     this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init))
     this.now = options.now ?? (() => Date.now())
+  }
+
+  /** Only resolve IDs issued by the active catalog, never a Webview-supplied URL. */
+  public async icon(id: string, signal?: AbortSignal): Promise<string | null> {
+    const url = this.cache?.icons.get(id)
+    if (!url) return null
+    const cached = this.iconCache.get(id)
+    if (cached) return awaitRaceAbort(cached, signal)
+    const slot = this.nextWorker++ % this.iconWorkers.length
+    const pending = (this.iconWorkers[slot] ?? Promise.resolve())
+      .then(() => fetchMarketIcon(url, this.fetchImpl))
+      .catch(() => null)
+    this.iconWorkers[slot] = pending.then(() => undefined)
+    this.iconCache.set(id, pending)
+    if (this.iconCache.size > 96) {
+      const oldest = this.iconCache.keys().next().value
+      if (oldest !== undefined) this.iconCache.delete(oldest)
+    }
+    return awaitRaceAbort(pending, signal)
   }
 
   public async search(
@@ -130,7 +153,10 @@ export class PluginMarketService {
 
     const task = this.fetchFirstAvailableCatalog()
       .then((loaded) => {
-        if (this.inFlight === task) this.cache = loaded
+        if (this.inFlight === task) {
+          this.cache = loaded
+          this.iconCache.clear()
+        }
         return loaded
       })
       .finally(() => {
@@ -145,12 +171,14 @@ export class PluginMarketService {
     for (const source of this.sources) {
       try {
         const payload = await fetchSafeJson(source, this.fetchImpl)
-        const parsed = parseMarketCatalogDocument(payload)
+        const icons = new Map<string, string>()
+        const parsed = parseMarketCatalogDocument(payload, icons)
         if (parsed.items.length > 0) {
           const timestamp = this.now()
           return {
             fetchedAt: new Date(timestamp).toISOString(),
             expiresAt: timestamp + CACHE_TTL_MS,
+            icons,
             items: parsed.items,
             categories: parsed.categories,
           }
@@ -216,18 +244,14 @@ async function fetchSafeJson(initialUrl: string, fetchImpl: MarketFetch): Promis
     const contentLength = Number(response.headers.get('content-length'))
     if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES)
       throw new Error('Marketplace catalog exceeds maximum size.')
-    const text = await readBoundedText(response, MAX_RESPONSE_BYTES)
+    const text = (await readBoundedBytes(response, MAX_RESPONSE_BYTES)).toString('utf8')
     return JSON.parse(text) as unknown
   }
   throw new Error('Marketplace redirect limit reached.')
 }
 
-async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
-  if (response.body === null) {
-    const text = await response.text()
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new Error('Marketplace catalog too large.')
-    return text
-  }
+async function readBoundedBytes(response: Response, maxBytes: number): Promise<Buffer> {
+  if (!response.body) throw new Error('Empty marketplace response.')
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
@@ -245,10 +269,60 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
   } finally {
     reader.releaseLock()
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
 }
 
-export function parseMarketCatalogDocument(document: unknown): {
+function githubAvatarUrl(homepage: string | undefined): string | undefined {
+  // Use the repository owner, never arbitrary display text from the author field.
+  const owner = githubRepository(homepage)?.split('/')[0]
+  if (!owner || !/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/u.test(owner)) return undefined
+  return `https://avatars.githubusercontent.com/${owner}?s=64`
+}
+
+function registerImage(icons: Map<string, string>, url: string | undefined): string | undefined {
+  if (!url) return undefined
+  const id = createHash('sha256').update(url).digest('hex')
+  icons.set(id, url)
+  return id
+}
+
+function marketIconUrl(value: unknown, homepage: string | undefined): string | undefined {
+  const repo = githubRepository(homepage)
+  if (!repo || typeof value !== 'string' || value.length > 2048) return undefined
+  const raw = value.replace(
+    /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/raw\//iu,
+    'https://raw.githubusercontent.com/$1/',
+  )
+  const url = validateHttpsUrl(raw)
+  if (!url?.toLowerCase().startsWith('https://raw.githubusercontent.com/' + repo + '/')) return undefined
+  return /^[^?#]+\.(?:png|jpe?g|webp)$/iu.test(url) ? url : undefined
+}
+
+async function fetchMarketIcon(url: string, fetchImpl: MarketFetch): Promise<string | null> {
+  const max = 192 * 1024 - 32
+  const response = await fetchImpl(url, {
+    redirect: 'error',
+    credentials: 'omit',
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok || Number(response.headers.get('content-length')) > max) {
+    await response.body?.cancel()
+    return null
+  }
+  const bytes = await readBoundedBytes(response, max)
+  let mime: string
+  if (bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') mime = 'image/png'
+  else if (bytes.subarray(0, 3).toString('hex') === 'ffd8ff') mime = 'image/jpeg'
+  else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP')
+    mime = 'image/webp'
+  else return null
+  return 'data:' + mime + ';base64,' + bytes.toString('base64')
+}
+
+export function parseMarketCatalogDocument(
+  document: unknown,
+  icons = new Map<string, string>(),
+): {
   readonly items: readonly PluginMarketItem[]
   readonly categories: readonly PluginMarketCategory[]
 } {
@@ -266,7 +340,7 @@ export function parseMarketCatalogDocument(document: unknown): {
 
   for (const [fallbackKey, rawEntry] of rawEntries) {
     if (bySource.size >= MAX_CATALOG_ITEMS) break
-    const parsed = parseMarketEntry(rawEntry, fallbackKey)
+    const parsed = parseMarketEntry(rawEntry, fallbackKey, icons)
     if (parsed === undefined) continue
     const key = pluginMarketKey(parsed)
     const existing = bySource.get(key)
@@ -335,7 +409,11 @@ function extractRawEntries(
   return []
 }
 
-function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): PluginMarketItem | undefined {
+function parseMarketEntry(
+  raw: unknown,
+  fallbackKey: string | undefined,
+  icons: Map<string, string>,
+): PluginMarketItem | undefined {
   const record = asRecord(raw)
   if (record === undefined) return undefined
 
@@ -393,7 +471,11 @@ function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): Plugin
     64,
   )
 
+  const iconId = registerImage(icons, marketIconUrl(record.icon, homepageUrl))
+  const avatarId = registerImage(icons, githubAvatarUrl(homepageUrl))
   return {
+    ...(iconId ? { iconId } : {}),
+    ...(avatarId ? { avatarId } : {}),
     name: rawName,
     title,
     ...(description === undefined ? {} : { description }),

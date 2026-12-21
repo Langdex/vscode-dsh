@@ -6,6 +6,8 @@ const SAFE_ICON_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[
 
 export interface PluginIconTileProps {
   readonly src?: string | undefined
+  readonly initials?: string | undefined
+  readonly onImageError?: () => void
   readonly builtinId?: BuiltinPluginIconId | undefined
 }
 
@@ -23,8 +25,13 @@ export function PluginIconTile(props: PluginIconTileProps): ReactElement {
           src={safeSrc}
           alt=""
           decoding="async"
-          onError={() => setFailedSrc(safeSrc)}
+          onError={() => {
+            setFailedSrc(safeSrc)
+            props.onImageError?.()
+          }}
         />
+      ) : props.initials ? (
+        <span>{props.initials}</span>
       ) : (
         renderFallbackSvg(props.builtinId)
       )}

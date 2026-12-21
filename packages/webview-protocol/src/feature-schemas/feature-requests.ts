@@ -549,6 +549,13 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('plugin.market.icon'),
+      ...featureRequestBase,
+      payload: z.object({ iconId: z.string().regex(/^[a-f0-9]{64}$/u) }).strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('plugin.market.search'),
       ...featureRequestBase,
       payload: z

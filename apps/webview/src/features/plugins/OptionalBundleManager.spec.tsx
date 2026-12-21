@@ -1368,6 +1368,50 @@ describe('OptionalBundleManager', () => {
     )
   })
 
+  it('prefers plugin icons, then owner avatars, then initials', async () => {
+    const avatar = 'data:image/jpeg;base64,CCCC'
+    const local = 'data:image/png;base64,AAAA'
+    const remote = 'data:image/png;base64,BBBB'
+    const { requests, render: mounted } = mountManager((request) => {
+      if (request.type === 'plugin.bundles.list')
+        return {
+          kind: 'plugin.bundles',
+          available: true,
+          plugins: [],
+          bundles: [{ ...bundle, official: false, icon: local }],
+        }
+      if (request.type === 'plugin.market.search')
+        return {
+          kind: 'plugin.market.results',
+          available: true,
+          categories: [],
+          total: 3,
+          totalCatalog: 3,
+          items: [bundle.name, 'dsh-event-log', 'dsh-task-board'].map((name, i) => ({
+            name,
+            title: name,
+            installSpec: name,
+            labels: [],
+            ...(i < 2 ? { iconId: String(i).repeat(64) } : {}),
+            avatarId: 'a'.repeat(64),
+          })),
+        }
+      if (request.type === 'plugin.market.icon')
+        return { kind: 'plugin.market.icon', icon: request.payload.iconId.startsWith('a') ? avatar : remote }
+      return defaultResponse(request)
+    })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketplace' }))
+    await screen.findByText('dsh-task-board')
+    const images = (): HTMLImageElement[] =>
+      Array.from(mounted.container.querySelectorAll<HTMLImageElement>('.dsh-plugin-market__icon img'))
+    await waitFor(() => expect(images().map((img) => img.src)).toEqual([local, remote, avatar]))
+    expect(requests.filter((request) => request.type === 'plugin.market.icon')).toHaveLength(2)
+    fireEvent.error(images()[1]!)
+    await waitFor(() => expect(images().map((img) => img.src)).toEqual([local, avatar, avatar]))
+    fireEvent.error(images()[1]!)
+    expect(screen.getByText('EL')).toBeTruthy()
+  })
+
   it('browses marketplace items, shows installed and update status, and installs directly', async () => {
     const installedBundle = {
       ...bundle,

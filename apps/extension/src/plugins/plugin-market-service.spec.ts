@@ -182,6 +182,72 @@ describe('PluginMarketService', () => {
     expect(repo.items[0]?.sourceId).toMatch(/^[0-9a-f]{64}$/u)
   })
 
+  it('loads only catalog icons from the listed repository, on demand and with bounded caching', async () => {
+    const root = 'https://raw.githubusercontent.com/team/clock/main/'
+    const icons = [
+      root + 'logo.png',
+      root + 'invalid.png',
+      root + 'large.png',
+      'https://raw.githubusercontent.com/other/repo/main/logo.png',
+      'https://invalid.test/logo.png',
+    ]
+    const plugins = icons.map((icon, i) => ({
+      npm: 'clock-' + i,
+      icon,
+      url: 'https://github.com/team/clock',
+    }))
+    const calls: string[] = []
+    const service = new PluginMarketService({
+      fetchImpl: (url, init) => {
+        calls.push(url)
+        if (!url.startsWith(root)) return Promise.resolve(new Response(JSON.stringify({ plugins })))
+        expect(init?.redirect).toBe('error')
+        if (url.endsWith('invalid.png')) return Promise.resolve(new Response('<html>'))
+        if (url.endsWith('large.png')) return Promise.resolve(new Response(new Uint8Array(200_000)))
+        return Promise.resolve(new Response(Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)))
+      },
+    })
+    const { items } = await service.search({ sort: 'name' })
+    expect(items.filter((item) => item.iconId)).toHaveLength(3)
+    expect(JSON.stringify(items)).not.toContain(root)
+    expect(await service.icon('0'.repeat(64))).toBeNull()
+    expect(calls).toHaveLength(1)
+    const id = items[0]?.iconId ?? ''
+    expect(await Promise.all([service.icon(id), service.icon(id)])).toEqual(
+      Array(2).fill('data:image/png;base64,iVBORw0KGgo='),
+    )
+    expect(calls).toHaveLength(2)
+    expect(await service.icon(items[1]?.iconId ?? '')).toBeNull()
+    expect(await service.icon(items[2]?.iconId ?? '')).toBeNull()
+  })
+
+  it('shares a cached avatar by GitHub repository owner and ignores arbitrary author labels', async () => {
+    const plugins = [
+      { npm: 'first', author: 'Other', url: 'https://github.com/Example-Team/one' },
+      { npm: 'second', url: 'https://github.com/example-team/two/tree/main/example' },
+      { npm: 'third', author: 'Other', url: 'https://github.com.invalid.test/other/example' },
+    ]
+    const avatar = 'https://avatars.githubusercontent.com/example-team?s=64'
+    const calls: string[] = []
+    const service = new PluginMarketService({
+      fetchImpl: (url) => {
+        calls.push(url)
+        return Promise.resolve(
+          new Response(url === avatar ? Uint8Array.of(255, 216, 255) : JSON.stringify({ plugins })),
+        )
+      },
+    })
+    const { items } = await service.search({ sort: 'name' })
+    const id = items[0]?.avatarId ?? ''
+    expect(id).toMatch(/^[a-f0-9]{64}$/u)
+    expect(items[1]?.avatarId).toBe(id)
+    expect(items[2]?.avatarId).toBeUndefined()
+    expect(calls).toHaveLength(1)
+    await Promise.all([service.icon(id), service.icon(id)])
+    expect(await service.icon(id)).toBe('data:image/jpeg;base64,/9j/')
+    expect(calls.slice(1)).toEqual([avatar])
+  })
+
   it('returns unavailable network error cleanly when all sources fail', async () => {
     const service = new PluginMarketService({
       sources: ['https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/plugins.json'],

@@ -22,6 +22,7 @@ import {
   pluginBundleChangeResultSchema,
   pluginBundleUpdateResultSchema,
   pluginBundleVersionListSchema,
+  pluginIconDataUrlSchema,
   pluginInspectionSchema,
   pluginMarketSearchResultSchema,
   pluginRegistriesSchema,
@@ -300,6 +301,7 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('plugin.bundle.changed'), result: pluginBundleChangeResultSchema }).strict(),
   z.object({ kind: z.literal('plugin.versions'), versions: pluginBundleVersionListSchema }).strict(),
   z.object({ kind: z.literal('plugin.bundle.updated'), update: pluginBundleUpdateResultSchema }).strict(),
+  z.object({ kind: z.literal('plugin.market.icon'), icon: pluginIconDataUrlSchema.nullable() }).strict(),
   z
     .object({
       kind: z.literal('plugin.market.results'),

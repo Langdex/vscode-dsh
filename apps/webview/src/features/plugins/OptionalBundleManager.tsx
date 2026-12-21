@@ -1176,6 +1176,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
 
               {activeView === 'market' ? (
                 <PluginMarketplaceView
+                  pluginsByEntryId={pluginsByEntryId}
                   bundles={allBundles}
                   busyKey={busyKey}
                   installBusy={installBusy}

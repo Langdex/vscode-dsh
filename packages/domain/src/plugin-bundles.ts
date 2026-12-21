@@ -203,6 +203,8 @@ export interface PluginMarketCategory {
 }
 
 export interface PluginMarketItem {
+  readonly iconId?: string
+  readonly avatarId?: string
   readonly sourceId?: string
   readonly name: string
   readonly title: PluginLocalizedText
