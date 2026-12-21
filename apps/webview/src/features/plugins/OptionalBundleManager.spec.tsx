@@ -1300,6 +1300,74 @@ describe('OptionalBundleManager', () => {
     ).toBe(true)
   })
 
+  it('keeps same-name sources separate across pages, retries failures and installs the selected repository', async () => {
+    const pkg = { name: 'clock', title: 'Clock', installSpec: 'clock', labels: [], author: 'registry-owner' }
+    const git = {
+      ...pkg,
+      installSpec: 'https://github.com/another/clock',
+      sourceId: 'a'.repeat(64),
+      author: 'another',
+      version: '9.0.0',
+    }
+    let fail = true
+    const { requests } = mountManager((request) => {
+      if (request.type === 'plugin.bundles.list')
+        return {
+          kind: 'plugin.bundles',
+          available: true,
+          bundles: [
+            { ...bundle, name: 'clock', version: '1.0.0', update: 'registry', official: false },
+            { ...bundle, name: 'alias', update: 'git', official: false, sourceId: 'b'.repeat(64) },
+          ],
+          plugins: [],
+        }
+      if (request.type === 'plugin.market.search') {
+        if (request.payload.offset && fail) {
+          fail = false
+          throw new Error('offline')
+        }
+        return {
+          kind: 'plugin.market.results',
+          available: true,
+          total: 3,
+          totalCatalog: 3,
+          categories: [],
+          ...(request.payload.offset
+            ? {
+                items: [
+                  pkg,
+                  git,
+                  git,
+                  {
+                    ...git,
+                    sourceId: 'b'.repeat(64),
+                    installSpec: 'https://github.com/third/clock',
+                    author: 'third',
+                  },
+                ],
+              }
+            : { items: [pkg], nextOffset: 1 }),
+        }
+      }
+      return defaultResponse(request)
+    })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketplace' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText(/Could not load more plugins/u)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('another')).toBeTruthy()
+    expect(screen.getAllByText('Clock')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+    await waitFor(() =>
+      expect(
+        requests.some(
+          (request) => request.type === 'plugin.bundle.install' && request.payload.spec === git.installSpec,
+        ),
+      ).toBe(true),
+    )
+  })
+
   it('browses marketplace items, shows installed and update status, and installs directly', async () => {
     const installedBundle = {
       ...bundle,

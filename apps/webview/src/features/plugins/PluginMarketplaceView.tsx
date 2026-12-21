@@ -1,3 +1,4 @@
+import { pluginMarketKey } from '@dsh-vscode/domain'
 import type {
   PluginManagerBundle,
   PluginMarketCategory,
@@ -30,6 +31,23 @@ export interface PluginMarketplaceViewProps {
   readonly onDiscoveredVersions?: ((versions: ReadonlyMap<string, string>) => void) | undefined
 }
 
+function mergeMarketItems(
+  previous: readonly PluginMarketItem[],
+  page: readonly PluginMarketItem[],
+): PluginMarketItem[] {
+  const entries = new Map(previous.map((item) => [pluginMarketKey(item), item] as const))
+  for (const item of page) entries.set(pluginMarketKey(item), item)
+  return [...entries.values()]
+}
+
+function registryVersions(items: readonly PluginMarketItem[]): Map<string, string> {
+  const versions = new Map<string, string>()
+  for (const item of items) {
+    if (item.version && !item.installSpec.includes('://')) versions.set(item.name.toLowerCase(), item.version)
+  }
+  return versions
+}
+
 const PAGE_SIZE = 24
 const SEARCH_DEBOUNCE_MS = 220
 const COLLAPSED_CATEGORY_LIMIT = 6
@@ -50,7 +68,9 @@ function readMarketCache(
   featureRequest: PluginMarketplaceViewProps['featureRequest'],
   key: string,
 ): CachedMarketEntry | undefined {
-  return marketResultCache.get(featureRequest)?.get(key)
+  const entry = marketResultCache.get(featureRequest)?.get(key)
+  if (entry?.result.fetchedAt && Date.now() - Date.parse(entry.result.fetchedAt) >= 300_000) return undefined
+  return entry
 }
 
 function writeMarketCache(
@@ -125,15 +145,19 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     readonly key: string
     readonly status: 'ready' | 'failed'
   }>()
-  const [loadingMore, setLoadingMore] = useState(false)
+  const [pageState, setPageState] = useState<{ key: string; status: 'loading' | 'failed' }>()
+  if (pageState && pageState.key !== queryKey) setPageState(undefined)
+  const loadingMore = pageState?.key === queryKey && pageState.status === 'loading'
   const requestSeqRef = useRef(0)
   const lastExternalRefreshRef = useRef(props.refreshToken ?? 0)
   const refreshNextRef = useRef(false)
-  const cachedEntry =
-    effectiveRefreshToken === 0 ? readMarketCache(props.featureRequest, cacheKey) : undefined
+  const cachedEntry = useMemo(
+    () => (effectiveRefreshToken === 0 ? readMarketCache(props.featureRequest, cacheKey) : undefined),
+    [props.featureRequest, cacheKey, effectiveRefreshToken],
+  )
   const activeEntry = fetched?.key === queryKey ? fetched : cachedEntry
   const result = activeEntry?.result ?? fetched?.result
-  const items = activeEntry?.items ?? fetched?.items ?? []
+  const items = activeEntry?.items ?? []
   const loading = activeEntry === undefined && loadState?.key !== queryKey
   const failed = loadState?.key === queryKey && loadState.status === 'failed'
 
@@ -144,10 +168,11 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     return () => window.clearTimeout(timer)
   }, [queryInput, debouncedQuery])
 
-  const bundlesByName = useMemo(() => {
+  const bundlesBySource = useMemo(() => {
     const map = new Map<string, PluginManagerBundle>()
     for (const bundle of props.bundles) {
-      map.set(bundle.name.toLowerCase(), bundle)
+      if (bundle.sourceId) map.set(bundle.sourceId, bundle)
+      else if (bundle.update !== 'git') map.set('npm:' + bundle.name.toLowerCase(), bundle)
     }
     return map
   }, [props.bundles])
@@ -170,15 +195,18 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     lastExternalRefreshRef.current = props.refreshToken ?? 0
     const forceRefresh = refreshNextRef.current || externalChanged
     refreshNextRef.current = false
+    if (forceRefresh) marketResultCache.delete(props.featureRequest)
+    const invalidate = (): void => {
+      if (seq === requestSeqRef.current) requestSeqRef.current += 1
+    }
     const currentKey = queryKey
     const currentCacheKey = cacheKey
 
-    if (
-      !forceRefresh &&
-      effectiveRefreshToken === 0 &&
-      readMarketCache(props.featureRequest, currentCacheKey) !== undefined
-    ) {
-      return
+    const cached = forceRefresh ? undefined : cachedEntry
+    if (cached) {
+      const versions = registryVersions(cached.items)
+      if (versions.size) props.onDiscoveredVersions?.(versions)
+      return invalidate
     }
 
     void props
@@ -201,21 +229,18 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
           setLoadState({ key: currentKey, status: 'failed' })
           return
         }
-        writeMarketCache(props.featureRequest, currentCacheKey, { result: parsed, items: parsed.items })
-        setFetched({ key: currentKey, result: parsed, items: parsed.items })
+        const first = mergeMarketItems([], parsed.items)
+        writeMarketCache(props.featureRequest, currentCacheKey, { result: parsed, items: first })
+        setFetched({ key: currentKey, result: parsed, items: first })
         setLoadState({ key: currentKey, status: 'ready' })
-        if (props.onDiscoveredVersions !== undefined) {
-          const discovered = new Map<string, string>()
-          for (const item of parsed.items) {
-            if (item.version !== undefined) discovered.set(item.name.toLowerCase(), item.version)
-          }
-          if (discovered.size > 0) props.onDiscoveredVersions(discovered)
-        }
+        const versions = registryVersions(first)
+        if (versions.size) props.onDiscoveredVersions?.(versions)
       })
       .catch(() => {
         if (requestSeqRef.current !== seq) return
         setLoadState({ key: currentKey, status: 'failed' })
       })
+    return invalidate
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryKey])
 
@@ -223,7 +248,7 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     if (loading || loadingMore || result?.nextOffset === undefined) return
     const nextOffset = result.nextOffset
     const seq = requestSeqRef.current
-    setLoadingMore(true)
+    setPageState({ key: queryKey, status: 'loading' })
     void props
       .featureRequest<unknown>({
         type: 'plugin.market.search',
@@ -239,16 +264,24 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
       .then((raw) => {
         if (requestSeqRef.current !== seq) return
         const parsed = marketResultsOf(raw)
-        if (parsed === undefined || !parsed.available) return
-        const existing = new Set(items.map((entry) => entry.name.toLowerCase()))
-        const appended = parsed.items.filter((entry) => !existing.has(entry.name.toLowerCase()))
-        const merged = [...items, ...appended]
+        if (!parsed?.available || (parsed.nextOffset !== undefined && parsed.nextOffset <= nextOffset)) {
+          setPageState({ key: queryKey, status: 'failed' })
+          return
+        }
+        if (parsed.fetchedAt !== result.fetchedAt) {
+          // Restart the query rather than mixing pages from different catalogs.
+          setLocalRefreshToken((value) => value + 1)
+          return
+        }
+        const merged = mergeMarketItems(items, parsed.items)
         writeMarketCache(props.featureRequest, cacheKey, { result: parsed, items: merged })
         setFetched({ key: queryKey, result: parsed, items: merged })
+        setPageState(undefined)
+        const versions = registryVersions(parsed.items)
+        if (versions.size) props.onDiscoveredVersions?.(versions)
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (requestSeqRef.current === seq) setLoadingMore(false)
+      .catch(() => {
+        if (requestSeqRef.current === seq) setPageState({ key: queryKey, status: 'failed' })
       })
   }
 
@@ -284,6 +317,7 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
           <Icon name="search" className="dsh-plugin-search-field__icon" />
           <input
             type="search"
+            maxLength={256}
             value={queryInput}
             aria-label={t('plugins.market.searchAria')}
             placeholder={t('plugins.market.searchPlaceholder')}
@@ -417,9 +451,12 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
             {items.map((item) => {
               const title = localized(item.title, locale) ?? item.name
               const description = localized(item.description, locale)
-              const installed = bundlesByName.get(item.name.toLowerCase())
+              const registry = !item.installSpec.includes('://')
+              const installed = bundlesBySource.get(item.sourceId ?? pluginMarketKey(item))
+              const source = registry ? 'npm' : /\.(tgz|tar\.gz)$/iu.test(item.installSpec) ? 'tar.gz' : 'Git'
               const isInstalled = installed !== undefined && installed.availability !== 'missing'
               const hasUpdate =
+                registry &&
                 isInstalled &&
                 installed.update === 'registry' &&
                 item.version !== undefined &&
@@ -429,7 +466,7 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
                 item.category === undefined ? undefined : (categoryLabels.get(item.category) ?? item.category)
 
               return (
-                <li key={item.name} className="dsh-plugin-market__card">
+                <li key={pluginMarketKey(item)} className="dsh-plugin-market__card">
                   <div className="dsh-plugin-market__card-top">
                     <div className="dsh-plugin-market__card-heading">
                       <div className="dsh-plugin-market__card-title-row">
@@ -448,6 +485,7 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
                         )}
                       </div>
                       <div className="dsh-plugin-market__card-meta">
+                        <span title={item.installSpec}>{source}</span>
                         {item.author === undefined ? null : (
                           <span className="dsh-plugin-market__author">{item.author}</span>
                         )}
@@ -531,6 +569,9 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
                 total: result?.total ?? items.length,
               })}
             </span>
+            {pageState?.key === queryKey && pageState.status === 'failed' ? (
+              <span role="alert">{t('plugins.market.pageFailed')}</span>
+            ) : null}
             {result?.nextOffset === undefined ? null : (
               <button
                 type="button"

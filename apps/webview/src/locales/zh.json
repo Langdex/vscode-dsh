@@ -1494,6 +1494,7 @@
   "plugins.market.starsTitle": "GitHub Stars：{count}",
   "plugins.market.showingCount": "已显示 {shown} / {total} 个插件",
   "plugins.market.loadMore": "加载更多",
+  "plugins.market.pageFailed": "加载下一页失败，请重试。",
   "plugins.market.loadingMore": "正在加载…",
   "plugins.manager.bundle.optional": "由 DSH 提供",
   "plugins.manager.bundle.plugins": "{name} 中的插件",

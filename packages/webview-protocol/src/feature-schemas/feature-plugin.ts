@@ -87,6 +87,10 @@ export const managedPluginBundleSchema = z
     icon: pluginIconDataUrlSchema.optional(),
     enabled: z.boolean(),
     installed: z.boolean(),
+    sourceId: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
     official: z.boolean().optional(),
     availability: z.enum(['installation', 'profile', 'missing']).optional(),
     installable: z.boolean().optional(),
@@ -254,6 +258,10 @@ export const pluginMarketItemSchema = z
     stars: z.number().int().min(0).max(100_000_000).optional(),
     updatedAt: z.string().max(64).optional(),
     installSpec: z.string().min(1).max(512),
+    sourceId: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
     homepageUrl: safeHttpsUrlSchema.optional(),
   })
   .strict()

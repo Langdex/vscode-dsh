@@ -102,6 +102,86 @@ describe('PluginMarketService', () => {
     expect(parsed.categories).toEqual([{ id: 'memory', label: { en: 'Memory', zh: '记忆' }, count: 1 }])
   })
 
+  it('keeps unrelated sources separate regardless of catalog order and deduplicates real packages', () => {
+    const plugins = [
+      { name: 'clock', npm: null, url: 'https://github.com/one/clock' },
+      { name: 'clock', npm: 'clock', version: '1.0.0', url: 'https://github.com/two/clock' },
+      { name: 'clock', npm: 'clock', version: '2.0.0', url: 'https://github.com/two/clock' },
+      { name: 'clock', npm: '@team/clock', url: 'https://github.com/team/clock' },
+      {
+        name: 'clock',
+        url: 'https://github.com/three/clock',
+        tarball: 'https://github.com/three/clock/releases/download/v1/clock.tgz',
+      },
+      { name: 'clock', url: 'https://github.com/One/Clock' },
+      { name: 'clock', url: 'https://github.com/four/mono/tree/main/plugins/时钟' },
+      { name: 'clock', url: 'https://github.com/four/mono/tree/main/plugins/other' },
+    ]
+    for (const entries of [plugins, [...plugins].reverse()]) {
+      const { items } = parseMarketCatalogDocument({ plugins: entries })
+      expect(items.map((item) => item.installSpec.toLowerCase()).sort()).toEqual(
+        [
+          '@team/clock',
+          'clock',
+          'https://github.com/one/clock',
+          'https://github.com/three/clock/releases/download/v1/clock.tgz',
+          'https://github.com/four/mono#path:/plugins/时钟',
+          'https://github.com/four/mono#path:/plugins/other',
+        ].sort(),
+      )
+      expect(items.find((item) => item.name === 'clock' && item.installSpec === 'clock')?.version).toBe(
+        '2.0.0',
+      )
+    }
+  })
+
+  it('does not invent registry sources for missing, conflicting or invalid declarations', () => {
+    const plugins = [
+      { name: 'sample', npm: null },
+      { name: 'sample', url: 'http://github.com/owner/sample' },
+      { name: 'sample', npm: 'sample', spec: 'other' },
+      { name: 'sample', npm: '../../bad' },
+      {
+        name: 'sample',
+        url: 'https://github.com/owner/sample',
+        tarball: 'https://github.com/other/sample/asset.tgz',
+      },
+      { name: 'sample', installSpec: 'file:/private/data' },
+      { name: 'sample', installSpec: 'https://user:pass@example.test/org/project' },
+      { name: 'sample', installSpec: 'https://example.test/org/project?key=secret' },
+    ]
+    expect(parseMarketCatalogDocument({ plugins }).items).toEqual([])
+  })
+
+  it('filters before sorting and paginates ties deterministically across all four sorts', async () => {
+    const plugins = [
+      { name: 'kit', owner: 'alpha', url: 'https://github.com/alpha/kit', stars: 30, added: '2026-01-01' },
+      { name: 'kit', owner: 'beta', url: 'https://github.com/beta/kit', stars: 30, added: '2026-02-01' },
+      { name: 'kit', npm: 'kit', downloads: 5, stars: 10, added: '2026-03-01' },
+      { name: 'other', npm: 'other', description: 'KIT 工具', downloads: 500, stars: 3, added: '2026-04-01' },
+    ].map((plugin) => ({ ...plugin, category: ['tools'] }))
+    const service = new PluginMarketService({
+      fetchImpl: () => Promise.resolve(new Response(JSON.stringify({ plugins }))),
+    })
+    for (const sort of ['popular', 'stars', 'updated', 'name'] as const) {
+      const query = { query: 'KIT', category: 'tools', sort }
+      const first = await service.search({ ...query, limit: 2 })
+      const second = await service.search({ ...query, offset: first.nextOffset, limit: 2 })
+      const all = [...first.items, ...second.items]
+      expect(first.nextOffset).toBe(2)
+      expect(second.nextOffset).toBeUndefined()
+      expect(new Set(all.map((entry) => entry.installSpec)).size).toBe(4)
+      expect(all).toEqual((await service.search(query)).items)
+      expect(all[0]?.name).toBe(sort === 'popular' || sort === 'updated' ? 'other' : 'kit')
+      if (sort === 'stars') expect(all.map((item) => item.stars)).toEqual([30, 30, 10, 3])
+    }
+    expect((await service.search({ query: 'ALPHA/kit  tools' })).total).toBe(1)
+    expect((await service.search({ query: '工具 kit' })).total).toBe(1)
+    expect((await service.search({ query: 'git' })).total).toBe(0)
+    const repo = await service.search({ query: 'https://github.com/alpha/kit.git' })
+    expect(repo.items[0]?.sourceId).toMatch(/^[0-9a-f]{64}$/u)
+  })
+
   it('returns unavailable network error cleanly when all sources fail', async () => {
     const service = new PluginMarketService({
       sources: ['https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/plugins.json'],

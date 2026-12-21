@@ -356,6 +356,45 @@ describe('DSH 0.2.2-rc.2', () => {
     })
   })
 
+  it('matches GitHub revisions by repository and subdirectory without returning source URLs', async () => {
+    class FixtureAdapter extends Rc222VersionAdapter {
+      public bundles(transport: AlphaLoopbackApiClient): PluginBundleRepository {
+        return this.createPluginBundleRepository(transport)
+      }
+    }
+    const sources = [
+      'github:Author/Private-Repo#path:/tools/one',
+      'git+https://github.com/author/private-repo.git#revision&path:/tools/one',
+      'https://github.com/author/private-repo#path:/tools/two',
+    ]
+    const transport = {
+      remoteRequest: () =>
+        Promise.resolve({
+          ok: true,
+          value: sources.map((source, index) => ({
+            name: 'sample-' + index,
+            installed: true,
+            enabled: true,
+            optional: true,
+            removable: true,
+            official: false,
+            availability: 'profile',
+            update: 'git',
+            rows: [],
+            overrides: [],
+            source,
+          })),
+        }),
+    } as unknown as AlphaLoopbackApiClient
+    const entries = await new FixtureAdapter(transportOptions(globalThis.fetch))
+      .bundles(transport)
+      .listBundles()
+    expect(entries[0]?.sourceId).toMatch(/^[a-f0-9]{64}$/u)
+    expect(entries[1]?.sourceId).toBe(entries[0]?.sourceId)
+    expect(entries[2]?.sourceId).not.toBe(entries[0]?.sourceId)
+    expect(JSON.stringify(entries)).not.toMatch(/private-repo/iu)
+  })
+
   it('reports rejected plugin replacements without leaking package diagnostics', async () => {
     class FixtureAdapter extends Rc222VersionAdapter {
       public bundles(transport: AlphaLoopbackApiClient): PluginBundleRepository {

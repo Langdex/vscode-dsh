@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { pluginMarketKey } from '@dsh-vscode/domain'
 import type {
   PluginLocalizedText,
   PluginMarketCategory,
@@ -48,6 +50,11 @@ export class PluginMarketService {
   private readonly fetchImpl: MarketFetch
   private readonly now: () => number
   private cache: CachedCatalog | undefined
+  private lastSearch?: {
+    readonly catalog: CachedCatalog
+    readonly key: string
+    readonly matches: readonly PluginMarketItem[]
+  }
   private inFlight: Promise<CachedCatalog> | undefined
 
   public constructor(options: PluginMarketServiceOptions = {}) {
@@ -77,27 +84,28 @@ export class PluginMarketService {
     signal?.throwIfAborted()
 
     const categoryFilter = query.category?.trim()
-    const rawQuery = query.query?.trim().toLowerCase() ?? ''
+    const rawQuery = (query.query?.trim().toLowerCase() ?? '')
+      .replace(/^(?:git\+)?https:\/\/github\.com\/|^github:/u, '')
+      .replace(/\.git\/?$/u, '')
     const tokens = rawQuery === '' ? [] : rawQuery.split(/\s+/u).filter((token) => token.length > 0)
     const sort: PluginMarketSort = query.sort ?? 'popular'
     const limit = Math.min(Math.max(1, Math.trunc(query.limit ?? DEFAULT_LIMIT)), MAX_LIMIT)
     const offset = Math.max(0, Math.trunc(query.offset ?? 0))
 
-    const scored: { readonly item: PluginMarketItem; readonly score: number }[] = []
-    for (const item of catalog.items) {
-      if (categoryFilter !== undefined && categoryFilter !== '' && item.category !== categoryFilter) continue
-      const score = matchScore(item, tokens, rawQuery)
-      if (tokens.length > 0 && score === 0) continue
-      scored.push({ item, score })
+    // Consecutive pages share a filtered ordering only while the catalog snapshot is unchanged.
+    const key = JSON.stringify([tokens, categoryFilter, sort])
+    if (this.lastSearch?.catalog !== catalog || this.lastSearch.key !== key) {
+      const matches = catalog.items.filter((item) => {
+        if (categoryFilter && item.category !== categoryFilter) return false
+        return tokens.length === 0 || matchesQuery(item, tokens)
+      })
+      matches.sort((left, right) => compareMarketItems(left, right, sort))
+      this.lastSearch = { catalog, key, matches }
     }
+    const { matches } = this.lastSearch
 
-    scored.sort((left, right) => {
-      if (tokens.length > 0 && right.score !== left.score) return right.score - left.score
-      return compareMarketItems(left.item, right.item, sort)
-    })
-
-    const total = scored.length
-    const pageItems = scored.slice(offset, offset + limit).map((entry) => entry.item)
+    const total = matches.length
+    const pageItems = matches.slice(offset, offset + limit)
     const nextOffset = offset + pageItems.length < total ? offset + pageItems.length : undefined
 
     return {
@@ -105,7 +113,11 @@ export class PluginMarketService {
       total,
       totalCatalog: catalog.items.length,
       categories: catalog.categories,
-      items: pageItems,
+      items: pageItems.map((item) =>
+        item.installSpec.includes('://')
+          ? { ...item, sourceId: createHash('sha256').update(pluginMarketKey(item)).digest('hex') }
+          : item,
+      ),
       ...(nextOffset === undefined ? {} : { nextOffset }),
       fetchedAt: catalog.fetchedAt,
     }
@@ -118,7 +130,7 @@ export class PluginMarketService {
 
     const task = this.fetchFirstAvailableCatalog()
       .then((loaded) => {
-        this.cache = loaded
+        if (this.inFlight === task) this.cache = loaded
         return loaded
       })
       .finally(() => {
@@ -250,18 +262,18 @@ export function parseMarketCatalogDocument(document: unknown): {
   }
 
   const rawEntries = extractRawEntries(document, root)
-  const seen = new Set<string>()
-  const items: PluginMarketItem[] = []
+  const bySource = new Map<string, PluginMarketItem>()
 
   for (const [fallbackKey, rawEntry] of rawEntries) {
-    if (items.length >= MAX_CATALOG_ITEMS) break
+    if (bySource.size >= MAX_CATALOG_ITEMS) break
     const parsed = parseMarketEntry(rawEntry, fallbackKey)
     if (parsed === undefined) continue
-    const dedupeKey = parsed.name.toLowerCase()
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
-    items.push(parsed)
+    const key = pluginMarketKey(parsed)
+    const existing = bySource.get(key)
+    if (!existing || preferListing(parsed, existing)) bySource.set(key, parsed)
   }
+
+  const items = [...bySource.values()]
 
   const categoryCounts = new Map<string, number>()
   for (const item of items) {
@@ -328,32 +340,23 @@ function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): Plugin
   if (record === undefined) return undefined
 
   const versionInfo = extractLatestVersionInfo(record)
-  const npmName = cleanSafeLabel(
-    record.npm ??
-      record.packageName ??
-      record.package ??
-      versionInfo.npmName ??
-      (isNpmPackageName(record.name) ? record.name : undefined) ??
-      (isNpmPackageName(fallbackKey) ? fallbackKey : undefined),
-  )
-  const rawName = cleanSafeLabel(npmName ?? record.name ?? record.id ?? fallbackKey)
-  if (rawName === undefined) return undefined
-
-  const homepageUrl =
-    validateHttpsUrl(record.homepage) ??
+  const repositoryUrl =
     validateHttpsUrl(record.url) ??
     validateHttpsUrl(record.repository) ??
     validateHttpsUrl(asRecord(record.repository)?.url)
-
-  const installSpec = resolveInstallSpec(
-    npmName,
-    versionInfo.installSpec,
-    record.installSpec ?? record.spec,
-    homepageUrl,
-  )
+  const homepageUrl = repositoryUrl ?? validateHttpsUrl(record.homepage)
+  const declared = record.npm ?? record.packageName ?? record.package ?? versionInfo.npmName
+  const explicit = record.installSpec ?? record.spec ?? versionInfo.installSpec
+  const installSpec = resolveInstallSpec(declared, explicit, record.tarball, homepageUrl)
   if (installSpec === undefined) return undefined
 
-  const title = parseLocalizedText(record.title ?? record.displayName) ?? rawName
+  const rawName = isNpmSpec(installSpec)
+    ? installSpec.replace(/@[^@/]+$/u, '')
+    : cleanSafeLabel(record.name ?? record.id ?? fallbackKey)
+  if (rawName === undefined) return undefined
+
+  const title =
+    parseLocalizedText(record.title ?? record.displayName) ?? cleanSafeLabel(record.name) ?? rawName
   const description = parseDescription(record)
   const version = cleanBounded(
     versionInfo.version ?? record.version ?? record.latestVersion ?? record.npmVersion,
@@ -361,7 +364,9 @@ function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): Plugin
   )
   const author = extractAuthor(record)
   const category = cleanSafeLabel(
-    record.category ?? (Array.isArray(record.categories) ? record.categories[0] : undefined),
+    Array.isArray(record.category)
+      ? record.category[0]
+      : (record.category ?? (Array.isArray(record.categories) ? record.categories[0] : undefined)),
   )
   const labels = extractLabels(record)
   const sortValues = asRecord(record.sortValues)
@@ -383,7 +388,8 @@ function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): Plugin
       record.pushedAt ??
       record.publishedAt ??
       versionInfo.publishedAt ??
-      sortValues?.updatedAt,
+      sortValues?.updatedAt ??
+      record.added,
     64,
   )
 
@@ -405,7 +411,7 @@ function parseMarketEntry(raw: unknown, fallbackKey: string | undefined): Plugin
 
 function extractLatestVersionInfo(record: Record<string, unknown>): {
   readonly version?: string
-  readonly installSpec?: string
+  readonly installSpec?: unknown
   readonly npmName?: string
   readonly publishedAt?: string
 } {
@@ -439,9 +445,11 @@ function extractLatestVersionInfo(record: Record<string, unknown>): {
   const version = cleanBounded(top.version, 128)
   const source = asRecord(top.source)
   const install = asRecord(top.install)
-  const npmName = cleanSafeLabel(source?.package ?? source?.name ?? top.npm)
+  const npmName = cleanSafeLabel(source?.kind === 'npm' ? (source.package ?? source.name) : top.npm)
   const installSpec =
-    cleanInstallSpec(install?.spec ?? top.installSpec ?? top.spec) ??
+    install?.spec ??
+    top.installSpec ??
+    top.spec ??
     (source?.kind === 'npm' && npmName !== undefined
       ? version === undefined
         ? npmName
@@ -457,25 +465,62 @@ function extractLatestVersionInfo(record: Record<string, unknown>): {
   }
 }
 
-function resolveInstallSpec(
-  npmName: string | undefined,
-  versionSpec: string | undefined,
-  explicitSpec: unknown,
-  homepageUrl: string | undefined,
-): string | undefined {
-  const fromExplicit = cleanInstallSpec(explicitSpec)
-  if (fromExplicit !== undefined) return fromExplicit
-  if (versionSpec !== undefined) return versionSpec
-  if (npmName !== undefined) return npmName
-  if (
-    homepageUrl !== undefined &&
-    /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/u.test(homepageUrl)
+function preferListing(candidate: PluginMarketItem, current: PluginMarketItem): boolean {
+  const version = compareSemverDesc(candidate.version ?? '', current.version ?? '')
+  if (version !== 0) return version < 0
+  return (
+    (compareMarketItems(candidate, current, 'popular') ||
+      (candidate.homepageUrl ?? '').localeCompare(current.homepageUrl ?? '')) < 0
   )
-    return homepageUrl.replace(/\/$/u, '')
-  return undefined
+}
+
+function resolveInstallSpec(
+  declared: unknown,
+  explicit: unknown,
+  tarball: unknown,
+  homepage: string | undefined,
+): string | undefined {
+  // A repository slug alone says nothing about who owns the corresponding npm package.
+  if (declared !== undefined && !isNpmPackageName(declared)) return undefined
+  if (explicit === undefined && isNpmPackageName(declared)) return declared
+  const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)(?:\/tree\/[\w.-]+\/([^?#]+))?\/?$/iu.exec(
+    homepage ?? '',
+  )
+  if (explicit !== undefined || tarball != null) {
+    const spec = cleanInstallSpec(explicit ?? tarball)
+    if (!spec) return undefined
+    if (declared !== undefined && spec !== declared && !spec.startsWith(declared + '@')) return undefined
+    if (isNpmSpec(spec)) return explicit === undefined ? undefined : spec
+    if (explicit === undefined && !/^https:\/\/.+\.(?:tgz|tar\.gz)$/iu.test(spec)) return undefined
+    if (repo && githubRepository(spec) !== githubRepository(homepage)) return undefined
+    return spec
+  }
+  if (!repo) return undefined
+  let path = ''
+  if (repo[2]) {
+    try {
+      path = decodeURIComponent(repo[2].replace(/\/$/u, ''))
+    } catch {
+      return undefined
+    }
+    if (
+      !/^[\p{L}\p{N}._/-]+$/u.test(path) ||
+      path.split('/').some((part) => !part || part === '..' || part === '.')
+    )
+      return undefined
+  }
+  return cleanInstallSpec('https://github.com/' + repo[1] + (path ? '#path:/' + path : ''))
+}
+
+function githubRepository(url: string | undefined): string | undefined {
+  return /^(?:git\+)?https:\/\/github\.com\/([\w.-]+\/[\w.-]+)(?:[/#]|$)/iu
+    .exec(url ?? '')?.[1]
+    ?.toLowerCase()
+    .replace(/\.git$/u, '')
 }
 
 function cleanInstallSpec(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 512) return undefined
   const text = cleanBounded(value, 512)
   if (text === undefined) return undefined
   if (/[<>`"'\\]|\s/u.test(text)) return undefined
@@ -484,6 +529,12 @@ function cleanInstallSpec(value: unknown): string | undefined {
       const normalized = text.replace(/^git\+/iu, '')
       const url = new URL(normalized)
       if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '')
+        return undefined
+      if (
+        !/^git\+/iu.test(text) &&
+        !/^\/[^/]+\/[^/]+\/?$/u.test(url.pathname) &&
+        !/\.(?:tgz|tar\.gz)$/iu.test(url.pathname)
+      )
         return undefined
       return text
     } catch {
@@ -565,27 +616,21 @@ function extractCount(value: unknown, max: number): number | undefined {
   return Math.min(Math.trunc(value), max)
 }
 
-function matchScore(item: PluginMarketItem, tokens: readonly string[], fullQuery: string): number {
-  if (tokens.length === 0) return 1
-  const name = item.name.toLowerCase()
-  const titleText = localizedSearchBlob(item.title)
-  const descText = item.description === undefined ? '' : localizedSearchBlob(item.description)
-  const author = item.author?.toLowerCase() ?? ''
-  const category = item.category?.toLowerCase() ?? ''
-  const labels = item.labels.join(' ').toLowerCase()
-  const haystack = `${name} ${titleText} ${descText} ${author} ${category} ${labels}`
-
-  for (const token of tokens) {
-    if (!haystack.includes(token)) return 0
-  }
-
-  let score = 10
-  if (name === fullQuery || titleText === fullQuery) score += 100
-  else if (name.startsWith(fullQuery) || titleText.startsWith(fullQuery)) score += 60
-  else if (name.includes(fullQuery) || titleText.includes(fullQuery)) score += 35
-  if (author.includes(fullQuery)) score += 15
-  if (labels.includes(fullQuery)) score += 10
-  return score
+function matchesQuery(item: PluginMarketItem, tokens: readonly string[]): boolean {
+  const text = [
+    item.name,
+    localizedSearchBlob(item.title),
+    item.description && localizedSearchBlob(item.description),
+    item.author,
+    item.category,
+    ...item.labels,
+    // A search for "git" should not match every entry hosted on github.com.
+    item.homepageUrl?.replace(/^https:\/\/github\.com\//iu, ''),
+    item.installSpec.replace(/^(?:git\+)?https:\/\/github\.com\//iu, ''),
+  ]
+    .join(' ')
+    .toLowerCase()
+  return tokens.every((token) => text.includes(token))
 }
 
 function localizedSearchBlob(value: PluginLocalizedText): string {
@@ -593,26 +638,15 @@ function localizedSearchBlob(value: PluginLocalizedText): string {
 }
 
 function compareMarketItems(left: PluginMarketItem, right: PluginMarketItem, sort: PluginMarketSort): number {
-  if (sort === 'stars') {
-    const diff = (right.stars ?? -1) - (left.stars ?? -1)
-    if (diff !== 0) return diff
-    const dlDiff = (right.downloads ?? -1) - (left.downloads ?? -1)
-    if (dlDiff !== 0) return dlDiff
-    return left.name.localeCompare(right.name)
-  }
+  const downloads = (right.downloads ?? -1) - (left.downloads ?? -1)
+  const stars = (right.stars ?? -1) - (left.stars ?? -1)
+  let diff = 0
+  if (sort === 'popular') diff = downloads || stars
+  if (sort === 'stars') diff = stars || downloads
   if (sort === 'updated') {
-    const leftTime = left.updatedAt === undefined ? 0 : Date.parse(left.updatedAt)
-    const rightTime = right.updatedAt === undefined ? 0 : Date.parse(right.updatedAt)
-    const diff = (Number.isFinite(rightTime) ? rightTime : 0) - (Number.isFinite(leftTime) ? leftTime : 0)
-    if (diff !== 0) return diff
-    return (right.downloads ?? -1) - (left.downloads ?? -1) || left.name.localeCompare(right.name)
+    diff = (Date.parse(right.updatedAt ?? '') || 0) - (Date.parse(left.updatedAt ?? '') || 0) || downloads
   }
-  if (sort === 'name') return left.name.localeCompare(right.name)
-  const dlDiff = (right.downloads ?? -1) - (left.downloads ?? -1)
-  if (dlDiff !== 0) return dlDiff
-  const starDiff = (right.stars ?? -1) - (left.stars ?? -1)
-  if (starDiff !== 0) return starDiff
-  return left.name.localeCompare(right.name)
+  return diff || left.name.localeCompare(right.name) || left.installSpec.localeCompare(right.installSpec)
 }
 
 function compareSemverDesc(left: string, right: string): number {
@@ -625,7 +659,7 @@ function compareSemverDesc(left: string, right: string): number {
   if (b.minor !== a.minor) return b.minor - a.minor
   if (b.patch !== a.patch) return b.patch - a.patch
   if (a.prerelease !== b.prerelease) return a.prerelease ? 1 : -1
-  return right.localeCompare(left)
+  return right.localeCompare(left, 'en', { numeric: true })
 }
 
 function parseSemverCore(

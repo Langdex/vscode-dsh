@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import {
   AppError,
+  pluginMarketKey,
   type PluginBundleChangeResult,
   type PluginBundleUpdateResult,
   type PluginBundleVersion,
@@ -29,9 +31,22 @@ export class Rc222PluginBundleRepository extends Rc221PluginBundleRepository {
   }
 
   protected override mapBundleInfo(value: unknown): PluginManagerBundle {
-    const bundle = super.mapBundleInfo(value)
+    const base = super.mapBundleInfo(value)
     const data = recordOrUndefined(value)
     if (data === undefined) throw malformed('listBundles entry')
+    const source = data.source
+    const bundle =
+      base.installed &&
+      typeof source === 'string' &&
+      source.length <= 4096 &&
+      /^(?:github:|(?:git\+)?(?:https|ssh):\/\/)/iu.test(source)
+        ? {
+            ...base,
+            sourceId: createHash('sha256')
+              .update(pluginMarketKey({ name: base.name, installSpec: source }))
+              .digest('hex'),
+          }
+        : base
     if (data.update !== undefined) {
       if (typeof data.update !== 'string' || !(UPDATE_MODES as readonly string[]).includes(data.update))
         throw malformed('bundle update mode')

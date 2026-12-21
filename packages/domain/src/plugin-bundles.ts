@@ -63,6 +63,8 @@ export interface ManagedPluginEntry {
 
 /** A profile or installation bundle discovered from the live RC2 Plugin Manager. */
 export interface PluginManagerBundle {
+  /** Opaque source identity for matching non-registry listings without exposing installed paths. */
+  readonly sourceId?: string
   readonly official?: boolean
   readonly availability?: 'installation' | 'profile' | 'missing'
   /** Host-private install source; public catalogs only carry installable and targetVersion. */
@@ -201,6 +203,7 @@ export interface PluginMarketCategory {
 }
 
 export interface PluginMarketItem {
+  readonly sourceId?: string
   readonly name: string
   readonly title: PluginLocalizedText
   readonly description?: PluginLocalizedText
@@ -213,6 +216,22 @@ export interface PluginMarketItem {
   readonly updatedAt?: string
   readonly installSpec: string
   readonly homepageUrl?: string
+}
+
+export function pluginMarketKey(item: Pick<PluginMarketItem, 'name' | 'installSpec'>): string {
+  const spec = item.installSpec
+  if (!spec.includes('://') && !spec.startsWith('github:')) return 'npm:' + item.name
+  // A saved Git revision can differ from the listing, but monorepo paths are significant.
+  const github =
+    /^(?:github:|(?:git\+)?(?:https|ssh):\/\/(?:git@)?github\.com\/)([\w.-]+\/[\w.-]+)\/?(?:#(.*))?$/iu.exec(
+      spec,
+    )
+  if (github?.[1]) {
+    const repo = github[1].toLowerCase().replace(/\.git$/u, '')
+    const path = github[2]?.split('&').find((part) => part.startsWith('path:'))
+    return 'github:' + repo + (path ? '#' + path : '')
+  }
+  return spec.replace(/^https:\/\/github\.com\/[^/]+\/[^/]+/iu, (repo) => repo.toLowerCase())
 }
 
 export interface PluginMarketSearchQuery {

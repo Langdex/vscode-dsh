@@ -1494,6 +1494,7 @@
   "plugins.market.starsTitle": "GitHub Stars: {count}",
   "plugins.market.showingCount": "Showing {shown} of {total} plugins",
   "plugins.market.loadMore": "Load more",
+  "plugins.market.pageFailed": "Could not load more plugins. Try again.",
   "plugins.market.loadingMore": "Loading…",
   "plugins.manager.bundle.optional": "Provided by DSH",
   "plugins.manager.bundle.plugins": "Plugins in {name}",
