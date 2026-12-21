@@ -419,7 +419,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
         })
         const listed = versionsOf(raw)
         if (listed === undefined || listed.status === 'refused') {
-          setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'failed' } }))
+          setUpdatesByBundle((current) => ({
+            ...current,
+            [bundle.name]: { status: 'failed', problem: listed?.problem ?? 'unknown' },
+          }))
           return
         }
         const preferred =

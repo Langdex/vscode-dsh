@@ -380,7 +380,7 @@ describe('DSH 0.2.2-rc.2', () => {
     const result = await new FixtureAdapter(transportOptions(globalThis.fetch))
       .bundles(transport)
       .installBundle(spec, { requestId: 'request-1' })
-    expect(result).toMatchObject({ application: 'failed', changed: false, errorCode: 'operation-error' })
+    expect(result).toMatchObject({ application: 'failed', changed: false, errorCode: 'unexpected-package' })
     expect(JSON.stringify(result)).not.toContain('private diagnostic')
   })
 })

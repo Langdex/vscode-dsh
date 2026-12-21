@@ -57,6 +57,7 @@ export const pluginBundleErrorCodeSchema = z.enum([
   'stale-approval',
   'incompatible-version',
   'unsupported-platform',
+  'unexpected-package',
   'operation-error',
 ])
 export const managedPluginEntrySchema = z
@@ -110,6 +111,11 @@ export const pluginBundleChangeResultSchema = z
     enabled: z.boolean().optional(),
     stage: z.enum(['install', 'enable', 'remove']).optional(),
     errorCode: pluginBundleErrorCodeSchema.optional(),
+    missingLocalDependency: z
+      .string()
+      .regex(/^dsh-[a-z0-9][a-z0-9._-]{0,209}$/u)
+      .nullable()
+      .optional(),
     failureKind: z
       .enum([
         'pnpm-missing',

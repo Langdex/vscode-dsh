@@ -17,6 +17,7 @@ export type PluginBundleFailureCode =
   | 'stale-approval'
   | 'incompatible-version'
   | 'unsupported-platform'
+  | 'unexpected-package'
   | 'operation-error'
 
 export type PluginBundleApplication = 'applied' | 'restart-required' | 'overridden' | 'failed' | 'cancelled'
@@ -128,6 +129,8 @@ export interface PluginBundleChangeResult {
   readonly stage?: 'install' | 'enable' | 'remove'
   readonly errorCode?: PluginBundleFailureCode
   readonly failureKind?: PluginInstallFailureKind
+  /** Missing local source folder hint, or null when its name cannot be displayed safely. */
+  readonly missingLocalDependency?: string | null
   readonly failedAt?: 'registry' | 'spec-host'
   readonly bundle?: string
   /** Manifest version actually installed; may differ from the registry's newest version. */

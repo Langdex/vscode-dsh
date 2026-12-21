@@ -346,34 +346,59 @@ export function isValidRegistry(value: string): boolean {
   }
 }
 
+const managementFailures = {
+  'already-installed': 'alreadyInstalled',
+  'incompatible-version': 'incompatible',
+  'unsupported-platform': 'unsupportedPlatform',
+  'management-required': 'protected',
+  unaddressable: 'unaddressable',
+  'unknown-plugin': 'unknownPlugin',
+  'invalid-spec': 'invalidSpec',
+  'ambiguous-install': 'ambiguous',
+  'not-bundle': 'notBundle',
+  'not-removable': 'notRemovable',
+  'stop-profile': 'stopProfile',
+  'bundle-in-use': 'inUse',
+  'stale-approval': 'staleApproval',
+  'unexpected-package': 'unexpectedPackage',
+  'operation-error': undefined,
+} satisfies Record<NonNullable<PluginBundleChangeResult['errorCode']>, string | undefined>
+
+const packageFailures = {
+  'pnpm-missing': 'pnpmMissing',
+  'not-found': 'notFound',
+  'no-matching-version': 'noVersion',
+  network: 'network',
+  permission: 'permission',
+  'build-blocked': 'buildBlocked',
+  'disk-full': 'diskFull',
+  timeout: 'timeout',
+  integrity: 'integrity',
+  unknown: undefined,
+} satisfies Record<NonNullable<PluginBundleChangeResult['failureKind']>, string | undefined>
+
 export function failureKey(result: PluginBundleChangeResult): string {
-  if (result.errorCode === 'already-installed') return 'plugins.manager.failure.alreadyInstalled'
-  if (result.errorCode === 'incompatible-version') return 'plugins.manager.failure.incompatible'
-  if (result.errorCode === 'unsupported-platform') return 'plugins.manager.failure.unsupportedPlatform'
-  if (result.errorCode === 'management-required' || result.errorCode === 'unaddressable')
-    return 'plugins.manager.failure.protected'
-  if (
-    result.errorCode === 'not-removable' ||
-    result.errorCode === 'bundle-in-use' ||
-    result.errorCode === 'stop-profile'
-  )
-    return 'plugins.manager.failure.inUse'
-  if (result.errorCode === 'stale-approval') return 'plugins.manager.failure.staleApproval'
-  if (result.failureKind === 'network' || result.failedAt === 'registry' || result.failedAt === 'spec-host')
-    return 'plugins.manager.failure.network'
-  if (result.failureKind === 'permission') return 'plugins.manager.failure.permission'
-  if (result.failureKind === 'build-blocked') return 'plugins.manager.failure.buildBlocked'
-  if (result.failureKind === 'disk-full') return 'plugins.manager.failure.diskFull'
-  if (result.failureKind === 'timeout') return 'plugins.manager.failure.timeout'
-  return 'plugins.manager.failure.generic'
+  const reason =
+    (result.errorCode && managementFailures[result.errorCode]) ??
+    (result.failureKind && packageFailures[result.failureKind]) ??
+    (result.failedAt ? 'network' : 'generic')
+  return `plugins.manager.failure.${reason}`
 }
 
 export function pluginTitle(plugin: ManagedPluginEntry, locale: string): string {
   return localized(plugin.meta?.title, locale) ?? plugin.moduleName
 }
 
+function failureText(t: Translate, result: PluginBundleChangeResult): string {
+  const name = result.missingLocalDependency
+  if (name === undefined) return t(failureKey(result))
+  return name === null
+    ? t('plugins.manager.failure.missingSource')
+    : t('plugins.manager.failure.missingNamedSource', { name })
+}
+
 export function resultText(t: Translate, result: PluginBundleChangeResult): string {
-  if (result.application === 'failed') return t(failureKey(result))
+  if (result.application === 'failed') return failureText(t, result)
   const version =
     result.version === undefined
       ? ''
@@ -395,8 +420,11 @@ export function resultText(t: Translate, result: PluginBundleChangeResult): stri
 export function updateResultText(t: Translate, update: PluginBundleUpdateResult): string {
   if (update.result.application === 'cancelled') return t('plugins.bundles.result.cancelled')
   if (update.result.application === 'failed') {
-    const base = t(failureKey(update.result))
-    if (update.restore !== undefined && update.restore.application !== 'failed') {
+    const base = failureText(t, update.result)
+    if (update.restore?.application === 'failed' || update.restore?.application === 'cancelled') {
+      return `${base} ${t('plugins.manager.update.restoreFailed', { version: update.from })}`
+    }
+    if (update.restore !== undefined) {
       return `${base} ${t('plugins.manager.update.restored', { version: update.from })}`
     }
     return base

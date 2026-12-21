@@ -2,6 +2,7 @@ import type {
   ManagedPluginEntry,
   PluginBundleChangeResult,
   PluginBundleUpdateResult,
+  PluginBundleVersionList,
   PluginManagerBundle,
   PluginRegistry,
 } from '@dsh-vscode/domain'
@@ -19,6 +20,7 @@ export type Notice =
 
 export interface BundleUpdateInfo {
   readonly status: 'checking' | 'available' | 'latest' | 'failed'
+  readonly problem?: Extract<PluginBundleVersionList, { status: 'refused' }>['problem']
   readonly version?: string | undefined
   readonly registry?: PluginRegistry | undefined
 }
@@ -219,6 +221,11 @@ export function BundleCard(props: BundleCardProps): ReactElement {
         </div>
       </div>
 
+      {updateInfo?.status === 'failed' ? (
+        <p className="dsh-optional-bundles__warning" role="status">
+          {t(`plugins.manager.update.checkFailed.${updateInfo.problem ?? 'unknown'}`)}
+        </p>
+      ) : null}
       {bundle.errorCode === undefined ? null : (
         <p className="dsh-optional-bundles__warning" role="status">
           {t(

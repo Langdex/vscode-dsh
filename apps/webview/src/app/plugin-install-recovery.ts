@@ -325,6 +325,9 @@ function toDomainChangeResult(result: PluginBundleChangedPayload['result']): Plu
     ...(result.stage === undefined ? {} : { stage: result.stage }),
     ...(result.errorCode === undefined ? {} : { errorCode: result.errorCode }),
     ...(result.failureKind === undefined ? {} : { failureKind: result.failureKind }),
+    ...(result.missingLocalDependency === undefined
+      ? {}
+      : { missingLocalDependency: result.missingLocalDependency }),
     ...(result.failedAt === undefined ? {} : { failedAt: result.failedAt }),
     ...(result.bundle === undefined ? {} : { bundle: result.bundle }),
     ...(result.version === undefined ? {} : { version: result.version }),

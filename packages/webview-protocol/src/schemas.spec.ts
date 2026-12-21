@@ -1338,6 +1338,12 @@ describe('RC2 Plugin Manager feature protocol', () => {
       },
     }
     expect(featureResponseSchema.safeParse(change).success).toBe(true)
+    for (const hint of ['dsh-example', null, 'C:\\private\\dsh-example', '/private/dsh-example']) {
+      const result = { ...change.payload.result, application: 'failed', missingLocalDependency: hint }
+      expect(
+        featureResponseSchema.safeParse({ ...change, payload: { ...change.payload, result } }).success,
+      ).toBe(hint === null || hint === 'dsh-example')
+    }
     expect(
       featureResponseSchema.safeParse({
         ...change,

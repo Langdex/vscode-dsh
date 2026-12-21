@@ -406,6 +406,18 @@ function inspection(value: unknown): PluginSpecInspection {
   }
 }
 
+// pnpm reports the missing source directory, which may differ from the package name.
+// Only expose a plugin-shaped hint, never a path, log line or arbitrary directory name.
+function missingLocalDependency(output: unknown): string | null | undefined {
+  if (typeof output !== 'string' || !output.includes('while installing a direct dependency of ')) {
+    return undefined
+  }
+  const match = /ENOENT: no such file or directory, scandir '([^'\r\n]+)'/u.exec(output)
+  if (!match) return undefined
+  const leaf = match[1]?.split(/[\\/]/u).pop()
+  return leaf && /^dsh-[a-z0-9][a-z0-9._-]{0,209}$/u.test(leaf) ? leaf : null
+}
+
 function changeResult(
   value: unknown,
   expectedStage: 'install' | 'enable' | 'remove',
@@ -436,10 +448,13 @@ function changeResult(
     throw malformed('restart reason')
   const packageResult =
     record.packageResult === undefined ? undefined : requiredRecord(record.packageResult, 'package result')
-  const failureKind =
+  const missingSource =
+    record.application === 'failed' ? missingLocalDependency(packageResult?.output) : undefined
+  const reportedKind =
     packageResult?.kind === undefined
       ? undefined
       : optionalOneOf(FAILURE_KINDS, packageResult.kind, 'package failure kind')
+  const failureKind = packageResult?.timedOut === true ? 'timeout' : reportedKind
   if (
     record.pendingBuilds !== undefined &&
     (!Array.isArray(record.pendingBuilds) || record.pendingBuilds.length > 256)
@@ -460,6 +475,7 @@ function changeResult(
     stage: expectedStage,
     ...(errorCode === undefined ? {} : { errorCode }),
     ...(failureKind === undefined ? {} : { failureKind }),
+    ...(missingSource === undefined ? {} : { missingLocalDependency: missingSource }),
     ...(record.failedAt === undefined ? {} : { failedAt: record.failedAt }),
     ...(record.bundle === undefined ? {} : { bundle: record.bundle }),
     ...(pendingBuilds === undefined || pendingBuilds.length === 0 ? {} : { pendingBuilds }),
@@ -506,7 +522,7 @@ function readManagementErrorCode(
   const error = requiredRecord(value, part)
   if (profile.alreadyInstalled && error.code === 'already-installed') return error.code
   if (profile.unsupportedPlatform && error.code === 'unsupported-platform') return error.code
-  if (profile.unexpectedPackage && error.code === 'unexpected-package') return 'operation-error'
+  if (profile.unexpectedPackage && error.code === 'unexpected-package') return error.code
   if (!isOneOf(MANAGEMENT_ERROR_CODES, error.code)) throw malformed(part)
   return error.code
 }

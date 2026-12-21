@@ -8,6 +8,8 @@ import {
   PluginInstallRecoveryController,
   type PluginInstallRecoveryState,
 } from '../../app/plugin-install-recovery.js'
+import { translate } from '../../i18n.js'
+import { resultText, updateResultText } from './optional-bundle-model.js'
 import { OptionalBundleManager, type OptionalBundleManagerProps } from './OptionalBundleManager.js'
 
 afterEach(cleanup)
@@ -168,7 +170,7 @@ it('shows why a bundle is unavailable on the current platform', async () => {
         }
       : defaultResponse(request),
   )
-  expect(await screen.findByText('This plugin does not support the current platform.')).toBeTruthy()
+  expect(await screen.findByText(/This plugin does not support this platform/u)).toBeTruthy()
   expect(screen.getByRole('button', { name: /Enable.*Review layer/ }).hasAttribute('disabled')).toBe(true)
 })
 
@@ -673,7 +675,7 @@ describe('OptionalBundleManager', () => {
         name: 'Package registry: mirror.example.test',
       }),
     ).toBeTruthy()
-    expect(screen.queryByText('The package source or registry could not be reached.')).toBeNull()
+    expect(screen.queryByText(/The package source or registry could not be reached/u)).toBeNull()
     expect(requests.filter((request) => request.type === 'plugin.bundle.install')).toHaveLength(1)
   })
 
@@ -702,7 +704,7 @@ describe('OptionalBundleManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check package' }))
     await screen.findByText('Package: @dsh-community/new-plugin · 2.0.0')
     fireEvent.click(screen.getByRole('button', { name: 'Install' }))
-    expect(await screen.findByText('The package source or registry could not be reached.')).toBeTruthy()
+    expect(await screen.findByText(/The package source or registry could not be reached/u)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try another way' })).toBeNull()
   })
 
@@ -735,7 +737,7 @@ describe('OptionalBundleManager', () => {
     fireEvent.change(specInput, { target: { value: '@dsh-community/new-install-source' } })
     expect(specInput.value).toBe('@dsh-community/new-install-source')
     expect(screen.queryByRole('button', { name: 'Try another way' })).toBeNull()
-    expect(screen.queryByText('The package source or registry could not be reached.')).toBeNull()
+    expect(screen.queryByText(/The package source or registry could not be reached/u)).toBeNull()
   })
 
   it('does not offer the GitHub recovery action for another source host', async () => {
@@ -763,7 +765,7 @@ describe('OptionalBundleManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check package' }))
     await screen.findByText('Package: @dsh-community/new-plugin · 2.0.0')
     fireEvent.click(screen.getByRole('button', { name: 'Install' }))
-    expect(await screen.findByText('The package source or registry could not be reached.')).toBeTruthy()
+    expect(await screen.findByText(/The package source or registry could not be reached/u)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try another way' })).toBeNull()
   })
 
@@ -1138,7 +1140,7 @@ describe('OptionalBundleManager', () => {
       target: { value: 'not-a-plugin' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Check package' }))
-    expect(await screen.findByText('This package does not declare a DSH plugin bundle.')).toBeTruthy()
+    expect(await screen.findByText(/This package does not declare a DSH plugin bundle/u)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Install' }).getAttribute('disabled')).not.toBeNull()
   })
 
@@ -1171,6 +1173,66 @@ describe('OptionalBundleManager', () => {
     expect(
       await screen.findByText('Optional bundle controls are unavailable in this DSH profile.'),
     ).toBeTruthy()
+  })
+
+  it.each([
+    ['permission', 'permissions'],
+    ['timeout', 'timed out'],
+    ['integrity', 'integrity check'],
+    ['not-found', 'Package not found'],
+    ['no-matching-version', 'No matching version'],
+    ['pnpm-missing', 'pnpm'],
+    ['disk-full', 'Disk space'],
+    ['build-blocked', 'build scripts'],
+  ] as const)('prefers %s over a generic registry error', (failureKind, expected) => {
+    expect(
+      resultText(translate, {
+        name: 'plugin',
+        changed: false,
+        application: 'failed',
+        failureKind,
+        failedAt: 'registry',
+      }),
+    ).toContain(expected)
+  })
+
+  it('shows the missing dependency and recovery steps for installs and unsuccessful rollbacks', () => {
+    const result = {
+      name: 'archive',
+      application: 'failed' as const,
+      changed: false,
+      missingLocalDependency: 'dsh-example',
+    }
+    expect(resultText(translate, result)).toContain('dsh-example')
+    const text = updateResultText(translate, {
+      from: '1.0.0',
+      to: '2.0.0',
+      step: 'install',
+      result,
+      restore: { ...result, application: 'cancelled' },
+    })
+    expect(text).toContain('package.json')
+    expect(text).toContain('Could not restore 1.0.0')
+    expect(text).not.toContain('Restored previous version')
+    expect(resultText(translate, { ...result, missingLocalDependency: null })).toContain('file:')
+  })
+
+  it('shows a registry check failure on the affected plugin', async () => {
+    mountManager((request) => {
+      if (request.type === 'plugin.bundles.list') {
+        return {
+          kind: 'plugin.bundles',
+          available: true,
+          bundles: [{ ...bundle, official: false, update: 'registry' }],
+          plugins: [],
+        }
+      }
+      if (request.type === 'plugin.bundle.versions')
+        return { kind: 'plugin.versions', versions: { status: 'refused', problem: 'network' } }
+      return defaultResponse(request)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Check updates' }))
+    expect(await screen.findByText(/Update check failed\. Check your network/u)).toBeTruthy()
   })
 
   it('checks registry updates and upgrades a bundle through plugin.bundle.update', async () => {

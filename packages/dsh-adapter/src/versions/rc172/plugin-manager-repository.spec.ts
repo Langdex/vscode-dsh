@@ -187,6 +187,35 @@ describe('RC2 Plugin Manager repository', () => {
     expect(invalid.calls).toEqual([])
   })
 
+  it.each([
+    ['C:\\private\\resources\\dsh-example', 'dsh-example'],
+    ['/private/vendor/dsh-example', 'dsh-example'],
+    ['/private/personal-folder', null],
+  ])('redacts missing direct dependency paths for %s', async (path, expected) => {
+    const fixture = repository({
+      'pluginManager/installBundle': {
+        ok: true,
+        value: {
+          stage: 'install',
+          target: 'archive',
+          changed: false,
+          application: 'failed',
+          enabled: true,
+          packageResult: {
+            kind: 'unknown',
+            output:
+              "[ENOENT] ENOENT: no such file or directory, scandir '" +
+              path +
+              "'\nThis error happened while installing a direct dependency of /private/profile",
+          },
+        },
+      },
+    })
+    const result = await fixture.repository.installBundle('archive', { requestId: 'install-1' })
+    expect(result.missingLocalDependency).toBe(expected)
+    expect(JSON.stringify(result)).not.toContain('private')
+  })
+
   it('maps install outcomes without returning package output, paths, or original install specs', async () => {
     const spec = 'https://git.example.test/private/repo.git'
     const fixture = repository({
