@@ -158,23 +158,6 @@
   animation: dsh-composer-send-ghost var(--dsh-motion-duration-fast) var(--dsh-motion-ease-exit) forwards;
 }
 
-@keyframes dsh-composer-send-ghost {
-  from {
-    opacity: 0.88;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dsh-composer__send-ghost {
-    display: none;
-  }
-}
-
 .dsh-unified-composer .dsh-composer__textarea {
   display: block;
   width: 100%;
@@ -428,18 +411,8 @@
 }
 
 .dsh-unified-composer .dsh-composer__submit > .dsh-composer__submit-icon {
-  animation: dsh-composer-submit-icon-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter) backwards;
-}
-
-@keyframes dsh-composer-submit-icon-in {
-  from {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  animation: dsh-composer-submit-icon-in var(--dsh-motion-duration-fast) var(--dsh-motion-ease-enter)
+    backwards;
 }
 
 .dsh-unified-composer .dsh-composer__submit:active:not(:disabled) > .dsh-icon {

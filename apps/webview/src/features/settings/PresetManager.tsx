@@ -245,9 +245,7 @@ export function PresetManager(props: PresetManagerProps): ReactElement | null {
         }
         setView({ id, title: document.name ?? document.id, content: document.content })
       })
-      .catch((reason: unknown) =>
-        setViewError(formatDshError(reason, t, t('presets.compositionError'))),
-      )
+      .catch((reason: unknown) => setViewError(formatDshError(reason, t, t('presets.compositionError'))))
       .finally(() => setViewLoading(false))
   }
 

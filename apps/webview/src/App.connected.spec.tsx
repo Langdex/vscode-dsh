@@ -595,7 +595,7 @@ describe('App connected rendering', () => {
         const stop = screen.getByRole('button', { name: 'Stop response' })
         expect(stop.hasAttribute('disabled')).toBe(false)
         fireEvent.click(stop)
-        await screen.findByText('The local DSH instance is unreachable.')
+        await screen.findByText('Connection to DSH was lost. Reconnect or restart DSH and try again.')
         expect(requests.filter((request) => request.type === 'session.cancel')).toEqual([
           expect.objectContaining({ payload: { sessionId: 's1' } }),
         ])

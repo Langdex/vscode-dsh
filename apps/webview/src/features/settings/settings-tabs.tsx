@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { TabUnderline } from '../../components/common/TabUnderline.js'
@@ -39,24 +39,25 @@ export function SettingsTabs(props: SettingsTabsProps): ReactElement {
     () => props.initialTab ?? (focused ? previousSection() : 'general'),
   )
   const [pluginsVisited, setPluginsVisited] = useState(tab === 'plugins')
-  const consumedTabRequestRef = useRef(props.activeTabRequest?.nonce ?? 0)
+  const [consumedTabRequestNonce, setConsumedTabRequestNonce] = useState(props.activeTabRequest?.nonce ?? 0)
+  const request = props.activeTabRequest
+  if (request !== undefined && request.nonce > consumedTabRequestNonce) {
+    setConsumedTabRequestNonce(request.nonce)
+    setTab(request.tab)
+    if (request.tab === 'plugins') setPluginsVisited(true)
+  }
   const selectTab = (next: SettingsTab): void => {
     setTab(next)
     if (next === 'plugins') setPluginsVisited(true)
-    if (focused) {
-      try {
-        window.sessionStorage.setItem(SECTION_STORAGE_KEY, next)
-      } catch {
-        /* Restricted storage keeps this opening usable. */
-      }
-    }
   }
   useEffect(() => {
-    const request = props.activeTabRequest
-    if (request === undefined || request.nonce <= consumedTabRequestRef.current) return
-    consumedTabRequestRef.current = request.nonce
-    selectTab(request.tab)
-  }, [props.activeTabRequest])
+    if (!focused) return
+    try {
+      window.sessionStorage.setItem(SECTION_STORAGE_KEY, tab)
+    } catch {
+      /* Restricted storage keeps this opening usable. */
+    }
+  }, [focused, tab])
   const [tabOrientation, setTabOrientation] = useState<SettingsTabOrientation>(settingsTabOrientation)
 
   useEffect(() => {

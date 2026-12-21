@@ -213,9 +213,7 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
             if (canReadAccountBalance) void onLoadAccountDetails?.({ force: true })
             void props
               .onRefreshCatalog()
-              .catch((reason: unknown) =>
-                setSaveError(formatDshError(reason, t, t('settings.updateFailed'))),
-              )
+              .catch((reason: unknown) => setSaveError(formatDshError(reason, t, t('settings.updateFailed'))))
               .finally(() => setBusyField(undefined))
           }}
         >

@@ -744,10 +744,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   color: var(--dsh-muted);
 }
 
-.dsh-app
-  .dsh-settings
-  .dsh-settings__about-feedback-item:hover
-  > .dsh-settings__about-feedback-item-icon,
+.dsh-app .dsh-settings .dsh-settings__about-feedback-item:hover > .dsh-settings__about-feedback-item-icon,
 .dsh-app
   .dsh-settings
   .dsh-settings__about-feedback-item:focus-visible

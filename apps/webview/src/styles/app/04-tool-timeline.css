@@ -508,15 +508,11 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 }
 
 .dsh-timeline__tail-footer[data-running='true'] .dsh-timeline__tail-activity {
+  --dsh-tail-activity-delay: calc(
+    45ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)
+  );
   animation: dsh-tail-activity-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter)
-    calc(45ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)) backwards;
-}
-
-@keyframes dsh-tail-activity-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+    var(--dsh-tail-activity-delay) backwards;
 }
 
 :is(.dsh-timeline__tail-usage, .dsh-timeline__tail-actions)[data-open='true'][data-moving='false']

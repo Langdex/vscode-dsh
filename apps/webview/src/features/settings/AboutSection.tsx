@@ -96,6 +96,11 @@ export function AboutSection(props: AboutSectionProps): ReactElement {
   const panelId = useId()
   const feedbackMenuId = useId()
   const [open, setOpen] = useState(() => (feedbackFocusRequest ?? 0) > 0)
+  const [handledFeedbackFocusRequest, setHandledFeedbackFocusRequest] = useState(feedbackFocusRequest ?? 0)
+  if ((feedbackFocusRequest ?? 0) > handledFeedbackFocusRequest) {
+    setHandledFeedbackFocusRequest(feedbackFocusRequest ?? 0)
+    setOpen(true)
+  }
   const [starDismissed, setStarDismissed] = useState(readStarDismissed)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [feedbackActiveIndex, setFeedbackActiveIndex] = useState(0)
@@ -168,7 +173,6 @@ export function AboutSection(props: AboutSectionProps): ReactElement {
   useEffect(() => {
     if ((feedbackFocusRequest ?? 0) <= 0) return
     pendingFeedbackFocusRef.current = true
-    setOpen(true)
     onConsumeFeedbackFocusRequest?.()
   }, [feedbackFocusRequest, onConsumeFeedbackFocusRequest])
 

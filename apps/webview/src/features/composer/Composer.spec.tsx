@@ -1590,7 +1590,9 @@ describe('Composer model availability notice', () => {
       expect(onSubmit).toHaveBeenCalledOnce()
 
       view.rerender(<Composer {...props} draft="" />)
-      expect(view.container.querySelector('.dsh-composer__send-ghost')?.textContent).toBe('Ship this smoothly')
+      expect(view.container.querySelector('.dsh-composer__send-ghost')?.textContent).toBe(
+        'Ship this smoothly',
+      )
 
       await act(async () => {
         vi.advanceTimersByTime(260)

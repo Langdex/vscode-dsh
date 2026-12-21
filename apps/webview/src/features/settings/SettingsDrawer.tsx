@@ -557,9 +557,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         if (snapshot?.currentVersion === undefined) return
         setConnectionError((message) => (message === cliMissingMessage ? undefined : message))
       })
-      .catch((reason: unknown) =>
-        setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))),
-      )
+      .catch((reason: unknown) => setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))))
       .finally(() => setDshUpdateBusy(undefined))
   }
 
@@ -581,9 +579,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         }
         if (snapshot.status === 'unavailable') setDshUpdateError(dshUpdateFailureMessage(snapshot.failure, t))
       })
-      .catch((reason: unknown) =>
-        setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))),
-      )
+      .catch((reason: unknown) => setDshUpdateError(formatDshError(reason, t, t('settings.dshUpdateFailed'))))
       .finally(() => setDshUpdateBusy(undefined))
   }
 

@@ -903,224 +903,225 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   specInputRef.current?.focus()
                 }}
               >
-                <section
-                  className="dsh-plugin-manager__install"
-                  aria-labelledby="dsh-plugin-install-title"
-                >
-                <div className="dsh-plugin-manager__install-head">
-                  <h3 id="dsh-plugin-install-title">{t('plugins.manager.install.title')}</h3>
-                  {!installBusy ? (
-                    <button
-                      type="button"
-                      className="dsh-plugin-search-field__clear"
-                      aria-label={t('plugins.manager.install.close')}
-                      onClick={() => setInstallOpen(false)}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  ) : null}
-                </div>
-                <label>
-                  <span>{t('plugins.manager.install.spec')}</span>
-                  <input
-                    ref={specInputRef}
-                    type="text"
-                    autoComplete="off"
-                    maxLength={4_096}
-                    value={spec}
-                    disabled={checking || busyKey !== undefined || installBusy}
-                    placeholder={t('plugins.manager.install.placeholder')}
-                    onChange={(event) => {
-                      setSpec(event.currentTarget.value)
-                      setInspection(undefined)
-                      setDismissedRecoveryRequestId(installOperation?.requestId)
-                    }}
-                  />
-                </label>
-                <div className="dsh-plugin-manager__registry">
+                <section className="dsh-plugin-manager__install" aria-labelledby="dsh-plugin-install-title">
+                  <div className="dsh-plugin-manager__install-head">
+                    <h3 id="dsh-plugin-install-title">{t('plugins.manager.install.title')}</h3>
+                    {!installBusy ? (
+                      <button
+                        type="button"
+                        className="dsh-plugin-search-field__clear"
+                        aria-label={t('plugins.manager.install.close')}
+                        onClick={() => setInstallOpen(false)}
+                      >
+                        <Icon name="close" />
+                      </button>
+                    ) : null}
+                  </div>
                   <label>
-                    <span>{t('plugins.manager.registry.label')}</span>
-                    <SelectMenu
-                      className="dsh-plugin-manager__registry-picker"
-                      icon="box"
-                      density="regular"
-                      label={registryMenuLabel}
-                      ariaLabel={t('plugins.manager.registry.label')}
-                      title={t('plugins.manager.registry.label')}
-                      value={registryView.selected}
-                      options={registryMenuOptions}
+                    <span>{t('plugins.manager.install.spec')}</span>
+                    <input
+                      ref={specInputRef}
+                      type="text"
+                      autoComplete="off"
+                      maxLength={4_096}
+                      value={spec}
                       disabled={checking || busyKey !== undefined || installBusy}
-                      onChange={(selected) => {
-                        setRegistryView((previous) => ({ ...previous, selected }))
+                      placeholder={t('plugins.manager.install.placeholder')}
+                      onChange={(event) => {
+                        setSpec(event.currentTarget.value)
                         setInspection(undefined)
                         setDismissedRecoveryRequestId(installOperation?.requestId)
                       }}
                     />
                   </label>
-                  {registryView.selected === CUSTOM_REGISTRY ? (
+                  <div className="dsh-plugin-manager__registry">
                     <label>
-                      <span>{t('plugins.manager.registry.customUrl')}</span>
-                      <input
-                        type="url"
-                        autoComplete="off"
-                        value={registryView.custom}
+                      <span>{t('plugins.manager.registry.label')}</span>
+                      <SelectMenu
+                        className="dsh-plugin-manager__registry-picker"
+                        icon="box"
+                        density="regular"
+                        label={registryMenuLabel}
+                        ariaLabel={t('plugins.manager.registry.label')}
+                        title={t('plugins.manager.registry.label')}
+                        value={registryView.selected}
+                        options={registryMenuOptions}
                         disabled={checking || busyKey !== undefined || installBusy}
-                        onChange={(event) => {
-                          setRegistryView((previous) => ({
-                            ...previous,
-                            custom: event.currentTarget.value,
-                          }))
+                        onChange={(selected) => {
+                          setRegistryView((previous) => ({ ...previous, selected }))
                           setInspection(undefined)
+                          setDismissedRecoveryRequestId(installOperation?.requestId)
                         }}
                       />
                     </label>
+                    {registryView.selected === CUSTOM_REGISTRY ? (
+                      <label>
+                        <span>{t('plugins.manager.registry.customUrl')}</span>
+                        <input
+                          type="url"
+                          autoComplete="off"
+                          value={registryView.custom}
+                          disabled={checking || busyKey !== undefined || installBusy}
+                          onChange={(event) => {
+                            setRegistryView((previous) => ({
+                              ...previous,
+                              custom: event.currentTarget.value,
+                            }))
+                            setInspection(undefined)
+                          }}
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                  {registryError ? (
+                    <p className="dsh-optional-bundles__warning" role="alert">
+                      {t('plugins.manager.registry.invalid')}
+                    </p>
                   ) : null}
-                </div>
-                {registryError ? (
-                  <p className="dsh-optional-bundles__warning" role="alert">
-                    {t('plugins.manager.registry.invalid')}
-                  </p>
-                ) : null}
-                <div className="dsh-optional-bundles__confirm-actions">
-                  <button
-                    className="dsh-button dsh-button--secondary dsh-button--compact"
-                    type="button"
-                    disabled={
-                      spec.trim() === '' || checking || busyKey !== undefined || installBusy || registryError
-                    }
-                    onClick={() => void loadInspection()}
-                  >
-                    {checking ? t('plugins.manager.inspect.checking') : t('plugins.manager.inspect.action')}
-                  </button>
-                  {!installBusy ? (
-                    <button
-                      className="dsh-button dsh-button--primary dsh-button--compact"
-                      type="button"
-                      disabled={!installEnabled}
-                      onClick={() => void runInstall()}
-                    >
-                      {t('plugins.manager.install.action')}
-                    </button>
-                  ) : installOperation?.phase === 'unknown' && !recoveryWaitCanBeCancelled ? null : (
+                  <div className="dsh-optional-bundles__confirm-actions">
                     <button
                       className="dsh-button dsh-button--secondary dsh-button--compact"
                       type="button"
                       disabled={
-                        (installOperation?.waiting === true && !recoveryWaitCanBeCancelled) ||
-                        installOperation?.cancelRequested === true ||
-                        installOperation?.phase === 'applying' ||
-                        installOperation?.cancellation === 'cancelled' ||
-                        installOperation?.cancellation === 'too-late' ||
-                        displayedInstallPhase === 'cancelling' ||
-                        displayedInstallPhase === 'applying' ||
-                        props.onCancelInstall === undefined
+                        spec.trim() === '' ||
+                        checking ||
+                        busyKey !== undefined ||
+                        installBusy ||
+                        registryError
                       }
-                      onClick={() => void cancelInstall()}
+                      onClick={() => void loadInspection()}
                     >
-                      {t(
-                        displayedInstallPhase === 'cancelling' || installOperation?.cancelRequested
-                          ? 'plugins.manager.install.cancelling'
-                          : displayedInstallPhase === 'applying'
-                            ? 'plugins.manager.install.applying'
-                            : 'plugins.manager.install.cancel',
-                      )}
+                      {checking ? t('plugins.manager.inspect.checking') : t('plugins.manager.inspect.action')}
                     </button>
-                  )}
-                </div>
-                {inspection?.status === 'accepted' ? (
-                  <div className="dsh-optional-bundles__notice" role="status">
-                    <span>
-                      {t('plugins.manager.inspect.accepted', {
-                        name: inspection.name ?? t('plugins.manager.inspect.unnamed'),
-                      })}
-                      {inspection.version === undefined ? '' : ` · ${inspection.version}`}
-                    </span>
-                    {inspection.description === undefined ? null : <span>{inspection.description}</span>}
-                    {inspection.bundle === false ? (
-                      <span>{t('plugins.manager.inspect.notBundle')}</span>
-                    ) : null}
-                  </div>
-                ) : inspection?.status === 'refused' ? (
-                  <p
-                    className="dsh-optional-bundles__notice dsh-optional-bundles__notice--error"
-                    role="alert"
-                  >
-                    {t(`plugins.manager.inspect.problem.${inspection.problem}`)}
-                  </p>
-                ) : null}
-                {installBusy && installOperation !== undefined ? (
-                  <p className="dsh-optional-bundles__muted" role="status">
-                    {displayedInstallPhase === 'installing' &&
-                    matchingInstallProgress?.attemptIndex !== undefined &&
-                    matchingInstallProgress.attemptTotal !== undefined
-                      ? t('plugins.manager.install.attempt', {
-                          current: matchingInstallProgress.attemptIndex,
-                          total: matchingInstallProgress.attemptTotal,
-                        })
-                      : t(
-                          installOperation.phase === 'unknown'
-                            ? 'plugins.manager.install.unknown'
-                            : displayedInstallPhase === 'cancelling'
-                              ? 'plugins.manager.install.cancelling'
-                              : displayedInstallPhase === 'applying'
-                                ? 'plugins.manager.install.applying'
-                                : 'plugins.manager.install.running',
-                        )}
-                  </p>
-                ) : null}
-                {installBusy && installOperation?.waiting === true ? (
-                  <p className="dsh-optional-bundles__muted" role="status">
-                    {t('plugins.manager.install.recovering')}
-                  </p>
-                ) : null}
-                {installOperation?.phase === 'unknown' || installOperation?.phase === 'applying' ? (
-                  <button
-                    className="dsh-button dsh-button--secondary dsh-button--compact"
-                    type="button"
-                    disabled={installOperation.waiting}
-                    onClick={() => void props.onRecoverInstall?.()}
-                  >
-                    {installOperation.waiting
-                      ? t('plugins.manager.install.recovering')
-                      : t('plugins.manager.install.recover')}
-                  </button>
-                ) : null}
-                {installOperation?.phase === 'settled' &&
-                installOperation.result !== undefined &&
-                dismissedRecoveryRequestId !== installOperation.requestId ? (
-                  <div
-                    className={`dsh-optional-bundles__notice${installOperation.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
-                    role={installOperation.result.application === 'failed' ? 'alert' : 'status'}
-                  >
-                    <span>{resultText(t, installOperation.result)}</span>
-                    {canRecoverGithubInstall(installOperation.result) ? (
+                    {!installBusy ? (
+                      <button
+                        className="dsh-button dsh-button--primary dsh-button--compact"
+                        type="button"
+                        disabled={!installEnabled}
+                        onClick={() => void runInstall()}
+                      >
+                        {t('plugins.manager.install.action')}
+                      </button>
+                    ) : installOperation?.phase === 'unknown' && !recoveryWaitCanBeCancelled ? null : (
                       <button
                         className="dsh-button dsh-button--secondary dsh-button--compact"
                         type="button"
-                        onClick={recoverGithubInstall}
+                        disabled={
+                          (installOperation?.waiting === true && !recoveryWaitCanBeCancelled) ||
+                          installOperation?.cancelRequested === true ||
+                          installOperation?.phase === 'applying' ||
+                          installOperation?.cancellation === 'cancelled' ||
+                          installOperation?.cancellation === 'too-late' ||
+                          displayedInstallPhase === 'cancelling' ||
+                          displayedInstallPhase === 'applying' ||
+                          props.onCancelInstall === undefined
+                        }
+                        onClick={() => void cancelInstall()}
                       >
-                        {locale === 'zh' ? '试试其他方式' : 'Try another way'}
+                        {t(
+                          displayedInstallPhase === 'cancelling' || installOperation?.cancelRequested
+                            ? 'plugins.manager.install.cancelling'
+                            : displayedInstallPhase === 'applying'
+                              ? 'plugins.manager.install.applying'
+                              : 'plugins.manager.install.cancel',
+                        )}
                       </button>
-                    ) : null}
+                    )}
                   </div>
-                ) : installOperation?.cancellation === 'cancelled' ? (
-                  <p className="dsh-optional-bundles__notice" role="status">
-                    {t('plugins.bundles.result.cancelled')}
-                  </p>
-                ) : null}
-                {pendingBuilds.length > 0 ? (
-                  <div className="dsh-optional-bundles__warning" role="status">
-                    <p>{t('plugins.manager.install.buildApproval', { names: pendingBuilds.join(', ') })}</p>
+                  {inspection?.status === 'accepted' ? (
+                    <div className="dsh-optional-bundles__notice" role="status">
+                      <span>
+                        {t('plugins.manager.inspect.accepted', {
+                          name: inspection.name ?? t('plugins.manager.inspect.unnamed'),
+                        })}
+                        {inspection.version === undefined ? '' : ` · ${inspection.version}`}
+                      </span>
+                      {inspection.description === undefined ? null : <span>{inspection.description}</span>}
+                      {inspection.bundle === false ? (
+                        <span>{t('plugins.manager.inspect.notBundle')}</span>
+                      ) : null}
+                    </div>
+                  ) : inspection?.status === 'refused' ? (
+                    <p
+                      className="dsh-optional-bundles__notice dsh-optional-bundles__notice--error"
+                      role="alert"
+                    >
+                      {t(`plugins.manager.inspect.problem.${inspection.problem}`)}
+                    </p>
+                  ) : null}
+                  {installBusy && installOperation !== undefined ? (
+                    <p className="dsh-optional-bundles__muted" role="status">
+                      {displayedInstallPhase === 'installing' &&
+                      matchingInstallProgress?.attemptIndex !== undefined &&
+                      matchingInstallProgress.attemptTotal !== undefined
+                        ? t('plugins.manager.install.attempt', {
+                            current: matchingInstallProgress.attemptIndex,
+                            total: matchingInstallProgress.attemptTotal,
+                          })
+                        : t(
+                            installOperation.phase === 'unknown'
+                              ? 'plugins.manager.install.unknown'
+                              : displayedInstallPhase === 'cancelling'
+                                ? 'plugins.manager.install.cancelling'
+                                : displayedInstallPhase === 'applying'
+                                  ? 'plugins.manager.install.applying'
+                                  : 'plugins.manager.install.running',
+                          )}
+                    </p>
+                  ) : null}
+                  {installBusy && installOperation?.waiting === true ? (
+                    <p className="dsh-optional-bundles__muted" role="status">
+                      {t('plugins.manager.install.recovering')}
+                    </p>
+                  ) : null}
+                  {installOperation?.phase === 'unknown' || installOperation?.phase === 'applying' ? (
                     <button
                       className="dsh-button dsh-button--secondary dsh-button--compact"
                       type="button"
-                      disabled={busyKey !== undefined}
-                      onClick={() => setPendingBuildConfirm({ kind: 'install', names: pendingBuilds })}
+                      disabled={installOperation.waiting}
+                      onClick={() => void props.onRecoverInstall?.()}
                     >
-                      {t('plugins.manager.install.approveRetry')}
+                      {installOperation.waiting
+                        ? t('plugins.manager.install.recovering')
+                        : t('plugins.manager.install.recover')}
                     </button>
-                  </div>
-                ) : null}
+                  ) : null}
+                  {installOperation?.phase === 'settled' &&
+                  installOperation.result !== undefined &&
+                  dismissedRecoveryRequestId !== installOperation.requestId ? (
+                    <div
+                      className={`dsh-optional-bundles__notice${installOperation.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
+                      role={installOperation.result.application === 'failed' ? 'alert' : 'status'}
+                    >
+                      <span>{resultText(t, installOperation.result)}</span>
+                      {canRecoverGithubInstall(installOperation.result) ? (
+                        <button
+                          className="dsh-button dsh-button--secondary dsh-button--compact"
+                          type="button"
+                          onClick={recoverGithubInstall}
+                        >
+                          {locale === 'zh' ? '试试其他方式' : 'Try another way'}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : installOperation?.cancellation === 'cancelled' ? (
+                    <p className="dsh-optional-bundles__notice" role="status">
+                      {t('plugins.bundles.result.cancelled')}
+                    </p>
+                  ) : null}
+                  {pendingBuilds.length > 0 ? (
+                    <div className="dsh-optional-bundles__warning" role="status">
+                      <p>{t('plugins.manager.install.buildApproval', { names: pendingBuilds.join(', ') })}</p>
+                      <button
+                        className="dsh-button dsh-button--secondary dsh-button--compact"
+                        type="button"
+                        disabled={busyKey !== undefined}
+                        onClick={() => setPendingBuildConfirm({ kind: 'install', names: pendingBuilds })}
+                      >
+                        {t('plugins.manager.install.approveRetry')}
+                      </button>
+                    </div>
+                  ) : null}
                 </section>
               </SettingsDisclosure>
 

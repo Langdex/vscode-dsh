@@ -3,7 +3,14 @@
 .dsh-app[data-conversation-layout='focused'] {
   --dsh-focused-panel-radius: 16px;
   --dsh-sidebar-width: 268px;
-  --dsh-sidebar-motion: 380ms cubic-bezier(0.32, 0.72, 0, 1);
+  --dsh-sidebar-motion-duration: calc(
+    380ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)
+  );
+  --dsh-sidebar-scrim-duration: calc(
+    340ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)
+  );
+  --dsh-sidebar-motion: var(--dsh-sidebar-motion-duration) cubic-bezier(0.32, 0.72, 0, 1);
+  --dsh-sidebar-scrim-motion: var(--dsh-sidebar-scrim-duration) cubic-bezier(0.32, 0.72, 0, 1);
   /* One minimal window inset, and no bottom inset at all: nothing sits below
    * the composer, so the frame ends at its edge instead of leaving an empty
    * band where the hidden performance line used to sit. */
@@ -346,7 +353,7 @@
   background: rgb(0 0 0 / 26%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: opacity var(--dsh-sidebar-scrim-motion);
   content: '';
 }
 
@@ -400,16 +407,6 @@ html[data-dsh-theme='system']:has(body.vscode-light)
   .dsh-app[data-conversation-layout='focused']
   .dsh-session-switcher__panel--docked.dsh-popover-card[data-sidebar-mode='overlay'] {
   box-shadow: 10px 0 28px rgb(0 0 0 / 12%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dsh-app[data-conversation-layout='focused'],
-  .dsh-app[data-conversation-layout='focused'] .dsh-app-toolbar,
-  .dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__panel--docked.dsh-popover-card,
-  .dsh-app[data-conversation-layout='focused']
-    .dsh-session-switcher:has(> .dsh-session-switcher__panel--docked[data-sidebar-mode='overlay'])::before {
-    transition: none;
-  }
 }
 
 .dsh-app[data-conversation-layout='focused']
