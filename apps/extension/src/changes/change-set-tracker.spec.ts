@@ -883,3 +883,106 @@ it('reports unavailable authoritative changes instead of a successful empty refr
     tracker.dispose()
   }
 })
+
+it('marks history-replayed authoritative changes as historyOnly while keeping live events pending', async () => {
+  const events = eventSource()
+  const summary = vi.fn().mockResolvedValue({
+    turn: 2,
+    total: 1,
+    files: [{ path: 'src/old.ts', additions: 7, deletions: 6, diffAvailable: true }],
+  })
+  const live = {
+    ...backend(events, 1),
+    sessions: {
+      get: vi.fn().mockResolvedValue({ id: 'session-1' }),
+      history: vi.fn().mockResolvedValue({
+        hasMore: false,
+        events: [{ sequence: 10, event: { type: 'unknown', name: 'workspace/changes' } }],
+      }),
+    },
+    workspaceChanges: { summary },
+  } as unknown as DshBackend
+  const tracker = new ChangeSetTracker()
+  tracker.attach(live, () => 'workspace-1')
+  try {
+    await tracker.refreshAuthoritative(live, 'session-1', 'workspace-1')
+    const replayed = await tracker.list({ sessionId: 'session-1' })
+    expect(replayed).toHaveLength(1)
+    expect(replayed[0]?.historyOnly).toBe(true)
+    expect(tracker.unsettledPaths('session-1', 'workspace-1')).toEqual([])
+
+    summary.mockResolvedValueOnce({
+      turn: 3,
+      total: 1,
+      files: [{ path: 'src/live.ts', additions: 2, deletions: 0, diffAvailable: true }],
+    })
+    events.emit({
+      type: 'unknown',
+      name: 'workspace/changes',
+      sessionId: 'session-1',
+      sequence: 15,
+      payload: {},
+    })
+    await vi.waitFor(async () => {
+      const items = await tracker.list({ sessionId: 'session-1' })
+      expect(items.some((item) => item.relativePath === 'src/live.ts')).toBe(true)
+    })
+    const liveRow = (await tracker.list({ sessionId: 'session-1' })).find(
+      (item) => item.relativePath === 'src/live.ts',
+    )
+    expect(liveRow?.historyOnly).toBeUndefined()
+    expect(tracker.unsettledPaths('session-1', 'workspace-1')).toEqual(['src/live.ts'])
+  } finally {
+    tracker.dispose()
+  }
+})
+
+it('marks follow-snapshot replayed tool.updated and workspace/changes events as historyOnly without snapshotting', async () => {
+  const events = eventSource()
+  const captureBeforeToolCall = vi.fn().mockResolvedValue(undefined)
+  const observeToolResultSnapshot = vi.fn().mockResolvedValue(undefined)
+  const summary = vi.fn().mockResolvedValue({
+    turn: 1,
+    total: 1,
+    files: [{ path: 'src/replayed.ts', additions: 10, deletions: 2, diffAvailable: true }],
+  })
+  const live = {
+    ...backend(events, 1),
+    sessions: { get: vi.fn().mockResolvedValue({ id: 'session-1' }) },
+    workspaceChanges: { summary },
+  } as unknown as DshBackend
+  const tracker = new ChangeSetTracker({ captureBeforeToolCall, observeToolResultSnapshot })
+  tracker.attach(live, () => 'workspace-1')
+  try {
+    events.emit({
+      type: 'tool.updated',
+      sessionId: 'session-1',
+      sequence: 5,
+      replayed: true,
+      tool: {
+        ...diffTool('completed', 'result'),
+        id: 'tool-replayed-1',
+        turn: 1,
+      },
+    })
+    events.emit({
+      type: 'unknown',
+      name: 'workspace/changes',
+      sessionId: 'session-1',
+      sequence: 6,
+      replayed: true,
+      payload: {},
+    })
+    await vi.waitFor(async () => {
+      const items = await tracker.list({ sessionId: 'session-1' })
+      expect(items.some((item) => item.relativePath === 'src/replayed.ts')).toBe(true)
+    })
+    const all = await tracker.list({ sessionId: 'session-1' })
+    expect(all.every((item) => item.historyOnly === true)).toBe(true)
+    expect(tracker.unsettledPaths('session-1', 'workspace-1')).toEqual([])
+    expect(captureBeforeToolCall).not.toHaveBeenCalled()
+    expect(observeToolResultSnapshot).not.toHaveBeenCalled()
+  } finally {
+    tracker.dispose()
+  }
+})

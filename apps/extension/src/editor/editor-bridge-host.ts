@@ -35,6 +35,13 @@ interface Dependencies {
   readonly sessionNavigation: RequestGateway['sessionNavigation']
   readonly context?: Pick<vscode.ExtensionContext, 'extensionUri' | 'globalStorageUri'>
   readonly reconnect?: (signal?: AbortSignal) => Promise<unknown>
+  readonly onBeforeCompanionEdit?: (info: {
+    readonly sessionId: string
+    readonly folderPath: string
+    readonly relativePath: string
+    readonly before: string
+    readonly after: string
+  }) => void
 }
 
 /**
@@ -204,6 +211,7 @@ export class EditorBridgeHost {
               current,
               this.ledger,
               (applied) => this.showEditIndicator(applied),
+              (before) => this.deps.onBeforeCompanionEdit?.({ sessionId, ...before }),
             )
             this.phase = 'ready'
             this.reason = undefined

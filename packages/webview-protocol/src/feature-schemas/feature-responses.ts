@@ -174,6 +174,29 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
     .strict(),
   z
     .object({
+      kind: z.literal('changes.reject.result'),
+      items: z.array(changeSummarySchema).max(200),
+      reverted: z.array(id).max(200),
+      skipped: z
+        .array(
+          z
+            .object({
+              changeId: id,
+              reason: z.enum(['no-snapshot', 'user-modified', 'untrusted', 'path-unsafe', 'io-error']),
+            })
+            .strict(),
+        )
+        .max(200),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('changes.diff.opened'),
+      mode: z.enum(['diff', 'file']),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('tasks'),
       items: z.array(taskSummarySchema).max(200),
       scope: z.enum(['current-session', 'workspace']),

@@ -18,6 +18,13 @@ export interface Applied {
   readonly lines: readonly (readonly [number, number])[]
 }
 
+export interface BeforeApply {
+  readonly folderPath: string
+  readonly relativePath: string
+  readonly before: string
+  readonly after: string
+}
+
 /**
  * Edits apply immediately and save through VS Code, without opening or focusing a tab.
  * A version change no longer discards the edit on its own: when the agent's ranges sit
@@ -30,6 +37,7 @@ export class CompanionEditProposals implements vscode.Disposable {
     private readonly workspace: CompanionWorkspace,
     private readonly ledger: EditLedger,
     private readonly onApplied: (applied: Applied) => void = () => undefined,
+    private readonly onBeforeApply: (before: BeforeApply) => void = () => undefined,
   ) {}
 
   public async create(
@@ -84,6 +92,16 @@ export class CompanionEditProposals implements vscode.Disposable {
       status: 'pending',
     }
     this.ledger.record(entry)
+    try {
+      this.onBeforeApply({
+        folderPath: entry.folderPath,
+        relativePath: entry.relativePath,
+        before,
+        after,
+      })
+    } catch {
+      /* An optional snapshot hook cannot block or fail an authorized edit. */
+    }
     this.writing = true
     try {
       await this.apply(entry, document, effective, AbortSignal.any([signal, this.lifetime.signal]))

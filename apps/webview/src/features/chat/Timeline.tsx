@@ -9,7 +9,14 @@ import {
   type ReactElement,
 } from 'react'
 import type { TimelineNode, TimelineState } from '@dsh-vscode/timeline'
-import type { MessageFeedbackItem, MessageFeedbackRating, MessageImageReference } from '@dsh-vscode/domain'
+import type {
+  ChangeDetail,
+  ChangeSetFile,
+  MessageFeedbackItem,
+  MessageFeedbackRating,
+  MessageImageReference,
+} from '@dsh-vscode/domain'
+import type { OpenTurnDiffInput } from './TurnChangesCard.js'
 import {
   DEFAULT_UNMEASURED_ROW_WINDOW,
   DEFAULT_VIRTUALIZATION_OVERSCAN,
@@ -113,6 +120,10 @@ export interface TimelineProps {
   /** Pulse emitted on local composer send so the newly appended user bubble animates even while running. */
   readonly localSendPulse?: { readonly seq: number; readonly fromDraft: boolean } | undefined
   readonly onConsumeLocalSendPulse?: ((seq: number) => void) | undefined
+  readonly changes?: readonly ChangeSetFile[] | undefined
+  readonly onOpenChangeDiff?: ((changeId: string) => Promise<void>) | undefined
+  readonly onOpenTurnDiff?: ((input: OpenTurnDiffInput) => Promise<void>) | undefined
+  readonly onGetChangeDetail?: ((changeId: string) => Promise<ChangeDetail | undefined>) | undefined
 }
 
 /** Keep row handlers stable while still dispatching to the latest parent callback. */
@@ -272,6 +283,9 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const stableOnFeedback = useStableOptionalCallback(props.onFeedback)
   const stableOnFeedbackSubmit = useStableOptionalCallback(props.onFeedbackSubmit)
   const stableOnFeedbackPrepare = useStableOptionalCallback(props.onFeedbackPrepare)
+  const stableOnOpenChangeDiff = useStableOptionalCallback(props.onOpenChangeDiff)
+  const stableOnOpenTurnDiff = useStableOptionalCallback(props.onOpenTurnDiff)
+  const stableOnGetChangeDetail = useStableOptionalCallback(props.onGetChangeDetail)
   const [openLinkError, setOpenLinkError] = useState<{ readonly href: string; readonly message: string }>()
   const [openLinkBusy, setOpenLinkBusy] = useState(false)
   const requestOpenLink = useCallback(
@@ -810,8 +824,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   }, [consumeLocalSendPulse, displayNodes, props.localSendPulse, props.sessionId, stableRowKeys])
   const enteredUserRowKey =
     userBubbleEntrance?.sessionId === props.sessionId ? userBubbleEntrance.rowKey : undefined
-  const enteredUserRowStaggered =
-    enteredUserRowKey !== undefined && userBubbleEntrance?.staggered === true
+  const enteredUserRowStaggered = enteredUserRowKey !== undefined && userBubbleEntrance?.staggered === true
   const measuredSessionRef = useRef<string | undefined>(undefined)
   const pendingInitialFillSnapRef = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
@@ -1043,6 +1056,9 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const hasOpenSession = props.onOpenSession !== undefined
   const hasBranch = props.onBranch !== undefined
   const hasFeedback = props.onFeedback !== undefined || props.onFeedbackSubmit !== undefined
+  const hasOpenChangeDiff = props.onOpenChangeDiff !== undefined
+  const hasOpenTurnDiff = props.onOpenTurnDiff !== undefined
+  const hasGetChangeDetail = props.onGetChangeDetail !== undefined
   const nodeRenderContext = useMemo<TimelineNodeRenderContext>(
     () => ({
       conversationLayout,
@@ -1068,6 +1084,10 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       onFeedback: hasFeedback ? stableOnFeedback : undefined,
       onFeedbackSubmit: props.onFeedbackSubmit === undefined ? undefined : stableOnFeedbackSubmit,
       onFeedbackPrepare: props.onFeedbackPrepare === undefined ? undefined : stableOnFeedbackPrepare,
+      changes: props.changes,
+      onOpenChangeDiff: hasOpenChangeDiff ? stableOnOpenChangeDiff : undefined,
+      onOpenTurnDiff: hasOpenTurnDiff ? stableOnOpenTurnDiff : undefined,
+      onGetChangeDetail: hasGetChangeDetail ? stableOnGetChangeDetail : undefined,
       requestOpenLink,
       t,
     }),
@@ -1078,12 +1098,16 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       expandedDetails,
       hasBranch,
       hasFeedback,
+      hasGetChangeDetail,
       hasLoadImage,
+      hasOpenChangeDiff,
       hasOpenLink,
       hasOpenSession,
+      hasOpenTurnDiff,
       hasShowInFolder,
       props.assistantLabel,
       props.branching,
+      props.changes,
       props.feedback,
       props.feedbackUnavailable,
       performanceUsage,
@@ -1095,8 +1119,11 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       stableOnFeedback,
       stableOnFeedbackSubmit,
       stableOnFeedbackPrepare,
+      stableOnGetChangeDetail,
       stableOnLoadImage,
+      stableOnOpenChangeDiff,
       stableOnOpenRetry,
+      stableOnOpenTurnDiff,
       hasOpenRetry,
       onPreviewCompaction,
       stableOnOpenSession,

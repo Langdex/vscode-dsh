@@ -1,11 +1,14 @@
 import type { AssistantTiming, TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
 import type {
+  ChangeDetail,
+  ChangeSetFile,
   FeedbackCategory,
   MessageFeedbackItem,
   MessageFeedbackRating,
   MessageImageReference,
   TokenUsage,
 } from '@dsh-vscode/domain'
+import type { OpenTurnDiffInput } from './TurnChangesCard.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import type { PerformanceUsageMode, TranscriptViewMode } from '../../app/ui-preferences.js'
 import type { Translate } from '../../i18n.js'
@@ -130,6 +133,10 @@ export interface TimelineNodeRenderContext {
   readonly onFeedback: ((messageId: string, rating: MessageFeedbackRating) => void) | undefined
   readonly onFeedbackSubmit: FeedbackSubmit | undefined
   readonly onFeedbackPrepare: FeedbackPrepare | undefined
+  readonly changes?: readonly ChangeSetFile[] | undefined
+  readonly onOpenChangeDiff?: ((changeId: string) => Promise<void>) | undefined
+  readonly onOpenTurnDiff?: ((input: OpenTurnDiffInput) => Promise<void>) | undefined
+  readonly onGetChangeDetail?: ((changeId: string) => Promise<ChangeDetail | undefined>) | undefined
   readonly t: Translate
 }
 

@@ -23,6 +23,7 @@ import type {
   AgentPresetLocation,
   AgentPresetRoster,
   ChangeDetail,
+  ChangeRejectResult,
   ChangeReviewState,
   ChangeSetFile,
   CheckpointConflictPolicy,
@@ -432,6 +433,14 @@ export interface AppActions {
   refreshChanges(sessionId?: string): Promise<void>
   getChangeDetail(changeId: string): Promise<ChangeDetail | undefined>
   markChangeReviewed(changeId: string, reviewState: ChangeReviewState): Promise<ChangeSetFile | undefined>
+  acceptAllChanges(sessionId?: string, changeIds?: readonly string[]): Promise<readonly ChangeSetFile[]>
+  rejectChanges(sessionId?: string, changeIds?: readonly string[]): Promise<ChangeRejectResult | undefined>
+  openChangeDiff(changeId: string): Promise<void>
+  openTurnDiff(input: {
+    readonly fileName: string
+    readonly title: string
+    readonly diffs: readonly { readonly oldText: string | null; readonly newText: string }[]
+  }): Promise<void>
   openChange(changeId: string): Promise<void>
   refreshTasks(sessionId?: string, includeCompleted?: boolean, scope?: TaskListScope): Promise<void>
   getTask(taskId: string): Promise<TaskSummary | undefined>

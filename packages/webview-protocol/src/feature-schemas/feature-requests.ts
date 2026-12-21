@@ -222,6 +222,62 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('changes.acceptAll'),
+      ...featureRequestBase,
+      payload: z
+        .object({
+          sessionId: id,
+          workspaceFolderId: id.optional(),
+          changeIds: z.array(id).min(1).max(200).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('changes.reject'),
+      ...featureRequestBase,
+      payload: z
+        .object({
+          sessionId: id,
+          workspaceFolderId: id.optional(),
+          changeIds: z.array(id).min(1).max(200).optional(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('changes.openDiff'),
+      ...featureRequestBase,
+      payload: z.object({ changeId: id }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('changes.openTurnDiff'),
+      ...featureRequestBase,
+      payload: z
+        .object({
+          fileName: z.string().min(1).max(256),
+          title: z.string().min(1).max(512),
+          diffs: z
+            .array(
+              z
+                .object({
+                  oldText: z.string().max(262_144).nullable(),
+                  newText: z.string().max(262_144),
+                })
+                .strict(),
+            )
+            .min(1)
+            .max(64),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('checkpoint.create'),
       ...featureRequestBase,
       payload: z

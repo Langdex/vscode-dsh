@@ -37,6 +37,7 @@ type SessionDependencies = Pick<
   | 'requireOwnedQueuedInput'
   | 'resyncView'
   | 'prepareEditorSession'
+  | 'captureTurnBaseline'
 > & {
   readonly transcript: TranscriptWindowService
   readonly publicValue: (value: unknown) => unknown
@@ -396,6 +397,8 @@ export function createSessionRequestHandler(
               },
               signal,
             )
+      await deps.captureTurnBaseline?.(request.payload.sessionId, session).catch(() => undefined)
+      signal.throwIfAborted()
       const result = await sessionUseCases.sendPrompt(
         {
           requestId: request.requestId,

@@ -1,5 +1,6 @@
 import type {
   ChangeDetail,
+  ChangeRejectResult,
   ChangeSetFile,
   CheckpointPreview,
   CheckpointSummary,
@@ -257,6 +258,23 @@ export function parseFeatureChangeDetail(value: unknown): ChangeDetail | undefin
   }
 }
 
+export function parseFeatureRejectChangesResult(value: unknown): ChangeRejectResult | undefined {
+  const parsed = featureResponseSchema.safeParse({
+    type: 'feature.response',
+    requestId: 'store-parse',
+    ok: true,
+    payload: value,
+  })
+  if (!parsed.success || !('payload' in parsed.data) || parsed.data.ok !== true) return undefined
+  const payload = parsed.data.payload
+  if (payload.kind !== 'changes.reject.result') return undefined
+  return {
+    items: payload.items.map(parseFeatureChangeSummary),
+    reverted: [...payload.reverted],
+    skipped: payload.skipped.map((entry) => ({ changeId: entry.changeId, reason: entry.reason })),
+  }
+}
+
 function parseFeatureChangeSummary(item: FeatureChangeSummary): ChangeSetFile {
   return {
     changeId: item.changeId,
@@ -281,6 +299,9 @@ function parseFeatureChangeSummary(item: FeatureChangeSummary): ChangeSetFile {
     lastSeenAt: item.lastSeenAt,
     identity: featureEventIdentity(item.identity),
     diffAvailable: item.diffAvailable,
+    ...(item.turn === undefined ? {} : { turn: item.turn }),
+    ...(item.snapshotState === undefined ? {} : { snapshotState: item.snapshotState }),
+    ...(item.historyOnly === true ? { historyOnly: true } : {}),
   }
 }
 

@@ -13,10 +13,12 @@ import {
   type BackendEvent,
   type ChangeDetail,
   type ChangeDiff,
+  type ChangeFileStatus,
   type ChangeListQuery,
   type ChangeObservation,
   type ChangeReviewState,
   type ChangeSetFile,
+  type ChangeSnapshotState,
   type ConnectedBackend,
   type DshBackend,
   type FeatureEventIdentity,
@@ -54,6 +56,30 @@ export interface ChangeSetTrackerOptions {
     backend: DshBackend,
     sessionId: string,
   ) => Promise<string | undefined>
+  /** Capture a best-effort pre-write snapshot when a non-terminal tool event names a file. */
+  readonly captureBeforeToolCall?: (
+    sessionId: string,
+    workspaceFolderId: string,
+    relativePath: string,
+  ) => Promise<void>
+  /** Materialize Git baselines and validate fallback snapshots against settled tool evidence. */
+  readonly observeToolResultSnapshot?: (info: {
+    readonly sessionId: string
+    readonly workspaceFolderId: string
+    readonly relativePath: string
+    readonly proposalOldHash?: string
+    readonly proposalNewHash?: string
+    readonly observedHash?: string
+    readonly diffs?: readonly ChangeDiff[]
+    readonly status: ChangeFileStatus
+  }) => Promise<void>
+  /** Read current pre-write snapshot availability for a file row. */
+  readonly snapshotStateFor?: (
+    sessionId: string,
+    workspaceFolderId: string,
+    relativePath: string,
+  ) => ChangeSnapshotState | undefined
+  readonly onDetach?: () => void
   readonly onInvalidate?: (sessionId: string) => void
   readonly onChange?: (change: ChangeSetFile) => void
 }
@@ -77,6 +103,10 @@ export class ChangeSetTracker {
   private readonly observeChangePath: ChangeSetTrackerOptions['observeChangePath']
   private readonly toWorkspaceRelativePath: ChangeSetTrackerOptions['toWorkspaceRelativePath']
   private readonly resolveSessionWorkspaceFolderId: ChangeSetTrackerOptions['resolveSessionWorkspaceFolderId']
+  private readonly captureBeforeToolCall: ChangeSetTrackerOptions['captureBeforeToolCall']
+  private readonly observeToolResultSnapshot: ChangeSetTrackerOptions['observeToolResultSnapshot']
+  private readonly snapshotStateFor: ChangeSetTrackerOptions['snapshotStateFor']
+  private readonly onDetach: ChangeSetTrackerOptions['onDetach']
   private readonly onInvalidate: ChangeSetTrackerOptions['onInvalidate']
   private readonly onChange: ChangeSetTrackerOptions['onChange']
   private unsubscribe: (() => void) | undefined
@@ -90,6 +120,10 @@ export class ChangeSetTracker {
     this.observeChangePath = options.observeChangePath
     this.toWorkspaceRelativePath = options.toWorkspaceRelativePath
     this.resolveSessionWorkspaceFolderId = options.resolveSessionWorkspaceFolderId
+    this.captureBeforeToolCall = options.captureBeforeToolCall
+    this.observeToolResultSnapshot = options.observeToolResultSnapshot
+    this.snapshotStateFor = options.snapshotStateFor
+    this.onDetach = options.onDetach
     this.onChange = options.onChange
     this.onInvalidate = options.onInvalidate
   }
@@ -125,6 +159,7 @@ export class ChangeSetTracker {
     this.seenEvents.clear()
     this.sessionWorkspaceResolutions.clear()
     this.localSequence = 0
+    this.onDetach?.()
   }
 
   public dispose(): void {
@@ -157,8 +192,22 @@ export class ChangeSetTracker {
     const fitPath = this.pathFitter(observation.workspaceFolderId)
     const candidates = changeCandidates(observation.tool, fitPath)
     if (candidates.length === 0) return
+    const isTerminal =
+      observation.tool.status === 'completed' ||
+      observation.tool.status === 'failed' ||
+      observation.tool.status === 'cancelled' ||
+      observation.tool.presentation?.phase === 'result'
+    const isReplay = observation.historyOnly === true
     for (const candidate of candidates) {
       if (!isActive()) return
+      if (!isReplay && !isTerminal && this.captureBeforeToolCall !== undefined) {
+        await this.captureBeforeToolCall(
+          observation.sessionId,
+          observation.workspaceFolderId,
+          candidate.relativePath,
+        ).catch(() => undefined)
+        if (!isActive()) return
+      }
       const changeId = stableChangeId(observation, candidate.relativePath)
       const incoming = this.toChange(observation, candidate, changeId, fitPath)
       const current = this.entries.get(changeId)
@@ -166,13 +215,37 @@ export class ChangeSetTracker {
       if (!isActive()) return
       if (observation.tool.turn !== undefined) this.localTurns.set(changeId, observation.tool.turn)
       this.entries.set(changeId, next)
-      this.onChange?.(next)
+      this.onChange?.(this.withSnapshotState(next))
       if (
         incoming.evidence === 'structuredToolSuccess' &&
         this.observeChangePath !== undefined &&
         (incoming.proposalNewHash !== undefined || isDeletionProposal(incoming))
       )
         await this.observeAppliedHash(changeId, incoming, isActive)
+      if (!isActive()) return
+      if (
+        !isReplay &&
+        isTerminal &&
+        observation.tool.status !== 'failed' &&
+        observation.tool.status !== 'cancelled'
+      ) {
+        const latest = this.entries.get(changeId) ?? next
+        if (this.observeToolResultSnapshot !== undefined) {
+          await this.observeToolResultSnapshot({
+            sessionId: observation.sessionId,
+            workspaceFolderId: observation.workspaceFolderId,
+            relativePath: candidate.relativePath,
+            ...(latest.proposalOldHash === undefined ? {} : { proposalOldHash: latest.proposalOldHash }),
+            ...(latest.proposalNewHash === undefined ? {} : { proposalNewHash: latest.proposalNewHash }),
+            ...(latest.observedHash === undefined ? {} : { observedHash: latest.observedHash }),
+            ...(latest.diffs === undefined ? {} : { diffs: latest.diffs }),
+            status: latest.status,
+          }).catch(() => undefined)
+          if (!isActive()) return
+          const refreshed = this.withSnapshotState(this.entries.get(changeId) ?? latest)
+          if (refreshed.snapshotState !== latest.snapshotState) this.onChange?.(refreshed)
+        }
+      }
     }
     if (!isActive()) return
     this.trim()
@@ -202,6 +275,7 @@ export class ChangeSetTracker {
               session.cwd,
               entry.sequence,
               generation,
+              true,
               signal,
             )
         }
@@ -231,6 +305,7 @@ export class ChangeSetTracker {
     cwd: string | undefined,
     sequence: number,
     generation: number,
+    fromHistory: boolean,
     signal?: AbortSignal,
   ): Promise<void> {
     const summary = await backend.workspaceChanges?.summary(sessionId, sequence, signal)
@@ -257,6 +332,15 @@ export class ChangeSetTracker {
       const existing = this.upstream.get(changeId)
       if (existing !== undefined && existing.sequence > sequence) continue
       const now = this.now()
+      const liveLocal = this.hasLiveLocalForTurn(sessionId, workspaceFolderId, relativePath, summary.turn)
+      const historyOnly =
+        fromHistory && !liveLocal && (previous === undefined || previous.historyOnly === true)
+      const inheritedReviewState =
+        previous?.reviewState ??
+        (!historyOnly
+          ? this.settledTurnReviewState(sessionId, workspaceFolderId, relativePath, summary.turn)
+          : undefined) ??
+        'unreviewed'
       const change: ChangeSetFile = {
         changeId,
         sessionId,
@@ -269,7 +353,7 @@ export class ChangeSetTracker {
         locations: [],
         evidence: 'filesystemObserved',
         applicationState: 'appliedObserved',
-        reviewState: previous?.reviewState ?? 'unreviewed',
+        reviewState: inheritedReviewState,
         sourceIds: [`workspace/changes:${sequence}`],
         sourceInteractionIds: [],
         sourceToolCallIds: [],
@@ -282,10 +366,21 @@ export class ChangeSetTracker {
           backendInstanceId: identity.backendInstanceId,
           connectionGeneration: identity.connectionGeneration,
         },
+        turn: summary.turn,
+        ...(historyOnly ? { historyOnly: true } : {}),
       }
       this.upstream.set(changeId, { backend, sessionId, sequence, index })
       this.entries.set(changeId, change)
-      this.onChange?.(change)
+      if (!historyOnly && this.observeToolResultSnapshot !== undefined) {
+        await this.observeToolResultSnapshot({
+          sessionId,
+          workspaceFolderId,
+          relativePath,
+          status: change.status,
+        }).catch(() => undefined)
+        if (generation !== this.attachmentGeneration) return
+      }
+      this.onChange?.(this.withSnapshotState(change))
     }
     this.trim()
     for (const id of this.upstream.keys()) if (!this.entries.has(id)) this.upstream.delete(id)
@@ -322,7 +417,7 @@ export class ChangeSetTracker {
         .sort(
           (left, right) => right.lastSeenAt - left.lastSeenAt || left.changeId.localeCompare(right.changeId),
         )
-      return filtered.slice(offset, offset + limit)
+      return filtered.slice(offset, offset + limit).map((entry) => this.withSnapshotState(entry))
     })
   }
 
@@ -346,7 +441,7 @@ export class ChangeSetTracker {
       if (source !== undefined && this.upstream.get(changeId) !== source) throw changeUnavailable()
       const diffTruncated = diffText !== undefined && byteLength(diffText) > CHANGE_LIMITS.maxDiffBytes
       return {
-        ...change,
+        ...this.withSnapshotState(change),
         ...(diffText === undefined
           ? {}
           : { redactedDiff: diffTruncated ? truncateUtf8(diffText, CHANGE_LIMITS.maxDiffBytes) : diffText }),
@@ -366,9 +461,108 @@ export class ChangeSetTracker {
       if (current === undefined) throw changeUnavailable()
       const next = { ...current, reviewState }
       this.entries.set(changeId, next)
-      this.onChange?.(next)
-      return next
+      const enriched = this.withSnapshotState(next)
+      this.onChange?.(enriched)
+      return enriched
     })
+  }
+
+  /** Relative paths of unsettled (non-accepted, non-rejected, non-failed, live) changes for one session/folder. */
+  public unsettledPaths(sessionId: string, workspaceFolderId: string): readonly string[] {
+    const paths = new Set<string>()
+    for (const entry of this.entries.values()) {
+      if (
+        entry.sessionId === sessionId &&
+        entry.workspaceFolderId === workspaceFolderId &&
+        entry.historyOnly !== true &&
+        entry.evidence !== 'failed' &&
+        (entry.reviewState === 'unreviewed' ||
+          entry.reviewState === 'viewed' ||
+          entry.reviewState === 'needs-attention')
+      ) {
+        paths.add(entry.relativePath)
+      }
+    }
+    return [...paths]
+  }
+
+  public hasUnsettledForPath(sessionId: string, workspaceFolderId: string, relativePath: string): boolean {
+    for (const entry of this.entries.values()) {
+      if (
+        entry.sessionId === sessionId &&
+        entry.workspaceFolderId === workspaceFolderId &&
+        entry.relativePath === relativePath &&
+        entry.historyOnly !== true &&
+        entry.evidence !== 'failed' &&
+        (entry.reviewState === 'unreviewed' ||
+          entry.reviewState === 'viewed' ||
+          entry.reviewState === 'needs-attention')
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  private hasLiveLocalForTurn(
+    sessionId: string,
+    workspaceFolderId: string,
+    relativePath: string,
+    turn: number,
+  ): boolean {
+    for (const entry of this.entries.values()) {
+      if (
+        entry.sessionId === sessionId &&
+        entry.workspaceFolderId === workspaceFolderId &&
+        entry.relativePath === relativePath &&
+        entry.historyOnly !== true &&
+        !this.upstream.has(entry.changeId) &&
+        this.localTurns.get(entry.changeId) === turn
+      )
+        return true
+    }
+    return false
+  }
+
+  private settledTurnReviewState(
+    sessionId: string,
+    workspaceFolderId: string,
+    relativePath: string,
+    turn: number,
+  ): Extract<ChangeReviewState, 'accepted' | 'rejected'> | undefined {
+    let matched = false
+    let state: Extract<ChangeReviewState, 'accepted' | 'rejected'> | undefined
+    for (const entry of this.entries.values()) {
+      if (
+        entry.sessionId !== sessionId ||
+        entry.workspaceFolderId !== workspaceFolderId ||
+        entry.relativePath !== relativePath ||
+        this.upstream.has(entry.changeId) ||
+        this.localTurns.get(entry.changeId) !== turn
+      )
+        continue
+      matched = true
+      if (entry.reviewState !== 'accepted' && entry.reviewState !== 'rejected') return undefined
+      if (state !== undefined && state !== entry.reviewState) return undefined
+      state = entry.reviewState
+    }
+    return matched ? state : undefined
+  }
+
+  private withSnapshotState(change: ChangeSetFile): ChangeSetFile {
+    const snapshotState = this.snapshotStateFor?.(
+      change.sessionId,
+      change.workspaceFolderId,
+      change.relativePath,
+    )
+    if (snapshotState === undefined) {
+      if (change.snapshotState === undefined) return change
+      const copy: { -readonly [K in keyof ChangeSetFile]: ChangeSetFile[K] } = { ...change }
+      delete copy.snapshotState
+      return copy
+    }
+    if (change.snapshotState === snapshotState) return change
+    return { ...change, snapshotState }
   }
 
   public get size(): number {
@@ -401,6 +595,7 @@ export class ChangeSetTracker {
           session.cwd,
           event.sequence,
           attachmentGeneration,
+          event.replayed === true,
         )
       return
     }
@@ -428,6 +623,7 @@ export class ChangeSetTracker {
         identity,
         tool: event.tool,
         observedAt: this.now(),
+        ...(event.replayed === true ? { historyOnly: true } : {}),
       },
       isActive,
     )
@@ -548,6 +744,8 @@ export class ChangeSetTracker {
       lastSeenAt: Math.max(firstSeenAt, lastSeenAt),
       identity: observation.identity,
       diffAvailable: diffs !== undefined,
+      ...(tool.turn === undefined ? {} : { turn: tool.turn }),
+      ...(observation.historyOnly === true ? { historyOnly: true } : {}),
     }
   }
 
@@ -721,7 +919,8 @@ function mergeChange(current: ChangeSetFile, incoming: ChangeSetFile): ChangeSet
           ...(current.observedHash === undefined ? {} : { observedHash: current.observedHash }),
         }
       : {}
-  return {
+  const historyOnly = current.historyOnly === true && incoming.historyOnly === true
+  const merged: { -readonly [K in keyof ChangeSetFile]: ChangeSetFile[K] } = {
     ...preferred,
     ...verified,
     sourceIds,
@@ -740,7 +939,13 @@ function mergeChange(current: ChangeSetFile, incoming: ChangeSetFile): ChangeSet
     ...(preferred.proposalNewHash === undefined && current.proposalNewHash === undefined
       ? {}
       : { proposalNewHash: preferred.proposalNewHash ?? current.proposalNewHash }),
+    ...(preferred.turn === undefined && current.turn === undefined
+      ? {}
+      : { turn: preferred.turn ?? current.turn }),
   }
+  if (historyOnly) merged.historyOnly = true
+  else delete merged.historyOnly
+  return merged
 }
 
 function uniqueLocations(locations: readonly ToolLocationView[]): readonly ToolLocationView[] {

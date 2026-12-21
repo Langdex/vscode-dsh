@@ -26,6 +26,8 @@ import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { createNodeSignatureProjector } from './timeline-projection.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import { producedFilePaths, renderProducedFiles } from './timeline-produced-files.js'
+import { TurnChangesCard } from './TurnChangesCard.js'
+import { projectTurnChanges } from './turn-changes.js'
 import { formatElapsedDuration } from './timeline-labels.js'
 import { TurnDurationLine } from './TurnDurationLine.js'
 
@@ -75,15 +77,33 @@ export function FocusedTurn(props: {
     </AnimatedDisclosure>
   )
   const producedFilesProjector = useMemo(() => createProducedFilesProjector(), [])
+  const turnToolsProjector = useMemo(() => createTurnToolsProjector(), [])
+  const turnTools = useMemo(() => turnToolsProjector(node.nodes), [turnToolsProjector, node.nodes])
+  const turnChanges = useMemo(
+    () => projectTurnChanges(turnTools, context.changes, node.turn),
+    [turnTools, context.changes, node.turn],
+  )
   const producedPaths = useMemo(
-    () => producedFilesProjector(node.nodes),
-    [producedFilesProjector, node.nodes],
+    () => (turnChanges !== undefined ? [] : producedFilesProjector(node.nodes)),
+    [producedFilesProjector, node.nodes, turnChanges],
   )
-  const produced = renderProducedFiles(
-    producedPaths,
-    context.onOpenLink === undefined ? undefined : context.requestOpenLink,
-    context.t,
-  )
+  const produced =
+    turnChanges !== undefined ? (
+      <TurnChangesCard
+        summary={turnChanges}
+        onOpenLink={context.onOpenLink === undefined ? undefined : context.requestOpenLink}
+        onOpenChangeDiff={context.onOpenChangeDiff}
+        onOpenTurnDiff={context.onOpenTurnDiff}
+        onGetChangeDetail={context.onGetChangeDetail}
+        t={context.t}
+      />
+    ) : (
+      renderProducedFiles(
+        producedPaths,
+        context.onOpenLink === undefined ? undefined : context.requestOpenLink,
+        context.t,
+      )
+    )
   const tail = content.findLast((part) => part.kind === 'reply')
   const tailIndex = tail === undefined ? -1 : content.lastIndexOf(tail)
   const beforeTail = tailIndex < 0 ? content : content.slice(0, tailIndex)
@@ -494,6 +514,22 @@ function isStreamingTailMarkdownGrowth(
     hasFocusedBody(before) &&
     after.markdown.startsWith(before.markdown)
   )
+}
+
+function createTurnToolsProjector(): (nodes: readonly FocusedWorkNode[]) => readonly ToolTimelineNode[] {
+  let previous:
+    { readonly nodes: readonly FocusedWorkNode[]; readonly tools: readonly ToolTimelineNode[] } | undefined
+  return (nodes) => {
+    if (previous !== undefined && isStreamingTailMarkdownGrowth(previous.nodes, nodes)) {
+      previous = { nodes, tools: previous.tools }
+      return previous.tools
+    }
+    const tools = nodes.flatMap((member) =>
+      member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
+    )
+    previous = { nodes, tools }
+    return tools
+  }
 }
 
 function createProducedFilesProjector(): (nodes: readonly FocusedWorkNode[]) => readonly string[] {

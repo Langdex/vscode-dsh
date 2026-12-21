@@ -9,6 +9,10 @@ import type { RedactedDiagnostics } from '../backend/diagnostics.js'
 import type { DshProcessSupervisor } from '../backend/process-supervisor.js'
 import type { DshRuntimeLocator } from '../backend/runtime-locator.js'
 import type { ChangeSetTracker } from '../changes/change-set-tracker.js'
+import {
+  SNAPSHOT_DIFF_SCHEME,
+  type SnapshotDiffContentProvider,
+} from '../changes/vscode-snapshot-diff-provider.js'
 import type { TaskCenterRegistry } from '../tasks/task-center-registry.js'
 import type { EditorContextProvider } from '../editor/editor-context-provider.js'
 import type { AttachmentStore } from '../attachments/attachment-store.js'
@@ -77,6 +81,14 @@ export interface CommandsAssemblyDependencies {
   readonly disposeAccountLifecycleHost: () => Promise<void>
   readonly stopAllJobFollows: (this: void) => void
   readonly changeTracker: ChangeSetTracker
+  readonly snapshotDiffProvider?: SnapshotDiffContentProvider
+  readonly onBeforeCompanionEdit?: (info: {
+    readonly sessionId: string
+    readonly folderPath: string
+    readonly relativePath: string
+    readonly before: string
+    readonly after: string
+  }) => void
   readonly taskRegistry: TaskCenterRegistry
   readonly backendService: BackendService
   readonly supervisor: DshProcessSupervisor
@@ -265,6 +277,14 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
           void vscode.window.showErrorMessage('Unable to open this chat in the editor area.')
         }),
       ),
+      ...(deps.snapshotDiffProvider === undefined
+        ? []
+        : [
+            vscode.workspace.registerTextDocumentContentProvider(
+              SNAPSHOT_DIFF_SCHEME,
+              deps.snapshotDiffProvider,
+            ),
+          ]),
       vscode.window.registerWebviewViewProvider(DshWebviewViewProvider.viewType, provider, {
         // Keep the React tree and scroll position alive while the user
         // changes VS Code views. The Webview store also persists the last
@@ -407,6 +427,7 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
       () => editorSurfaces.dispose(),
       () => surfaces.dispose(),
       () => changeTracker.dispose(),
+      () => deps.snapshotDiffProvider?.dispose(),
       () => taskRegistry.dispose(),
       () => backendService.detach(),
       () => coordinator.disconnect(),

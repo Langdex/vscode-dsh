@@ -278,6 +278,8 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   const {
     changeTracker,
     changeUseCases,
+    preWriteSnapshots,
+    snapshotDiffProvider,
     checkpointUseCases,
     promptTemplateUseCases,
     taskRegistry,
@@ -507,6 +509,8 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     navigationUseCases,
     changeUseCases,
     changeTracker,
+    preWriteSnapshots,
+    snapshotDiffProvider,
     checkpointUseCases,
     featureWorkspaceFolderId,
     postCheckpointFeatureEvent,
@@ -524,6 +528,12 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   const gateway = createRequestGateway({
     startChatBackgroundWork,
     prepareEditorSession: (sessionId, signal) => commands.editorCompanion.prepareSession(sessionId, signal),
+    captureTurnBaseline: async (sessionId, session) => {
+      const workspaceId = workspaceFolderIdForSession(session)
+      if (workspaceId === undefined) return
+      const unsettled = changeTracker.unsettledPaths(sessionId, workspaceId)
+      await preWriteSnapshots.captureTurnBaseline(sessionId, workspaceId, unsettled)
+    },
     transcript,
     resyncView: async () => {
       const backend = backendService.requireBackend()
@@ -611,6 +621,20 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     disposeAccountLifecycleHost,
     stopAllJobFollows,
     changeTracker,
+    snapshotDiffProvider,
+    onBeforeCompanionEdit: ({ sessionId, folderPath, relativePath, before, after }) => {
+      const folder = currentWorkspaceFolders().find((candidate) =>
+        sameWorkspacePath(candidate.uri.fsPath, folderPath),
+      )
+      if (folder === undefined) return
+      preWriteSnapshots.recordCompanionBeforeEdit({
+        sessionId,
+        workspaceFolderId: workspaceFolderId(folder),
+        relativePath,
+        before,
+        after,
+      })
+    },
     taskRegistry,
     backendService,
     supervisor,

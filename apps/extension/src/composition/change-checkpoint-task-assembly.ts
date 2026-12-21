@@ -23,6 +23,11 @@ import {
 } from '../editor/workspace-path-guard.js'
 import { ChangeSetTracker } from '../changes/change-set-tracker.js'
 import { featureChangeSummary } from '../changes/change-feature-handler.js'
+import { PreWriteSnapshotStore } from '../changes/pre-write-snapshot-store.js'
+import {
+  createVscodeSnapshotWorkspaceAccess,
+  SnapshotDiffContentProvider,
+} from '../changes/vscode-snapshot-diff-provider.js'
 import { CheckpointStore } from '../checkpoints/checkpoint-store.js'
 import { featureCheckpointSummary } from '../checkpoints/checkpoint-feature-handler.js'
 import {
@@ -68,6 +73,8 @@ export interface ChangeCheckpointTaskDependencies {
 export interface ChangeCheckpointTaskAssembly {
   readonly changeTracker: ChangeSetTracker
   readonly changeUseCases: ChangeUseCases
+  readonly preWriteSnapshots: PreWriteSnapshotStore
+  readonly snapshotDiffProvider: SnapshotDiffContentProvider
   readonly checkpointUseCases: CheckpointUseCases
   readonly promptTemplateUseCases: PromptTemplateUseCases
   readonly taskRegistry: TaskCenterRegistry
@@ -91,6 +98,10 @@ export function createChangeCheckpointTaskAssembly(
     currentWorkspaceFolderId,
   } = deps
   const changePathGuard = new WorkspacePathGuard(vscode.workspace)
+  const preWriteSnapshots = new PreWriteSnapshotStore({
+    workspace: createVscodeSnapshotWorkspaceAccess(vscode.workspace),
+  })
+  const snapshotDiffProvider = new SnapshotDiffContentProvider()
   const postChangeFeatureEvent = (
     change: ChangeSetFile | { readonly sessionId: string },
   ): Promise<boolean> => {
@@ -162,6 +173,15 @@ export function createChangeCheckpointTaskAssembly(
     },
     onChange: (change) => {
       void postChangeFeatureEvent(change)
+    },
+    captureBeforeToolCall: (sessionId, workspaceId, relativePath) =>
+      preWriteSnapshots.captureBeforeToolCall(sessionId, workspaceId, relativePath),
+    observeToolResultSnapshot: (info) => preWriteSnapshots.observeToolResult(info),
+    snapshotStateFor: (sessionId, workspaceId, relativePath) =>
+      preWriteSnapshots.stateFor(sessionId, workspaceId, relativePath),
+    onDetach: () => {
+      preWriteSnapshots.clear()
+      snapshotDiffProvider.clear()
     },
   })
   const changeUseCases = new ChangeUseCases(changeTracker)
@@ -309,6 +329,8 @@ export function createChangeCheckpointTaskAssembly(
   return {
     changeTracker,
     changeUseCases,
+    preWriteSnapshots,
+    snapshotDiffProvider,
     checkpointUseCases,
     promptTemplateUseCases,
     taskRegistry,

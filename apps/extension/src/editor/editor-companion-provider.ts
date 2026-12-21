@@ -12,7 +12,7 @@ import {
   type EditorSymbolLocation,
 } from '@dsh-vscode/domain'
 import { CompanionWorkspace, companionRange } from './companion-workspace.js'
-import { CompanionEditProposals, type Applied } from './companion-edit-proposals.js'
+import { CompanionEditProposals, type Applied, type BeforeApply } from './companion-edit-proposals.js'
 import type { EditLedger } from './edit-ledger.js'
 
 export class EditorCompanionProvider implements EditorCompanionPort, vscode.Disposable {
@@ -26,9 +26,10 @@ export class EditorCompanionProvider implements EditorCompanionPort, vscode.Disp
     current: () => boolean,
     ledger: EditLedger,
     onApplied?: (applied: Applied) => void,
+    onBeforeApply?: (before: BeforeApply) => void,
   ) {
     this.workspace = new CompanionWorkspace(folders, () => !this.disposed && current())
-    this.proposals = new CompanionEditProposals(this.workspace, ledger, onApplied)
+    this.proposals = new CompanionEditProposals(this.workspace, ledger, onApplied, onBeforeApply)
   }
   public async execute(request: EditorCompanionRequest, signal: AbortSignal): Promise<EditorCompanionValue> {
     this.workspace.assert(signal)

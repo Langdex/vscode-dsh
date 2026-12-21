@@ -166,6 +166,9 @@ export const changeSummarySchema = z
     lastSeenAt: positiveTimestamp,
     identity: featureEventIdentitySchema,
     diffAvailable: z.boolean(),
+    turn: z.number().int().nonnegative().max(1_000_000).optional(),
+    snapshotState: z.enum(['ready', 'missing', 'conflict']).optional(),
+    historyOnly: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, context) => {

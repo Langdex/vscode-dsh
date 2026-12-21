@@ -41,6 +41,8 @@ import { handleTaskFeatureRequest } from '../tasks/task-feature-handler.js'
 import { handlePromptTemplateFeatureRequest } from '../prompts/prompt-template-feature-handler.js'
 import { handleChangeFeatureRequest } from '../changes/change-feature-handler.js'
 import type { ChangeSetTracker } from '../changes/change-set-tracker.js'
+import type { PreWriteSnapshotStore } from '../changes/pre-write-snapshot-store.js'
+import type { SnapshotDiffContentProvider } from '../changes/vscode-snapshot-diff-provider.js'
 import type { TaskCenterRegistry } from '../tasks/task-center-registry.js'
 import { workspaceFolderId } from '../editor/workspace-path-guard.js'
 import { featureContextItem, featureContextKinds } from './editor-files.js'
@@ -64,6 +66,8 @@ export interface FeatureRequestHandlerDependencies {
   readonly navigationUseCases: NavigationUseCases
   readonly changeUseCases: ChangeUseCases
   readonly changeTracker: ChangeSetTracker
+  readonly preWriteSnapshots?: PreWriteSnapshotStore
+  readonly snapshotDiffProvider?: SnapshotDiffContentProvider
   readonly checkpointUseCases: CheckpointUseCases
   readonly featureWorkspaceFolderId: (
     requestedWorkspaceFolderId: string | undefined,
@@ -98,6 +102,8 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
     navigationUseCases,
     changeUseCases,
     changeTracker,
+    preWriteSnapshots,
+    snapshotDiffProvider,
     checkpointUseCases,
     featureWorkspaceFolderId,
     postCheckpointFeatureEvent,
@@ -453,11 +459,18 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
     if (
       request.type === 'changes.list' ||
       request.type === 'changes.detail' ||
-      request.type === 'changes.markReviewed'
+      request.type === 'changes.markReviewed' ||
+      request.type === 'changes.acceptAll' ||
+      request.type === 'changes.reject' ||
+      request.type === 'changes.openDiff' ||
+      request.type === 'changes.openTurnDiff'
     )
       return handleChangeFeatureRequest(request, signal, {
         changeUseCases,
         changeTracker,
+        ...(preWriteSnapshots === undefined ? {} : { preWriteSnapshots }),
+        ...(snapshotDiffProvider === undefined ? {} : { snapshotDiffProvider }),
+        navigationUseCases,
         requireBackend: () => backendService.requireBackend(),
         requireCurrentWorkspaceSession,
         featureWorkspaceFolderId,

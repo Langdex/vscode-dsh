@@ -40,6 +40,8 @@ import { preserveDisclosurePosition } from '../../components/common/useScrollFol
 import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
 import { producedFilePaths, renderDeliverables, renderProducedFiles } from './timeline-produced-files.js'
+import { TurnChangesCard } from './TurnChangesCard.js'
+import { projectTurnChanges } from './turn-changes.js'
 import {
   assistantMetricsLabel,
   assistantNodeInProgress,
@@ -562,6 +564,7 @@ function renderAssistantTurn(
   const focused = context.conversationLayout === 'focused'
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const producedFiles = producedFilePaths(node.tools)
+  const turnChanges = projectTurnChanges(node.tools, context.changes, node.turn)
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
   const detailLabel =
@@ -594,7 +597,18 @@ function renderAssistantTurn(
           transcriptView,
           focused,
         )}
-        {renderProducedFiles(producedFiles, onOpenLink, t)}
+        {turnChanges !== undefined ? (
+          <TurnChangesCard
+            summary={turnChanges}
+            onOpenLink={onOpenLink}
+            onOpenChangeDiff={context.onOpenChangeDiff}
+            onOpenTurnDiff={context.onOpenTurnDiff}
+            onGetChangeDetail={context.onGetChangeDetail}
+            t={t}
+          />
+        ) : (
+          renderProducedFiles(producedFiles, onOpenLink, t)
+        )}
       </article>
       {footerInTail ? null : renderAnswerUsage(node, context)}
       {focused || footerInTail ? null : renderAnswerActions(node, context)}

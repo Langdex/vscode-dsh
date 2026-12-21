@@ -15,6 +15,22 @@ export type ChangeApplicationState = 'proposed' | 'appliedObserved' | 'failed' |
 
 export type ChangeReviewState = 'unreviewed' | 'viewed' | 'accepted' | 'rejected' | 'needs-attention'
 
+export type ChangeSnapshotState = 'ready' | 'missing' | 'conflict'
+
+export type ChangeRejectSkipReason =
+  'no-snapshot' | 'user-modified' | 'untrusted' | 'path-unsafe' | 'io-error'
+
+export interface ChangeRejectSkip {
+  readonly changeId: string
+  readonly reason: ChangeRejectSkipReason
+}
+
+export interface ChangeRejectResult {
+  readonly items: readonly ChangeSetFile[]
+  readonly reverted: readonly string[]
+  readonly skipped: readonly ChangeRejectSkip[]
+}
+
 export interface ChangeListQuery {
   readonly workspaceFolderId?: string
   readonly sessionId?: string
@@ -60,6 +76,11 @@ export interface ChangeSetFile {
   readonly lastSeenAt: number
   readonly identity: FeatureEventIdentity
   readonly diffAvailable: boolean
+  /** 1-based or 0-based DSH turn index that produced this change, when known. */
+  readonly turn?: number
+  readonly snapshotState?: ChangeSnapshotState
+  /** True when replayed from historical session logs on open/refresh rather than observed live. */
+  readonly historyOnly?: boolean
 }
 
 export interface ChangeDetail extends ChangeSetFile {
@@ -73,6 +94,8 @@ export interface ChangeObservation {
   readonly identity: FeatureEventIdentity
   readonly tool: ToolCallView
   readonly observedAt: number
+  /** True when originating from a historical follow snapshot replay rather than live activity. */
+  readonly historyOnly?: boolean
 }
 
 export interface ChangeRepository {

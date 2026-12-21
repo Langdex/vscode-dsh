@@ -30,6 +30,7 @@ import type { TranscriptWindowRegistry } from '../view/transcript-window-registr
 export interface RequestGatewayDependencies {
   readonly startChatBackgroundWork?: () => void
   readonly prepareEditorSession?: (sessionId: string, signal: AbortSignal) => Promise<void>
+  readonly captureTurnBaseline?: (sessionId: string, session: Pick<SessionSummary, 'cwd'>) => Promise<void>
   readonly transcript: TranscriptWindowRegistry
   readonly resyncView?: () => Promise<void>
   readonly post: PostHostMessage

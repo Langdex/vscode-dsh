@@ -13,6 +13,7 @@ import {
   mergeTask,
   parseFeatureChangeDetail,
   parseFeatureChangesResult,
+  parseFeatureRejectChangesResult,
   parseFeatureCheckpointPreviewResult,
   parseFeatureCheckpointsResult,
   parseFeatureOperationResult,
@@ -42,6 +43,10 @@ export type FeatureActionMethods = Pick<
   | 'refreshChanges'
   | 'getChangeDetail'
   | 'markChangeReviewed'
+  | 'acceptAllChanges'
+  | 'rejectChanges'
+  | 'openChangeDiff'
+  | 'openTurnDiff'
   | 'openChange'
   | 'refreshTasks'
   | 'getTask'
@@ -495,6 +500,80 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
           changes: current.changes.map((entry) => (entry.changeId === change.changeId ? change : entry)),
         }))
       return change
+    },
+    acceptAllChanges: async (sessionId = readState().activeSessionId, changeIds) => {
+      if (typeof client.featureRequest !== 'function' || sessionId === undefined) return []
+      const workspaceFolderId = sessionWorkspaceFolderId(sessionId)
+      if (workspaceFolderId === undefined) return []
+      const result = await client.featureRequest<unknown>({
+        type: 'changes.acceptAll',
+        requestId: requestId(),
+        payload: {
+          sessionId,
+          workspaceFolderId,
+          ...(changeIds === undefined || changeIds.length === 0 ? {} : { changeIds: [...changeIds] }),
+        },
+      })
+      const updated = parseFeatureChangesResult(result) ?? []
+      if (updated.length > 0) {
+        const byId = new Map(updated.map((entry) => [entry.changeId, entry]))
+        setState((current) =>
+          current.activeSessionId === sessionId
+            ? {
+                ...current,
+                changes: current.changes.map((entry) => byId.get(entry.changeId) ?? entry),
+              }
+            : current,
+        )
+      }
+      return updated
+    },
+    rejectChanges: async (sessionId = readState().activeSessionId, changeIds) => {
+      if (typeof client.featureRequest !== 'function' || sessionId === undefined) return undefined
+      const workspaceFolderId = sessionWorkspaceFolderId(sessionId)
+      if (workspaceFolderId === undefined) return undefined
+      const result = await client.featureRequest<unknown>({
+        type: 'changes.reject',
+        requestId: requestId(),
+        payload: {
+          sessionId,
+          workspaceFolderId,
+          ...(changeIds === undefined || changeIds.length === 0 ? {} : { changeIds: [...changeIds] }),
+        },
+      })
+      const parsed = parseFeatureRejectChangesResult(result)
+      if (parsed !== undefined && parsed.items.length > 0) {
+        const byId = new Map(parsed.items.map((entry) => [entry.changeId, entry]))
+        setState((current) =>
+          current.activeSessionId === sessionId
+            ? {
+                ...current,
+                changes: current.changes.map((entry) => byId.get(entry.changeId) ?? entry),
+              }
+            : current,
+        )
+      }
+      return parsed
+    },
+    openChangeDiff: async (changeId) => {
+      if (typeof client.featureRequest !== 'function') return
+      await client.featureRequest<unknown>({
+        type: 'changes.openDiff',
+        requestId: requestId(),
+        payload: { changeId },
+      })
+    },
+    openTurnDiff: async (input) => {
+      if (typeof client.featureRequest !== 'function' || input.diffs.length === 0) return
+      await client.featureRequest<unknown>({
+        type: 'changes.openTurnDiff',
+        requestId: requestId(),
+        payload: {
+          fileName: input.fileName,
+          title: input.title,
+          diffs: input.diffs.map((entry) => ({ oldText: entry.oldText, newText: entry.newText })),
+        },
+      })
     },
     openChange: async (changeId) => {
       if (typeof client.featureRequest !== 'function') return

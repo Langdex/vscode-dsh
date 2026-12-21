@@ -22,6 +22,7 @@ import { Timeline } from './features/chat/Timeline.js'
 import { turnTerminalLabel } from './features/chat/timeline-labels.js'
 import { TrajectoryView } from './features/trajectory/TrajectoryView.js'
 import { QueuePanel } from './features/input/QueuePanel.js'
+import { PendingChangesBar } from './features/changes/PendingChangesBar.js'
 import { ApprovalCard } from './features/interactions/ApprovalCard.js'
 import { UserQuestionCard } from './features/interactions/UserQuestionCard.js'
 import { Icon } from './ui/Icon.js'
@@ -858,6 +859,14 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onFeedbackSubmit={timelineOnFeedbackSubmit}
                       localSendPulse={localSendPulse}
                       onConsumeLocalSendPulse={consumeLocalSendPulse}
+                      {...(codingToolsEnabled && backend.kind === 'connected'
+                        ? {
+                            changes: state.changes,
+                            onOpenChangeDiff: (changeId) => store.openChangeDiff(changeId),
+                            onOpenTurnDiff: (input) => store.openTurnDiff(input),
+                            onGetChangeDetail: (changeId) => store.getChangeDetail(changeId),
+                          }
+                        : {})}
                     />
                   ) : (
                     <TrajectoryView
@@ -953,6 +962,15 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       onModeChange={queueOnModeChange}
                       onLoadImage={timelineOnLoadImage}
                     />
+                    {codingToolsEnabled && backend.kind === 'connected' ? (
+                      <PendingChangesBar
+                        key={`pending-changes-${active.id}`}
+                        changes={state.changes}
+                        onOpenDiff={(changeId) => store.openChangeDiff(changeId)}
+                        onAccept={(changeIds) => store.acceptAllChanges(active.id, changeIds)}
+                        onReject={(changeIds) => store.rejectChanges(active.id, changeIds)}
+                      />
+                    ) : null}
                     {subagentReadOnlyReason === undefined || activeRunning ? (
                       <>
                         <ConnectedComposer
