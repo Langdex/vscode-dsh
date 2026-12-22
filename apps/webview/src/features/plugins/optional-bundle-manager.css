@@ -1201,11 +1201,30 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dsh-plugin-market__author {
+.dsh-plugin-market__card-meta > span {
+  max-width: 100%;
   overflow: hidden;
-  max-width: 8.5rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dsh-plugin-market__card-status {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.dsh-plugin-market__card-status > :is(.dsh-plugin-badge, .dsh-plugin-update-btn) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dsh-plugin-market__card-meta > .dsh-plugin-market__author {
+  max-width: min(100%, 8.5rem);
 }
 
 .dsh-plugin-market__version {

@@ -88,7 +88,7 @@ export interface FeatureRequestHandler {
 /** Dispatch every staged feature route (account, plugins, schedules, editor
  * context, navigation, checkpoints, tasks, prompt templates, changes). */
 export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependencies): FeatureRequestHandler {
-  const defaultPluginMarketService = new PluginMarketService()
+  const market = deps.pluginMarketService ?? new PluginMarketService()
   const {
     getAccountLifecycleHost,
     backendService,
@@ -268,11 +268,9 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       return handleAccountFeatureRequest(request, getAccountLifecycleHost(), signal)
     }
     if (request.type === 'plugin.market.icon') {
-      const market = deps.pluginMarketService ?? defaultPluginMarketService
       return { kind: 'plugin.market.icon', icon: await market.icon(request.payload.iconId, signal) }
     }
     if (request.type === 'plugin.market.search') {
-      const market = deps.pluginMarketService ?? defaultPluginMarketService
       const result = await market.search(request.payload, signal)
       return { kind: 'plugin.market.results', ...result }
     }

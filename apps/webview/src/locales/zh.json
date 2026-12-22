@@ -1488,6 +1488,7 @@
   "plugins.market.moreCategories": "更多 ({count})",
   "plugins.market.lessCategories": "收起分类",
   "plugins.market.loading": "正在加载插件市场…",
+  "plugins.market.refreshFailed": "刷新失败，仍显示上次加载的结果。",
   "plugins.market.loadFailed": "暂时无法连接插件市场目录，请检查网络或手动输入包名安装。",
   "plugins.market.noMatch": "插件市场中没有找到匹配的插件。",
   "plugins.market.listAria": "插件市场列表",

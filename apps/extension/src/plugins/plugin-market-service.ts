@@ -1,4 +1,7 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createGunzip } from 'node:zlib'
 import { pluginMarketKey } from '@dsh-vscode/domain'
 import type {
   PluginLocalizedText,
@@ -11,14 +14,32 @@ import type {
 
 const DEFAULT_CATALOG_SOURCES = [
   'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/plugins.json',
-  'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json',
-  'https://dshmarket.com/index.json',
+  'https://registry.npmmirror.com/dsh-plugin-catalog/latest',
+  'https://mirrors.cloud.tencent.com/npm/dsh-plugin-catalog/latest',
   'https://awesome-dsh-plugin.com/plugins.json',
+  'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json',
 ] as const
 
 const CACHE_TTL_MS = 5 * 60_000
-const FETCH_TIMEOUT_MS = 12_000
-const MAX_RESPONSE_BYTES = 24 * 1024 * 1024
+// Two workers across up to five sources within the 30s Webview request deadline.
+const FETCH_TIMEOUT_MS = 9_000
+const MIRROR_DELAY_MS = 1_200
+const DAY_MS = 24 * 60 * 60_000
+const MAX_CLOCK_SKEW_MS = 60_000
+// dshmarket v1 stores public snapshots by the SHA-256 of the source key.
+// Do not enumerate or import custom registries, profile settings or credentials.
+const PUBLIC_SNAPSHOT_KEYS = [
+  'npm:https://mirrors.cloud.tencent.com/npm/dsh-plugin-catalog',
+  'npm:https://registry.npmjs.org/dsh-plugin-catalog',
+  'npm:https://registry.npmmirror.com/dsh-plugin-catalog',
+  'url:https://awesome-dsh-plugin.com/plugins.json',
+].map((key) => createHash('sha256').update(key).digest('hex'))
+const RETRY_DELAY_MS = 30_000
+const MAX_METADATA_BYTES = 1 * 1024 * 1024
+// Bound decompressed JSON as well as cache reads. The public catalog already exceeds 23 MiB.
+const MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+// Bound unpacked npm catalog tarball stream (plugins.json + index.json).
+const MAX_TAR_BYTES = 48 * 1024 * 1024
 const MAX_REDIRECTS = 3
 const DEFAULT_LIMIT = 24
 const MAX_LIMIT = 60
@@ -28,14 +49,25 @@ const MAX_CATEGORIES = 64
 export type MarketFetch = (input: string, init?: RequestInit) => Promise<Response>
 
 interface CachedCatalog {
+  readonly orderings: Map<PluginMarketSort, readonly PluginMarketItem[]>
   readonly icons: ReadonlyMap<string, string>
   readonly fetchedAt: string
   readonly expiresAt: number
+  readonly staleUntil: number
   readonly items: readonly PluginMarketItem[]
   readonly categories: readonly PluginMarketCategory[]
 }
 
+interface CatalogAttempt {
+  readonly attempt: number
+  readonly durationMs: number
+  readonly status: 'success' | 'timeout' | 'http' | 'network' | 'invalid' | 'oversize'
+}
+
 export interface PluginMarketServiceOptions {
+  readonly onAttempt?: (result: CatalogAttempt) => void
+  readonly desktopCatalogDirectory?: string
+  readonly cacheDirectory?: string
   readonly sources?: readonly string[]
   readonly fetchImpl?: MarketFetch
   readonly now?: () => number
@@ -47,6 +79,10 @@ export interface PluginMarketServiceOptions {
  * and schema sanitization happen here before returning safe bounded DTOs.
  */
 export class PluginMarketService {
+  private readonly onAttempt: PluginMarketServiceOptions['onAttempt']
+  private readonly desktopCatalogDirectory: string | undefined
+  private readonly cacheDirectory: string | undefined
+  private restoring: Promise<void> | undefined
   private readonly sources: readonly string[]
   private readonly fetchImpl: MarketFetch
   private readonly now: () => number
@@ -54,14 +90,20 @@ export class PluginMarketService {
   private readonly iconCache = new Map<string, Promise<string | null>>()
   private readonly iconWorkers = Array.from({ length: 4 }, () => Promise.resolve())
   private nextWorker = 0
-  private lastSearch?: {
-    readonly catalog: CachedCatalog
-    readonly key: string
-    readonly matches: readonly PluginMarketItem[]
-  }
+  private retryAfter = 0
+  private lastSearch:
+    | undefined
+    | {
+        readonly catalog: CachedCatalog
+        readonly key: string
+        readonly matches: readonly PluginMarketItem[]
+      }
   private inFlight: Promise<CachedCatalog> | undefined
 
   public constructor(options: PluginMarketServiceOptions = {}) {
+    this.onAttempt = options.onAttempt
+    this.desktopCatalogDirectory = options.desktopCatalogDirectory
+    this.cacheDirectory = options.cacheDirectory
     this.sources = options.sources ?? DEFAULT_CATALOG_SOURCES
     this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init))
     this.now = options.now ?? (() => Date.now())
@@ -92,7 +134,13 @@ export class PluginMarketService {
   ): Promise<PluginMarketSearchResult> {
     let catalog: CachedCatalog
     try {
-      catalog = await this.loadCatalog(query.refresh === true, signal)
+      // A background refresh may finish before the Webview receives the stale page.
+      // Joining it must never start a second download or hide its failure.
+      if (query.waitForRefresh) {
+        if (this.inFlight) catalog = await awaitRaceAbort(this.inFlight, signal)
+        else if (this.cache && this.cache.expiresAt > this.now()) catalog = this.cache
+        else throw new Error('Catalog refresh unavailable')
+      } else catalog = await this.loadCatalog(query.refresh === true, signal)
     } catch (error) {
       if (signal?.aborted) throw error
       return {
@@ -118,11 +166,18 @@ export class PluginMarketService {
     // Consecutive pages share a filtered ordering only while the catalog snapshot is unchanged.
     const key = JSON.stringify([tokens, categoryFilter, sort])
     if (this.lastSearch?.catalog !== catalog || this.lastSearch.key !== key) {
-      const matches = catalog.items.filter((item) => {
-        if (categoryFilter && item.category !== categoryFilter) return false
-        return tokens.length === 0 || matchesQuery(item, tokens)
-      })
-      matches.sort((left, right) => compareMarketItems(left, right, sort))
+      let ordered = catalog.orderings.get(sort)
+      if (!ordered) {
+        ordered = sortMarketItems(catalog.items, sort)
+        catalog.orderings.set(sort, ordered)
+      }
+      const matches =
+        !categoryFilter && !tokens.length
+          ? ordered
+          : ordered.filter((item) => {
+              if (categoryFilter && item.category !== categoryFilter) return false
+              return tokens.length === 0 || matchesQuery(item, tokens)
+            })
       this.lastSearch = { catalog, key, matches }
     }
     const { matches } = this.lastSearch
@@ -135,6 +190,7 @@ export class PluginMarketService {
       available: true,
       total,
       totalCatalog: catalog.items.length,
+      ...(!query.refresh && this.inFlight && catalog.expiresAt <= this.now() ? { refreshing: true } : {}),
       categories: catalog.categories,
       items: pageItems.map((item) =>
         item.installSpec.includes('://')
@@ -147,47 +203,180 @@ export class PluginMarketService {
   }
 
   private async loadCatalog(forceRefresh: boolean, signal?: AbortSignal): Promise<CachedCatalog> {
-    const currentNow = this.now()
-    if (!forceRefresh && this.cache !== undefined && this.cache.expiresAt > currentNow) return this.cache
-    if (!forceRefresh && this.inFlight !== undefined) return awaitRaceAbort(this.inFlight, signal)
-
-    const task = this.fetchFirstAvailableCatalog()
-      .then((loaded) => {
-        if (this.inFlight === task) {
+    signal?.throwIfAborted()
+    if ((this.cacheDirectory || this.desktopCatalogDirectory) && !this.cache) {
+      this.restoring ??= this.restoreCatalog().catch(() => undefined)
+      await awaitRaceAbort(this.restoring, signal)
+    }
+    const now = this.now()
+    const cached = this.cache
+    if (!forceRefresh && cached && cached.expiresAt > now) return cached
+    const canBrowse = !forceRefresh && cached && now < cached.staleUntil
+    if (canBrowse && now < this.retryAfter) return cached
+    // One shared download, including repeated toolbar refreshes. A caller can
+    // stop waiting without cancelling other views' searches.
+    if (!this.inFlight) {
+      this.inFlight = this.fetchFirstAvailableCatalog()
+        .then(({ catalog: loaded, bytes }) => {
+          // Never downgrade a ranked catalog (stars/downloads) to a metric-less fallback.
+          if (this.cache && hasRankingMetrics(this.cache) && !hasRankingMetrics(loaded)) {
+            this.retryAfter = this.now() + RETRY_DELAY_MS
+            return this.cache
+          }
+          if (this.cacheDirectory) void saveCatalog(this.cacheDirectory, bytes).catch(() => undefined)
           this.cache = loaded
+          this.lastSearch = undefined
           this.iconCache.clear()
-        }
-        return loaded
-      })
-      .finally(() => {
-        if (this.inFlight === task) this.inFlight = undefined
-      })
-    this.inFlight = task
-    return awaitRaceAbort(task, signal)
+          this.retryAfter = 0
+          return loaded
+        })
+        .catch((error: unknown) => {
+          this.retryAfter = this.now() + RETRY_DELAY_MS
+          throw error
+        })
+        .finally(() => {
+          this.inFlight = undefined
+        })
+    }
+    if (canBrowse) {
+      void this.inFlight.catch(() => undefined)
+      return cached
+    }
+    return awaitRaceAbort(this.inFlight, signal)
   }
 
-  private async fetchFirstAvailableCatalog(): Promise<CachedCatalog> {
-    let lastError: unknown
-    for (const source of this.sources) {
-      try {
-        const payload = await fetchSafeJson(source, this.fetchImpl)
-        const icons = new Map<string, string>()
-        const parsed = parseMarketCatalogDocument(payload, icons)
-        if (parsed.items.length > 0) {
-          const timestamp = this.now()
-          return {
-            fetchedAt: new Date(timestamp).toISOString(),
-            expiresAt: timestamp + CACHE_TTL_MS,
-            icons,
-            items: parsed.items,
-            categories: parsed.categories,
-          }
-        }
-      } catch (error) {
-        lastError = error
+  // Only the public catalog is persisted. Treat it as untrusted on every read:
+  // reapply the network parser, including install spec and image URL checks.
+  private async restoreCatalog(): Promise<void> {
+    const candidates: Array<{ readonly path: string; readonly keyHash?: string }> = []
+    if (this.cacheDirectory) candidates.push({ path: join(this.cacheDirectory, CATALOG_FILE) })
+    if (this.desktopCatalogDirectory) {
+      for (const hash of PUBLIC_SNAPSHOT_KEYS) {
+        candidates.push({
+          path: join(this.desktopCatalogDirectory, hash.slice(0, 16) + '.json'),
+          keyHash: hash,
+        })
       }
     }
-    throw toError(lastError, 'Unable to load any plugin marketplace catalog.')
+    const probed = (
+      await Promise.all(
+        candidates.map(async (entry) => {
+          try {
+            const info = await stat(entry.path)
+            const age = this.now() - info.mtimeMs
+            if (
+              !info.isFile() ||
+              info.size > MAX_RESPONSE_BYTES ||
+              age < -MAX_CLOCK_SKEW_MS ||
+              age > (entry.keyHash ? 7 : 1) * DAY_MS
+            )
+              return undefined
+            return { ...entry, mtimeMs: info.mtimeMs }
+          } catch {
+            return undefined
+          }
+        }),
+      )
+    )
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
+      .sort((left, right) => right.mtimeMs - left.mtimeMs)
+
+    // Prefer the freshest valid snapshot that includes ranking metrics; fall back
+    // to a metric-less snapshot only if no ranked snapshot is readable.
+    let best: CachedCatalog | undefined
+    for (const candidate of probed) {
+      const loaded = await this.readCatalog(candidate.path, candidate.keyHash).catch(() => undefined)
+      if (!loaded) continue
+      if (hasRankingMetrics(loaded)) {
+        best = loaded
+        break
+      }
+      best ??= loaded
+    }
+    if (best) this.cache = best
+  }
+
+  private async readCatalog(path: string, keyHash?: string): Promise<CachedCatalog | undefined> {
+    const file = await open(path, 'r')
+    try {
+      const info = await file.stat()
+      const age = this.now() - info.mtimeMs
+      if (
+        !info.isFile() ||
+        info.size > MAX_RESPONSE_BYTES ||
+        age < -MAX_CLOCK_SKEW_MS ||
+        age > (keyHash ? 7 : 1) * DAY_MS
+      )
+        return
+      const bytes = Buffer.alloc(info.size)
+      let offset = 0
+      while (offset < bytes.length) {
+        const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset)
+        if (!bytesRead) return
+        offset += bytesRead
+      }
+      const timestamp = Math.min(Math.floor(info.mtimeMs), this.now())
+      return decodeCatalog(bytes, timestamp, keyHash)
+    } finally {
+      await file.close()
+    }
+  }
+
+  private async fetchFirstAvailableCatalog(): Promise<{ catalog: CachedCatalog; bytes: Buffer }> {
+    const controller = new AbortController()
+    const { signal } = controller
+    const pending = [...this.sources]
+    // Prefer the primary. If it stalls, let one other origin make progress.
+    // Both workers consume the same queue, so each URL is tried at most once.
+    const worker = async (): Promise<{ catalog: CachedCatalog; bytes: Buffer }> => {
+      while (pending.length) {
+        signal.throwIfAborted()
+        const source = pending.shift()
+        if (!source) continue
+        const started = this.now()
+        const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+        let status: CatalogAttempt['status'] = 'network'
+        try {
+          const bytes = await fetchSourceCatalogBytes(
+            source,
+            this.fetchImpl,
+            AbortSignal.any([signal, timeout]),
+          )
+          signal.throwIfAborted()
+          status = 'invalid'
+          const catalog = decodeCatalog(bytes, this.now())
+          if (!catalog) continue
+          status = 'success'
+          return { catalog, bytes }
+        } catch (error) {
+          signal.throwIfAborted()
+          if (timeout.aborted) status = 'timeout'
+          else if (error instanceof CatalogFetchError) status = error.status
+        } finally {
+          if (!signal.aborted)
+            this.onAttempt?.({
+              attempt: this.sources.indexOf(source) + 1,
+              durationMs: this.now() - started,
+              status,
+            })
+        }
+      }
+      throw new Error('Unable to load any plugin marketplace catalog.')
+    }
+    const primary = worker()
+    if (!pending.length) return await primary
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const backup = new Promise<Awaited<typeof primary>>((resolve, reject) => {
+      timer = setTimeout(() => resolve(worker()), MIRROR_DELAY_MS)
+      // If all sources failed immediately, there is no delayed work left.
+      void primary.catch((error: unknown) => reject(toError(error, 'Catalog unavailable')))
+    })
+    try {
+      return await Promise.any([primary, backup])
+    } finally {
+      clearTimeout(timer)
+      controller.abort()
+    }
   }
 }
 
@@ -217,22 +406,178 @@ async function awaitRaceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Pro
   })
 }
 
-async function fetchSafeJson(initialUrl: string, fetchImpl: MarketFetch): Promise<unknown> {
+const CATALOG_FILE = 'plugin-market-v1.json'
+
+async function saveCatalog(directory: string, bytes: Buffer): Promise<void> {
+  await mkdir(directory, { recursive: true })
+  const temp = join(directory, CATALOG_FILE + '.' + randomUUID() + '.tmp')
+  try {
+    await writeFile(temp, bytes, { flag: 'wx', mode: 0o600 })
+    await rename(temp, join(directory, CATALOG_FILE))
+  } finally {
+    await unlink(temp).catch(() => undefined)
+  }
+}
+
+function decodeCatalog(bytes: Buffer, timestamp: number, keyHash?: string): CachedCatalog | undefined {
+  const icons = new Map<string, string>()
+  let document: unknown = JSON.parse(bytes.toString('utf8'))
+  if (keyHash) {
+    const envelope = asRecord(document)
+    if (envelope?.schema !== 'dsh-market/catalog-served/v1' || envelope.keyHash !== keyHash) return undefined
+    document = envelope.data
+  }
+  const parsed = parseMarketCatalogDocument(document, icons)
+  if (!parsed.items.length) return undefined
+  return {
+    fetchedAt: new Date(timestamp).toISOString(),
+    expiresAt: timestamp + CACHE_TTL_MS,
+    staleUntil: timestamp + (keyHash ? 7 : 1) * DAY_MS,
+    icons,
+    orderings: new Map(),
+    ...parsed,
+  }
+}
+
+class CatalogFetchError extends Error {
+  public constructor(public readonly status: 'http' | 'oversize') {
+    super(status)
+  }
+}
+
+function hasRankingMetrics(catalog: Pick<CachedCatalog, 'items'>): boolean {
+  return catalog.items.some((item) => item.stars !== undefined || item.downloads !== undefined)
+}
+
+function isNpmPackageMetadataUrl(url: string): boolean {
+  const valid = validateHttpsUrl(url)
+  if (!valid) return false
+  return /\/latest$/u.test(new URL(valid).pathname)
+}
+
+async function fetchSourceCatalogBytes(
+  source: string,
+  fetchImpl: MarketFetch,
+  signal: AbortSignal,
+): Promise<Buffer> {
+  if (!isNpmPackageMetadataUrl(source)) {
+    return fetchCatalogBytes(source, fetchImpl, signal, MAX_RESPONSE_BYTES)
+  }
+  const metaBytes = await fetchCatalogBytes(source, fetchImpl, signal, MAX_METADATA_BYTES)
+  const meta = asRecord(JSON.parse(metaBytes.toString('utf8')))
+  const tarball = validateHttpsUrl(asRecord(meta?.dist)?.tarball)
+  if (!tarball || new URL(tarball).origin !== new URL(source).origin) {
+    throw new Error('Invalid marketplace tarball metadata.')
+  }
+  const tgzBytes = await fetchCatalogBytes(
+    tarball,
+    fetchImpl,
+    signal,
+    MAX_RESPONSE_BYTES,
+    'application/gzip, application/octet-stream, */*',
+  )
+  const tarBytes = await gunzipBounded(tgzBytes, MAX_TAR_BYTES, signal)
+  const jsonBytes = extractCatalogFromTar(tarBytes, MAX_RESPONSE_BYTES)
+  if (!jsonBytes) throw new Error('Marketplace tarball missing catalog document.')
+  return jsonBytes
+}
+
+async function gunzipBounded(compressed: Buffer, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+  signal.throwIfAborted()
+  return new Promise<Buffer>((resolve, reject) => {
+    const gunzip = createGunzip()
+    const chunks: Buffer[] = []
+    let total = 0
+    let settled = false
+    const finish = (error?: Error, result?: Buffer): void => {
+      if (settled) return
+      settled = true
+      signal.removeEventListener('abort', onAbort)
+      if (error) {
+        gunzip.destroy()
+        reject(error)
+      } else {
+        resolve(result ?? Buffer.alloc(0))
+      }
+    }
+    const onAbort = (): void => finish(toError(signal.reason, 'Aborted'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    gunzip.on('data', (chunk: Buffer) => {
+      total += chunk.byteLength
+      if (total > maxBytes) {
+        finish(new CatalogFetchError('oversize'))
+        return
+      }
+      chunks.push(chunk)
+    })
+    gunzip.on('error', (error) => finish(toError(error, 'Invalid gzip marketplace archive.')))
+    gunzip.on('end', () => finish(undefined, Buffer.concat(chunks, total)))
+    gunzip.end(compressed)
+  })
+}
+
+function extractCatalogFromTar(tar: Buffer, maxBytes: number): Buffer | undefined {
+  let offset = 0
+  let fallback: Buffer | undefined
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512)
+    let allZero = true
+    for (let i = 0; i < 512; i += 1) {
+      if (header[i] !== 0) {
+        allZero = false
+        break
+      }
+    }
+    if (allZero) break
+    const namePart = readNullTerminatedUtf8(header, 0, 100)
+    const prefixPart = readNullTerminatedUtf8(header, 345, 155)
+    const entryName = (prefixPart ? `${prefixPart}/${namePart}` : namePart).replace(/^\.\//u, '')
+    const sizeText = readNullTerminatedUtf8(header, 124, 12).trim()
+    const size = parseInt(sizeText, 8)
+    const typeFlag = header[156]
+    offset += 512
+    if (!Number.isSafeInteger(size) || size < 0 || offset + size > tar.length) return undefined
+    const isRegularFile = typeFlag === 0 || typeFlag === 0x30 /* '0' */
+    if (isRegularFile && (entryName === 'package/plugins.json' || entryName === 'package/index.json')) {
+      if (size > maxBytes) throw new CatalogFetchError('oversize')
+      const content = Buffer.from(tar.subarray(offset, offset + size))
+      if (entryName === 'package/plugins.json') return content
+      fallback ??= content
+    }
+    offset += Math.ceil(size / 512) * 512
+  }
+  return fallback
+}
+
+function readNullTerminatedUtf8(buffer: Buffer, start: number, maxLength: number): string {
+  const endLimit = start + maxLength
+  let end = start
+  while (end < endLimit && buffer[end] !== 0) end += 1
+  return buffer.subarray(start, end).toString('utf8')
+}
+
+async function fetchCatalogBytes(
+  initialUrl: string,
+  fetchImpl: MarketFetch,
+  signal: AbortSignal,
+  maxBytes = MAX_RESPONSE_BYTES,
+  accept = 'application/json',
+): Promise<Buffer> {
   let currentUrl = validateHttpsUrl(initialUrl)
   if (currentUrl === undefined) throw new Error('Invalid marketplace source URL.')
 
-  const timeoutSignal = AbortSignal.timeout(FETCH_TIMEOUT_MS)
   for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
     const response = await fetchImpl(currentUrl, {
       method: 'GET',
       redirect: 'manual',
       headers: {
-        accept: 'application/json',
+        accept,
         'user-agent': 'dsh-coding-for-vscode',
       },
-      signal: timeoutSignal,
+      signal,
     })
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel()
       const location = response.headers.get('location')
       if (location === null || redirectCount === MAX_REDIRECTS) throw new Error('Too many redirects.')
       const nextUrl = resolveHttpsRedirect(currentUrl, location)
@@ -240,12 +585,16 @@ async function fetchSafeJson(initialUrl: string, fetchImpl: MarketFetch): Promis
       currentUrl = nextUrl
       continue
     }
-    if (!response.ok) throw new Error(`Marketplace request failed (${response.status}).`)
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new CatalogFetchError('http')
+    }
     const contentLength = Number(response.headers.get('content-length'))
-    if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES)
-      throw new Error('Marketplace catalog exceeds maximum size.')
-    const text = (await readBoundedBytes(response, MAX_RESPONSE_BYTES)).toString('utf8')
-    return JSON.parse(text) as unknown
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      await response.body?.cancel()
+      throw new CatalogFetchError('oversize')
+    }
+    return readBoundedBytes(response, maxBytes)
   }
   throw new Error('Marketplace redirect limit reached.')
 }
@@ -262,7 +611,7 @@ async function readBoundedBytes(response: Response, maxBytes: number): Promise<B
       total += step.value.byteLength
       if (total > maxBytes) {
         await reader.cancel()
-        throw new Error('Marketplace catalog too large.')
+        throw new CatalogFetchError('oversize')
       }
       chunks.push(step.value)
     }
@@ -340,7 +689,7 @@ export function parseMarketCatalogDocument(
 
   for (const [fallbackKey, rawEntry] of rawEntries) {
     if (bySource.size >= MAX_CATALOG_ITEMS) break
-    const parsed = parseMarketEntry(rawEntry, fallbackKey, icons)
+    const parsed = parseMarketEntry(rawEntry, fallbackKey, icons, root?.format === 1)
     if (parsed === undefined) continue
     const key = pluginMarketKey(parsed)
     const existing = bySource.get(key)
@@ -413,11 +762,13 @@ function parseMarketEntry(
   raw: unknown,
   fallbackKey: string | undefined,
   icons: Map<string, string>,
+  formatOne: boolean,
 ): PluginMarketItem | undefined {
   const record = asRecord(raw)
   if (record === undefined) return undefined
 
-  const versionInfo = extractLatestVersionInfo(record)
+  const metadata = formatOne ? asRecord(record.metadata) : undefined
+  const versionInfo = extractLatestVersionInfo(record, formatOne)
   const repositoryUrl =
     validateHttpsUrl(record.url) ??
     validateHttpsUrl(record.repository) ??
@@ -444,20 +795,22 @@ function parseMarketEntry(
   const category = cleanSafeLabel(
     Array.isArray(record.category)
       ? record.category[0]
-      : (record.category ?? (Array.isArray(record.categories) ? record.categories[0] : undefined)),
+      : (record.category ?? (Array.isArray(record.categories) ? record.categories[0] : metadata?.category)),
   )
-  const labels = extractLabels(record)
+  const labels = extractLabels(metadata ?? record)
+  const sortKeys = asRecord(metadata?.sortKeys)
   const sortValues = asRecord(record.sortValues)
   const downloads = extractCount(
     record.downloads ??
       record.npmDownloads ??
       record.monthlyDownloads ??
       record.weeklyDownloads ??
-      sortValues?.downloads,
+      sortValues?.downloads ??
+      sortKeys?.downloads_30d,
     1_000_000_000,
   )
   const stars = extractCount(
-    record.stars ?? record.githubStars ?? record.stargazers ?? sortValues?.stars,
+    record.stars ?? record.githubStars ?? record.stargazers ?? sortValues?.stars ?? sortKeys?.github_stars,
     100_000_000,
   )
   const updatedAt = cleanBounded(
@@ -491,7 +844,10 @@ function parseMarketEntry(
   }
 }
 
-function extractLatestVersionInfo(record: Record<string, unknown>): {
+function extractLatestVersionInfo(
+  record: Record<string, unknown>,
+  formatOne: boolean,
+): {
   readonly version?: string
   readonly installSpec?: unknown
   readonly npmName?: string
@@ -527,7 +883,14 @@ function extractLatestVersionInfo(record: Record<string, unknown>): {
   const version = cleanBounded(top.version, 128)
   const source = asRecord(top.source)
   const install = asRecord(top.install)
-  const npmName = cleanSafeLabel(source?.kind === 'npm' ? (source.package ?? source.name) : top.npm)
+  const indexNpm = formatOne && source?.type === 'npm'
+  const npmName = cleanSafeLabel(
+    source?.kind === 'npm'
+      ? (source.package ?? source.name)
+      : indexNpm
+        ? (source.package ?? source.name ?? record.name)
+        : top.npm,
+  )
   const installSpec =
     install?.spec ??
     top.installSpec ??
@@ -537,7 +900,16 @@ function extractLatestVersionInfo(record: Record<string, unknown>): {
         ? npmName
         : `${npmName}@${version}`
       : undefined)
-  const publishedAt = cleanBounded(top.publishedAt ?? top.date ?? top.updatedAt, 64)
+  const seconds = top.publishTimestamp
+  const publishedAt =
+    cleanBounded(top.publishedAt ?? top.date ?? top.updatedAt, 64) ??
+    (formatOne &&
+    typeof seconds === 'number' &&
+    Number.isSafeInteger(seconds) &&
+    seconds > 0 &&
+    seconds < 1e11
+      ? new Date(seconds * 1000).toISOString()
+      : undefined)
 
   return {
     ...(version === undefined ? {} : { version }),
@@ -719,6 +1091,27 @@ function localizedSearchBlob(value: PluginLocalizedText): string {
   return (typeof value === 'string' ? value : Object.values(value).join(' ')).toLowerCase()
 }
 
+function sortMarketItems(
+  items: readonly PluginMarketItem[],
+  sort: PluginMarketSort,
+): readonly PluginMarketItem[] {
+  if (sort !== 'updated') {
+    return [...items].sort((left, right) => compareMarketItems(left, right, sort))
+  }
+  const timestamps = new Map<PluginMarketItem, number>()
+  for (const item of items) {
+    timestamps.set(item, item.updatedAt ? Date.parse(item.updatedAt) || 0 : 0)
+  }
+  return [...items].sort((left, right) => {
+    const timeDiff = (timestamps.get(right) ?? 0) - (timestamps.get(left) ?? 0)
+    if (timeDiff !== 0) return timeDiff
+    const downloads = (right.downloads ?? -1) - (left.downloads ?? -1)
+    return (
+      downloads || left.name.localeCompare(right.name) || left.installSpec.localeCompare(right.installSpec)
+    )
+  })
+}
+
 function compareMarketItems(left: PluginMarketItem, right: PluginMarketItem, sort: PluginMarketSort): number {
   const downloads = (right.downloads ?? -1) - (left.downloads ?? -1)
   const stars = (right.stars ?? -1) - (left.stars ?? -1)
@@ -789,10 +1182,23 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 
 function cleanBounded(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined
+  let hasControl = false
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) {
+      hasControl = true
+      break
+    }
+  }
+  if (!hasControl) {
+    const trimmed = value.trim()
+    if (trimmed === '') return undefined
+    return trimmed.length > max ? trimmed.slice(0, max) : trimmed
+  }
   let cleaned = ''
-  for (const char of value) {
-    const code = char.codePointAt(0)
-    cleaned += code !== undefined && (code <= 0x1f || code === 0x7f) ? ' ' : char
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    cleaned += code <= 0x1f || code === 0x7f ? ' ' : value[i]
   }
   const trimmed = cleaned.trim()
   if (trimmed === '') return undefined

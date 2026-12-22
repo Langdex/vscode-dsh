@@ -88,6 +88,7 @@ Select code in the editor, attach it to your prompt, and discuss or review chang
 - **Conversation timeline**: Open the timeline rail from the chat toolbar to scan turns across the whole conversation and jump straight to earlier messages.
 - **Permanent deletion**: When the connected DSH host enables a compatible [Archive Manager](https://github.com/MichengAI/dsh-archive-manager) plugin, permanently delete active or archived conversations with confirmation.
 - **Cost tracking** — Enable [DSH Cost Meter](https://github.com/han-1413141/dsh-cost-meter) to see daily spending, tokens, official balance and DeepSeek peak pricing in the session sidebar. Select both daily metrics in the plugin to see spending and tokens together.
+- **Plugin marketplace** — The extension caches the public catalog locally for filtering and sorting. When you open the marketplace, cached results between five minutes and 24 hours old appear while the catalog refreshes in the background. If the extension has no usable cache, it can read a public DSH marketplace snapshot from the last seven days on this machine. Select Refresh to request the latest catalog at any time.
 - **Plugin updates** — Check for updates in Settings → Plugins. The extension estimates availability using the default 24-hour release window and offers an earlier eligible update while you wait. Check again after the estimated time. Your DSH configuration determines actual installation limits.
 
 <p align="center">

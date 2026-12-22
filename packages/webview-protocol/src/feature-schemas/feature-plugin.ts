@@ -279,6 +279,7 @@ export const pluginMarketSearchResultSchema = z
   .object({
     available: z.boolean(),
     total: z.number().int().min(0).max(1_000_000),
+    refreshing: z.boolean().optional(),
     totalCatalog: z.number().int().min(0).max(1_000_000),
     categories: z.array(pluginMarketCategorySchema).max(64),
     items: z.array(pluginMarketItemSchema).max(100),

@@ -156,6 +156,7 @@ const RECENT_EVENT_FIELDS = new Set([
 ])
 const RECENT_EVENT_VALUE = /^[A-Za-z0-9_.+-]{1,128}$/u
 const DIAGNOSTIC_EVENTS = new Set([
+  'plugin-market-catalog',
   'runtime-probe-failed',
   'host-message-rejected',
   'checkpoint-storage-unreadable',

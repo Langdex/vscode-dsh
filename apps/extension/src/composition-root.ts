@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { PluginMarketService } from './plugins/plugin-market-service.js'
 import { managedDirectory } from './composition/session-targets.js'
 import * as vscode from 'vscode'
 import { DesktopPairing } from './backend/desktop-pairing.js'
@@ -496,6 +499,19 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     currentWorkspaceFolderId,
   })
   const { handleFeatureRequest } = createFeatureRequestHandler({
+    pluginMarketService: new PluginMarketService({
+      onAttempt: (attempt) =>
+        diagnostics.log(attempt.status === 'success' ? 'info' : 'warn', 'plugin-market-catalog', {
+          ...attempt,
+        }),
+      cacheDirectory: context.globalStorageUri.fsPath,
+      desktopCatalogDirectory: join(
+        process.env.DSH_HOME || join(homedir(), '.dsh'),
+        'dsh-market',
+        'catalog-served',
+        'v1',
+      ),
+    }),
     editorCompanion: () => commands.editorCompanion,
     getAccountLifecycleHost,
     backendService,

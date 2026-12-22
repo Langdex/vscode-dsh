@@ -1507,6 +1507,147 @@ describe('OptionalBundleManager', () => {
     expect(screen.getByText('EL')).toBeTruthy()
   })
 
+  it('shows the previous catalog immediately and replaces it after automatic refresh', async () => {
+    let finish!: (value: unknown) => void
+    const result = {
+      kind: 'plugin.market.results',
+      available: true,
+      total: 1,
+      totalCatalog: 1,
+      categories: [],
+    }
+    mountManager((request) => {
+      if (request.type !== 'plugin.market.search') return defaultResponse(request)
+      if (request.payload.waitForRefresh)
+        return new Promise((resolve) => {
+          finish = resolve
+        })
+      return {
+        ...result,
+        refreshing: true,
+        items: [{ name: 'previous', title: 'Previous entry', labels: [], installSpec: 'previous' }],
+      }
+    })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketplace' }))
+    expect(await screen.findByText('Previous entry')).toBeTruthy()
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    finish({
+      ...result,
+      items: [{ name: 'current', title: 'Current entry', labels: [], installSpec: 'current' }],
+    })
+    expect(await screen.findByText('Current entry')).toBeTruthy()
+    expect(screen.queryByText('Previous entry')).toBeNull()
+  })
+
+  it('keeps category switching working when a background refresh fails', async () => {
+    const staleFetchedAt = new Date(Date.now() - 10 * 60_000).toISOString()
+    let failWait = true
+    const { requests } = mountManager((request) => {
+      if (request.type !== 'plugin.market.search') return defaultResponse(request)
+      if (request.payload.waitForRefresh) {
+        if (failWait)
+          return {
+            kind: 'plugin.market.results',
+            available: false,
+            total: 0,
+            totalCatalog: 0,
+            categories: [],
+            items: [],
+            error: 'network',
+          }
+      }
+      const category = request.payload.category ?? 'all'
+      return {
+        kind: 'plugin.market.results',
+        available: true,
+        refreshing: failWait,
+        fetchedAt: staleFetchedAt,
+        total: 1,
+        totalCatalog: 2,
+        categories: [{ id: 'tools', label: 'Utilities', count: 1 }],
+        items: [
+          {
+            name: `stale-${category}`,
+            title: `Stale ${category}`,
+            installSpec: `stale-${category}`,
+            labels: [],
+          },
+        ],
+      }
+    })
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketplace' }))
+    expect(await screen.findByText('Stale all')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Utilities/u }))
+    expect(await screen.findByText('Stale tools')).toBeTruthy()
+    await waitFor(() =>
+      expect(
+        requests.filter((r) => r.type === 'plugin.market.search' && r.payload.waitForRefresh),
+      ).toHaveLength(2),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Stale tools')).toBeTruthy()
+
+    // Once background retry settles during backoff, switching back reuses the short stale cache.
+    failWait = false
+    fireEvent.click(screen.getByRole('button', { name: /All/u }))
+    expect(await screen.findByText('Stale all')).toBeTruthy()
+    const countBeforeReturn = requests.filter((r) => r.type === 'plugin.market.search').length
+    fireEvent.click(screen.getByRole('button', { name: /Utilities/u }))
+    expect(await screen.findByText('Stale tools')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /All/u }))
+    expect(await screen.findByText('Stale all')).toBeTruthy()
+    expect(requests.filter((r) => r.type === 'plugin.market.search')).toHaveLength(countBeforeReturn + 1)
+  })
+
+  it('keeps the latest sort and category when responses race and reuses them after a failed refresh', async () => {
+    const page = (name: string): unknown => ({
+      kind: 'plugin.market.results',
+      available: true,
+      total: 1,
+      totalCatalog: 3,
+      categories: [{ id: 'tools', label: 'Utilities', count: 1 }],
+      items: [{ name, title: name, installSpec: name, labels: [] }],
+    })
+    let finish!: (value: unknown) => void
+    const calls: string[] = []
+    const { requests } = mountManager((request) => {
+      if (request.type !== 'plugin.market.search') return defaultResponse(request)
+      const key = request.payload.category ?? request.payload.sort ?? 'popular'
+      calls.push(key)
+      if (request.payload.refresh) throw new Error('offline')
+      if (key === 'stars')
+        return new Promise((resolve) => {
+          finish = resolve
+        })
+      return page('demo-' + key)
+    })
+    const select = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', { name: /Sort marketplace plugins/u }))
+      fireEvent.click(screen.getByRole('option', { name }))
+    }
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketplace' }))
+    await screen.findByText('demo-popular')
+    select('Most stars')
+    await waitFor(() => expect(calls).toContain('stars'))
+    select('Recently updated')
+    await screen.findByText('demo-updated')
+    await act(async () => {
+      finish(page('demo-stars'))
+      await Promise.resolve()
+    })
+    expect(screen.queryByText('demo-stars')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Utilities/u }))
+    await screen.findByText('demo-tools')
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh marketplace' }))
+    expect(await screen.findByText(/Refresh failed/u)).toBeTruthy()
+    expect(screen.getByText('demo-tools')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Utilities/u }))
+    expect(await screen.findByText('demo-updated')).toBeTruthy()
+    select('Popular')
+    expect(await screen.findByText('demo-popular')).toBeTruthy()
+    expect(requests.filter((r) => r.type === 'plugin.market.search')).toHaveLength(5)
+  })
+
   it('browses marketplace items, shows installed and update status, and installs directly', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-22T01:00:00Z'))
     const installedBundle = {
@@ -1581,7 +1722,10 @@ describe('OptionalBundleManager', () => {
     expect(await screen.findByText('billion-context')).toBeTruthy()
     expect(screen.getByText('4.0M')).toBeTruthy()
     expect(screen.getByText('9.4k')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: 'Update to v1.88.2' })).toBeTruthy()
+    const update = await screen.findByRole('button', { name: 'Update to v1.88.2' })
+    const status = update.closest('.dsh-plugin-market__card-status')
+    expect(status?.textContent).toContain('v1.88.3')
+    expect(status?.closest('.dsh-plugin-market__card-heading')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Install' }))
     await waitFor(() =>
       expect(

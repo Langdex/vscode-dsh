@@ -566,6 +566,7 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
           offset: z.number().int().min(0).max(1_000_000).optional(),
           limit: z.number().int().min(1).max(60).optional(),
           refresh: z.boolean().optional(),
+          waitForRefresh: z.boolean().optional(),
         })
         .strict(),
     })

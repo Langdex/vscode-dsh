@@ -238,6 +238,7 @@ export function pluginMarketKey(item: Pick<PluginMarketItem, 'name' | 'installSp
 }
 
 export interface PluginMarketSearchQuery {
+  readonly waitForRefresh?: boolean | undefined
   readonly query?: string | undefined
   readonly category?: string | undefined
   readonly sort?: PluginMarketSort | undefined
@@ -247,6 +248,7 @@ export interface PluginMarketSearchQuery {
 }
 
 export interface PluginMarketSearchResult {
+  readonly refreshing?: boolean
   readonly available: boolean
   readonly total: number
   readonly totalCatalog: number

@@ -1488,6 +1488,7 @@
   "plugins.market.moreCategories": "More ({count})",
   "plugins.market.lessCategories": "Less",
   "plugins.market.loading": "Loading plugin marketplace…",
+  "plugins.market.refreshFailed": "Refresh failed. Showing the last loaded results.",
   "plugins.market.loadFailed": "Could not load the plugin marketplace catalog. Check your network or install by package name.",
   "plugins.market.noMatch": "No matching plugins found in the marketplace.",
   "plugins.market.listAria": "Plugin marketplace results",
