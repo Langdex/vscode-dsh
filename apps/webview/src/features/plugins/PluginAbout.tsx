@@ -1,9 +1,30 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+
+const SUPPORTED_PLUGINS = [
+  {
+    name: 'dsh-vscode-connect',
+    author: 'mcdottok',
+    url: 'https://github.com/mcdottok/dsh-vscode-connect',
+    descriptionKey: 'plugins.about.connect',
+  },
+  {
+    name: 'Archive Manager',
+    author: 'MichengAI',
+    url: 'https://github.com/MichengAI/dsh-archive-manager',
+    descriptionKey: 'plugins.about.archive',
+  },
+  {
+    name: 'dsh-cost-meter',
+    author: 'han-1413141',
+    url: 'https://github.com/han-1413141/dsh-cost-meter',
+    descriptionKey: 'plugins.about.meter',
+  },
+] as const
 
 export function PluginAbout(): ReactElement {
   const { t } = useI18n()
@@ -65,14 +86,25 @@ export function PluginAbout(): ReactElement {
               </button>
             </header>
             <dl>
-              <dt>dsh-vscode-connect</dt>
-              <dd>{t('plugins.about.connect')}</dd>
-              <dt>Archive Manager</dt>
-              <dd>{t('plugins.about.archive')}</dd>
-              <dt>dsh-cost-meter</dt>
-              <dd>{t('plugins.about.meter')}</dd>
-              <dt>{t('plugins.builtinConfig.computerUse.title')}</dt>
-              <dd>{t('plugins.about.computer')}</dd>
+              {SUPPORTED_PLUGINS.map((plugin) => (
+                <Fragment key={plugin.name}>
+                  <dt className="dsh-plugin-about__term">
+                    <span className="dsh-plugin-about__name">{plugin.name}</span>
+                    <span className="dsh-plugin-about__author">@{plugin.author}</span>
+                    <a
+                      className="dsh-plugin-about__repo"
+                      href={plugin.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={t('plugins.about.openRepo', { name: plugin.name })}
+                      title={t('plugins.about.openRepo', { name: plugin.name })}
+                    >
+                      <Icon name="github" />
+                    </a>
+                  </dt>
+                  <dd>{t(plugin.descriptionKey)}</dd>
+                </Fragment>
+              ))}
             </dl>
           </div>,
           document.body,

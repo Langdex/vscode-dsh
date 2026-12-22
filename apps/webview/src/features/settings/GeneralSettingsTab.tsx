@@ -19,6 +19,7 @@ import {
   type RiskPending,
 } from './general-controls.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
+import type { RestartDshFeedback } from './RestartDshController.js'
 import type { Translate, Locale } from '../../i18n.js'
 
 const LOCALE_OPTIONS: readonly Locale[] = ['en', 'zh']
@@ -67,6 +68,11 @@ export interface GeneralSettingsTabProps {
   readonly openRecentUpdates: () => void
   readonly aboutFeedbackRequest?: number | undefined
   readonly consumeAboutFeedbackRequest?: (() => void) | undefined
+  readonly restartDshAvailable: boolean
+  readonly restartDshBusy: boolean
+  readonly restartDshFeedback: RestartDshFeedback | undefined
+  readonly onRequestRestartDsh: () => void
+  readonly generalRestartRequired: boolean
 }
 
 export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement {
@@ -93,6 +99,10 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     openRecentUpdates,
     aboutFeedbackRequest,
     consumeAboutFeedbackRequest,
+    restartDshAvailable,
+    restartDshBusy,
+    onRequestRestartDsh,
+    generalRestartRequired,
   } = input
   const preference = useConversationLayout()
   return (
@@ -258,6 +268,26 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
                 />
               ))}
             </ul>
+            {generalRestartRequired ? (
+              <div className="dsh-settings__restart-inline" role="status">
+                <p className="dsh-settings__note">{t('settings.restartDsh.settingNotice')}</p>
+                {restartDshAvailable ? (
+                  <button
+                    className="dsh-button dsh-button--secondary dsh-button--compact"
+                    type="button"
+                    disabled={restartDshBusy}
+                    onClick={onRequestRestartDsh}
+                  >
+                    <Icon name="refresh" />
+                    <span>
+                      {restartDshBusy
+                        ? t('settings.restartDsh.restartingShort')
+                        : t('settings.restartDsh.action')}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {saveError === undefined ? null : (
               <p className="dsh-settings__error" role="alert">
                 {saveError}

@@ -23,6 +23,7 @@ export const COMMANDS = [
   'dsh.resetConnection',
   'dsh.connect',
   'dsh.reconnect',
+  'dsh.restartDsh',
   'dsh.newSession',
   'dsh.openSettings',
   'dsh.openWebUi',

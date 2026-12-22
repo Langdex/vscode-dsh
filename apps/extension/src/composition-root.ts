@@ -11,6 +11,8 @@ import {
   AUTOMATIC_DESKTOP_ORIGIN,
 } from './backend/desktop-auto-discovery.js'
 import { connectDesktop } from './vscode/connect-desktop.js'
+import { DshRestartService } from './backend/dsh-restart.js'
+import { runRestartDshCommand } from './vscode/restart-dsh-command.js'
 import type { DshRuntimeUpdateProgress, EditorContextOwner, SessionSummary } from '@dsh-vscode/domain'
 import {
   featureHostEnvelopeSchema,
@@ -339,6 +341,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     reconnectOnTransportChange,
     configureConnection,
     resetConnection,
+    disconnectForRestart,
     pauseAutomaticConnection,
     isAutomaticConnectionPaused,
   } = createConnectionLifecycle({
@@ -372,9 +375,11 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     disposeAccountLifecycleHost,
     detachSessionAdapters,
   })
+  let restartActive = false
   const pairingLifetime = new AbortController()
   let lossRecoveryPending = false
   recoverDesktop = () => {
+    if (restartActive) return true
     if (lossRecoveryPending) return true
     if (
       !localAutomaticDiscovery ||
@@ -406,6 +411,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
   let pairingTimer: NodeJS.Timeout | undefined
   const checkDesktopPairing = (): void => {
     if (
+      restartActive ||
       checkingPair ||
       desktopRecoveryDepth > 0 ||
       isAutomaticConnectionPaused() ||
@@ -541,6 +547,31 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     pairingTimer = setInterval(checkDesktopPairing, 3000)
     pairingTimer.unref()
   }
+  const dshRestart = new DshRestartService({
+    getConnectionState: () => coordinator.getState(),
+    getBackend: () => {
+      try {
+        return backendService.requireBackend()
+      } catch {
+        return undefined
+      }
+    },
+    hasActiveLocalPluginInstall: () => pluginInstallRequests.hasActiveInstalls(),
+    listActiveTasks: (signal) => taskRegistry.list({ includeCompleted: false }, signal),
+    desktopTransport: externalConnection,
+    invalidateRuntime: () => runtimeLocator.invalidate(),
+    disconnectBeforeRestart: () => disconnectForRestart(),
+    reconnectAfterManagedRestart: (signal) => reconnect(signal, 'managed-restart'),
+    reconnectAfterDesktopRestart: (signal) => reconnect(signal, 'desktop-restart'),
+    onRestartActiveChange: (active) => {
+      restartActive = active
+      if (active) {
+        publishState({ kind: 'discovering', attempt: 1, phase: 'discovery' }, 'desktop-recovery')
+      } else {
+        publishState(coordinator.getState(), 'desktop-recovery')
+      }
+    },
+  })
   const gateway = createRequestGateway({
     startChatBackgroundWork,
     prepareEditorSession: (sessionId, signal) => commands.editorCompanion.prepareSession(sessionId, signal),
@@ -567,6 +598,8 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     currentWorkspaceFolder,
     connect,
     reconnect: (signal) => reconnect(signal, 'webview'),
+    restartStatus: (signal) => dshRestart.status(signal),
+    restartExecute: (force, signal) => dshRestart.execute({ force }, signal),
     configureConnection,
     runtimeUseCases,
     runtimeLocator,
@@ -656,6 +689,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     supervisor,
     attachmentTokens,
     channel,
+    restartDsh: () => runRestartDshCommand(dshRestart, () => reconnect()),
     connectDesktop: () =>
       connectDesktop({
         window: vscode.window,

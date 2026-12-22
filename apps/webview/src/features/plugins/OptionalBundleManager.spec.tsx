@@ -230,7 +230,7 @@ function defaultResponse(request: FeatureRequest): unknown {
 }
 
 describe('OptionalBundleManager', () => {
-  it('explains supported plugins beside the view tabs without changing tabs', async () => {
+  it('explains supported plugins with authors and GitHub links beside the view tabs without changing tabs', async () => {
     mountManager(defaultResponse)
     const trigger = await screen.findByRole('button', { name: 'Supported plugins' })
     fireEvent.click(trigger)
@@ -238,7 +238,20 @@ describe('OptionalBundleManager', () => {
     expect(within(panel).getByText('dsh-cost-meter')).toBeDefined()
     expect(within(panel).getByText('Archive Manager')).toBeDefined()
     expect(within(panel).getByText('dsh-vscode-connect')).toBeDefined()
-    expect(within(panel).getByText(/keyboard and mouse control/u)).toBeDefined()
+    expect(within(panel).getByText('@mcdottok')).toBeDefined()
+    expect(within(panel).getByText('@MichengAI')).toBeDefined()
+    expect(within(panel).getByText('@han-1413141')).toBeDefined()
+    expect(
+      within(panel).getByRole('link', { name: 'Open dsh-vscode-connect on GitHub' }).getAttribute('href'),
+    ).toBe('https://github.com/mcdottok/dsh-vscode-connect')
+    expect(
+      within(panel).getByRole('link', { name: 'Open Archive Manager on GitHub' }).getAttribute('href'),
+    ).toBe('https://github.com/MichengAI/dsh-archive-manager')
+    expect(
+      within(panel).getByRole('link', { name: 'Open dsh-cost-meter on GitHub' }).getAttribute('href'),
+    ).toBe('https://github.com/han-1413141/dsh-cost-meter')
+    expect(within(panel).queryByText(/keyboard and mouse control/u)).toBeNull()
+    expect(within(panel).queryByText('Computer use')).toBeNull()
     fireEvent.keyDown(panel, { key: 'Escape' })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(trigger)
@@ -868,6 +881,35 @@ describe('OptionalBundleManager', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Check install status' }))
     expect(onRecoverInstall).toHaveBeenCalledOnce()
     expect(requests.filter((request) => request.type === 'plugin.bundle.install')).toHaveLength(0)
+  })
+
+  it('keeps the install panel collapsed on reopen after a previous install has settled', async () => {
+    const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) =>
+      Promise.resolve(defaultResponse(request) as T)
+    const settledInstall: PluginInstallRecoveryState = {
+      requestId: 'settled-install-request-id',
+      phase: 'settled',
+      cancelRequested: false,
+      waiting: false,
+      result: {
+        stage: 'install',
+        changed: true,
+        name: '@example/demo-plugin',
+        bundle: '@example/demo-plugin',
+        application: 'applied',
+      },
+    }
+
+    render(
+      <OptionalBundleManager
+        defaultExpanded
+        featureRequest={featureRequest}
+        installOperation={settledInstall}
+      />,
+    )
+
+    const addButton = await screen.findByRole('button', { name: 'Add plugin' })
+    expect(addButton.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('allows checking the same install after recovery fails during applying', async () => {

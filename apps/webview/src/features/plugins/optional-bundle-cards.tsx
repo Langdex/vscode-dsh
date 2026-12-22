@@ -43,6 +43,8 @@ export interface PluginRowProps {
   readonly plugins: readonly ManagedPluginEntry[]
   readonly busyKey: string | undefined
   readonly installBusy: boolean
+  readonly onRestartDsh?: (() => void) | undefined
+  readonly restartDshBusy?: boolean | undefined
   readonly onSetPlugin: (plugin: ManagedPluginEntry, enabled: boolean) => void
 }
 
@@ -57,6 +59,8 @@ export interface BundleCardProps {
   readonly plugins: readonly ManagedPluginEntry[]
   readonly busyKey: string | undefined
   readonly installBusy: boolean
+  readonly onRestartDsh?: (() => void) | undefined
+  readonly restartDshBusy?: boolean | undefined
   readonly onSetPlugin: (plugin: ManagedPluginEntry, enabled: boolean) => void
   readonly onToggle: () => void
   readonly onSetBundle: (bundle: PluginManagerBundle, enabled: boolean) => void
@@ -265,20 +269,50 @@ export function BundleCard(props: BundleCardProps): ReactElement {
         </p>
       ) : null}
       {matchesNotice && notice?.kind === 'result' ? (
-        <p
+        <div
           className={`dsh-optional-bundles__notice${notice.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
           role={notice.result.application === 'failed' ? 'alert' : 'status'}
         >
-          {resultText(t, notice.result)}
-        </p>
+          <span>{resultText(t, notice.result)}</span>
+          {notice.result.application === 'restart-required' && props.onRestartDsh !== undefined ? (
+            <button
+              className="dsh-button dsh-button--secondary dsh-button--compact"
+              type="button"
+              disabled={props.restartDshBusy === true || props.installBusy}
+              onClick={props.onRestartDsh}
+            >
+              <Icon name="refresh" />
+              <span>
+                {props.restartDshBusy === true
+                  ? t('settings.restartDsh.restartingShort')
+                  : t('settings.restartDsh.action')}
+              </span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {matchesNotice && notice?.kind === 'update' ? (
-        <p
+        <div
           className={`dsh-optional-bundles__notice${notice.update.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
           role={notice.update.result.application === 'failed' ? 'alert' : 'status'}
         >
-          {updateResultText(t, notice.update)}
-        </p>
+          <span>{updateResultText(t, notice.update)}</span>
+          {notice.update.result.application === 'restart-required' && props.onRestartDsh !== undefined ? (
+            <button
+              className="dsh-button dsh-button--secondary dsh-button--compact"
+              type="button"
+              disabled={props.restartDshBusy === true || props.installBusy}
+              onClick={props.onRestartDsh}
+            >
+              <Icon name="refresh" />
+              <span>
+                {props.restartDshBusy === true
+                  ? t('settings.restartDsh.restartingShort')
+                  : t('settings.restartDsh.action')}
+              </span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <SettingsDisclosure id={bodyId} open={open}>

@@ -113,6 +113,11 @@ export function AppSettingsDrawer({
       connectionSource={state.backend.kind === 'connected' ? state.backend.connectionSource : undefined}
       onConfigureConnection={(mode, endpoint) => store.configureConnection(mode, endpoint)}
       onConnectDesktop={() => store.runtimeAction('connect-desktop')}
+      onReconnect={() => store.reconnect()}
+      {...(store.readRestartDshStatus === undefined
+        ? {}
+        : { onReadRestartDshStatus: () => store.readRestartDshStatus!() })}
+      {...(store.restartDsh === undefined ? {} : { onRestartDsh: (force) => store.restartDsh!(force) })}
       dshUpdate={state.dshUpdate}
       onCheckDshUpdates={(force) => store.checkDshUpdates(force)}
       onInstallDshVersion={(version) => store.installDshVersion(version)}

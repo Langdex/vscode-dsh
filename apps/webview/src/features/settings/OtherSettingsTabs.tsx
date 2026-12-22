@@ -61,6 +61,10 @@ interface PluginsSettingsTabProps {
   readonly openEpochRef: RefObject<number>
   readonly setDshState: Dispatch<SetStateAction<DshSettingsState>>
   readonly setDshSettingsSnapshotFresh: Dispatch<SetStateAction<boolean>>
+  readonly restartDshAvailable: boolean
+  readonly restartDshBusy: boolean
+  readonly restartSuccessRevision: number
+  readonly onRequestRestartDsh: () => void
 }
 
 export function PluginsSettingsTab({
@@ -71,6 +75,10 @@ export function PluginsSettingsTab({
   openEpochRef,
   setDshState,
   setDshSettingsSnapshotFresh,
+  restartDshAvailable,
+  restartDshBusy,
+  restartSuccessRevision,
+  onRequestRestartDsh,
 }: PluginsSettingsTabProps): ReactElement {
   const [advancedVisited, setAdvancedVisited] = useState(props.featureRequest === undefined)
   const reloadDshSettings = async (): ReturnType<typeof props.onLoadDshSettings> => {
@@ -104,6 +112,8 @@ export function PluginsSettingsTab({
       onMutateSettings={props.onMutateDshSettings}
       onConfigureCredential={props.onConfigurePluginCredential}
       onRemoveCredential={props.onRemovePluginCredential}
+      {...(restartDshAvailable ? { onRestartDsh: onRequestRestartDsh, restartDshBusy } : {})}
+      restartSuccessRevision={restartSuccessRevision}
     />
   )
   return (
@@ -138,6 +148,7 @@ export function PluginsSettingsTab({
           {...(props.onRecoverPluginInstall === undefined
             ? {}
             : { onRecoverInstall: props.onRecoverPluginInstall })}
+          {...(restartDshAvailable ? { onRestartDsh: onRequestRestartDsh, restartDshBusy } : {})}
           featureRequest={props.featureRequest}
         />
       )}

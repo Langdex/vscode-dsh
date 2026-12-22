@@ -198,6 +198,18 @@ export class PluginInstallRequestCoordinator {
   private readonly waits = new Map<string, TrackedRequest>()
   private readonly cancellationSignals = new Map<string, InstallCancellationSignal>()
 
+  public hasActiveInstalls(): boolean {
+    this.prune(this.installs)
+    for (const entry of this.installs.values()) {
+      if (entry.settledAt === undefined) return true
+    }
+    this.pruneCancellationSignals()
+    for (const cancellation of this.cancellationSignals.values()) {
+      if (cancellation.activeInstall) return true
+    }
+    return false
+  }
+
   public install(
     requestId: string,
     requestSignal: AbortSignal,

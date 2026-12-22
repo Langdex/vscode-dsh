@@ -86,6 +86,58 @@
   font-weight: 500;
 }
 
+.dsh-plugin-about__term {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-plugin-about__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-plugin-about__author {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-2xs);
+  font-weight: 400;
+}
+
+.dsh-plugin-about__repo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--dsh-muted);
+  text-decoration: none;
+}
+
+.dsh-plugin-about__repo:hover {
+  background: var(--stg-hover, var(--dsh-surface-hover));
+  color: var(--dsh-text);
+}
+
+.dsh-plugin-about__repo:focus-visible {
+  outline: 2px solid var(--dsh-focus);
+  outline-offset: 2px;
+}
+
+.dsh-plugin-about__repo .dsh-icon {
+  width: 13px;
+  height: 13px;
+}
+
 .dsh-plugin-about dd {
   margin: 0;
   color: var(--dsh-muted);
@@ -190,6 +242,27 @@
   font-size: var(--dsh-font-size-2xs);
   line-height: 1.5;
   opacity: 0.76;
+}
+
+.dsh-plugin-manager__restart-link {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dsh-link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dsh-plugin-manager__restart-link:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.dsh-plugin-manager__restart-link:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* Search & filter bar */

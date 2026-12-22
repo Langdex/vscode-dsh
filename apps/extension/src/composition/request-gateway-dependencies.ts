@@ -46,6 +46,8 @@ export interface RequestGatewayDependencies {
   readonly currentWorkspaceFolder: () => vscode.WorkspaceFolder | undefined
   readonly connect: (signal?: AbortSignal) => Promise<unknown>
   readonly reconnect: (signal?: AbortSignal) => Promise<unknown>
+  readonly restartStatus?: (signal?: AbortSignal) => Promise<unknown>
+  readonly restartExecute?: (force: boolean, signal?: AbortSignal) => Promise<unknown>
   readonly configureConnection: (
     mode: 'auto' | 'custom' | 'desktop' | 'local',
     endpoint: string | undefined,

@@ -169,6 +169,135 @@ export class ExternalConnectionAccess {
     return JSON.parse(text) as unknown
   }
 
+  public async readDesktopRestartStatus(
+    endpoint: BackendEndpoint,
+    callerSignal?: AbortSignal,
+  ): Promise<
+    | { readonly kind: 'available'; readonly body: unknown }
+    | { readonly kind: 'unsupported-connector' }
+    | { readonly kind: 'not-desktop' }
+    | { readonly kind: 'unavailable'; readonly code: string }
+  > {
+    callerSignal?.throwIfAborted()
+    if (!isLoopbackEndpoint(endpoint)) return { kind: 'unavailable', code: 'NON_LOOPBACK' }
+    const cookie = this.cookie(endpoint)
+    if (!cookie) return { kind: 'unavailable', code: 'NO_COOKIE' }
+    const signal = AbortSignal.any([
+      this.closed.signal,
+      this.revisionAbort.signal,
+      AbortSignal.timeout(4000),
+      ...(callerSignal === undefined ? [] : [callerSignal]),
+    ])
+    try {
+      const response = await this.dependencies.network.fetch(
+        `${endpoint.baseUrl}/api/vscode-desktop-connect`,
+        {
+          method: 'POST',
+          headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'restart-status' }),
+          redirect: 'error',
+          signal,
+        },
+      )
+      const body = await readBoundedJson(response, 16_384)
+      signal.throwIfAborted()
+      if (response.status === 200 && body !== undefined) return { kind: 'available', body }
+      if (response.status === 404) return { kind: 'not-desktop' }
+      if (
+        response.status === 501 ||
+        (response.status === 400 &&
+          typeof body === 'object' &&
+          body !== null &&
+          'code' in body &&
+          body.code === 'INVALID_CONTROL')
+      )
+        return { kind: 'unsupported-connector' }
+      return {
+        kind: 'unavailable',
+        code: readErrorCode(body) ?? `HTTP_${response.status}`,
+      }
+    } catch {
+      callerSignal?.throwIfAborted()
+      return { kind: 'unavailable', code: 'TRANSPORT_ERROR' }
+    }
+  }
+
+  public async requestDesktopRestart(
+    endpoint: BackendEndpoint,
+    force: boolean,
+    callerSignal?: AbortSignal,
+  ): Promise<
+    | { readonly kind: 'accepted'; readonly body: unknown }
+    | { readonly kind: 'rejected'; readonly status: number; readonly body: unknown }
+    | { readonly kind: 'unsupported-connector' }
+    | { readonly kind: 'failed'; readonly code: string }
+  > {
+    callerSignal?.throwIfAborted()
+    if (!isLoopbackEndpoint(endpoint)) return { kind: 'failed', code: 'NON_LOOPBACK' }
+    const cookie = this.cookie(endpoint)
+    if (!cookie) return { kind: 'failed', code: 'NO_COOKIE' }
+    const signal = AbortSignal.any([
+      this.closed.signal,
+      this.revisionAbort.signal,
+      AbortSignal.timeout(10_000),
+      ...(callerSignal === undefined ? [] : [callerSignal]),
+    ])
+    try {
+      const response = await this.dependencies.network.fetch(
+        `${endpoint.baseUrl}/api/vscode-desktop-connect`,
+        {
+          method: 'POST',
+          headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'restart', force }),
+          redirect: 'error',
+          signal,
+        },
+      )
+      const body = await readBoundedJson(response, 16_384)
+      signal.throwIfAborted()
+      if (response.status === 202 && body !== undefined) return { kind: 'accepted', body }
+      if (response.status === 409) return { kind: 'rejected', status: 409, body }
+      if (
+        response.status === 501 ||
+        (response.status === 400 &&
+          typeof body === 'object' &&
+          body !== null &&
+          'code' in body &&
+          body.code === 'INVALID_CONTROL')
+      )
+        return { kind: 'unsupported-connector' }
+      return {
+        kind: 'failed',
+        code: readErrorCode(body) ?? `HTTP_${response.status}`,
+      }
+    } catch {
+      callerSignal?.throwIfAborted()
+      return { kind: 'failed', code: 'TRANSPORT_ERROR' }
+    }
+  }
+
+  public async isLoopbackApiAlive(endpoint: BackendEndpoint, callerSignal?: AbortSignal): Promise<boolean> {
+    callerSignal?.throwIfAborted()
+    if (!isLoopbackEndpoint(endpoint)) return false
+    const signal = AbortSignal.any([
+      this.closed.signal,
+      this.revisionAbort.signal,
+      AbortSignal.timeout(800),
+      ...(callerSignal === undefined ? [] : [callerSignal]),
+    ])
+    try {
+      const response = await this.dependencies.network.fetch(`${endpoint.baseUrl}/api`, {
+        redirect: 'error',
+        signal,
+      })
+      await releaseResponse(response)
+      return response.status < 500
+    } catch {
+      callerSignal?.throwIfAborted()
+      return false
+    }
+  }
+
   private async authorizeInternal(
     endpoint: BackendEndpoint,
     callerSignal: AbortSignal | undefined,
@@ -558,6 +687,10 @@ function parseSessionCookie(
 }
 
 async function readDesktopStatus(response: Response): Promise<unknown> {
+  return readBoundedJson(response, 1024)
+}
+
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown> {
   const reader = response.body?.getReader()
   if (reader === undefined) return undefined
   const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -566,15 +699,26 @@ async function readDesktopStatus(response: Response): Promise<unknown> {
   try {
     while (true) {
       const { done, value } = await reader.read()
-      if (done) return JSON.parse(text + decoder.decode()) as unknown
+      if (done) {
+        const finalText = text + decoder.decode()
+        return finalText === '' ? undefined : (JSON.parse(finalText) as unknown)
+      }
       size += value.byteLength
-      if (size > 1024) return undefined
+      if (size > maxBytes) return undefined
       text += decoder.decode(value, { stream: true })
     }
+  } catch {
+    return undefined
   } finally {
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
   }
+}
+
+function readErrorCode(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined
+  const code = (body as Record<string, unknown>).code
+  return typeof code === 'string' && code.length > 0 && code.length <= 64 ? code : undefined
 }
 
 async function releaseResponse(response: Response): Promise<void> {

@@ -27,6 +27,7 @@ import type { ProviderAddMode } from './ProviderAddCard.js'
 import { ConnectionSettingsTab } from './ConnectionSettingsTab.js'
 import { GeneralSettingsTab } from './GeneralSettingsTab.js'
 import { RecentUpdatesDialog } from './RecentUpdatesDialog.js'
+import { RestartDshDialog, useRestartDshFlow } from './RestartDshController.js'
 import { PluginsSettingsTab, PresetsSettingsTab } from './OtherSettingsTabs.js'
 import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import { useProviderSettingsFlows } from './provider-settings-flows.js'
@@ -115,6 +116,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const [connectionBusy, setConnectionBusy] = useState(false)
   const [connectionError, setConnectionError] = useState<string | undefined>(undefined)
   const [connectionNotice, setConnectionNotice] = useState<string | undefined>(undefined)
+  const [generalRestartRequired, setGeneralRestartRequired] = useState(false)
+  const [restartSuccessRevision, setRestartSuccessRevision] = useState(0)
   const closeRef = useRef<HTMLButtonElement>(null)
   const sectionRef = useRef<HTMLElement | null>(null)
   const removeDialogRef = useRef<HTMLDivElement | null>(null)
@@ -268,6 +271,25 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     }
   }, [open, onLoadDshSettings, onLocaleFromDsh, dshState.status])
 
+  const restartFlow = useRestartDshFlow({
+    open,
+    ...(props.onReadRestartDshStatus === undefined ? {} : { onReadStatus: props.onReadRestartDshStatus }),
+    ...(props.onRestartDsh === undefined ? {} : { onExecute: props.onRestartDsh }),
+    ...(props.onReconnect === undefined ? {} : { onReconnect: props.onReconnect }),
+    onRestarted: () => {
+      setGeneralRestartRequired(false)
+      setRestartSuccessRevision((current) => current + 1)
+      retryDshSettings()
+      const epoch = openEpochRef.current
+      void onLoadSettings()
+        .then((value) => {
+          if (openEpochRef.current === epoch) setSettingsState({ value })
+        })
+        .catch(() => undefined)
+    },
+    t,
+  })
+
   useEffect(() => {
     if (!open) {
       dshUpdateCheckStarted.current = false
@@ -295,12 +317,16 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     setRiskPending(undefined)
     setRiskAcknowledged(false)
     setSavingPath(path)
+    const fieldRequiresRestart = dshState.snapshot.schema.fields.some(
+      (field) => field.path === path && field.restartRequired === true,
+    )
     const epoch = openEpochRef.current
     void (async () => {
       let accepted = false
       try {
         await onUpdateDshSetting(path, value, expectedRevision)
         accepted = true
+        if (fieldRequiresRestart && openEpochRef.current === epoch) setGeneralRestartRequired(true)
       } catch (reason: unknown) {
         if (openEpochRef.current !== epoch) return
         setSaveError(formatDshError(reason, t, t('settings.updateFailed')))
@@ -403,6 +429,9 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const closeDrawer = (): void => {
     // A focused field can be unmounted without receiving its normal blur.
     sectionRef.current?.querySelector<HTMLInputElement>('[data-commit-on-close]:focus')?.blur()
+    setGeneralRestartRequired(false)
+    restartFlow.clearFeedback()
+    restartFlow.dismissModal()
     onOpenChange(false)
   }
 
@@ -678,6 +707,11 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     openRecentUpdates: () => setRecentUpdatesOpen(true),
     aboutFeedbackRequest,
     consumeAboutFeedbackRequest: () => setAboutFeedbackRequest(0),
+    restartDshAvailable: restartFlow.available,
+    restartDshBusy: restartFlow.busy,
+    restartDshFeedback: restartFlow.feedback,
+    onRequestRestartDsh: restartFlow.requestRestart,
+    generalRestartRequired,
   }
   const modelsView = {
     props,
@@ -780,6 +814,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
                 openEpochRef={openEpochRef}
                 setDshState={setDshState}
                 setDshSettingsSnapshotFresh={setDshSettingsSnapshotFresh}
+                restartDshAvailable={restartFlow.available}
+                restartDshBusy={restartFlow.busy}
+                restartSuccessRevision={restartSuccessRevision}
+                onRequestRestartDsh={restartFlow.requestRestart}
               />
             ),
           }}
@@ -839,6 +877,14 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
             onClose={closeRecentUpdates}
           />
         ) : null}
+        <RestartDshDialog
+          modal={restartFlow.modal}
+          busy={restartFlow.busy}
+          onDismiss={restartFlow.dismissModal}
+          onConfirmForce={restartFlow.confirmForceRestart}
+          onReconnect={restartFlow.triggerReconnect}
+          t={t}
+        />
         {removalOpen && pendingProvider !== undefined ? (
           <ModalWrapper className="dsh-settings__model-dialog-backdrop" role="presentation">
             <div

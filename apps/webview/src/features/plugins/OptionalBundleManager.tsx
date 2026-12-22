@@ -62,6 +62,8 @@ export interface OptionalBundleManagerProps {
   readonly onStartInstall?: (input: PluginInstallInput) => Promise<void>
   readonly onCancelInstall?: () => Promise<void>
   readonly onRecoverInstall?: () => Promise<void>
+  readonly onRestartDsh?: () => void
+  readonly restartDshBusy?: boolean
   readonly featureRequest: <T>(request: FeatureRequest) => Promise<T>
 }
 
@@ -145,7 +147,12 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [sectionOpen, setSectionOpen] = useState(props.defaultExpanded ?? false)
   const [activeView, setActiveView] = useState<ActivePluginView>('installed')
   const [requestedFilter, setInstalledFilter] = useState<InstalledFilter>('all')
-  const [installOpen, setInstallOpen] = useState(props.installOperation !== undefined)
+  const [installOpen, setInstallOpen] = useState(
+    () =>
+      props.installOperation !== undefined &&
+      (props.installOperation.phase !== 'settled' ||
+        (props.installOperation.result?.pendingBuilds?.length ?? 0) > 0),
+  )
   const [openBundles, setOpenBundles] = useState<ReadonlySet<string>>(EMPTY_OPEN_BUNDLES)
   const [experimentalExpanded, setExperimentalExpanded] = useState(false)
   const [standaloneOpen, setStandaloneOpen] = useState(false)
@@ -1089,6 +1096,22 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                       role={installOperation.result.application === 'failed' ? 'alert' : 'status'}
                     >
                       <span>{resultText(t, installOperation.result)}</span>
+                      {installOperation.result.application === 'restart-required' &&
+                      props.onRestartDsh !== undefined ? (
+                        <button
+                          className="dsh-button dsh-button--secondary dsh-button--compact"
+                          type="button"
+                          disabled={props.restartDshBusy === true || installBusy}
+                          onClick={props.onRestartDsh}
+                        >
+                          <Icon name="refresh" />
+                          <span>
+                            {props.restartDshBusy === true
+                              ? t('settings.restartDsh.restartingShort')
+                              : t('settings.restartDsh.action')}
+                          </span>
+                        </button>
+                      ) : null}
                       {canRecoverGithubInstall(installOperation.result) ? (
                         <button
                           className="dsh-button dsh-button--secondary dsh-button--compact"
@@ -1151,19 +1174,50 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   {t(notice.key)}
                 </p>
               ) : notice?.kind === 'result' && !noticeMatchesVisibleBundle ? (
-                <p
+                <div
                   className={`dsh-optional-bundles__notice${notice.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
                   role={notice.result.application === 'failed' ? 'alert' : 'status'}
                 >
-                  {resultText(t, notice.result)}
-                </p>
+                  <span>{resultText(t, notice.result)}</span>
+                  {notice.result.application === 'restart-required' && props.onRestartDsh !== undefined ? (
+                    <button
+                      className="dsh-button dsh-button--secondary dsh-button--compact"
+                      type="button"
+                      disabled={props.restartDshBusy === true || installBusy}
+                      onClick={props.onRestartDsh}
+                    >
+                      <Icon name="refresh" />
+                      <span>
+                        {props.restartDshBusy === true
+                          ? t('settings.restartDsh.restartingShort')
+                          : t('settings.restartDsh.action')}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
               ) : notice?.kind === 'update' && !noticeMatchesVisibleBundle ? (
-                <p
+                <div
                   className={`dsh-optional-bundles__notice${notice.update.result.application === 'failed' ? ' dsh-optional-bundles__notice--error' : ''}`}
                   role={notice.update.result.application === 'failed' ? 'alert' : 'status'}
                 >
-                  {updateResultText(t, notice.update)}
-                </p>
+                  <span>{updateResultText(t, notice.update)}</span>
+                  {notice.update.result.application === 'restart-required' &&
+                  props.onRestartDsh !== undefined ? (
+                    <button
+                      className="dsh-button dsh-button--secondary dsh-button--compact"
+                      type="button"
+                      disabled={props.restartDshBusy === true || installBusy}
+                      onClick={props.onRestartDsh}
+                    >
+                      <Icon name="refresh" />
+                      <span>
+                        {props.restartDshBusy === true
+                          ? t('settings.restartDsh.restartingShort')
+                          : t('settings.restartDsh.action')}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
 
               {activeView === 'market' ? (
@@ -1304,6 +1358,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                             plugins={plugins}
                             busyKey={busyKey}
                             installBusy={installBusy}
+                            onRestartDsh={props.onRestartDsh}
+                            restartDshBusy={props.restartDshBusy}
                             onInstallOfficial={
                               props.onStartInstall === undefined
                                 ? undefined
@@ -1454,6 +1510,21 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   <p className="dsh-plugin-manager__scope-hint">
                     <span>{t('plugins.bundles.scopeNotice')}</span>{' '}
                     <span>{t('plugins.bundles.restartNotice')}</span>
+                    {props.onRestartDsh === undefined ? null : (
+                      <>
+                        {' '}
+                        <button
+                          type="button"
+                          className="dsh-plugin-manager__restart-link"
+                          disabled={props.restartDshBusy === true || installBusy}
+                          onClick={props.onRestartDsh}
+                        >
+                          {props.restartDshBusy === true
+                            ? t('settings.restartDsh.restartingShort')
+                            : t('settings.restartDsh.action')}
+                        </button>
+                      </>
+                    )}
                   </p>
                 </div>
               )}

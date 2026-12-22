@@ -48,6 +48,7 @@ const TRANSPORT_CONFIGURATION_KEYS = [
 
 export interface CommandsAssemblyDependencies {
   readonly connectDesktop?: () => Promise<void>
+  readonly restartDsh?: () => Promise<void>
   readonly sessionNavigation: RequestGateway['sessionNavigation']
   readonly authorizeExternalConnection?: () => Promise<void>
   readonly clearExternalCredentials?: () => Promise<void>
@@ -316,6 +317,7 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
         'dsh.resetConnection': () => deps.resetConnection?.(),
         'dsh.connect': () => reconnect(),
         'dsh.reconnect': () => reconnect(),
+        'dsh.restartDsh': () => deps.restartDsh?.(),
         'dsh.newSession': async () => {
           const delivered = await revealThenPost('ui.sessions.toggle', {})
           if (!delivered)

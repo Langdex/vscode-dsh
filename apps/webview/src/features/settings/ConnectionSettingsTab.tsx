@@ -37,6 +37,10 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
     effectiveSelectedDshVersion,
     selectedDshVersionAlreadyInstalled,
     setSelectedDshVersion,
+    restartDshAvailable,
+    restartDshBusy,
+    restartDshFeedback,
+    onRequestRestartDsh,
   } = input
   const { onCheckDshUpdates, onInstallDshVersion, dshUpdate, preferLocalRuntimeUpdate } = props
   const runtimeUpdateRef = useRef<HTMLElement | null>(null)
@@ -249,7 +253,34 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
                               : 'settings.connectionLocalApply',
                           )}
                     </button>
+                    {props.connected && restartDshAvailable ? (
+                      <button
+                        className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__restart-button"
+                        type="button"
+                        disabled={connectionBusy || restartDshBusy}
+                        onClick={onRequestRestartDsh}
+                      >
+                        <Icon name="refresh" />
+                        <span>
+                          {restartDshBusy
+                            ? t('settings.restartDsh.restartingShort')
+                            : t('settings.restartDsh.action')}
+                        </span>
+                      </button>
+                    ) : null}
                   </div>
+                  {restartDshFeedback === undefined ? null : (
+                    <p
+                      className={
+                        restartDshFeedback.kind === 'error'
+                          ? 'dsh-settings__error'
+                          : 'dsh-settings__connection-notice'
+                      }
+                      role={restartDshFeedback.kind === 'error' ? 'alert' : 'status'}
+                    >
+                      {restartDshFeedback.message}
+                    </p>
+                  )}
                   {connectionError !== undefined && connectionChoice === 'custom' ? (
                     <div className="dsh-settings__desktop-alert" role="alert">
                       <Icon name="alert" />
@@ -441,7 +472,24 @@ export function ConnectionSettingsTab(input: GeneralSettingsTabProps): ReactElem
               </div>
               <p className="dsh-settings__note">{t('settings.connectionLocalInstallHint')}</p>
               {dshUpdate.restartRequired ? (
-                <p className="dsh-settings__note">{t('settings.dshUpdateRestart')}</p>
+                <div className="dsh-settings__restart-inline" role="status">
+                  <p className="dsh-settings__note">{t('settings.dshUpdateRestart')}</p>
+                  {restartDshAvailable ? (
+                    <button
+                      className="dsh-button dsh-button--secondary dsh-button--compact"
+                      type="button"
+                      disabled={restartDshBusy}
+                      onClick={onRequestRestartDsh}
+                    >
+                      <Icon name="refresh" />
+                      <span>
+                        {restartDshBusy
+                          ? t('settings.restartDsh.restartingShort')
+                          : t('settings.restartDsh.action')}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </>
           ) : null}

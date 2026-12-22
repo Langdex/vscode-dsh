@@ -21,6 +21,7 @@ import type {
   AccountLifecycleSnapshotDto,
 } from '@dsh-vscode/webview-protocol'
 import type { DshSettingsSnapshot } from '../../app/store.js'
+import type { DshRestartExecutionView, DshRestartStatusView } from '../../app/store/types.js'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
 import type { ConversationFontSize, ThemePreference } from '../../app/ui-preferences.js'
 import type { Locale } from '../../i18n.js'
@@ -38,6 +39,9 @@ export interface SettingsDrawerProps {
     endpoint?: string,
   ) => Promise<void>
   readonly onConnectDesktop?: () => Promise<void>
+  readonly onReconnect?: () => Promise<void>
+  readonly onReadRestartDshStatus?: () => Promise<DshRestartStatusView | undefined>
+  readonly onRestartDsh?: (force?: boolean) => Promise<DshRestartExecutionView | undefined>
   readonly dshUpdate?: DshUpdateSnapshot | undefined
   readonly onCheckDshUpdates?: (force?: boolean) => Promise<DshUpdateSnapshot | undefined>
   readonly onInstallDshVersion?: (version: string) => Promise<DshUpdateSnapshot | undefined>

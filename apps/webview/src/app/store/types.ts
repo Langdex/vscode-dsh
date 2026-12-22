@@ -295,6 +295,54 @@ export interface DshSettingsSnapshot {
   readonly values: Readonly<Record<string, unknown>>
 }
 
+export interface DshRestartBusySessionView {
+  readonly id: string
+  readonly title: string
+}
+
+export interface DshRestartBusyView {
+  readonly known: boolean
+  readonly blocked: boolean
+  readonly active: boolean
+  readonly installing: boolean
+  readonly installState: 'idle' | 'running' | 'unknown'
+  readonly turns: number
+  readonly queued: number
+  readonly jobs: number
+  readonly sessions: readonly DshRestartBusySessionView[]
+  readonly jobNames: readonly string[]
+}
+
+export type DshRestartTargetView = 'managed-cli' | 'desktop' | 'external-cli' | 'not-connected'
+
+export type DshRestartAvailabilityView =
+  'ready' | 'in-progress' | 'upgrade-connector' | 'unsupported-host' | 'external-cli' | 'not-connected'
+
+export interface DshRestartStatusView {
+  readonly target: DshRestartTargetView
+  readonly availability: DshRestartAvailabilityView
+  readonly expectedRecovery: 'automatic' | 'manual'
+  readonly busy: DshRestartBusyView
+}
+
+export interface DshRestartExecutionView {
+  readonly outcome:
+    | 'restarted'
+    | 'restarting-manual-reconnect'
+    | 'blocked-install'
+    | 'confirm-busy'
+    | 'confirm-unknown'
+    | 'in-progress'
+    | 'upgrade-connector'
+    | 'unsupported-host'
+    | 'external-cli'
+    | 'not-connected'
+    | 'failed'
+  readonly target: DshRestartTargetView
+  readonly busy?: DshRestartBusyView
+  readonly code?: string
+}
+
 export interface AppActions {
   featureRequest<T>(this: void, request: FeatureRequest): Promise<T>
   subscribeFeature(this: void, listener: (message: FeatureHostEvent) => void): () => void
@@ -308,6 +356,8 @@ export interface AppActions {
   openAccountPage(page: 'usage' | 'top-up'): Promise<void>
   initialize(): Promise<void>
   reconnect(): Promise<void>
+  readRestartDshStatus?(): Promise<DshRestartStatusView | undefined>
+  restartDsh?(force?: boolean): Promise<DshRestartExecutionView | undefined>
   readDiagnostics(): Promise<DiagnosticsSnapshot | undefined>
   showDiagnostics(): Promise<void>
   refreshSessions(): Promise<void>

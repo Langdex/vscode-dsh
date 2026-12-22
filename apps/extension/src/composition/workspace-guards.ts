@@ -98,6 +98,8 @@ export function requiresTrustedWorkspace(type: WebviewRequest['type']): boolean 
     case 'session.export':
     case 'surface.moveReply':
     case 'surface.openInEditor':
+    case 'runtime.restart.status':
+    case 'runtime.restart.execute':
       return true
     default:
       return false

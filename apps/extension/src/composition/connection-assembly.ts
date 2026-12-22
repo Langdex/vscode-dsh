@@ -436,6 +436,8 @@ type ReconnectTrigger =
   | 'desktop-available'
   | 'desktop-pairing-changed'
   | 'desktop-pairing-restored'
+  | 'managed-restart'
+  | 'desktop-restart'
 
 type DesktopPreparationPhase =
   | 'automatic-enrollment'
@@ -476,6 +478,7 @@ export interface ConnectionLifecycleDependencies {
 
 export interface ConnectionLifecycle {
   readonly resetConnection: () => Promise<void>
+  readonly disconnectForRestart: () => Promise<void>
   readonly pauseAutomaticConnection: () => void
   readonly isAutomaticConnectionPaused: () => boolean
   readonly connect: (signal?: AbortSignal) => Promise<unknown>
@@ -791,7 +794,11 @@ export function createConnectionLifecycle(deps: ConnectionLifecycleDependencies)
   let connectionOperation: Promise<unknown> | undefined
   let connectionAbort: AbortController | undefined
   let connectionSelection = -1
-  const connect = (signal?: AbortSignal, attempt?: number, waitForRestart = false): Promise<unknown> => {
+  const connect = (
+    signal?: AbortSignal,
+    attempt?: number,
+    waitForRestart: boolean | 'extended' = false,
+  ): Promise<unknown> => {
     if (
       connectionOperation !== undefined &&
       connectionSelection === configurationRevision &&
@@ -811,7 +818,8 @@ export function createConnectionLifecycle(deps: ConnectionLifecycleDependencies)
       canRecoverDesktop(configuration.read().connection)
     const operation = (async (): Promise<unknown> => {
       if (!eligible) return connectOnce(signal, false, attempt)
-      const recoverySignal = AbortSignal.any([AbortSignal.timeout(25_000), operationSignal])
+      const timeoutMs = waitForRestart === 'extended' ? 55_000 : 25_000
+      const recoverySignal = AbortSignal.any([AbortSignal.timeout(timeoutMs), operationSignal])
       try {
         return await withDesktopRecovery({
           signal: recoverySignal,
@@ -901,7 +909,9 @@ export function createConnectionLifecycle(deps: ConnectionLifecycleDependencies)
       operationSignal.throwIfAborted()
       await externalConnection?.release()
       operationSignal.throwIfAborted()
-      return connect(operationSignal, attempt, trigger === 'connection-lost')
+      const waitMode: boolean | 'extended' =
+        trigger === 'desktop-restart' ? 'extended' : trigger === 'connection-lost'
+      return connect(operationSignal, attempt, waitMode)
     })()
     reconnectOperation = { promise: operation, attempt }
     try {
@@ -1308,12 +1318,22 @@ export function createConnectionLifecycle(deps: ConnectionLifecycleDependencies)
     )
     return operation
   }
+  const disconnectForRestart = async (): Promise<void> => {
+    connectionAbort?.abort(new DOMException('Restarting DSH.', 'AbortError'))
+    reconnectAbort?.abort(new DOMException('Restarting DSH.', 'AbortError'))
+    await disposeAccountLifecycleHost()
+    detachSessionAdapters()
+    endpointLaunchUrls.clear()
+    await coordinator.disconnect()
+    await externalConnection?.release()
+  }
   return {
     connect,
     reconnect,
     reconnectOnTransportChange,
     configureConnection,
     resetConnection,
+    disconnectForRestart,
     pauseAutomaticConnection: () => {
       automaticConnectionPaused = true
       configurationRevision++

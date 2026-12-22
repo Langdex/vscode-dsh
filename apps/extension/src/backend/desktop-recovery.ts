@@ -29,11 +29,16 @@ export function isRecoverableDesktopError(error: unknown): boolean {
 export async function withDesktopRecovery<T>(options: {
   readonly connect: () => Promise<T>
   readonly refresh: () => Promise<void>
-  readonly waitForRestart: boolean
+  readonly waitForRestart: boolean | 'extended'
   readonly signal?: AbortSignal
   readonly active: (value: boolean) => void
 }): Promise<T> {
-  const delays = options.waitForRestart ? [0, 750, 2000, 4000, 6000] : [0, 750]
+  const delays =
+    options.waitForRestart === 'extended'
+      ? [0, 1500, 2000, 2500, 3000, 3500, 4000, 4000, 4000, 4000, 4000, 4000, 4000, 4000]
+      : options.waitForRestart
+        ? [0, 750, 2000, 4000, 6000]
+        : [0, 750]
   options.active(true)
   try {
     for (const delay of delays) {

@@ -82,4 +82,12 @@ export const connectionRequestSchemas = [
       payload: z.object({ version: z.string().min(1).max(128) }).strict(),
     })
     .strict(),
+  z.object({ type: z.literal('runtime.restart.status'), ...requestBase }).strict(),
+  z
+    .object({
+      type: z.literal('runtime.restart.execute'),
+      ...requestBase,
+      payload: z.object({ force: z.boolean().optional() }).strict(),
+    })
+    .strict(),
 ] as const

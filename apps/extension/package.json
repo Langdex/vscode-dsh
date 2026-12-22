@@ -64,7 +64,8 @@
     "onCommand:dsh.manageEditorCompanion",
     "onCommand:dsh.installEditorCompanion",
     "onCommand:dsh.undoEditorEdit",
-    "onCommand:dsh.connectDesktop"
+    "onCommand:dsh.connectDesktop",
+    "onCommand:dsh.restartDsh"
   ],
   "scripts": {
     "build": "node esbuild.mjs",
@@ -145,6 +146,11 @@
           "light": "resources/connected.svg",
           "dark": "resources/connected.svg"
         }
+      },
+      {
+        "command": "dsh.restartDsh",
+        "title": "DSH: Restart DSH / 重启 DSH",
+        "icon": "$(debug-restart)"
       },
       {
         "command": "dsh.newSession",
@@ -322,6 +328,9 @@
         {
           "command": "dsh.reconnect",
           "when": "false"
+        },
+        {
+          "command": "dsh.restartDsh"
         },
         {
           "command": "dsh.newSession"

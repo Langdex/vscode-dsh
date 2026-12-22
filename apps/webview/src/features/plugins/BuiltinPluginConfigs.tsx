@@ -39,6 +39,9 @@ export interface BuiltinPluginConfigsProps {
   ) => Promise<void>
   readonly onConfigureCredential?: ((ref: string) => Promise<boolean>) | undefined
   readonly onRemoveCredential?: ((ref: string) => Promise<void>) | undefined
+  readonly onRestartDsh?: (() => void) | undefined
+  readonly restartDshBusy?: boolean | undefined
+  readonly restartSuccessRevision?: number | undefined
 }
 
 interface BuiltinConfigDefinition {
@@ -108,7 +111,10 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
   const [togglingId, setTogglingId] = useState<string | undefined>()
   const [credentialBusy, setCredentialBusy] = useState<string | undefined>()
   const [errorByItem, setErrorByItem] = useState<Readonly<Record<string, string | undefined>>>({})
+  const [restartNeededAtRevision, setRestartNeededAtRevision] = useState<number | undefined>(undefined)
   const snapshot = props.snapshot
+  const currentRestartRevision = props.restartSuccessRevision ?? 0
+  const restartNeeded = restartNeededAtRevision === currentRestartRevision
 
   const items = useMemo<readonly ResolvedBuiltinItem[]>(() => {
     if (snapshot === undefined) return []
@@ -246,6 +252,16 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
         return
       }
       discard(itemId, plugin.namespace)
+      if (
+        namespace.applies === 'restart' ||
+        pending.some(({ field }) =>
+          snapshot.schema.fields.some(
+            (schemaField) => schemaField.path === field.path && schemaField.restartRequired === true,
+          ),
+        )
+      ) {
+        setRestartNeededAtRevision(currentRestartRevision)
+      }
       try {
         await props.onReload()
       } catch (reason: unknown) {
@@ -272,6 +288,7 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
         [{ op: 'set', path: [toggleEntry.field], value: nextValue }],
         namespace.revision,
       )
+      if (namespace.applies === 'restart') setRestartNeededAtRevision(currentRestartRevision)
       await props.onReload()
     } catch (reason: unknown) {
       setErrorByItem((current) => ({
@@ -333,6 +350,26 @@ export function BuiltinPluginConfigs(props: BuiltinPluginConfigsProps): ReactEle
           {items.length}
         </span>
       </div>
+      {restartNeeded ? (
+        <div className="dsh-optional-bundles__notice" role="status">
+          <span>{t('settings.restartDsh.builtinConfigNotice')}</span>
+          {props.onRestartDsh === undefined ? null : (
+            <button
+              className="dsh-button dsh-button--secondary dsh-button--compact"
+              type="button"
+              disabled={props.restartDshBusy === true}
+              onClick={props.onRestartDsh}
+            >
+              <Icon name="refresh" />
+              <span>
+                {props.restartDshBusy === true
+                  ? t('settings.restartDsh.restartingShort')
+                  : t('settings.restartDsh.action')}
+              </span>
+            </button>
+          )}
+        </div>
+      ) : null}
       <ul className="dsh-optional-bundles__list" aria-label={t('plugins.config.builtinTitle')}>
         {items.map((item) => {
           const { definition, entries, toggleEntry } = item

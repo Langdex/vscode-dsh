@@ -26,6 +26,7 @@ describe('command manifest contributions', () => {
       [
         'dsh.openSidebar',
         'dsh.connectDesktop',
+        'dsh.restartDsh',
         'dsh.newSession',
         'dsh.openSettings',
         'dsh.openChatInEditor',

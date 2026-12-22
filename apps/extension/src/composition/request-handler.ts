@@ -410,6 +410,27 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       if (!vscode.workspace.isTrusted) throw workspaceTrustRequired()
       return publicValue(await runtimeUseCases.installVersion(request.payload.version, signal))
     }
+    if (request.type === 'runtime.restart.status') {
+      if (deps.restartStatus === undefined) {
+        throw new AppError({
+          code: 'FEATURE_DISABLED',
+          message: 'DSH restart is unavailable in this session.',
+          retryable: false,
+        })
+      }
+      return publicValue(await deps.restartStatus(signal))
+    }
+    if (request.type === 'runtime.restart.execute') {
+      if (!vscode.workspace.isTrusted) throw workspaceTrustRequired()
+      if (deps.restartExecute === undefined) {
+        throw new AppError({
+          code: 'FEATURE_DISABLED',
+          message: 'DSH restart is unavailable in this session.',
+          retryable: false,
+        })
+      }
+      return publicValue(await deps.restartExecute(request.payload.force === true, signal))
+    }
     if (request.type === 'diagnostics.show') {
       diagnostics.show()
       return { shown: true }
