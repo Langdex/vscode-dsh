@@ -12,6 +12,7 @@ import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog.js'
+import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { PluginAbout } from './PluginAbout.js'
 import { SegmentThumb } from '../../components/common/SegmentThumb.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
@@ -123,6 +124,8 @@ const EMPTY_PLUGINS: readonly ManagedPluginEntry[] = []
 const EMPTY_OPEN_BUNDLES: ReadonlySet<string> = new Set()
 const STANDALONE_BODY_ID = 'dsh-plugin-standalone-plugins'
 const SECTION_BODY_ID = 'dsh-plugin-manager-body'
+const EXPERIMENTAL_MORE_BODY_ID = 'dsh-plugin-experimental-more'
+const COLLAPSED_EXPERIMENTAL_LIMIT = 6
 
 /** Profile Plugin Manager + Marketplace backed by live DSH Remotes and Extension Host catalog. */
 export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactElement {
@@ -144,6 +147,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [requestedFilter, setInstalledFilter] = useState<InstalledFilter>('all')
   const [installOpen, setInstallOpen] = useState(props.installOperation !== undefined)
   const [openBundles, setOpenBundles] = useState<ReadonlySet<string>>(EMPTY_OPEN_BUNDLES)
+  const [experimentalExpanded, setExperimentalExpanded] = useState(false)
   const [standaloneOpen, setStandaloneOpen] = useState(false)
   const [busyKey, setBusyKey] = useState<string>()
   const [notice, setNotice] = useState<Notice>()
@@ -802,24 +806,6 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
               startDraft={props.onStartCreatorDraft}
             />
           ) : null}
-          {hasAvailableCatalog && updatableBundles.length > 0 ? (
-            <button
-              className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-toolbar-btn"
-              type="button"
-              disabled={checkingAllUpdates !== undefined || busyKey !== undefined || installBusy}
-              onClick={() => void checkAllUpdates()}
-            >
-              <Icon name="arrow-up" />
-              <span>
-                {checkingAllUpdates !== undefined
-                  ? t('plugins.manager.update.checkingProgress', {
-                      current: checkingAllUpdates.current,
-                      total: checkingAllUpdates.total,
-                    })
-                  : t('plugins.manager.update.checkAll')}
-              </span>
-            </button>
-          ) : null}
           <button
             className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-icon-btn dsh-plugin-toolbar-btn"
             type="button"
@@ -1202,6 +1188,8 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                 />
               ) : (
                 <div className="dsh-plugin-manager__installed-view">
+                  {props.builtinConfigSection}
+
                   <div className="dsh-plugin-manager__search-bar">
                     <div className="dsh-plugin-search-field">
                       <Icon name="search" className="dsh-plugin-search-field__icon" />
@@ -1278,68 +1266,145 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                     <p className="dsh-optional-bundles__muted">{t('plugins.bundles.empty')}</p>
                   ) : null}
 
-                  {!searching && installedFilter === 'all' ? props.builtinConfigSection : null}
-
-                  {BUNDLE_GROUPS.map(({ key, title }) => {
-                    const entries = filteredBundles.filter(({ bundle }) => bundleGroupOf(bundle) === key)
-                    if (entries.length === 0) return null
-                    return (
-                      <div key={title} className="dsh-plugin-manager__group">
-                        <div className="dsh-plugin-manager__group-head">
-                          <h3>{t(title)}</h3>
-                          <span className="dsh-plugin-manager__group-count">{entries.length}</span>
+                  {(() => {
+                    const updatableNames = new Set(updatableBundles.map((entry) => entry.name))
+                    const updateActionGroupKey = BUNDLE_GROUPS.find(({ key }) =>
+                      filteredBundles.some(
+                        ({ bundle }) => bundleGroupOf(bundle) === key && updatableNames.has(bundle.name),
+                      ),
+                    )?.key
+                    return BUNDLE_GROUPS.map(({ key, title }) => {
+                      const entries = filteredBundles.filter(({ bundle }) => bundleGroupOf(bundle) === key)
+                      if (entries.length === 0) return null
+                      const collapsibleOverflow =
+                        key === 'experimental' &&
+                        !searching &&
+                        installedFilter === 'all' &&
+                        entries.length > COLLAPSED_EXPERIMENTAL_LIMIT
+                      const visibleEntries = collapsibleOverflow
+                        ? entries.slice(0, COLLAPSED_EXPERIMENTAL_LIMIT)
+                        : entries
+                      const overflowEntries = collapsibleOverflow
+                        ? entries.slice(COLLAPSED_EXPERIMENTAL_LIMIT)
+                        : []
+                      const renderBundleCard = (filtered: FilteredBundle): ReactElement => {
+                        const { bundle, rows, expandForSearch } = filtered
+                        const collapsed =
+                          collapsedSearchBundles.query === normalizedSearch &&
+                          collapsedSearchBundles.names.has(bundle.name)
+                        return (
+                          <BundleCard
+                            key={bundle.name}
+                            bundle={bundle}
+                            experimental={key === 'experimental'}
+                            rows={rows}
+                            open={expandForSearch ? !collapsed : openBundles.has(bundle.name)}
+                            notice={notice}
+                            updateInfo={updatesByBundle[bundle.name]}
+                            plugins={plugins}
+                            busyKey={busyKey}
+                            installBusy={installBusy}
+                            onInstallOfficial={
+                              props.onStartInstall === undefined
+                                ? undefined
+                                : (targetBundle) => {
+                                    if (busyKey !== undefined || installBusy) return
+                                    setNotice(undefined)
+                                    setDismissedRecoveryRequestId(undefined)
+                                    setInstallOpen(true)
+                                    void props.onStartInstall?.({
+                                      spec: targetBundle.name,
+                                      officialBundle: true,
+                                    })
+                                  }
+                            }
+                            onSetPlugin={setPlugin}
+                            onToggle={() =>
+                              expandForSearch
+                                ? toggleSearchExpandedBundle(bundle.name)
+                                : toggleBundle(bundle.name)
+                            }
+                            onSetBundle={setBundle}
+                            onRemoveBundle={removeBundle}
+                            onCheckUpdate={(target) => void checkBundleUpdate(target)}
+                            onUpdateBundle={(target, version, registry) =>
+                              void runBundleUpdate(target, version, registry)
+                            }
+                          />
+                        )
+                      }
+                      return (
+                        <div key={title} className="dsh-plugin-manager__group">
+                          <div className="dsh-plugin-manager__group-head">
+                            <h3>{t(title)}</h3>
+                            <span className="dsh-plugin-manager__group-count">{entries.length}</span>
+                            {key === updateActionGroupKey ? (
+                              <button
+                                className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-toolbar-btn dsh-plugin-group-action"
+                                type="button"
+                                disabled={
+                                  checkingAllUpdates !== undefined || busyKey !== undefined || installBusy
+                                }
+                                onClick={() => void checkAllUpdates()}
+                              >
+                                <Icon name="arrow-up" />
+                                <span>
+                                  {checkingAllUpdates !== undefined
+                                    ? t('plugins.manager.update.checkingProgress', {
+                                        current: checkingAllUpdates.current,
+                                        total: checkingAllUpdates.total,
+                                      })
+                                    : t('plugins.manager.update.checkAll')}
+                                </span>
+                              </button>
+                            ) : null}
+                          </div>
+                          <ul
+                            className={`dsh-optional-bundles__list${
+                              collapsibleOverflow && experimentalExpanded
+                                ? ' dsh-optional-bundles__list--has-overflow'
+                                : ''
+                            }`}
+                            aria-label={t(title)}
+                          >
+                            {visibleEntries.map(renderBundleCard)}
+                          </ul>
+                          {collapsibleOverflow ? (
+                            <>
+                              <AnimatedDisclosure
+                                id={EXPERIMENTAL_MORE_BODY_ID}
+                                open={experimentalExpanded}
+                                className="dsh-plugin-manager__experimental-disclosure"
+                              >
+                                <ul
+                                  className="dsh-optional-bundles__list dsh-plugin-manager__experimental-overflow"
+                                  aria-label={t('plugins.bundles.experimentalMoreAria')}
+                                >
+                                  {overflowEntries.map(renderBundleCard)}
+                                </ul>
+                              </AnimatedDisclosure>
+                              <button
+                                type="button"
+                                className="dsh-plugin-manager__experimental-toggle"
+                                aria-expanded={experimentalExpanded}
+                                aria-controls={EXPERIMENTAL_MORE_BODY_ID}
+                                onClick={() => setExperimentalExpanded((current) => !current)}
+                              >
+                                <Icon name="chevron-down" className="dsh-plugin-disclosure-chevron" />
+                                <span>
+                                  {experimentalExpanded
+                                    ? t('plugins.bundles.experimentalShowLess')
+                                    : t('plugins.bundles.experimentalShowMore', {
+                                        count: overflowEntries.length,
+                                      })}
+                                </span>
+                              </button>
+                            </>
+                          ) : null}
                         </div>
-                        <ul className="dsh-optional-bundles__list" aria-label={t(title)}>
-                          {entries.map((filtered) => {
-                            const { bundle, rows, expandForSearch } = filtered
-                            const collapsed =
-                              collapsedSearchBundles.query === normalizedSearch &&
-                              collapsedSearchBundles.names.has(bundle.name)
-                            return (
-                              <BundleCard
-                                key={bundle.name}
-                                bundle={bundle}
-                                experimental={key === 'experimental'}
-                                rows={rows}
-                                open={expandForSearch ? !collapsed : openBundles.has(bundle.name)}
-                                notice={notice}
-                                updateInfo={updatesByBundle[bundle.name]}
-                                plugins={plugins}
-                                busyKey={busyKey}
-                                installBusy={installBusy}
-                                onInstallOfficial={
-                                  props.onStartInstall === undefined
-                                    ? undefined
-                                    : (targetBundle) => {
-                                        if (busyKey !== undefined || installBusy) return
-                                        setNotice(undefined)
-                                        setDismissedRecoveryRequestId(undefined)
-                                        setInstallOpen(true)
-                                        void props.onStartInstall?.({
-                                          spec: targetBundle.name,
-                                          officialBundle: true,
-                                        })
-                                      }
-                                }
-                                onSetPlugin={setPlugin}
-                                onToggle={() =>
-                                  expandForSearch
-                                    ? toggleSearchExpandedBundle(bundle.name)
-                                    : toggleBundle(bundle.name)
-                                }
-                                onSetBundle={setBundle}
-                                onRemoveBundle={removeBundle}
-                                onCheckUpdate={(target) => void checkBundleUpdate(target)}
-                                onUpdateBundle={(target, version, registry) =>
-                                  void runBundleUpdate(target, version, registry)
-                                }
-                              />
-                            )
-                          })}
-                        </ul>
-                      </div>
-                    )
-                  })}
+                      )
+                    })
+                  })()}
 
                   {filteredStandalonePlugins.length > 0 ? (
                     <section

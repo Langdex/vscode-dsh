@@ -1785,6 +1785,109 @@ describe('OptionalBundleManager', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Disable Beta plugin' })).toBeTruthy())
   })
 
+  it('shows the first 6 experimental plugins by default, smoothly toggles the rest, and reveals matches on search', async () => {
+    const experimentalBundles = Array.from({ length: 8 }, (_, index) => ({
+      ...bundle,
+      name: `exp-plugin-${index + 1}`,
+      title: `Experimental ${index + 1}`,
+      official: true,
+      enabled: index === 7,
+      rows: [],
+    }))
+    mountManager((request) => {
+      if (request.type === 'plugin.bundles.list') {
+        return { kind: 'plugin.bundles', available: true, bundles: experimentalBundles, plugins: [] }
+      }
+      return defaultResponse(request)
+    })
+
+    expect(await screen.findByText('Experimental 1')).toBeTruthy()
+    expect(screen.getByText('Experimental 6')).toBeTruthy()
+    expect(screen.queryByText('Experimental 7')).toBeNull()
+    expect(screen.queryByText('Experimental 8')).toBeNull()
+
+    const toggle = screen.getByRole('button', { name: 'Show 2 more' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    const disclosure = document.getElementById('dsh-plugin-experimental-more')
+    expect(disclosure?.getAttribute('data-open')).toBe('false')
+
+    fireEvent.click(toggle)
+    expect(await screen.findByText('Experimental 7')).toBeTruthy()
+    expect(screen.getByText('Experimental 8')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show fewer' }).getAttribute('aria-expanded')).toBe('true')
+    expect(disclosure?.getAttribute('data-open')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+    await waitFor(() => expect(screen.queryByText('Experimental 7')).toBeNull())
+    expect(disclosure?.getAttribute('data-open')).toBe('false')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search plugins' }), {
+      target: { value: 'Experimental 8' },
+    })
+    expect(await screen.findByText('Experimental 8')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show .* more|Show fewer/u })).toBeNull()
+  })
+
+  it('keeps built-in config visible above bundle filters and scopes Check updates to the installed group header', async () => {
+    const installed = {
+      ...bundle,
+      name: 'community-kit',
+      title: 'Community kit',
+      official: false,
+      enabled: false,
+      update: 'registry' as const,
+      rows: [],
+    }
+    const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) => {
+      if (request.type === 'plugin.bundles.list') {
+        return Promise.resolve({
+          kind: 'plugin.bundles',
+          available: true,
+          bundles: [installed],
+          plugins: [],
+        } as T)
+      }
+      if (request.type === 'plugin.market.search') {
+        return Promise.resolve({
+          kind: 'plugin.market.results',
+          available: true,
+          total: 0,
+          totalCatalog: 0,
+          categories: [],
+          items: [],
+        } as T)
+      }
+      return Promise.resolve(defaultResponse(request) as T)
+    }
+
+    render(
+      <OptionalBundleManager
+        defaultExpanded
+        builtinConfigSection={<section aria-label="Built-in config probe">Built-in settings</section>}
+        featureRequest={featureRequest}
+      />,
+    )
+
+    const builtin = await screen.findByRole('region', { name: 'Built-in config probe' })
+    const search = screen.getByRole('searchbox', { name: 'Search plugins' })
+    expect(builtin.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const checkUpdates = screen.getByRole('button', { name: 'Check updates' })
+    expect(checkUpdates.closest('.dsh-plugin-manager__group-head')?.textContent).toContain(
+      'Installed plugins',
+    )
+
+    // Built-in config stays visible while filtering or searching bundles below it.
+    fireEvent.click(screen.getByRole('button', { name: /Enabled/u }))
+    expect(screen.getByText('Built-in settings')).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'no-such-plugin' } })
+    expect(screen.getByText('Built-in settings')).toBeTruthy()
+
+    // Switching to Marketplace hides Check updates so it does not leak across tabs.
+    fireEvent.click(screen.getByRole('tab', { name: 'Marketplace' }))
+    expect(screen.queryByRole('button', { name: 'Check updates' })).toBeNull()
+  })
+
   it('reuses cached bundles immediately when remounted with the same revision', async () => {
     let listCalls = 0
     const featureRequest: OptionalBundleManagerProps['featureRequest'] = <T,>(request: FeatureRequest) => {

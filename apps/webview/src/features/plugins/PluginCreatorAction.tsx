@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { AgentPresetRoster } from '@dsh-vscode/domain'
 import { useI18n } from '../../i18n.js'
 import { useStableCallback } from '../../app/useStableCallback.js'
+import { Icon } from '../../ui/Icon.js'
 
 interface PluginCreatorActionProps {
   readonly revision?: number | undefined
@@ -45,9 +46,9 @@ export function PluginCreatorAction(props: PluginCreatorActionProps): ReactEleme
     }
   }, [load, props.revision, retry])
   return (
-    <div>
+    <div className="dsh-plugin-creator-action">
       <button
-        className="dsh-button dsh-button--secondary dsh-button--compact"
+        className="dsh-button dsh-button--secondary dsh-button--compact dsh-plugin-toolbar-btn"
         type="button"
         disabled={status !== 'ready' || busy}
         aria-busy={busy}
@@ -73,7 +74,8 @@ export function PluginCreatorAction(props: PluginCreatorActionProps): ReactEleme
             })
         }}
       >
-        {t('plugins.manager.creator')}
+        <Icon name="sparkles" />
+        <span>{t('plugins.manager.creator')}</span>
       </button>
       {status === 'error' ? (
         <button
