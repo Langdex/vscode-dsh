@@ -16,41 +16,16 @@ import { isSessionSummary, isWorkspaceSummary } from './session-guards.js'
 import type { DraftTarget, StateSetter } from './types.js'
 import { object } from './unknown-record.js'
 
-export async function refreshSessions(
-  client: ProtocolClient,
-  setState: StateSetter,
-  refreshCatalogs: (isCurrent: () => boolean) => Promise<void>,
-  isCurrent: () => boolean = () => true,
-  awaitCatalogs = true,
-  getObservedCompletedTurn?: (sessionId: string, connectionEpoch: number | undefined) => number | undefined,
-): Promise<void> {
-  const rowsAtRead = new Map<string, SessionSummary>()
-  if (isCurrent())
-    setState((current) => {
-      for (const session of current.sessions) rowsAtRead.set(session.id, session)
-      return current.sessionDirectoryStatus === 'ready'
-        ? current
-        : { ...current, sessionDirectoryStatus: 'loading' }
-    })
-  const criticalResults = Promise.allSettled([
-    client.request<unknown>({
-      type: 'session.list',
-      requestId: requestId(),
-      payload: { archived: false },
-    }),
-    client.request<unknown>({ type: 'workspace.list', requestId: requestId() }),
-  ])
-  // Advisory catalogs must not turn a successful workspace/session read into
-  // a rejected startup, nor leave a detached background rejection unhandled.
-  const catalogRefresh = refreshCatalogs(isCurrent).catch(() => undefined)
-  const [sessionResult, workspaceResult] = await criticalResults
-  const value = (result: PromiseSettledResult<unknown>): unknown =>
-    result.status === 'fulfilled' ? result.value : undefined
-  const sessionItems = object(value(sessionResult))?.items
-  const workspacePayload = object(value(workspaceResult))
-  const targets = Array.isArray(workspacePayload?.targets)
-    ? workspacePayload.targets.filter((value: unknown): value is DraftTarget => {
-        const item = object(value)
+export interface RefreshSessionsResult {
+  readonly resumeHandoffPending?: boolean
+}
+
+function parseDraftTargets(
+  workspacePayload: Readonly<Record<string, unknown>> | undefined,
+): DraftTarget[] | undefined {
+  return Array.isArray(workspacePayload?.targets)
+    ? workspacePayload.targets.filter((candidate: unknown): candidate is DraftTarget => {
+        const item = object(candidate)
         return (
           typeof item?.id === 'string' &&
           typeof item.name === 'string' &&
@@ -59,13 +34,107 @@ export async function refreshSessions(
         )
       })
     : undefined
+}
+
+export async function refreshSessions(
+  client: ProtocolClient,
+  setState: StateSetter,
+  refreshCatalogs: (isCurrent: () => boolean) => Promise<void>,
+  isCurrent: () => boolean = () => true,
+  awaitCatalogs = true,
+  getObservedCompletedTurn?: (sessionId: string, connectionEpoch: number | undefined) => number | undefined,
+  onWorkspacesReady?: (info: RefreshSessionsResult) => void,
+): Promise<RefreshSessionsResult> {
+  const rowsAtRead = new Map<string, SessionSummary>()
+  if (isCurrent())
+    setState((current) => {
+      for (const session of current.sessions) rowsAtRead.set(session.id, session)
+      return current.sessionDirectoryStatus === 'ready'
+        ? current
+        : { ...current, sessionDirectoryStatus: 'loading' }
+    })
+  let sessionsSettled = false
+  const sessionPromise = client.request<unknown>({
+    type: 'session.list',
+    requestId: requestId(),
+    payload: { archived: false },
+  })
+  void sessionPromise.then(
+    () => {
+      sessionsSettled = true
+    },
+    () => {
+      sessionsSettled = true
+    },
+  )
+  const workspacePromise = client.request<unknown>({ type: 'workspace.list', requestId: requestId() })
+  // Publish workspace structure as soon as workspace.list returns so the sidebar
+  // renders current workspaces immediately and startup can restore a remembered
+  // session in parallel with a slower session.list.
+  const workspaceEarly = workspacePromise.then(
+    (workspaceValue) => {
+      if (!isCurrent() || sessionsSettled) return
+      const workspacePayload = object(workspaceValue)
+      const targets = parseDraftTargets(workspacePayload)
+      const archivedFromHost = stringList(workspacePayload?.archivedSessionIds)
+      const rawWorkspaces = strictListValues(workspaceValue, isWorkspaceSummary)
+      const resumeHandoffPending =
+        typeof workspacePayload?.resumeHandoffPending === 'boolean'
+          ? workspacePayload.resumeHandoffPending
+          : undefined
+      if (rawWorkspaces !== undefined || archivedFromHost !== undefined) {
+        setState((current) => {
+          const archivedSessionIds = mergeUniqueStrings(current.archivedSessionIds, archivedFromHost ?? [])
+          const stableTargets =
+            rawWorkspaces === undefined || JSON.stringify(targets) === JSON.stringify(current.targets)
+              ? current.targets
+              : targets
+          const stableWorkspaces =
+            rawWorkspaces === undefined
+              ? current.workspaces
+              : sameWorkspaceSummaryList(current.workspaces, rawWorkspaces)
+                ? current.workspaces
+                : rawWorkspaces
+          if (
+            archivedSessionIds === current.archivedSessionIds &&
+            stableTargets === current.targets &&
+            stableWorkspaces === current.workspaces
+          )
+            return current
+          return {
+            ...current,
+            archivedSessionIds,
+            targets: stableTargets,
+            workspaces: stableWorkspaces,
+          }
+        })
+      }
+      onWorkspacesReady?.(resumeHandoffPending === undefined ? {} : { resumeHandoffPending })
+    },
+    () => undefined,
+  )
+  const criticalResults = Promise.allSettled([sessionPromise, workspacePromise])
+  // Advisory catalogs must not turn a successful workspace/session read into
+  // a rejected startup, nor leave a detached background rejection unhandled.
+  const catalogRefresh = refreshCatalogs(isCurrent).catch(() => undefined)
+  const [sessionResult, workspaceResult] = await criticalResults
+  await workspaceEarly
+  const value = (result: PromiseSettledResult<unknown>): unknown =>
+    result.status === 'fulfilled' ? result.value : undefined
+  const sessionItems = object(value(sessionResult))?.items
+  const workspacePayload = object(value(workspaceResult))
+  const resumeHandoffPending =
+    typeof workspacePayload?.resumeHandoffPending === 'boolean'
+      ? workspacePayload.resumeHandoffPending
+      : undefined
+  const targets = parseDraftTargets(workspacePayload)
   const archivedFromHost = stringList(workspacePayload?.archivedSessionIds)
   const rawSessions = strictListValues(sessionItems, isSessionSummary)
   const rawWorkspaces =
     workspaceResult.status === 'fulfilled'
       ? strictListValues(value(workspaceResult), isWorkspaceSummary)
       : undefined
-  if (!isCurrent()) return
+  if (!isCurrent()) return resumeHandoffPending === undefined ? {} : { resumeHandoffPending }
   const sessionDirectoryStatus = rawSessions === undefined || rawWorkspaces === undefined ? 'error' : 'ready'
   setState((current) => {
     // Keep local archive knowledge monotonic while the host publishes the
@@ -202,6 +271,7 @@ export async function refreshSessions(
     }
   })
   if (awaitCatalogs) await catalogRefresh
+  return resumeHandoffPending === undefined ? {} : { resumeHandoffPending }
 }
 
 /**

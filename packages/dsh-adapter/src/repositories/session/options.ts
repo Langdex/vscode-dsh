@@ -1,9 +1,11 @@
 import type { CommandAttachmentWire } from '../command-repository.js'
-import type { SessionProjectionValues } from '@dsh-vscode/domain'
+import type { BackendEvent, SessionProjectionValues } from '@dsh-vscode/domain'
 
 export interface Rc6SessionRepositoryOptions {
   /** Exact version adapters may normalize selected projection DTOs at the wire boundary. */
   readonly mapProjectionValues?: (values: Readonly<Record<string, unknown>>) => SessionProjectionValues
+  /** Optional hook to publish synthesized local backend events (e.g. background cold title hydration). */
+  readonly onBackendEvent?: (event: BackendEvent) => void
   readonly supportsFileUploads?: boolean
   readonly supportsSessionRestore?: boolean
   readonly readPermissionPresets?: ((signal?: AbortSignal) => Promise<readonly string[]>) | undefined

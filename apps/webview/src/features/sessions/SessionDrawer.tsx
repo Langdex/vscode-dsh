@@ -78,6 +78,7 @@ export interface SessionDrawerProps {
   readonly onMarkReading?: (sessionId: string, unread: boolean, throughTurn: number) => void
   readonly unreadCompletedSessionIds?: ReadonlySet<string>
   readonly workspaces: readonly WorkspaceSummary[]
+  readonly directoryLoading?: boolean
   readonly activeSessionId: string | undefined
   readonly preferredWorkspaceId?: string | undefined
   /** Omitted or `undefined` leaves the switcher uncontrolled: it owns `open`. */
@@ -1265,6 +1266,7 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                 <WorkspaceBrowserGroups
                   key={browserRevision}
                   open={open}
+                  loading={props.directoryLoading === true}
                   request={props.browseWorkspaces}
                   workspaces={effectiveWorkspaces}
                   activeWorkspaceId={
@@ -1305,6 +1307,19 @@ export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerPro
                                 (!query || session.title.toLowerCase().includes(query)),
                             ),
                           ]
+                    if (props.directoryLoading === true && rows.length === 0 && archiveFilter === 'hide') {
+                      return (
+                        <div
+                          className="dsh-workspace-browser__skeleton-list"
+                          role="status"
+                          aria-label={t('sessions.browser.loading')}
+                        >
+                          <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+                          <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+                          <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+                        </div>
+                      )
+                    }
                     return (
                       <ul
                         className="dsh-session-switcher__list"

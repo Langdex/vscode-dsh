@@ -300,9 +300,12 @@ const useAppControllerImpl = () => {
     backend.kind === 'connected'
       ? `${state.connectionEpoch ?? 0}:${state.pluginInventoryRevision}`
       : undefined
+  const shouldCheckSessionDeletion =
+    deletionCheckKey !== undefined &&
+    (state.drawer === 'sessions' || state.sessionDirectoryStatus === 'ready')
   const [sessionDeletionCheck, setSessionDeletionCheck] = useState<string>()
   useEffect(() => {
-    if (deletionCheckKey === undefined) return
+    if (!shouldCheckSessionDeletion || deletionCheckKey === undefined) return
     const controller = new AbortController()
     void store
       .readSessionDeletionCapability(controller.signal)
@@ -313,7 +316,7 @@ const useAppControllerImpl = () => {
         if (!controller.signal.aborted) setSessionDeletionCheck(undefined)
       })
     return () => controller.abort()
-  }, [deletionCheckKey, store])
+  }, [deletionCheckKey, shouldCheckSessionDeletion, store])
   const canDeleteSessions = deletionCheckKey !== undefined && sessionDeletionCheck === deletionCheckKey
   const compatibilityWarning = state.dshCompatibilityWarning
   const runtimeUpdateVersion = state.dshUpdate?.latestVersion ?? 'unknown'
@@ -918,6 +921,7 @@ const useAppControllerImpl = () => {
         sessions={state.sessions}
         unreadCompletedSessionIds={state.unreadCompletedSessionIds}
         workspaces={state.workspaces}
+        directoryLoading={state.sessionDirectoryStatus === 'loading'}
         activeSessionId={state.activeSessionId}
         open={state.drawer === 'sessions'}
         presentation={sessionPresentation}
@@ -1004,6 +1008,7 @@ const useAppControllerImpl = () => {
       sessionPresentation,
       wideSidebarViewport,
       state.sessions,
+      state.sessionDirectoryStatus,
       state.unreadCompletedSessionIds,
       state.workspaces,
     ],

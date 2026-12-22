@@ -20,6 +20,25 @@ import { sameWorkspacePath } from './workspace-state.js'
 export const WORKSPACE_HANDOFF = 'dsh.workspace.browserHandoff'
 export const WORKSPACE_BROWSER_STARTED_AT = Date.now()
 type BrowserRequest = Extract<WebviewRequest, { type: 'workspace.browser' }>['payload']
+
+/** Fast in-memory check so normal startups skip an extra `workspace.browser('resume')` IPC hop. */
+export function hasPendingWorkspaceHandoff(
+  deps: Pick<RequestGatewayDependencies, 'context' | 'currentWorkspaceFolders'>,
+): boolean {
+  const pending = deps.context.globalState.get<{ time?: number; path?: string; sessionId?: string }>(
+    WORKSPACE_HANDOFF,
+  )
+  return (
+    pending !== undefined &&
+    typeof pending.time === 'number' &&
+    Number.isFinite(pending.time) &&
+    pending.time <= WORKSPACE_BROWSER_STARTED_AT &&
+    Date.now() - pending.time <= 300_000 &&
+    typeof pending.path === 'string' &&
+    typeof pending.sessionId === 'string' &&
+    deps.currentWorkspaceFolders().some((folder) => sameWorkspacePath(folder.uri.fsPath, pending.path!))
+  )
+}
 type MenuRequest = Extract<
   WebviewRequest,
   { type: 'workspace.rename' | 'workspace.archiveAllSessions' | 'workspace.remove' | 'workspace.reveal' }

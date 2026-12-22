@@ -6,29 +6,54 @@ import { unwrapRpcResultValue } from '../rc6/rpc.js'
 import { validAlpha171ProjectionBaseline } from '../alpha171/session-wire.js'
 import { Rc172SessionRepository } from '../rc172/session-repository.js'
 
+/** Most recently active sessions hydrated synchronously so top rows arrive titled immediately. */
+const FOREGROUND_TITLE_HYDRATE_LIMIT = 8
+const FOREGROUND_TITLE_CONCURRENCY = 6
+const BACKGROUND_TITLE_CONCURRENCY = 2
+
 /** Cold stored Sessions must be opened deliberately before migration and fork. */
 export class Alpha212SessionRepository extends Rc172SessionRepository {
   private readonly titleRetryAt = new Map<string, number>()
+  private readonly backgroundHydrateQueue: string[] = []
+  private readonly backgroundHydrateQueued = new Set<string>()
+  private readonly disposeController = new AbortController()
+  private backgroundHydrateWorkers = 0
+
+  public override dispose(): void {
+    this.disposeController.abort()
+    this.backgroundHydrateQueue.length = 0
+    this.backgroundHydrateQueued.clear()
+  }
 
   protected override async hydrateSessionTitles(
     items: readonly SessionSummary[],
     signal?: AbortSignal,
   ): Promise<void> {
-    const missing = items.filter(
-      (item) =>
-        !item.blank &&
-        item.formatStatus !== 'migration-required' &&
-        !this.hasProjectedTitle(item.id) &&
-        (this.titleRetryAt.get(item.id) ?? 0) <= Date.now(),
-    )
+    const now = Date.now()
+    const missing = items
+      .filter(
+        (item) =>
+          !item.blank &&
+          item.formatStatus !== 'migration-required' &&
+          !this.hasProjectedTitle(item.id) &&
+          (this.titleRetryAt.get(item.id) ?? 0) <= now,
+      )
+      .sort((left, right) => {
+        const rightTime = Date.parse(right.updatedAt)
+        const leftTime = Date.parse(left.updatedAt)
+        return (Number.isFinite(rightTime) ? rightTime : 0) - (Number.isFinite(leftTime) ? leftTime : 0)
+      })
+    const foreground = missing.slice(0, FOREGROUND_TITLE_HYDRATE_LIMIT)
+    const background = missing.slice(FOREGROUND_TITLE_HYDRATE_LIMIT)
     let index = 0
     // Exact read-only observations rebuild cold projections without Agent
-    // activation. Bound disk work and keep the ordinary list usable on errors.
+    // activation. Hydrate only the top recent sessions on the critical path;
+    // older cold sessions backfill asynchronously so session.list stays fast.
     await Promise.all(
-      Array.from({ length: Math.min(3, missing.length) }, async () => {
-        while (index < missing.length) {
+      Array.from({ length: Math.min(FOREGROUND_TITLE_CONCURRENCY, foreground.length) }, async () => {
+        while (index < foreground.length) {
           signal?.throwIfAborted()
-          const item = missing[index++]
+          const item = foreground[index++]
           if (item === undefined) return
           try {
             await this.readColdTitle(item.id, signal)
@@ -39,9 +64,60 @@ export class Alpha212SessionRepository extends Rc172SessionRepository {
         }
       }),
     )
+    if (background.length > 0 && !this.disposeController.signal.aborted) {
+      this.enqueueBackgroundTitleHydration(background.map((item) => item.id))
+    }
   }
 
-  private async readColdTitle(sessionId: string, signal?: AbortSignal): Promise<void> {
+  private enqueueBackgroundTitleHydration(sessionIds: readonly string[]): void {
+    for (const sessionId of sessionIds) {
+      if (this.backgroundHydrateQueued.has(sessionId) || this.hasProjectedTitle(sessionId)) continue
+      this.backgroundHydrateQueued.add(sessionId)
+      this.backgroundHydrateQueue.push(sessionId)
+    }
+    while (
+      this.backgroundHydrateWorkers < BACKGROUND_TITLE_CONCURRENCY &&
+      this.backgroundHydrateQueue.length > 0 &&
+      !this.disposeController.signal.aborted
+    ) {
+      this.backgroundHydrateWorkers += 1
+      void this.runBackgroundTitleWorker()
+    }
+  }
+
+  private async runBackgroundTitleWorker(): Promise<void> {
+    try {
+      while (!this.disposeController.signal.aborted) {
+        const sessionId = this.backgroundHydrateQueue.shift()
+        if (sessionId === undefined) return
+        try {
+          if (this.hasProjectedTitle(sessionId) || (this.titleRetryAt.get(sessionId) ?? 0) > Date.now())
+            continue
+          const hydrated = await this.readColdTitle(sessionId, this.disposeController.signal)
+          if (hydrated !== undefined && !this.disposeController.signal.aborted) {
+            this.onBackendEvent?.({
+              type: 'session.title',
+              sessionId,
+              title: hydrated.title,
+              sequence: hydrated.sequence,
+            })
+          }
+        } catch {
+          if (this.disposeController.signal.aborted) return
+          this.titleRetryAt.set(sessionId, Date.now() + 5_000)
+        } finally {
+          this.backgroundHydrateQueued.delete(sessionId)
+        }
+      }
+    } finally {
+      this.backgroundHydrateWorkers -= 1
+    }
+  }
+
+  private async readColdTitle(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<{ readonly title: string; readonly sequence: number } | undefined> {
     const value = unwrapRpcResultValue<unknown>(
       await this.remoteTransport.remoteRequest('session/projections', { request: { sessionId } }, signal),
       'session/projections',
@@ -49,13 +125,13 @@ export class Alpha212SessionRepository extends Rc172SessionRepository {
     signal?.throwIfAborted()
     if (value === null) {
       this.titleRetryAt.set(sessionId, Date.now() + 30_000)
-      return
+      return undefined
     }
     const projection = recordOrUndefined(value)
     // Migration is never triggered merely to decorate a directory row.
     if (projection?.kind === 'migration-required') {
       this.titleRetryAt.set(sessionId, Date.now() + 30_000)
-      return
+      return undefined
     }
     if (projection?.kind !== 'sequenced') throw malformedTitleProjection()
     const { kind, ...baseline } = projection
@@ -65,7 +141,7 @@ export class Alpha212SessionRepository extends Rc172SessionRepository {
     const values = recordOrUndefined(baseline.values)
     if (values?.title === undefined || values.title === null || values.title === '') {
       this.titleRetryAt.set(sessionId, Date.now() + 30_000)
-      return
+      return undefined
     }
     if (typeof values.title !== 'string') throw malformedTitleProjection()
     this.remember({
@@ -73,6 +149,7 @@ export class Alpha212SessionRepository extends Rc172SessionRepository {
       projections: { [sessionId]: { asOfSequence: baseline.asOfSeq, values: { title: values.title } } },
     })
     this.titleRetryAt.delete(sessionId)
+    return { title: values.title, sequence: baseline.asOfSeq }
   }
 
   public override async get(sessionId: string, signal?: AbortSignal): Promise<SessionDetail> {

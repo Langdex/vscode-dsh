@@ -27,7 +27,7 @@ type Request = AppStore['workspaceBrowser']
 type Project = {
   id: string
   name: string
-
+  current: boolean
   canOpen: boolean
   canPin: boolean
   isChildFolder: boolean
@@ -48,6 +48,7 @@ function items(value: unknown): Record<string, unknown>[] {
 }
 export function WorkspaceBrowserGroups(props: {
   open: boolean
+  loading?: boolean
   request: Request
   workspaces: readonly WorkspaceSummary[]
   activeWorkspaceId?: string | undefined
@@ -117,7 +118,7 @@ export function WorkspaceBrowserGroups(props: {
             .map((row) => ({
               id: String(row.id),
               name: String(row.name),
-
+              current: row.current === true,
               canOpen: row.canOpen === true,
               canPin: row.canPin === true,
               isChildFolder: row.isChildFolder === true,
@@ -174,9 +175,13 @@ export function WorkspaceBrowserGroups(props: {
       dismissPathHint()
     },
   })
+  const pendingCurrentProjects = useMemo(
+    () => (props.workspaces.length === 0 ? projects.filter((item) => item.current) : []),
+    [projects, props.workspaces.length],
+  )
   const others = useMemo(() => {
     const currentIds = new Set(props.workspaces.map((item) => item.id))
-    return projects.filter((item) => !currentIds.has(item.id))
+    return projects.filter((item) => !item.current && !currentIds.has(item.id))
   }, [projects, props.workspaces])
   const load = useCallback(
     async (id: string, signal?: AbortSignal): Promise<void> => {
@@ -291,6 +296,53 @@ export function WorkspaceBrowserGroups(props: {
             document.body,
           )
         : null}
+      {props.loading === true && props.workspaces.length === 0 ? (
+        pendingCurrentProjects.length > 0 ? (
+          pendingCurrentProjects.map((project) => (
+            <section
+              key={project.id}
+              className="dsh-workspace-browser__group dsh-workspace-browser__group--loading"
+              aria-busy="true"
+            >
+              <div className="dsh-workspace-browser__current-header">
+                <div className="dsh-workspace-browser__heading dsh-workspace-browser__heading--placeholder">
+                  <Icon name="chevron-right" className="dsh-workspace-browser__chevron" />
+                  <Icon name="folder-open" />
+                  <span className="dsh-workspace-browser__heading-title">
+                    <strong>{project.name}</strong>
+                  </span>
+                </div>
+                <small>{t('sessions.browser.current')}</small>
+              </div>
+              <div
+                className="dsh-workspace-browser__skeleton-list"
+                role="status"
+                aria-label={t('sessions.browser.loading')}
+              >
+                <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+                <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+                <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+              </div>
+            </section>
+          ))
+        ) : (
+          <section
+            className="dsh-workspace-browser__group dsh-workspace-browser__group--loading"
+            aria-busy="true"
+          >
+            <div className="dsh-workspace-browser__skeleton-heading" aria-hidden="true" />
+            <div
+              className="dsh-workspace-browser__skeleton-list"
+              role="status"
+              aria-label={t('sessions.browser.loading')}
+            >
+              <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+              <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+              <span className="dsh-workspace-browser__skeleton-row" aria-hidden="true" />
+            </div>
+          </section>
+        )
+      ) : null}
       {props.workspaces.map((workspace, index) => {
         const disclosure: WorkspaceDisclosure = {
           id: `${disclosureId}-current-${index}`,

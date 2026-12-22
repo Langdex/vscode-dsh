@@ -245,6 +245,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
       maxPromptAttachmentTotalBytes: 200 * 1024 * 1024,
       onSessionAccess: (sessionId) => eventsHolder.value?.watchSession(sessionId),
       onSessionOpen: (sessionId) => eventsHolder.value?.refreshSession(sessionId),
+      onBackendEvent: (event) => eventsHolder.value?.publish(event),
       deriveTitleFromCwd: true,
       // Older alpha profiles baseline queues on the host-wide control stream.
       // Alpha171+ derives the complete queue from each V4 follow projection,
@@ -317,6 +318,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
       close: async () => {
         if (closed) return
         closed = true
+        sessions.dispose()
         try {
           await Promise.all([
             events?.close(),

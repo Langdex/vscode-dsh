@@ -1,7 +1,7 @@
 import { version as osVersion } from 'node:os'
 import { sessionTargets } from './session-targets.js'
 import { SidebarHandoff } from './sidebar-handoff.js'
-import { workspaceBrowser, workspaceMenuAction } from './workspace-browser.js'
+import { hasPendingWorkspaceHandoff, workspaceBrowser, workspaceMenuAction } from './workspace-browser.js'
 import { AppError } from '@dsh-vscode/domain'
 import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
 import * as vscode from 'vscode'
@@ -520,6 +520,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     }
 
     if (request.type === 'workspace.list') {
+      const resumeHandoffPending = hasPendingWorkspaceHandoff(deps)
       if (deps.readCurrentWorkspaceDirectory !== undefined) {
         const { workspaces, pinnedWorkspaces, registry } = await deps.readCurrentWorkspaceDirectory(signal)
         const archivedSessionIds = [...registry.archivedSessionIds]
@@ -530,11 +531,16 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
           ],
           archivedSessionIds,
           targets: sessionTargets(deps, workspaces),
+          resumeHandoffPending,
         })
       }
       const workspaces = await listCurrentWorkspaces(signal)
       const archivedSessionIds = await listCurrentArchivedSessionIds(workspaces, signal)
-      return publicValue({ items: workspaces.map(publicWorkspaceSummary), archivedSessionIds })
+      return publicValue({
+        items: workspaces.map(publicWorkspaceSummary),
+        archivedSessionIds,
+        resumeHandoffPending,
+      })
     }
     if (request.type === 'workspace.addFolder') {
       signal.throwIfAborted()

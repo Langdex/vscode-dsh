@@ -93,6 +93,7 @@ export class Rc6SessionRepository implements SessionRepository {
       options.maxPromptAttachmentTotalBytes ?? MAX_PROMPT_ATTACHMENT_TOTAL_BYTES
     this.onSessionAccess = options.onSessionAccess
     this.onSessionOpen = options.onSessionOpen
+    this.onBackendEvent = options.onBackendEvent
     this.deriveTitleFromCwd = options.deriveTitleFromCwd === true
     this.queueBaseline = options.queueBaseline ?? 'subscription'
     this.includesClientTimeZone = options.includeClientTimeZone ?? true
@@ -126,6 +127,7 @@ export class Rc6SessionRepository implements SessionRepository {
   private readonly maxPromptAttachmentTotalBytes: number
   private readonly onSessionAccess: ((sessionId: string) => void) | undefined
   private readonly onSessionOpen: ((sessionId: string) => void | Promise<void>) | undefined
+  protected readonly onBackendEvent: ((event: BackendEvent) => void) | undefined
   private readonly deriveTitleFromCwd: boolean
   private readonly queueBaseline: 'subscription' | 'control' | 'control-follow'
   private readonly includesClientTimeZone: boolean
@@ -160,6 +162,10 @@ export class Rc6SessionRepository implements SessionRepository {
 
   protected hasProjectedTitle(sessionId: string): boolean {
     return this.sessionSummaries.hasTitle(sessionId)
+  }
+
+  public dispose(): void {
+    /* Subclasses may cancel background work when the backend closes. */
   }
 
   protected hydrateSessionTitles(_items: readonly SessionSummary[], _signal?: AbortSignal): Promise<void> {

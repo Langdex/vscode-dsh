@@ -54,7 +54,7 @@ export interface HostEventSubscriptionDependencies {
   readonly pluginInstallRecovery: Pick<PluginInstallRecoveryController, 'progress'>
   readonly projectionSequences: ProjectionSequenceIndex
   readonly readingSync: Pick<ReadingSyncController, 'recordCompletedTurn' | 'forgetSession'>
-  readonly refresh: () => Promise<void>
+  readonly refresh: (options?: { readonly coalesce?: boolean }) => Promise<void>
   readonly refreshModelCatalog: () => Promise<void>
   readonly refreshCommands: (sessionId?: string, force?: boolean) => Promise<void>
   readonly refreshLiveGoals: () => Promise<void>
@@ -243,7 +243,7 @@ export function subscribeHostEvents(deps: HostEventSubscriptionDependencies): ()
       message.name === 'ui.sessions.toggle' &&
       currentState.drawer === 'sessions'
     )
-      void refresh().catch(() => undefined)
+      void refresh({ coalesce: true }).catch(() => undefined)
     if (
       message.type === 'event' &&
       message.name === 'connection.snapshot' &&

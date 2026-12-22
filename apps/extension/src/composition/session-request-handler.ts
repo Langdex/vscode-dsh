@@ -107,24 +107,38 @@ export function createSessionRequestHandler(
 
     if (request.type === 'session.list') {
       const { workspaceId, search, archived, cursor, limit } = request.payload
-      const page = await listScopedSessions(
-        deps,
-        {
-          ...(workspaceId === undefined ? {} : { workspaceId }),
-          ...(search === undefined ? {} : { search }),
-          ...(archived === undefined ? {} : { archived }),
-          ...(cursor === undefined ? {} : { cursor }),
-          ...(limit === undefined ? {} : { limit }),
-        },
-        signal,
-      )
-      const marks =
-        archived || search || page.items.length === 0
-          ? undefined
-          : await backendService
-              .requireBackend()
-              .sessions.readMarks?.(AbortSignal.any([signal, AbortSignal.timeout(1500)]))
+      const sessions = !archived && !search ? backendService.requireBackend().sessions : undefined
+      const marksAbort = sessions?.readMarks !== undefined ? new AbortController() : undefined
+      const marksPromise =
+        sessions?.readMarks !== undefined && marksAbort !== undefined
+          ? sessions
+              .readMarks(AbortSignal.any([signal, marksAbort.signal, AbortSignal.timeout(900)]))
               .catch(() => undefined)
+          : undefined
+      let page: Awaited<ReturnType<typeof listScopedSessions>>
+      try {
+        page = await listScopedSessions(
+          deps,
+          {
+            ...(workspaceId === undefined ? {} : { workspaceId }),
+            ...(search === undefined ? {} : { search }),
+            ...(archived === undefined ? {} : { archived }),
+            ...(cursor === undefined ? {} : { cursor }),
+            ...(limit === undefined ? {} : { limit }),
+          },
+          signal,
+        )
+      } catch (error) {
+        marksAbort?.abort()
+        throw error
+      }
+      let marks: Awaited<typeof marksPromise>
+      if (page.items.length === 0) {
+        marksAbort?.abort()
+        marks = undefined
+      } else {
+        marks = marksPromise === undefined ? undefined : await marksPromise
+      }
       signal.throwIfAborted()
       const items = page.items.map((item) => {
         const row = withSessionWorkspaceScope(item)

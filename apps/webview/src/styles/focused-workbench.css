@@ -364,6 +364,15 @@
   opacity: 1;
 }
 
+.dsh-app[data-conversation-layout='focused']:has(
+    .dsh-session-switcher__panel--docked[data-sidebar-mode='overlay'][data-sidebar-state='open']
+  )
+  :is(.dsh-session-startup, .dsh-runtime-connection, .dsh-empty-workspace) {
+  opacity: 0.16;
+  pointer-events: none;
+  transition: opacity var(--dsh-sidebar-scrim-motion);
+}
+
 .dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__panel--docked.dsh-popover-card {
   position: fixed;
   z-index: 60;

@@ -385,6 +385,67 @@ describe('alpha212 Session migration boundary', () => {
     expect(page.items).toMatchObject([{ id: 'member', title: 'Current session' }])
   })
 
+  it('hydrates top recent cold titles synchronously and backfills older titles in the background', async () => {
+    const rawItems = Array.from({ length: 10 }, (_, index) => ({
+      sessionId: `s-${index + 1}`,
+      workspaceId: 'current',
+      updatedAt: (index + 1) * 1000,
+      running: false,
+      blank: false,
+    }))
+    const request = vi.fn(() => ({ items: rawItems }))
+    const remote = vi.fn((_method: string, args: Readonly<Record<string, unknown>>) => {
+      const id = (args.request as { sessionId: string }).sessionId
+      return {
+        ok: true,
+        value: { kind: 'sequenced', asOfSeq: 5, values: { title: `Title ${id}` } },
+      }
+    })
+    const events: BackendEvent[] = []
+    const source = transport(request, remote)
+    const repository = new Alpha212SessionRepository(source, new Rc6WorkspaceRepository(source), undefined, {
+      onBackendEvent: (event) => events.push(event),
+    })
+    const page = await repository.list({ archived: false }, undefined, {
+      workspaceSnapshot: {
+        items: [
+          {
+            id: 'current',
+            name: 'Current',
+            createdAt: '',
+            updatedAt: '',
+            sessionCount: rawItems.length,
+            sessionIds: rawItems.map((item) => item.sessionId),
+          },
+        ],
+        archivedSessionIds: new Set(),
+      },
+      includeSession: (session) => session.workspaceId === 'current',
+    })
+
+    // The 8 most recently updated sessions (s-3 .. s-10) are titled synchronously.
+    for (let id = 3; id <= 10; id += 1) {
+      expect(page.items.find((item) => item.id === `s-${id}`)?.title).toBe(`Title s-${id}`)
+    }
+    // Wait for background hydration of the remaining older cold sessions (s-1, s-2).
+    await vi.waitFor(() => {
+      expect(events.filter((event) => event.type === 'session.title')).toHaveLength(2)
+    })
+    expect(
+      events
+        .filter(
+          (event): event is Extract<BackendEvent, { type: 'session.title' }> =>
+            event.type === 'session.title',
+        )
+        .map((event) => [event.sessionId, event.title])
+        .sort(),
+    ).toEqual([
+      ['s-1', 'Title s-1'],
+      ['s-2', 'Title s-2'],
+    ])
+    repository.dispose()
+  })
+
   class SessionFixture extends Alpha212SessionRepository {
     public summary(value: unknown): SessionSummary {
       return this.mapSessionSummary(value)

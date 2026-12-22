@@ -217,6 +217,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
   }
   const callbacks: { openCreatedSession?: (sessionId: string) => Promise<void> } = {}
   let refreshVersion = 0
+  let inFlightRefresh: Promise<void> | undefined
   let goalActivationAvailable = false
   let goalReadGeneration = 0
   let openVersion = 0
@@ -424,7 +425,18 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       return undefined
     }
   }
-  const refresh = async (): Promise<void> => {
+  const refresh = (options?: { readonly coalesce?: boolean }): Promise<void> => {
+    if (options?.coalesce === true && inFlightRefresh !== undefined) return inFlightRefresh
+    const promise = runRefresh()
+    inFlightRefresh = promise
+    void promise
+      .finally(() => {
+        if (inFlightRefresh === promise) inFlightRefresh = undefined
+      })
+      .catch(() => undefined)
+    return promise
+  }
+  const runRefresh = async (): Promise<void> => {
     if (disposed) return
     const version = ++refreshVersion
     const navigationIntent = openIntent
@@ -449,13 +461,32 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       // Session/workspace visibility is enough to choose the startup session.
       // Global providers, models, and presets are merged in the background so
       // their latency cannot delay opening the conversation.
-      await refreshSessions(
+      const { resumeHandoffPending } = await refreshSessions(
         client,
         setState,
         globalCatalogs.refreshAll,
         () => !disposed && version === refreshVersion,
         false,
         readingSync.observedCompletedTurn,
+        ({ resumeHandoffPending: earlyHandoffPending }) => {
+          const rememberedId = persistedWebviewState.activeSessionId
+          if (
+            earlyHandoffPending === false &&
+            startupRestoreArmed &&
+            startupRestorePending &&
+            version === refreshVersion &&
+            navigationIntent === openIntent &&
+            state.surface?.kind !== 'editor' &&
+            state.sessionStartup?.kind !== 'unavailable' &&
+            state.activeSessionId === undefined &&
+            state.pendingSession === undefined &&
+            rememberedId !== undefined &&
+            !state.archivedSessionIds.includes(rememberedId) &&
+            state.workspaces.some((workspace) => workspace.sessionIds?.includes(rememberedId) === true)
+          ) {
+            void attemptStartupRestore().catch(() => undefined)
+          }
+        },
       )
       if (disposed || version !== refreshVersion || navigationIntent !== openIntent) return
       // A reconnect gap can miss the live archive event. The authoritative
@@ -484,6 +515,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       // workspace attach is still being committed. Retry the automatic restore
       // after every authoritative refresh until a session has been opened.
       if (
+        resumeHandoffPending !== false &&
         startupRestoreArmed &&
         state.surface?.kind !== 'editor' &&
         state.sessionStartup?.kind !== 'unavailable'

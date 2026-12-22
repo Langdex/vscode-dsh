@@ -358,3 +358,35 @@ it.each([
   expect(screen.queryByRole('button', { name: 'Continue parent chat' })).toBeNull()
   expect(screen.queryByText(pinned)).toBeNull()
 })
+
+it('keeps current workspace out of Other workspaces and renders a top skeleton while loading', async () => {
+  const request = vi.fn<AppStore['workspaceBrowser']>(() =>
+    Promise.resolve({
+      items: [
+        { id: 'current-ws', name: 'vscode-dsh', current: true, canOpen: true },
+        { id: 'other-ws', name: 'dsh-vscode-connect', current: false, canOpen: true },
+      ],
+    }),
+  )
+  render(
+    <WorkspaceBrowserGroups
+      open
+      loading
+      request={request}
+      workspaces={[]}
+      query=""
+      archiveFilter="hide"
+      renderHeader={(workspace) => workspace.name}
+      renderCurrent={() => null}
+      onCreate={() => undefined}
+    />,
+  )
+  const currentTitle = await screen.findByText('vscode-dsh')
+  const othersHeading = screen.getByText('Other workspaces')
+  const otherButton = screen.getByRole('button', { name: /dsh-vscode-connect/u })
+  // Current workspace placeholder sits above "Other workspaces" with loading status and never leaks into others.
+  expect(currentTitle.compareDocumentPosition(othersHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getAllByText('vscode-dsh')).toHaveLength(1)
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeDefined()
+  expect(othersHeading.compareDocumentPosition(otherButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

@@ -163,7 +163,18 @@ export function RuntimeConnectionView(props: RuntimeConnectionViewProps): ReactE
   if (guiding && props.onStartCli && props.onOpenSettings) {
     const { onStartCli, onOpenSettings } = props
     if (checkingSettings) {
-      return <p role="status">{t('runtime.posture.preparingTitle')}</p>
+      return (
+        <section className="dsh-runtime-connection dsh-runtime-connection--refined" aria-busy={true}>
+          <div className="dsh-runtime-connection__header">
+            <span className="dsh-runtime-connection__emblem" data-loading={true} aria-hidden="true">
+              <Icon name="refresh" />
+            </span>
+            <p className="dsh-runtime-connection__subtitle" role="status">
+              {t('runtime.posture.preparingTitle')}
+            </p>
+          </div>
+        </section>
+      )
     }
     if (settings?.connection.firstConnection) {
       return (

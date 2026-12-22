@@ -449,3 +449,41 @@ it('does not reopen a deleted editor binding when the same tab is assigned again
   expect(store.getState().pendingSession?.workspaceId).toBe(project.id)
   expect(client.requests.filter((request) => request.type === 'session.open')).toHaveLength(1)
 })
+
+it('publishes workspaces early, skips resume IPC when idle, restores remembered session in parallel, and coalesces drawer toggle refresh', async () => {
+  const sessionListDeferred = deferred<unknown>()
+  const currentProject = {
+    id: 'workspace',
+    name: 'Project',
+    sessionCount: 1,
+    sessionIds: [summary.id],
+    createdAt: '',
+    updatedAt: '',
+  }
+  const client = new Client((request) => {
+    if (request.type === 'session.list') return sessionListDeferred.promise
+    if (request.type === 'workspace.list')
+      return { items: [currentProject], archivedSessionIds: [], resumeHandoffPending: false }
+    return response(request)
+  })
+  const store = storeFor(client)
+  const initialization = store.initialize()
+
+  // workspace.list resolves before slow session.list: workspaces appear immediately and session.open starts in parallel.
+  await waitFor(() => {
+    expect(store.getState().workspaces).toEqual([currentProject])
+    expect(store.getState().activeSessionId).toBe(summary.id)
+  })
+  expect(client.requests.filter((request) => request.type === 'workspace.browser')).toHaveLength(0)
+
+  // Opening the sessions drawer while initial refresh is still in flight coalesces instead of issuing a second session.list.
+  client.emit('ui.sessions.toggle', {})
+  expect(client.requests.filter((request) => request.type === 'session.list')).toHaveLength(1)
+
+  await act(async () => {
+    sessionListDeferred.resolve({ items: [summary] })
+    await initialization
+  })
+  expect(store.getState().sessionDirectoryStatus).toBe('ready')
+  expect(store.getState().sessions.some((item) => item.id === summary.id)).toBe(true)
+})
