@@ -11,6 +11,7 @@ import {
   type EditorContextKind,
   type EditorContextOwner,
   type EditorContextPreview,
+  type EditorContextRef,
   type EditorContextResolveInput,
   type ResolvedEditorContext,
 } from '@dsh-vscode/domain'
@@ -189,6 +190,55 @@ export class EditorContextProvider implements EditorContextPort, vscode.Disposab
     this.assertOwner(owner)
     throwIfAborted(signal)
     return this.store.preview(contextRef, owner)
+  }
+
+  /**
+   * Pin the live automatic selection so later selection changes keep it.
+   * Unpinning returns it to the live draft while the editor still holds that
+   * exact selection; otherwise the handle is released and the chip goes away.
+   */
+  public setPinned(
+    contextRef: string,
+    pinned: boolean,
+    owner: EditorContextOwner,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    this.assertOwner(owner)
+    throwIfAborted(signal)
+    const ref = this.store.getRef(contextRef, owner)
+    if (pinned) {
+      this.store.setPinned(contextRef, owner, true)
+      return Promise.resolve(true)
+    }
+    if (this.isLiveSelection(ref)) {
+      this.store.setPinned(contextRef, owner, false)
+      return Promise.resolve(true)
+    }
+    this.store.release([contextRef], owner)
+    return Promise.resolve(false)
+  }
+
+  private isLiveSelection(ref: EditorContextRef): boolean {
+    const editor = this.window.activeTextEditor
+    if (editor === undefined || editor.document.uri.scheme !== 'file') return false
+    if (editor.selection.isEmpty || ref.range === undefined) return false
+    if (ref.documentVersion !== undefined && editor.document.version !== ref.documentVersion) return false
+    const folder = this.workspace.getWorkspaceFolder(editor.document.uri)
+    if (folder === undefined || workspaceFolderId(folder) !== ref.workspaceFolderId) return false
+    let relativePath: string
+    try {
+      relativePath = this.guard.relativePath(folder, editor.document.uri)
+    } catch {
+      return false
+    }
+    if (relativePath !== ref.relativePath) return false
+    const selection = editor.selection
+    return (
+      selection.start.line === ref.range.start.line &&
+      selection.start.character === ref.range.start.column &&
+      selection.end.line === ref.range.end.line &&
+      selection.end.character === ref.range.end.column
+    )
   }
 
   public release(

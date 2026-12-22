@@ -119,6 +119,8 @@ export const editorContextItemSchema = z
     documentVersion: generation.optional(),
     stale: z.boolean(),
     previewAvailable: z.boolean(),
+    automaticSelection: z.boolean().optional(),
+    pinned: z.boolean().optional(),
     expiresAt: positiveTimestamp,
     scope: featureResourceScopeSchema,
   })

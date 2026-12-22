@@ -66,6 +66,20 @@ describe('staged feature protocol contracts', () => {
     ).toBe(true)
     expect(
       featureRequestSchema.safeParse({
+        type: 'editor.context.pin',
+        requestId: 'context-pin',
+        payload: { contextRef: 'context-1', workspaceFolderId: 'workspace-1', pinned: true },
+      }).success,
+    ).toBe(true)
+    expect(
+      featureRequestSchema.safeParse({
+        type: 'editor.context.pin',
+        requestId: 'context-pin-extra',
+        payload: { contextRef: 'context-1', workspaceFolderId: 'workspace-1', pinned: true, bytes: 'raw' },
+      }).success,
+    ).toBe(false)
+    expect(
+      featureRequestSchema.safeParse({
         type: 'tasks.stop',
         requestId: 'task-stop',
         payload: { taskId: 'task-1', taskRevision: 4 },
@@ -243,6 +257,28 @@ describe('staged feature protocol contracts', () => {
         payload: { kind: 'editor.context', items: [contextItem(1)] },
       }).success,
     ).toBe(true)
+    expect(
+      featureResponseSchema.safeParse({
+        type: 'feature.response',
+        requestId: 'context-pinned',
+        ok: true,
+        payload: {
+          kind: 'editor.context',
+          items: [{ ...contextItem(1), automaticSelection: true, pinned: true }],
+        },
+      }).success,
+    ).toBe(true)
+    expect(
+      featureResponseSchema.safeParse({
+        type: 'feature.response',
+        requestId: 'context-pinned-invalid',
+        ok: true,
+        payload: {
+          kind: 'editor.context',
+          items: [{ ...contextItem(1), automaticSelection: 'yes', pinned: true }],
+        },
+      }).success,
+    ).toBe(false)
     expect(
       featureResponseSchema.safeParse({
         type: 'feature.response',

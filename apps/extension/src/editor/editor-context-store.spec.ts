@@ -113,6 +113,68 @@ describe('EditorContextStore', () => {
     await expectAppError(store.preview(first.ref.contextRef, owner), 'CONTEXT_EXPIRED')
   })
 
+  it('keeps several pinned selections while live drafts are replaced or cleared', async () => {
+    const store = new EditorContextStore(
+      () => 1_000,
+      (() => {
+        let next = 0
+        return () => `context-${++next}`
+      })(),
+    )
+    const first = capture(store, 'one', { automaticSelection: true })
+    expect(first.pinned).toBe(false)
+    expect(store.setPinned(first.ref.contextRef, owner, true)).toMatchObject({
+      automaticSelection: true,
+      pinned: true,
+    })
+    const second = capture(store, 'two', { path: 'src/other.ts', automaticSelection: true })
+    expect(second.pinned).toBe(false)
+    expect(store.setPinned(second.ref.contextRef, owner, true).pinned).toBe(true)
+    const draft = capture(store, 'three', { path: 'src/third.ts', automaticSelection: true })
+    expect(draft.pinned).toBe(false)
+    // Pinned items keep capture order (oldest first); live drafts follow,
+    // newest first.
+    expect((await store.list(owner)).map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+      [first.ref.contextRef, true],
+      [second.ref.contextRef, true],
+      [draft.ref.contextRef, false],
+    ])
+    expect(store.clearAutomaticSelections(owner)).toEqual([draft.ref.contextRef])
+    expect((await store.list(owner)).map((item) => item.ref.contextRef)).toEqual([
+      first.ref.contextRef,
+      second.ref.contextRef,
+    ])
+    const replacement = capture(store, 'four', { path: 'src/fourth.ts', automaticSelection: true })
+    expect((await store.list(owner)).map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+      [first.ref.contextRef, true],
+      [second.ref.contextRef, true],
+      [replacement.ref.contextRef, false],
+    ])
+  })
+
+  it('reuses a pinned selection instead of adding a second chip for the same text', async () => {
+    const store = new EditorContextStore()
+    const first = capture(store, 'one', { automaticSelection: true })
+    store.setPinned(first.ref.contextRef, owner, true)
+    const draft = capture(store, 'two', { path: 'src/other.ts', automaticSelection: true })
+    const again = capture(store, 'one', { automaticSelection: true })
+    expect(again.ref.contextRef).toBe(first.ref.contextRef)
+    expect(again.pinned).toBe(true)
+    expect((await store.list(owner)).map((item) => item.ref.contextRef)).toEqual([first.ref.contextRef])
+    expect(() => store.setPinned(again.ref.contextRef, owner, false)).not.toThrow()
+    expect(store.clearAutomaticSelections(owner)).toEqual([first.ref.contextRef])
+    await expectAppError(store.preview(draft.ref.contextRef, owner), 'CONTEXT_EXPIRED')
+  })
+
+  it('refuses to pin manually attached snippets', async () => {
+    const store = new EditorContextStore()
+    const manual = capture(store, 'manual')
+    expect(() => store.setPinned(manual.ref.contextRef, owner, true)).toThrowError(
+      /automatically captured selection/,
+    )
+    expect((await store.list(owner))[0]?.pinned).toBe(false)
+  })
+
   it('preserves an automatic selection while a prompt is resolving it', async () => {
     const store = new EditorContextStore()
     const reading = deferred<{ bytes: Uint8Array }>()
@@ -169,7 +231,15 @@ describe('EditorContextStore', () => {
 
     expect(item.ref.contextRef).toBe('dsh-context:context-1')
     expect(item.ref.contentHash).toHaveLength(64)
-    expect(Object.keys(item)).toEqual(['ref', 'label', 'stale', 'previewAvailable'])
+    expect(Object.keys(item)).toEqual([
+      'ref',
+      'label',
+      'stale',
+      'previewAvailable',
+      'automaticSelection',
+      'pinned',
+    ])
+    expect(item).toMatchObject({ automaticSelection: false, pinned: false })
     expect(await store.preview(item.ref.contextRef, owner)).toMatchObject({
       contextRef: item.ref.contextRef,
       text: 'const value = 1',

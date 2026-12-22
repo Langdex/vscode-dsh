@@ -341,6 +341,7 @@ function storeFor(state: AppState): AppStore {
     respondToQuestion: vi.fn(),
     cancelQuestion: vi.fn(),
     captureEditorContext: vi.fn().mockResolvedValue(undefined),
+    setEditorContextPinned: vi.fn().mockResolvedValue(undefined),
     refreshEditorContext: vi.fn().mockResolvedValue(undefined),
     previewEditorContext: vi.fn().mockResolvedValue(undefined),
     releaseEditorContext: vi.fn().mockResolvedValue(undefined),

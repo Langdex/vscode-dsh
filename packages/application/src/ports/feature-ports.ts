@@ -24,6 +24,13 @@ export interface EditorContextPort {
   list(owner: EditorContextOwner, signal?: AbortSignal): Promise<readonly EditorContextItem[]>
   availability(owner: EditorContextOwner, signal?: AbortSignal): Promise<EditorContextAvailability>
   preview(contextRef: string, owner: EditorContextOwner, signal?: AbortSignal): Promise<EditorContextPreview>
+  /** Pin or unpin an automatic selection; resolves false when unpinning released it. */
+  setPinned(
+    contextRef: string,
+    pinned: boolean,
+    owner: EditorContextOwner,
+    signal?: AbortSignal,
+  ): Promise<boolean>
   release(contextRefs: readonly string[], owner: EditorContextOwner, signal?: AbortSignal): Promise<void>
   resolveForPrompt(
     input: EditorContextResolveInput,

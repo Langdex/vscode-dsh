@@ -59,11 +59,20 @@ export interface EditorContextRef {
   readonly expiresAt: number
 }
 
+/**
+ * One captured editor context as the Host projects it to a view.
+ *
+ * `automaticSelection` marks a live capture owned by the editor selection.
+ * `pinned` keeps such a selection attached after the editor selection moves or
+ * collapses; only automatic selections can be pinned. Older hosts omit both.
+ */
 export interface EditorContextItem {
   readonly ref: EditorContextRef
   readonly label: string
   readonly stale: boolean
   readonly previewAvailable: boolean
+  readonly automaticSelection?: boolean
+  readonly pinned?: boolean
 }
 
 export interface EditorContextCaptureInput {

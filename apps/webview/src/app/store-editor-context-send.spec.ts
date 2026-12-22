@@ -61,6 +61,7 @@ class HostClient {
   public readonly cancelledSessions: string[] = []
   public readonly releasedContextRefs: (readonly string[])[] = []
   public readonly sentContextRefs: (readonly string[])[] = []
+  public readonly pinnedContextRequests: { readonly contextRef: string; readonly pinned: boolean }[] = []
   public readonly executedCommands: string[] = []
   public readonly navigations: unknown[] = []
   private captured = 1
@@ -111,6 +112,18 @@ class HostClient {
         return { kind: 'ok' } as T
       })
     }
+    if (request.type === 'editor.context.pin') {
+      this.pinnedContextRequests.push({
+        contextRef: request.payload.contextRef,
+        pinned: request.payload.pinned,
+      })
+      const item = this.items.find((candidate) => candidate.contextRef === request.payload.contextRef)
+      if (item !== undefined) item.pinned = request.payload.pinned
+      return Promise.resolve({
+        kind: 'editor.context',
+        items: this.items.map((candidate) => ({ ...candidate })),
+      } as T)
+    }
     if (request.type === 'editor.context.list') {
       const result = {
         kind: 'editor.context',
@@ -125,6 +138,8 @@ class HostClient {
         item.kind = 'selection'
         item.range = { start: { line: 13, column: 2 }, end: { line: 21, column: 6 } }
         item.previewAvailable = true
+        item.automaticSelection = true
+        item.pinned = false
       }
       this.captured += 1
       this.items.push(item)
@@ -235,6 +250,46 @@ describe('AppStore editor-context admission', () => {
       })
       await vi.waitFor(() => expect(refs(store)).toEqual([]))
       expect(client.releasedContextRefs).toEqual([['context-1']])
+    } finally {
+      store.dispose()
+    }
+  })
+
+  it('sends pin toggles to the Host and reflects the pinned metadata it returns', async () => {
+    const { client, store } = open()
+    try {
+      await store.refreshSessions()
+      await store.stageSession(WORKSPACE_FOLDER_ID)
+      await store.captureEditorContext('selection')
+      expect(store.editorContext[0]).toMatchObject({ automaticSelection: true, pinned: false })
+      await store.setEditorContextPinned('context-1', true)
+      expect(client.pinnedContextRequests).toEqual([{ contextRef: 'context-1', pinned: true }])
+      expect(store.editorContext[0]).toMatchObject({ automaticSelection: true, pinned: true })
+      await store.captureEditorContext('selection')
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-1', true],
+        ['context-2', false],
+      ])
+      await store.setEditorContextPinned('context-2', true)
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-1', true],
+        ['context-2', true],
+      ])
+      await store.captureEditorContext('selection')
+      // Pinned items stay in capture order (oldest first); the live draft follows.
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-1', true],
+        ['context-2', true],
+        ['context-3', false],
+      ])
+      await store.setEditorContextPinned('context-1', false)
+      expect(client.pinnedContextRequests.at(-1)).toEqual({ contextRef: 'context-1', pinned: false })
+      // The remaining pinned item leads; unpinned drafts keep newest capture first.
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-2', true],
+        ['context-3', false],
+        ['context-1', false],
+      ])
     } finally {
       store.dispose()
     }

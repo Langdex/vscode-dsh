@@ -12,6 +12,7 @@ export interface EditorContextChipsProps {
   readonly disabled: boolean
   readonly loading?: boolean
   readonly onRemove: (contextRef: string) => Promise<void> | void
+  readonly onPin?: (contextRef: string, pinned: boolean) => Promise<void> | void
   readonly onPreview: (contextRef: string) => Promise<EditorContextPreview | undefined>
 }
 
@@ -26,6 +27,7 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState(false)
   const [removeError, setRemoveError] = useState(false)
+  const [pinningRef, setPinningRef] = useState<string | undefined>()
   const chipsRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   // Removing the chip also retires its preview: the dialog would otherwise keep
@@ -57,6 +59,16 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
       .finally(() => setPreviewLoading(false))
   }
 
+  const togglePin = (item: EditorContextItem): void => {
+    if (props.onPin === undefined || props.disabled || pinningRef !== undefined) return
+    setPinningRef(item.ref.contextRef)
+    void Promise.resolve()
+      .then(() => props.onPin?.(item.ref.contextRef, item.pinned !== true))
+      .then(() => setRemoveError(false))
+      .catch(() => setRemoveError(true))
+      .finally(() => setPinningRef(undefined))
+  }
+
   if (props.items.length === 0 && props.loading !== true) return <></>
   return (
     <>
@@ -79,6 +91,8 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
                 ? item.ref.relativePath
                 : item.label
               : `${item.ref.relativePath.split('/').at(-1)}#${firstLine}–${lastLine}`
+          const pinned = item.pinned === true
+          const pinLabel = t(pinned ? 'composer.contextUnpin' : 'composer.contextPin')
           return (
             <span
               className={`dsh-composer__context-chip${range === undefined ? '' : ' dsh-composer__context-chip--selection'}${item.stale ? ' dsh-composer__context-chip--stale' : ''}`}
@@ -91,6 +105,19 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
                     : `${item.ref.relativePath}:${firstLine}–${lastLine}`
               }
             >
+              {item.automaticSelection === true && props.onPin !== undefined ? (
+                <button
+                  className={`dsh-icon-button dsh-composer__context-pin${pinned ? ' dsh-composer__context-pin--active' : ''}`}
+                  type="button"
+                  title={pinLabel}
+                  aria-label={pinLabel}
+                  aria-pressed={pinned}
+                  disabled={props.disabled || pinningRef !== undefined || (item.stale && !pinned)}
+                  onClick={() => togglePin(item)}
+                >
+                  <Icon name="pin" />
+                </button>
+              ) : null}
               <button
                 className="dsh-composer__context-preview"
                 type="button"

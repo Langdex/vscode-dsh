@@ -176,6 +176,50 @@ describe('EditorContextProvider', () => {
     ])
   })
 
+  it('keeps pinned automatic selections and unpins them back to live or releases them', async () => {
+    const h = createHarness([])
+    h.setSelection(range(0, 0, 0, 8))
+    const first = await h.provider.capture({ kind: 'selection', automaticSelection: true }, h.owner)
+    expect(first).toMatchObject({ automaticSelection: true, pinned: false })
+    await expect(h.provider.setPinned(first.ref.contextRef, true, h.owner)).resolves.toBe(true)
+
+    h.setSelection(range(1, 2, 1, 8))
+    const second = await h.provider.capture({ kind: 'selection', automaticSelection: true }, h.owner)
+    expect(second.pinned).toBe(false)
+    expect((await h.provider.list(h.owner)).map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+      [first.ref.contextRef, true],
+      [second.ref.contextRef, false],
+    ])
+
+    // Another selection is live, so unpinning the first context releases it.
+    await expect(h.provider.setPinned(first.ref.contextRef, false, h.owner)).resolves.toBe(false)
+    expect((await h.provider.list(h.owner)).map((item) => item.ref.contextRef)).toEqual([
+      second.ref.contextRef,
+    ])
+
+    // Unpinning the selection the editor still holds returns it to the live draft.
+    await expect(h.provider.setPinned(second.ref.contextRef, true, h.owner)).resolves.toBe(true)
+    expect((await h.provider.list(h.owner))[0]?.pinned).toBe(true)
+    h.setSelection(range(1, 2, 1, 8))
+    await expect(h.provider.setPinned(second.ref.contextRef, false, h.owner)).resolves.toBe(true)
+    expect((await h.provider.list(h.owner)).map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+      [second.ref.contextRef, false],
+    ])
+    expect(h.provider.clearAutomaticSelections(h.owner)).toEqual([second.ref.contextRef])
+  })
+
+  it('releases a stale pinned selection when it is unpinned instead of reviving it', async () => {
+    const h = createHarness([])
+    h.setSelection(range(0, 0, 0, 8))
+    const item = await h.provider.capture({ kind: 'selection', automaticSelection: true }, h.owner)
+    await expect(h.provider.setPinned(item.ref.contextRef, true, h.owner)).resolves.toBe(true)
+    h.setDocument(source.replace('Hello', 'Hi'), 2)
+    expect((await h.provider.list(h.owner))[0]).toMatchObject({ stale: true, pinned: true })
+    expect(h.provider.clearAutomaticSelections(h.owner)).toEqual([])
+    await expect(h.provider.setPinned(item.ref.contextRef, false, h.owner)).resolves.toBe(false)
+    expect(await h.provider.list(h.owner)).toEqual([])
+  })
+
   it('keeps one live file context when the active file is added repeatedly', async () => {
     const harness = createHarness([])
     const first = await harness.provider.capture({ kind: 'file' }, harness.owner)
@@ -217,7 +261,14 @@ describe('EditorContextProvider', () => {
       end: { line: 1, column: 24 },
     })
     expect(item.label).toContain('return expression')
-    expect(Object.keys(item)).toEqual(['ref', 'label', 'stale', 'previewAvailable'])
+    expect(Object.keys(item)).toEqual([
+      'ref',
+      'label',
+      'stale',
+      'previewAvailable',
+      'automaticSelection',
+      'pinned',
+    ])
 
     const preview = await harness.provider.preview(item.ref.contextRef, harness.owner)
     expect(preview.text).toBe('return `Hello ${name}`')

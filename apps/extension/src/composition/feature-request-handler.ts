@@ -401,6 +401,22 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       void postEditorContextAvailabilityEvent()
       return { kind: 'empty' }
     }
+    if (request.type === 'editor.context.pin') {
+      const owner = featureContextOwner(request.payload.workspaceFolderId)
+      const kept = await editorContextUseCases.setPinned(
+        request.payload.contextRef,
+        request.payload.pinned,
+        owner,
+        signal,
+      )
+      void postFeatureEvent('editor.context.changed', {
+        contextRef: request.payload.contextRef,
+        action: kept ? 'updated' : 'released',
+      })
+      void postEditorContextAvailabilityEvent()
+      const items = await editorContextUseCases.list(owner, signal)
+      return { kind: 'editor.context', items: items.map(featureContextItem) }
+    }
     if (request.type === 'navigation.open') {
       await navigationUseCases.openFile(
         request.payload.workspaceFolderId,

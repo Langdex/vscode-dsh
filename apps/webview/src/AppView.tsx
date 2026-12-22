@@ -69,6 +69,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     composerOnExtrasOpenChange,
     composerOnIngestFiles,
     composerOnPickAttachment,
+    composerOnPinEditorContext,
     composerOnPopupSelect,
     composerOnPreviewEditorContext,
     composerOnReferenceQueryChange,
@@ -608,6 +609,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       editorContextLoading={state.editorContextLoading}
                       onCaptureEditorContext={composerOnCaptureEditorContext}
                       onRemoveEditorContext={composerOnRemoveEditorContext}
+                      onPinEditorContext={composerOnPinEditorContext}
                       onPreviewEditorContext={composerOnPreviewEditorContext}
                       configuration={state.pendingSession.configuration}
                       configurationDraft
@@ -996,6 +998,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                                 editorContextLoading: state.editorContextLoading,
                                 onCaptureEditorContext: composerOnCaptureEditorContext,
                                 onRemoveEditorContext: composerOnRemoveEditorContext,
+                                onPinEditorContext: composerOnPinEditorContext,
                                 onPreviewEditorContext: composerOnPreviewEditorContext,
                               }
                             : {})}
