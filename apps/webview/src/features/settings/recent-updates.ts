@@ -13,6 +13,69 @@ interface RecentUpdateGroup {
 /** Curated concise highlights for the latest releases shown in the What's New dialog. */
 export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
   {
+    version: '0.2.4',
+    groups: [
+      {
+        title: { zh: '文件变更审阅', en: 'File change review' },
+        highlights: {
+          zh: [
+            '输入框上方新增「待审阅文件变更」条，点击可直接打开 VS Code 双栏对比，支持按文件或全部接受与拒绝。',
+            '自动记录写入前快照，拒绝变更时会核对文件内容，避免误覆盖后续手动编辑。',
+            '每轮回复底部新增「本轮变更摘要卡」，展开即可查看增删行数、打开宽屏对比或直接定位当前文件。',
+          ],
+          en: [
+            'Review live file edits from the collapsible Pending Changes bar above the composer, open native VS Code diffs, and accept or reject per file or all at once.',
+            'Automatic pre-edit snapshots verify file state before reverting so later manual edits are not overwritten.',
+            'Each reply with file edits now shows a collapsible Turn Changes card with line totals, wide diff view, inline preview, and quick file open.',
+          ],
+        },
+      },
+      {
+        title: { zh: '新增', en: 'New' },
+        highlights: {
+          zh: [
+            '支持一键「重启 DSH」并自动恢复连接，覆盖本地托管 CLI 与配合新版 dsh-vscode-connect 连接的 DSH Desktop，内置安装拦截与运行中任务确认保护。',
+            '插件市场新增国内 npm 镜像公开目录源与本地缓存复用，并支持按 24 小时发布等待期估算更新可用时间。',
+          ],
+          en: [
+            'Restart DSH with one click and reconnect automatically across extension-managed CLI and DSH Desktop (with the updated dsh-vscode-connect), protected against active installs, hot reloads, and running tasks.',
+            'Plugin Marketplace adds a China npm mirror catalog source, reuses local cache across restarts, and estimates update availability around the 24-hour release hold.',
+          ],
+        },
+      },
+      {
+        title: { zh: '优化', en: 'Improvements' },
+        highlights: {
+          zh: [
+            '加快启动引导与会话列表加载，工作区、未读状态与上次会话并行恢复，历史冷标题在后台异步补全。',
+            '优化插件管理布局：「检查更新」归位到已安装列表分组，「实验性插件」默认显示前 6 项并支持平滑展开，「已适配的插件」补充作者与 GitHub 链接。',
+            '插件市场后台刷新不再打断分类、排序或翻页，图标缺失时自动回退显示 GitHub 作者头像或名称缩写。',
+          ],
+          en: [
+            'Faster startup and session loading: workspaces, read status, and the previous session restore in parallel while older session titles backfill in the background.',
+            'Cleaner Plugins layout: moved Check for Updates into the Installed section, folded Experimental Plugins after the first 6 items with smooth expand/collapse, and added author links to Adapted Plugins.',
+            'Background marketplace refreshes no longer interrupt category, sort, or page switches, and missing icons fall back to GitHub owner avatars or initials.',
+          ],
+        },
+      },
+      {
+        title: { zh: '修复', en: 'Fixes' },
+        highlights: {
+          zh: [
+            '修复会话侧栏加载时当前工作区短暂掉入「其他工作区」的问题，并优化窄侧栏浮层抽屉遮挡引导文案的显示效果。',
+            '修复插件市场备用源缺少分类和排序指标、同名仓库遮挡 npm 插件及排序菜单遮挡标签页的问题。',
+            '插件操作条遇到短暂超时或断连时改为后台静默重试，不再在输入框上方弹出报错条，仅在连续失败时收口到顶部铃铛通知。',
+          ],
+          en: [
+            'Fixed current workspaces briefly appearing under Other Workspaces during startup loading, and softened background startup text behind the floating sidebar.',
+            'Fixed missing categories and sort metrics in fallback marketplace catalogs, duplicate repositories hiding npm plugins, and the sort menu overlapping tabs.',
+            'Transient plugin action bar read failures now retry silently with backoff instead of showing a banner above the composer; persistent failures route to the header bell notice.',
+          ],
+        },
+      },
+    ],
+  },
+  {
     version: '0.2.3',
     groups: [
       {
@@ -109,31 +172,6 @@ export const RECENT_UPDATES: readonly RecentUpdateEntry[] = [
             'Archive or restore older ungrouped local sessions without opening them. The Ungrouped section hides when empty, and choosing a destination workspace moves the session immediately.',
             'The latest message keeps its actions visible. Hover over a timestamp for the full date and time, and preview compaction summaries next to the statistics.',
             'Single-line file links now place the cursor without selecting text. Links with explicit ranges still select the specified text.',
-          ],
-        },
-      },
-    ],
-  },
-  {
-    version: '0.2.1',
-    groups: [
-      {
-        title: {
-          zh: 'DSH 0.3.0-rc.1 适配、工作区管理与对话体验升级',
-          en: 'DSH 0.3.0-rc.1 support, workspace management, and chat polish',
-        },
-        highlights: {
-          zh: [
-            '全面适配 DSH 0.3.0-rc.1：支持内置「聊天模式」、旧对话迁移升级、工作区一键归档全部会话，以及连接设置中的本机 Node.js 兼容检测。',
-            '重构工作区与会话列表：新增未分组对话、固定其他本机项目、工作区操作菜单、会话置顶与已读/未读状态同步，并支持切换会话保留草稿附件。',
-            '统一聚焦布局并独立提供「思考过程」折叠/摘要/详细设置；新增上下文压缩摘要预览弹窗、模型重试轨迹直达与 PTC 嵌套子调用摘要动画。',
-            '优化斜杠命令、`@` 引用与「+」菜单的图标、高亮和键盘补全体验，修复重载窗口未滚动到底部的问题，并移除旧版 GitHub 自动检测更新功能（改由扩展商城统一更新）。',
-          ],
-          en: [
-            'Added DSH 0.3.0-rc.1 support including the built-in Chat mode, legacy session upgrades, archive-all-sessions for workspaces, and local Node.js compatibility checks.',
-            'Upgraded workspace and session management with ungrouped sessions, pinning unrelated local projects, workspace action menus, session pinning, read/unread syncing, and retained draft attachments across switches.',
-            'Unified the focused layout with independent folded/summary/detailed reasoning preferences; added context compaction summary previews, retry trajectory jumps, and animated PTC nested subcall summaries.',
-            'Refined slash command, @ reference, and plus menus with icons, match highlights, and Enter/Tab completion; fixed reload scroll-to-bottom alignment and removed legacy GitHub update checks in favor of Marketplace updates.',
           ],
         },
       },
