@@ -6,6 +6,7 @@ import type {
   PluginMarketItem,
   PluginMarketSearchResult,
   PluginMarketSort,
+  PluginRegistry,
 } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
@@ -16,10 +17,13 @@ import { PluginIconTile } from './PluginIconTile.js'
 import {
   formatCompactCount,
   isNewerSemver,
+  type BundleUpdateInfo,
   localized,
   marketResultsOf,
   newRequestId,
 } from './optional-bundle-model.js'
+
+import { ReleaseWait } from './optional-bundle-cards.js'
 
 export interface PluginMarketplaceViewProps {
   readonly pluginsByEntryId: ReadonlyMap<string, ManagedPluginEntry>
@@ -29,9 +33,11 @@ export interface PluginMarketplaceViewProps {
   readonly refreshToken?: number | undefined
   readonly featureRequest: <T>(request: FeatureRequest) => Promise<T>
   readonly onInstallMarketItem?: ((item: PluginMarketItem) => void) | undefined
-  readonly onUpdateBundle?: ((bundle: PluginManagerBundle, version: string) => void) | undefined
+  readonly onUpdateBundle?:
+    ((bundle: PluginManagerBundle, version: string, registry?: PluginRegistry) => void) | undefined
   readonly onOpenManualInstall?: (() => void) | undefined
-  readonly onDiscoveredVersions?: ((versions: ReadonlyMap<string, string>) => void) | undefined
+  readonly updates: Readonly<Record<string, BundleUpdateInfo>>
+  readonly onCheckUpdate: (bundle: PluginManagerBundle) => Promise<void>
 }
 
 function mergeMarketItems(
@@ -41,14 +47,6 @@ function mergeMarketItems(
   const entries = new Map(previous.map((item) => [pluginMarketKey(item), item] as const))
   for (const item of page) entries.set(pluginMarketKey(item), item)
   return [...entries.values()]
-}
-
-function registryVersions(items: readonly PluginMarketItem[]): Map<string, string> {
-  const versions = new Map<string, string>()
-  for (const item of items) {
-    if (item.version && !item.installSpec.includes('://')) versions.set(item.name.toLowerCase(), item.version)
-  }
-  return versions
 }
 
 function MarketIcon({
@@ -234,7 +232,7 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
   )
   const activeEntry = fetched?.key === queryKey ? fetched : cachedEntry
   const result = activeEntry?.result ?? fetched?.result
-  const items = activeEntry?.items ?? []
+  const items = useMemo(() => activeEntry?.items ?? [], [activeEntry])
   const loading = activeEntry === undefined && loadState?.key !== queryKey
   const failed = loadState?.key === queryKey && loadState.status === 'failed'
 
@@ -253,6 +251,25 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
     }
     return map
   }, [props.bundles])
+
+  // Catalog versions are hints only. Resolve one registry query at a time.
+  const { updates, onCheckUpdate } = props
+  useEffect(() => {
+    if (Object.values(updates).some((info) => info.status === 'checking')) return
+    for (const item of items) {
+      const bundle = bundlesBySource.get(item.sourceId ?? pluginMarketKey(item))
+      if (
+        bundle?.update === 'registry' &&
+        bundle.availability !== 'missing' &&
+        !item.installSpec.includes('://') &&
+        !updates[bundle.name] &&
+        isNewerSemver(item.version, bundle.version)
+      ) {
+        void onCheckUpdate(bundle)
+        break
+      }
+    }
+  }, [items, bundlesBySource, updates, onCheckUpdate])
 
   const sortOptions = useMemo<readonly SelectMenuOption[]>(
     () => [
@@ -281,8 +298,6 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
 
     const cached = forceRefresh ? undefined : cachedEntry
     if (cached) {
-      const versions = registryVersions(cached.items)
-      if (versions.size) props.onDiscoveredVersions?.(versions)
       return invalidate
     }
 
@@ -310,8 +325,6 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
         writeMarketCache(props.featureRequest, currentCacheKey, { result: parsed, items: first })
         setFetched({ key: currentKey, result: parsed, items: first })
         setLoadState({ key: currentKey, status: 'ready' })
-        const versions = registryVersions(first)
-        if (versions.size) props.onDiscoveredVersions?.(versions)
       })
       .catch(() => {
         if (requestSeqRef.current !== seq) return
@@ -354,8 +367,6 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
         writeMarketCache(props.featureRequest, cacheKey, { result: parsed, items: merged })
         setFetched({ key: queryKey, result: parsed, items: merged })
         setPageState(undefined)
-        const versions = registryVersions(parsed.items)
-        if (versions.size) props.onDiscoveredVersions?.(versions)
       })
       .catch(() => {
         if (requestSeqRef.current === seq) setPageState({ key: queryKey, status: 'failed' })
@@ -541,12 +552,14 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
                       (row.entryId ? props.pluginsByEntryId.get(row.entryId)?.meta?.icon : undefined),
                   )
                   .find(Boolean)
-              const hasUpdate =
-                registry &&
-                isInstalled &&
-                installed.update === 'registry' &&
-                item.version !== undefined &&
-                isNewerSemver(item.version, installed.version)
+              const info =
+                registry && isInstalled && installed.update === 'registry'
+                  ? updates[installed.name]
+                  : undefined
+              const target =
+                info?.status === 'available' && isNewerSemver(info.version, installed?.version)
+                  ? info.version
+                  : undefined
               const busy = props.busyKey === item.name || props.installBusy
               const categoryLabel =
                 item.category === undefined ? undefined : (categoryLabels.get(item.category) ?? item.category)
@@ -604,15 +617,16 @@ export function PluginMarketplaceView(props: PluginMarketplaceViewProps): ReactE
                       </div>
                     </div>
                     <div className="dsh-plugin-market__card-action">
-                      {hasUpdate && item.version !== undefined && props.onUpdateBundle !== undefined ? (
+                      {info?.held && <ReleaseWait held={info.held} />}
+                      {isInstalled && target !== undefined && props.onUpdateBundle !== undefined ? (
                         <button
                           type="button"
                           className="dsh-button dsh-button--primary dsh-button--compact dsh-plugin-update-btn"
                           disabled={busy}
-                          onClick={() => props.onUpdateBundle?.(installed, item.version as string)}
+                          onClick={() => props.onUpdateBundle?.(installed, target, info?.registry)}
                         >
                           <Icon name="arrow-up" />
-                          <span>{t('plugins.manager.update.action')}</span>
+                          <span>{t('plugins.manager.update.toVersion', { version: target })}</span>
                         </button>
                       ) : isInstalled ? (
                         <span className="dsh-plugin-badge dsh-plugin-badge--installed">

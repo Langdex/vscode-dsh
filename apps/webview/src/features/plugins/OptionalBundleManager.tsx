@@ -25,6 +25,8 @@ import {
   CUSTOM_REGISTRY,
   inspectionOf,
   isNewerSemver,
+  selectBundleUpdate,
+  type BundleUpdateInfo,
   isValidRegistry,
   localized,
   localizedSearchValues,
@@ -43,7 +45,7 @@ import {
   versionsOf,
   type RegistryView,
 } from './optional-bundle-model.js'
-import { BundleCard, PluginRow, type BundleUpdateInfo, type Notice } from './optional-bundle-cards.js'
+import { BundleCard, PluginRow, type Notice } from './optional-bundle-cards.js'
 import { PluginMarketplaceView } from './PluginMarketplaceView.js'
 import './optional-bundle-manager.css'
 import { PluginCreatorAction } from './PluginCreatorAction.js'
@@ -139,7 +141,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const [marketRefreshToken, setMarketRefreshToken] = useState(0)
   const [sectionOpen, setSectionOpen] = useState(props.defaultExpanded ?? false)
   const [activeView, setActiveView] = useState<ActivePluginView>('installed')
-  const [installedFilter, setInstalledFilter] = useState<InstalledFilter>('all')
+  const [requestedFilter, setInstalledFilter] = useState<InstalledFilter>('all')
   const [installOpen, setInstallOpen] = useState(props.installOperation !== undefined)
   const [openBundles, setOpenBundles] = useState<ReadonlySet<string>>(EMPTY_OPEN_BUNDLES)
   const [standaloneOpen, setStandaloneOpen] = useState(false)
@@ -238,6 +240,33 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
         const next = catalogOf(rawCatalog)
         if (next === undefined) throw new Error('malformed catalog')
         setCatalog(next)
+        // Desktop can finish a previously failed update while this page stays open.
+        const installed = new Map(
+          next.bundles
+            .filter((b) => b.update === 'registry' && b.availability !== 'missing')
+            .map((b) => [b.name, b]),
+        )
+        setUpdatesByBundle((previous) => {
+          const retained: Record<string, BundleUpdateInfo> = {}
+          for (const [name, info] of Object.entries(previous)) {
+            const live = installed.get(name)
+            if (!live || (info.status === 'checking' && info.version !== live.version)) continue
+            if (info.status === 'available' && !isNewerSemver(info.version, live.version)) {
+              if (info.held && isNewerSemver(info.held.version, live.version))
+                retained[name] = { status: 'held', held: info.held }
+              continue
+            }
+            if (info.status === 'held' && !isNewerSemver(info.held?.version, live.version)) continue
+            retained[name] = info
+          }
+          return retained
+        })
+        setNotice((previous) => {
+          if (previous?.kind !== 'update' || previous.update.result.application !== 'failed') return previous
+          const { result, to } = previous.update
+          const live = installed.get(result.bundle ?? result.name)
+          return live?.version === to || isNewerSemver(live?.version, to) ? undefined : previous
+        })
         const registries = registriesOf(rawRegistries)
         setRegistryView((previous) => ({
           catalog: registries,
@@ -265,7 +294,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       revision: props.revision,
       catalog,
       registryView,
-      updatesByBundle,
+      // Pending requests belong to this mount and cannot complete on the next one.
+      updatesByBundle: Object.fromEntries(
+        Object.entries(updatesByBundle).filter(([, info]) => info.status !== 'checking'),
+      ),
     })
   }, [catalog, props.featureRequest, props.revision, registryView, updatesByBundle])
 
@@ -296,6 +328,7 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       ).length,
     [bundles, updatesByBundle],
   )
+  const installedFilter = requestedFilter === 'updates' && !availableUpdateCount ? 'all' : requestedFilter
   const enabledBundleCount = useMemo(() => bundles.filter((bundle) => bundle.enabled).length, [bundles])
 
   const normalizedSearch = searchText.trim().toLocaleLowerCase(locale)
@@ -410,7 +443,12 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
   const checkBundleUpdate = useCallback(
     async (bundle: PluginManagerBundle): Promise<void> => {
       if (bundle.update !== 'registry') return
-      setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'checking' } }))
+      const checkingInfo: BundleUpdateInfo = { status: 'checking', version: bundle.version }
+      setUpdatesByBundle((current) => ({ ...current, [bundle.name]: checkingInfo }))
+      const finish = (info: BundleUpdateInfo): void =>
+        setUpdatesByBundle((current) =>
+          current[bundle.name] === checkingInfo ? { ...current, [bundle.name]: info } : current,
+        )
       try {
         const raw = await props.featureRequest<unknown>({
           type: 'plugin.bundle.versions',
@@ -419,26 +457,13 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
         })
         const listed = versionsOf(raw)
         if (listed === undefined || listed.status === 'refused') {
-          setUpdatesByBundle((current) => ({
-            ...current,
-            [bundle.name]: { status: 'failed', problem: listed?.problem ?? 'unknown' },
-          }))
+          finish({ status: 'failed', problem: listed?.problem ?? 'unknown' })
           return
         }
-        const preferred =
-          listed.versions.find((candidate) => !candidate.prerelease && candidate.deprecated === undefined) ??
-          listed.versions.find((candidate) => candidate.deprecated === undefined) ??
-          listed.versions[0]
-        if (preferred !== undefined && isNewerSemver(preferred.version, listed.installed)) {
-          setUpdatesByBundle((current) => ({
-            ...current,
-            [bundle.name]: { status: 'available', version: preferred.version, registry: listed.registry },
-          }))
-        } else {
-          setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'latest' } }))
-        }
+        const info = selectBundleUpdate(listed, Date.now())
+        finish(info)
       } catch {
-        setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'failed' } }))
+        finish({ status: 'failed' })
       }
     },
     [props],
@@ -489,7 +514,10 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
           pendingBuilds: update.result.pendingBuilds,
         })
       } else if (update.result.application !== 'failed' && update.result.application !== 'cancelled') {
-        setUpdatesByBundle((current) => ({ ...current, [bundle.name]: { status: 'latest' } }))
+        setUpdatesByBundle((current) => {
+          const held = current[bundle.name]?.held
+          return { ...current, [bundle.name]: held ? { status: 'held', held } : { status: 'latest' } }
+        })
         setRefreshToken((value) => value + 1)
       }
     } catch {
@@ -499,28 +527,6 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
       setBusyKey(undefined)
     }
   }
-
-  const handleMarketVersionsDiscovered = useCallback(
-    (discovered: ReadonlyMap<string, string>): void => {
-      setUpdatesByBundle((current) => {
-        let changed = false
-        const next: Record<string, BundleUpdateInfo> = { ...current }
-        for (const bundle of bundles) {
-          if (bundle.update !== 'registry' || bundle.availability === 'missing') continue
-          const marketVersion = discovered.get(bundle.name.toLowerCase())
-          if (marketVersion !== undefined && isNewerSemver(marketVersion, bundle.version)) {
-            const existing = next[bundle.name]
-            if (existing?.status !== 'available' || existing.version !== marketVersion) {
-              next[bundle.name] = { status: 'available', version: marketVersion }
-              changed = true
-            }
-          }
-        }
-        return changed ? next : current
-      })
-    },
-    [bundles],
-  )
 
   const loadInspection = async (): Promise<void> => {
     const value = spec.trim()
@@ -1183,13 +1189,16 @@ export function OptionalBundleManager(props: OptionalBundleManagerProps): ReactE
                   refreshToken={marketRefreshToken}
                   featureRequest={props.featureRequest}
                   onInstallMarketItem={props.onStartInstall === undefined ? undefined : installFromMarket}
-                  onUpdateBundle={(bundle, version) => void runBundleUpdate(bundle, version)}
+                  onUpdateBundle={(bundle, version, registry) =>
+                    void runBundleUpdate(bundle, version, registry)
+                  }
                   onOpenManualInstall={() => {
                     pendingSpecFocusRef.current = true
                     setInstallOpen(true)
                     specInputRef.current?.focus()
                   }}
-                  onDiscoveredVersions={handleMarketVersionsDiscovered}
+                  updates={updatesByBundle}
+                  onCheckUpdate={checkBundleUpdate}
                 />
               ) : (
                 <div className="dsh-plugin-manager__installed-view">

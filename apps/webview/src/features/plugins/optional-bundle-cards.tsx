@@ -1,8 +1,8 @@
+import type { BundleUpdateInfo } from './optional-bundle-model.js'
 import type {
   ManagedPluginEntry,
   PluginBundleChangeResult,
   PluginBundleUpdateResult,
-  PluginBundleVersionList,
   PluginManagerBundle,
   PluginRegistry,
 } from '@dsh-vscode/domain'
@@ -18,11 +18,22 @@ export type Notice =
   | { readonly kind: 'update'; readonly update: PluginBundleUpdateResult }
   | { readonly kind: 'message'; readonly key: string }
 
-export interface BundleUpdateInfo {
-  readonly status: 'checking' | 'available' | 'latest' | 'failed'
-  readonly problem?: Extract<PluginBundleVersionList, { status: 'refused' }>['problem']
-  readonly version?: string | undefined
-  readonly registry?: PluginRegistry | undefined
+export function ReleaseWait({ held }: { held: NonNullable<BundleUpdateInfo['held']> }): ReactElement {
+  const { t, locale } = useI18n()
+  const time = new Date(held.until).toLocaleString(locale, {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return (
+    <span
+      className="dsh-plugin-badge"
+      title={t('plugins.manager.update.waitHint', { version: held.version, time })}
+    >
+      {t('plugins.manager.update.wait', { version: held.version, time })}
+    </span>
+  )
 }
 
 export interface PluginRowProps {
@@ -152,6 +163,7 @@ export function BundleCard(props: BundleCardProps): ReactElement {
                   <span>{availableVersion}</span>
                 </span>
               )}
+              {updateInfo?.held && <ReleaseWait held={updateInfo.held} />}
               {bundle.availability === 'missing' ? (
                 <span className="dsh-plugin-badge dsh-plugin-badge--warn">
                   {t('plugins.manager.missing')}

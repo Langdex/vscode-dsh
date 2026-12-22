@@ -131,6 +131,49 @@ export function marketResultsOf(value: unknown): PluginMarketSearchResult | unde
   return payload as unknown as PluginMarketSearchResult
 }
 
+export interface BundleUpdateInfo {
+  readonly status: 'checking' | 'available' | 'latest' | 'held' | 'failed'
+  readonly problem?: Extract<PluginBundleVersionList, { status: 'refused' }>['problem']
+  readonly version?: string | undefined
+  readonly registry?: PluginRegistry | undefined
+  readonly held?: { readonly version: string; readonly until: number }
+}
+
+// listVersions exposes publication times but not the profile's pnpm policy.
+const DEFAULT_RELEASE_AGE_MS = 24 * 60 * 60 * 1000
+
+export function selectBundleUpdate(
+  listed: Extract<PluginBundleVersionList, { status: 'listed' }>,
+  now: number,
+): BundleUpdateInfo {
+  const newer = listed.versions.filter((v) => isNewerSemver(v.version, listed.installed))
+  const preferred =
+    newer.find((v) => !v.prerelease && v.deprecated === undefined) ??
+    newer.find((v) => v.deprecated === undefined) ??
+    newer[0]
+  if (!preferred) return { status: 'latest' }
+  let held: BundleUpdateInfo['held']
+  for (const candidate of newer) {
+    if (
+      candidate.prerelease !== preferred.prerelease ||
+      (candidate.deprecated === undefined) !== (preferred.deprecated === undefined)
+    )
+      continue
+    const published = Date.parse(candidate.publishedAt ?? '')
+    if (!Number.isFinite(published)) continue
+    const until = published + DEFAULT_RELEASE_AGE_MS
+    if (until <= now)
+      return {
+        status: 'available',
+        version: candidate.version,
+        registry: listed.registry,
+        ...(held ? { held } : {}),
+      }
+    held ??= { version: candidate.version, until }
+  }
+  return held ? { status: 'held', held } : { status: 'failed', problem: 'unknown' }
+}
+
 export function isNewerSemver(candidate: string | undefined, installed: string | undefined): boolean {
   if (candidate === undefined || installed === undefined) return false
   const a = parseSemverTuple(candidate)
@@ -421,7 +464,12 @@ export function resultText(t: Translate, result: PluginBundleChangeResult): stri
 export function updateResultText(t: Translate, update: PluginBundleUpdateResult): string {
   if (update.result.application === 'cancelled') return t('plugins.bundles.result.cancelled')
   if (update.result.application === 'failed') {
-    const base = failureText(t, update.result)
+    const base =
+      update.step === 'check' &&
+      update.result.missingLocalDependency === undefined &&
+      failureKey(update.result) === 'plugins.manager.failure.generic'
+        ? t('plugins.manager.update.checkRejected', { version: update.to })
+        : failureText(t, update.result)
     if (update.restore?.application === 'failed' || update.restore?.application === 'cancelled') {
       return `${base} ${t('plugins.manager.update.restoreFailed', { version: update.from })}`
     }

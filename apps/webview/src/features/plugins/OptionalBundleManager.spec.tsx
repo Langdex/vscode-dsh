@@ -9,10 +9,13 @@ import {
   type PluginInstallRecoveryState,
 } from '../../app/plugin-install-recovery.js'
 import { translate } from '../../i18n.js'
-import { resultText, updateResultText } from './optional-bundle-model.js'
+import { selectBundleUpdate, resultText, updateResultText } from './optional-bundle-model.js'
 import { OptionalBundleManager, type OptionalBundleManagerProps } from './OptionalBundleManager.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const bundle = {
   name: '@dsh-community/review-layer',
@@ -1235,7 +1238,95 @@ describe('OptionalBundleManager', () => {
     expect(await screen.findByText(/Update check failed\. Check your network/u)).toBeTruthy()
   })
 
+  it('explains a failed preflight without assuming a release age refusal', () => {
+    expect(
+      updateResultText(translate, {
+        step: 'check',
+        from: '1.0.0',
+        to: '2.0.0',
+        result: { name: 'test', application: 'failed', changed: false, errorCode: 'operation-error' },
+      }),
+    ).toContain('could not verify v2.0.0')
+  })
+
+  it('keeps held versions out of updates until the release window ends', () => {
+    const now = Date.parse('2026-12-22T01:00:00Z')
+    const recent = {
+      version: '5.43.0',
+      publishedAt: '2026-12-21T17:00:00Z',
+      tags: ['latest'],
+      prerelease: false,
+    }
+    const listed = {
+      status: 'listed' as const,
+      installed: '5.41.2',
+      registry: null,
+      versions: [recent],
+      omitted: 0,
+    }
+    const until = now + 16 * 3600000
+    expect(selectBundleUpdate(listed, now)).toEqual({ status: 'held', held: { version: '5.43.0', until } })
+    expect(selectBundleUpdate(listed, until)).toMatchObject({ status: 'available', version: '5.43.0' })
+    expect(
+      selectBundleUpdate(
+        {
+          ...listed,
+          versions: [recent, { ...recent, version: '5.42.0', publishedAt: '2026-12-20T00:00:00Z' }],
+        },
+        now,
+      ),
+    ).toMatchObject({ status: 'available', version: '5.42.0', held: { version: '5.43.0', until } })
+    expect(
+      selectBundleUpdate({ ...listed, versions: [{ ...recent, publishedAt: 'invalid' }] }, now).status,
+    ).toBe('failed')
+  })
+
+  it('clears a failed update after Desktop installs the target', async () => {
+    let version = '1.0.0'
+    mountManager((request) => {
+      if (request.type === 'plugin.bundles.list')
+        return {
+          kind: 'plugin.bundles',
+          available: true,
+          bundles: [{ ...bundle, title: 'Example', version, official: false, update: 'registry' }],
+          plugins: [],
+        }
+      if (request.type === 'plugin.bundle.versions')
+        return {
+          kind: 'plugin.versions',
+          versions: {
+            status: 'listed',
+            installed: version,
+            registry: null,
+            omitted: 0,
+            versions: [
+              { version: '1.1.0', publishedAt: '2020-01-01T00:00:00Z', tags: [], prerelease: false },
+            ],
+          },
+        }
+      if (request.type === 'plugin.bundle.update')
+        return {
+          kind: 'plugin.bundle.updated',
+          update: {
+            from: version,
+            to: '1.1.0',
+            step: 'remove',
+            result: { name: bundle.name, application: 'failed', changed: false, errorCode: 'hmr-conflict' },
+          },
+        }
+      return defaultResponse(request)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Check updates' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Example to 1.1.0' }))
+    expect(await screen.findByText(/nested hot reload/u)).toBeTruthy()
+    version = '1.1.0'
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh bundles' }))
+    await waitFor(() => expect(screen.queryByText(/nested hot reload/u)).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Update Example to 1.1.0' })).toBeNull()
+  })
+
   it('checks registry updates and upgrades a bundle through plugin.bundle.update', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-22T01:00:00Z'))
     const updatableBundle = {
       ...bundle,
       name: 'dshmarket',
@@ -1258,7 +1349,10 @@ describe('OptionalBundleManager', () => {
             status: 'listed',
             installed: '1.88.1',
             registry: 'https://registry.npmjs.org/',
-            versions: [{ version: '1.88.2', tags: ['latest'], prerelease: false }],
+            versions: [
+              { version: '1.88.3', publishedAt: '2026-12-21T17:00:00Z', tags: ['latest'], prerelease: false },
+              { version: '1.88.2', publishedAt: '2020-01-01T00:00:00Z', tags: ['latest'], prerelease: false },
+            ],
             omitted: 0,
           },
         }
@@ -1287,6 +1381,7 @@ describe('OptionalBundleManager', () => {
     await screen.findByText('Plugin Market')
     fireEvent.click(screen.getByRole('button', { name: 'Check updates' }))
     const updateButton = await screen.findByRole('button', { name: 'Update Plugin Market to 1.88.2' })
+    expect(screen.getByTitle(/v1.88.3 is within/u).textContent).toContain('v1.88.3 · Expected')
     fireEvent.click(updateButton)
     expect((await screen.findAllByText('Updated to version 1.88.2.')).length).toBeGreaterThan(0)
     expect(requests.some((request) => request.type === 'plugin.bundle.versions')).toBe(true)
@@ -1413,6 +1508,7 @@ describe('OptionalBundleManager', () => {
   })
 
   it('browses marketplace items, shows installed and update status, and installs directly', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-22T01:00:00Z'))
     const installedBundle = {
       ...bundle,
       name: 'dshmarket',
@@ -1428,6 +1524,20 @@ describe('OptionalBundleManager', () => {
       if (request.type === 'plugin.bundles.list') {
         return { kind: 'plugin.bundles', available: true, bundles: [installedBundle], plugins: [] }
       }
+      if (request.type === 'plugin.bundle.versions')
+        return {
+          kind: 'plugin.versions',
+          versions: {
+            status: 'listed',
+            installed: '1.88.1',
+            registry: null,
+            omitted: 0,
+            versions: [
+              { version: '1.88.3', publishedAt: '2026-12-21T17:00:00Z', tags: ['latest'], prerelease: false },
+              { version: '1.88.2', publishedAt: '2020-01-01T00:00:00Z', tags: [], prerelease: false },
+            ],
+          },
+        }
       if (request.type === 'plugin.market.search') {
         return {
           kind: 'plugin.market.results',
@@ -1440,7 +1550,7 @@ describe('OptionalBundleManager', () => {
               name: 'dshmarket',
               title: 'dshmarket',
               description: { en: 'Visual plugin marketplace for DSH.' },
-              version: '1.88.2',
+              version: '1.88.3',
               author: 'dsh-market',
               category: 'developer-tools',
               labels: ['market'],
@@ -1471,7 +1581,7 @@ describe('OptionalBundleManager', () => {
     expect(await screen.findByText('billion-context')).toBeTruthy()
     expect(screen.getByText('4.0M')).toBeTruthy()
     expect(screen.getByText('9.4k')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Update to v1.88.2' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Install' }))
     await waitFor(() =>
       expect(
