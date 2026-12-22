@@ -520,6 +520,9 @@ function readManagementErrorCode(
   profile: PluginManagerWireProfile,
 ): PluginBundleFailureCode {
   const error = requiredRecord(value, part)
+  // Only project this exact host refusal. Diagnostics can contain credentials and local paths.
+  if (error.code === 'operation-error' && error.diagnostic === 'HMR transactions cannot be nested')
+    return 'hmr-conflict'
   if (profile.alreadyInstalled && error.code === 'already-installed') return error.code
   if (profile.unsupportedPlatform && error.code === 'unsupported-platform') return error.code
   if (profile.unexpectedPackage && error.code === 'unexpected-package') return error.code

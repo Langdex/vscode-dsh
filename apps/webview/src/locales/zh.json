@@ -1512,6 +1512,7 @@
   "plugins.manager.failure.buildBlocked": "DSH 阻止了软件包构建脚本。允许前请检查相关软件包。",
   "plugins.manager.failure.diskFull": "磁盘空间不足。请清理 DSH 配置目录和缓存所在磁盘的空间后重试。",
   "plugins.manager.failure.timeout": "软件包操作超时。请检查网络和软件源，刷新列表确认状态后再试。",
+  "plugins.manager.failure.hmrConflict": "DSH 检测到嵌套的热更新操作。请等待当前操作结束后刷新列表。若仍失败，请保存工作，完全退出并重新启动 DSH，再连接后重试。",
   "plugins.manager.failure.generic": "DSH 无法完成插件操作。请刷新列表确认状态。若仍失败，请查看当前 DSH 配置下 .plugin-manager/logs 中最近的操作日志。",
   "plugins.manager.failure.missingNamedSource": "找不到本地插件目录“{name}”。请恢复该目录，或在当前 DSH 配置的 package.json 中修正对应的 file: 路径。不再使用时，可移除这条依赖后重试。",
   "plugins.manager.failure.missingSource": "本地依赖目录不存在。请检查当前 DSH 配置的 package.json，修正失效的 file: 路径或移除不用的依赖后重试。",

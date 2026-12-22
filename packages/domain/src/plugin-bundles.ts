@@ -18,6 +18,7 @@ export type PluginBundleFailureCode =
   | 'incompatible-version'
   | 'unsupported-platform'
   | 'unexpected-package'
+  | 'hmr-conflict'
   | 'operation-error'
 
 export type PluginBundleApplication = 'applied' | 'restart-required' | 'overridden' | 'failed' | 'cancelled'

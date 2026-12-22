@@ -361,6 +361,7 @@ const managementFailures = {
   'bundle-in-use': 'inUse',
   'stale-approval': 'staleApproval',
   'unexpected-package': 'unexpectedPackage',
+  'hmr-conflict': 'hmrConflict',
   'operation-error': undefined,
 } satisfies Record<NonNullable<PluginBundleChangeResult['errorCode']>, string | undefined>
 

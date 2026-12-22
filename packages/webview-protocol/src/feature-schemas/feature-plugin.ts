@@ -58,6 +58,7 @@ export const pluginBundleErrorCodeSchema = z.enum([
   'incompatible-version',
   'unsupported-platform',
   'unexpected-package',
+  'hmr-conflict',
   'operation-error',
 ])
 export const managedPluginEntrySchema = z

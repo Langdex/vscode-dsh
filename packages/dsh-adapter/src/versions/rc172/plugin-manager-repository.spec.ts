@@ -188,6 +188,27 @@ describe('RC2 Plugin Manager repository', () => {
   })
 
   it.each([
+    ['HMR transactions cannot be nested', 'hmr-conflict'],
+    ['HMR transactions cannot be nested /private/example', 'operation-error'],
+  ])('maps only the exact HMR refusal and drops diagnostics (%s)', async (diagnostic, expected) => {
+    const fixture = repository({
+      'pluginManager/removeBundle': {
+        ok: true,
+        value: {
+          stage: 'remove',
+          target: 'archive',
+          changed: false,
+          application: 'failed',
+          error: { code: 'operation-error', diagnostic },
+        },
+      },
+    })
+    const result = await fixture.repository.removeBundle('archive')
+    expect(result.errorCode).toBe(expected)
+    expect(JSON.stringify(result)).not.toContain(diagnostic)
+  })
+
+  it.each([
     ['C:\\private\\resources\\dsh-example', 'dsh-example'],
     ['/private/vendor/dsh-example', 'dsh-example'],
     ['/private/personal-folder', null],

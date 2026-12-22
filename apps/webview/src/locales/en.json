@@ -1512,6 +1512,7 @@
   "plugins.manager.failure.buildBlocked": "DSH blocked package build scripts. Review the packages before allowing them.",
   "plugins.manager.failure.diskFull": "Disk space is low. Free space on the drives holding the DSH profile and package cache, then retry.",
   "plugins.manager.failure.timeout": "The package operation timed out. Check your connection and registry, then refresh the list before retrying.",
+  "plugins.manager.failure.hmrConflict": "DSH detected a nested hot reload. Wait for the current operation to finish and refresh the list. If this persists, save your work, fully quit and restart DSH, then reconnect and retry.",
   "plugins.manager.failure.generic": "DSH could not complete the plugin operation. Refresh the list to check its status. If it fails again, check the latest operation log under .plugin-manager/logs in the DSH profile.",
   "plugins.manager.failure.missingNamedSource": "Local plugin folder “{name}” is missing. Restore it or fix the file: path in the current DSH profile’s package.json. If unused, remove that dependency and retry.",
   "plugins.manager.failure.missingSource": "A local dependency folder is missing. Check file: paths in the current DSH profile’s package.json. Fix the path or remove the unused dependency and retry.",
