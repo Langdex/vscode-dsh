@@ -37,6 +37,15 @@ export class EditorContextUseCases {
     return this.context.preview(contextRef, owner, signal)
   }
 
+  public setPinned(
+    contextRef: string,
+    pinned: boolean,
+    owner: EditorContextOwner,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    return this.context.setPinned(contextRef, pinned, owner, signal)
+  }
+
   public release(
     contextRefs: readonly string[],
     owner: EditorContextOwner,

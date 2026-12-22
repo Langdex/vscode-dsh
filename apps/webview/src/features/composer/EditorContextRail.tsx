@@ -9,6 +9,7 @@ export interface EditorContextRailProps {
   readonly disabled: boolean
   readonly loading?: boolean
   readonly onRemove?: (contextRef: string) => Promise<void> | void
+  readonly onPin?: (contextRef: string, pinned: boolean) => Promise<void> | void
   readonly onPreview?: (contextRef: string) => Promise<EditorContextPreview | undefined>
 }
 
@@ -23,7 +24,11 @@ export const EditorContextRail = memo(function EditorContextRail(
   const managedItems =
     props.onRemove === undefined || props.onPreview === undefined
       ? undefined
-      : { onRemove: props.onRemove, onPreview: props.onPreview }
+      : {
+          onRemove: props.onRemove,
+          onPreview: props.onPreview,
+          ...(props.onPin === undefined ? {} : { onPin: props.onPin }),
+        }
   if (managedItems === undefined || props.items.length === 0) return null
 
   return (

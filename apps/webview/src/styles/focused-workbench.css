@@ -205,7 +205,9 @@
   font-size: var(--dsh-font-size-2xs);
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-unified-composer .dsh-composer__context-remove {
+.dsh-app[data-conversation-layout='focused']
+  .dsh-unified-composer
+  :is(.dsh-composer__context-remove, .dsh-composer__context-pin) {
   width: 22px;
   min-width: 22px;
   height: 22px;

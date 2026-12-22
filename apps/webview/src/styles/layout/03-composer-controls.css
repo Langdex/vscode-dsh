@@ -506,6 +506,38 @@
   background: transparent;
 }
 
+.dsh-unified-composer .dsh-composer__context-pin {
+  flex: 0 0 auto;
+  width: var(--dsh-control-height);
+  min-width: var(--dsh-control-height);
+  height: var(--dsh-control-height);
+  min-height: var(--dsh-control-height);
+  padding: var(--dsh-space-1);
+  border: 0;
+  border-radius: 50%;
+  color: var(--dsh-muted);
+  background: transparent;
+}
+
+.dsh-unified-composer .dsh-composer__context-pin .dsh-icon {
+  transform: rotate(45deg);
+  transition: transform var(--dsh-motion-duration-fast) var(--dsh-motion-ease-standard);
+}
+
+.dsh-unified-composer .dsh-composer__context-pin:hover:not(:disabled),
+.dsh-unified-composer .dsh-composer__context-pin:focus-visible {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-unified-composer .dsh-composer__context-pin--active {
+  color: var(--dsh-text);
+}
+
+.dsh-unified-composer .dsh-composer__context-pin--active .dsh-icon {
+  transform: rotate(0deg);
+}
+
 .dsh-unified-composer .dsh-composer__attachment {
   flex: 0 0 auto;
   min-width: min(10rem, 100%);

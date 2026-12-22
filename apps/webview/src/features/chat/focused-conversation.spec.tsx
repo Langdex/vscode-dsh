@@ -785,7 +785,7 @@ describe('focused conversation interactions', () => {
 
   it('allows closing inspector-revealed work and reopens it for a new request to the same source', () => {
     const view = render(session('standard', nodes, 'tool'))
-    const group = screen.getByRole('button', { name: /Tools used: 1/u })
+    const group = screen.getByRole('button', { name: /Called 1 tools/u })
     expect(group.getAttribute('aria-expanded')).toBe('true')
     const tool = screen.getByRole('button', { name: /Collapse Read source details/u })
     fireEvent.click(tool)
@@ -822,7 +822,7 @@ describe('focused conversation interactions', () => {
     const finished = screen.getByRole('button', { name: 'Work completed' })
     expect(screen.queryByText('I am examining the implementation')).toBeNull()
     fireEvent.click(finished)
-    const summary = screen.getByRole('button', { name: /Tools used: 1 · 1 failed/u })
+    const summary = screen.getByRole('button', { name: /Called 1 tools · 1 failed/u })
     expect(summary.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(summary)
     expect(summary.getAttribute('aria-expanded')).toBe('true')
@@ -866,7 +866,7 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('The complete result')).toBeDefined()
     fireEvent.click(finished)
     const reasoning = screen.getByRole('button', { name: 'Analysis complete' })
-    const tools = screen.getByRole('button', { name: /Tools used: 1/ })
+    const tools = screen.getByRole('button', { name: /Called 1 tools/ })
     expect(reasoning.getAttribute('aria-expanded')).toBe('false')
     expect(tools.getAttribute('aria-expanded')).toBe('false')
     // The report is the Turn's middle reply, so it sits outside both summaries.
@@ -1131,7 +1131,7 @@ describe('focused conversation interactions', () => {
       ),
     )
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
-    const liveSummary = screen.getByRole('button', { name: /Tools used: 1/ })
+    const liveSummary = screen.getByRole('button', { name: /Called 1 tools/ })
     expect(liveSummary.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(liveSummary)
     expect(liveSummary.getAttribute('aria-expanded')).toBe('true')
@@ -1147,7 +1147,7 @@ describe('focused conversation interactions', () => {
     )
     // Settled history starts folded, whatever ended it.
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
-    const folded = screen.getByRole('button', { name: /Work details|Tools used: 1/ })
+    const folded = screen.getByRole('button', { name: /Work details|Called 1 tools/ })
     expect(folded.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(folded)
     expect(screen.getByText('I am examining the implementation')).toBeDefined()

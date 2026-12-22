@@ -727,6 +727,9 @@ const useAppControllerImpl = () => {
   const composerOnRemoveEditorContext = useStableCallback((contextRef: string): Promise<void> =>
     store.releaseEditorContext([contextRef]),
   )
+  const composerOnPinEditorContext = useStableCallback((contextRef: string, pinned: boolean): Promise<void> =>
+    store.setEditorContextPinned(contextRef, pinned),
+  )
   const composerOnPreviewEditorContext = useStableCallback(
     (contextRef: string): Promise<EditorContextPreview | undefined> => store.previewEditorContext(contextRef),
   )
@@ -1126,6 +1129,7 @@ const useAppControllerImpl = () => {
     composerOnExtrasOpenChange,
     composerOnIngestFiles,
     composerOnPickAttachment,
+    composerOnPinEditorContext,
     composerOnPopupSelect,
     composerOnPreviewEditorContext,
     composerOnReferenceQueryChange,

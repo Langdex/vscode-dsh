@@ -37,6 +37,7 @@ export interface FeatureActionHost {
 export type FeatureActionMethods = Pick<
   AppActions,
   | 'captureEditorContext'
+  | 'setEditorContextPinned'
   | 'refreshEditorContext'
   | 'previewEditorContext'
   | 'releaseEditorContext'
@@ -430,6 +431,22 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
         editorContext: mergeEditorContext(current.editorContext, items),
         ...(availableKinds === undefined ? {} : { editorContextAvailableKinds: availableKinds }),
       }))
+    },
+    setEditorContextPinned: async (contextRef, pinned) => {
+      if (isolated()) throw new Error(translate('sessions.target.isolated'))
+      if (typeof client.featureRequest !== 'function') throw new Error(translate('app.error.dshMode'))
+      const item = readState().editorContext.find((candidate) => candidate.ref.contextRef === contextRef)
+      if (item === undefined) return
+      const result = object(
+        await client.featureRequest<unknown>({
+          type: 'editor.context.pin',
+          requestId: requestId(),
+          payload: { contextRef, workspaceFolderId: item.ref.workspaceFolderId, pinned },
+        }),
+      )
+      const items = result?.kind === 'editor.context' ? parseEditorContextItems(result.items) : undefined
+      if (items === undefined) throw new Error(translate('app.error.dshMode'))
+      setState((current) => ({ ...current, editorContext: mergeEditorContext([], items) }))
     },
     refreshEditorContext: refreshEditorContextState,
     previewEditorContext: async (contextRef) => {

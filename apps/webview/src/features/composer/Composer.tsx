@@ -166,6 +166,7 @@ export interface ComposerProps {
   readonly onRemoveAttachment: (uri: string) => void
   readonly onCaptureEditorContext?: (kind: EditorContextKind) => Promise<void> | void
   readonly onRemoveEditorContext?: (contextRef: string) => Promise<void> | void
+  readonly onPinEditorContext?: (contextRef: string, pinned: boolean) => Promise<void> | void
   readonly onPreviewEditorContext?: (contextRef: string) => Promise<EditorContextPreview | undefined>
   readonly onSubmit: (mode: RunningInputMode, signal?: AbortSignal) => void | Promise<void>
   readonly onCancel: () => void
@@ -735,6 +736,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
         disabled={props.disabled || inputBlocked || props.attachmentsDisabled === true}
         loading={props.editorContextLoading ?? false}
         {...(props.onRemoveEditorContext === undefined ? {} : { onRemove: props.onRemoveEditorContext })}
+        {...(props.onPinEditorContext === undefined ? {} : { onPin: props.onPinEditorContext })}
         {...(props.onPreviewEditorContext === undefined ? {} : { onPreview: props.onPreviewEditorContext })}
       />
       {modelUnavailable ? (

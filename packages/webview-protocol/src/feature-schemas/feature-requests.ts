@@ -181,6 +181,13 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      type: z.literal('editor.context.pin'),
+      ...featureRequestBase,
+      payload: z.object({ contextRef: id, workspaceFolderId: id, pinned: z.boolean() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal('feature.request.cancel'),
       ...featureRequestBase,
       payload: z.object({ targetRequestId: id }).strict(),

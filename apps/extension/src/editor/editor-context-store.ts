@@ -40,6 +40,7 @@ export interface StoredEditorContextInput {
 
 interface StoredEditorContext {
   readonly automaticSelection: boolean
+  pinned: boolean
   ref: EditorContextRef
   readonly label: string
   readonly mimeType: string
@@ -86,8 +87,9 @@ export class EditorContextStore {
       throw contextLimit('The selected editor context is too large.')
     const contentHash = hashBytes(input.bytes)
     // Whole-file captures and the live automatic selection replace their own
-    // unsent draft. Explicit snippets remain separate. Bound or resolving refs
-    // may belong to an in-flight prompt, so later captures get their own handle.
+    // unsent draft. Explicit snippets and pinned selections remain separate.
+    // Bound or resolving refs may belong to an in-flight prompt, so later
+    // captures get their own handle.
     const replaceable =
       input.kind === 'file' || (input.kind === 'selection' && input.automaticSelection === true)
         ? [...this.entries.values()]
@@ -95,7 +97,7 @@ export class EditorContextStore {
             .find(
               (entry) =>
                 entry.ref.kind === input.kind &&
-                (input.kind === 'file' || entry.automaticSelection) &&
+                (input.kind === 'file' || (entry.automaticSelection && !entry.pinned)) &&
                 entry.ref.workspaceFolderId === input.workspaceFolderId &&
                 entry.ref.ownerId === input.ownerId &&
                 entry.ref.ownerViewId === input.ownerViewId &&
@@ -105,6 +107,30 @@ export class EditorContextStore {
                 !this.pendingBindings.has(entry.ref.contextRef),
             )
         : undefined
+    // Re-selecting text that is already pinned is still the same attached
+    // context. Retire any other live draft instead of showing a second chip
+    // for the same lines.
+    if (input.kind === 'selection' && input.automaticSelection === true) {
+      const pinned = [...this.entries.values()].find(
+        (entry) =>
+          entry.pinned &&
+          entry.ref.kind === 'selection' &&
+          entry.ref.workspaceFolderId === input.workspaceFolderId &&
+          entry.ref.ownerId === input.ownerId &&
+          entry.ref.ownerViewId === input.ownerViewId &&
+          entry.ref.contextStoreGeneration === input.contextStoreGeneration &&
+          entry.ref.relativePath === input.relativePath &&
+          JSON.stringify(entry.ref.range) === JSON.stringify(input.range) &&
+          entry.ref.contentHash === contentHash &&
+          entry.ref.documentVersion === input.documentVersion &&
+          entry.ref.sessionId === undefined &&
+          !this.pendingBindings.has(entry.ref.contextRef),
+      )
+      if (pinned !== undefined) {
+        if (replaceable !== undefined) this.entries.delete(replaceable.ref.contextRef)
+        return this.toItem(pinned, false)
+      }
+    }
     if (
       replaceable !== undefined &&
       replaceable.ref.relativePath === input.relativePath &&
@@ -142,6 +168,7 @@ export class EditorContextStore {
     }
     const entry: StoredEditorContext = {
       automaticSelection: input.kind === 'selection' && input.automaticSelection === true,
+      pinned: false,
       ref,
       label: input.label,
       mimeType: input.mimeType,
@@ -163,7 +190,16 @@ export class EditorContextStore {
       if (!this.matchesWorkspace(entry.ref, owner.workspaceFolderId)) continue
       items.push(this.toItem(entry, await this.isStale(entry)))
     }
-    return items.sort((left, right) => right.ref.capturedAt - left.ref.capturedAt)
+    // Pinned contexts stay in front of live drafts in capture order, so the
+    // newest pinned context sits closest to the live drafts. Drafts keep the
+    // newest capture first.
+    return items.sort((left, right) => {
+      const pinnedOrder = Number(right.pinned === true) - Number(left.pinned === true)
+      if (pinnedOrder !== 0) return pinnedOrder
+      return left.pinned === true
+        ? left.ref.capturedAt - right.ref.capturedAt
+        : right.ref.capturedAt - left.ref.capturedAt
+    })
   }
 
   public async preview(contextRef: string, owner: EditorContextOwner): Promise<EditorContextPreview> {
@@ -187,6 +223,7 @@ export class EditorContextStore {
     for (const [contextRef, entry] of this.entries) {
       if (
         !entry.automaticSelection ||
+        entry.pinned ||
         entry.ref.kind !== 'selection' ||
         !this.matchesOwner(entry.ref, owner) ||
         !this.matchesWorkspace(entry.ref, owner.workspaceFolderId) ||
@@ -198,6 +235,24 @@ export class EditorContextStore {
       removed.push(contextRef)
     }
     return removed
+  }
+
+  /** The stored reference for a handle this owner still holds. */
+  public getRef(contextRef: string, owner: EditorContextOwner): EditorContextRef {
+    return this.requireEntry(contextRef, owner).ref
+  }
+
+  /**
+   * Pin keeps a live automatic selection attached across selection changes.
+   * Unpinning only flips the flag; the Provider releases the handle when the
+   * editor no longer holds that selection, so it can return to its live draft.
+   */
+  public setPinned(contextRef: string, owner: EditorContextOwner, pinned: boolean): EditorContextItem {
+    const entry = this.requireEntry(contextRef, owner)
+    if (entry.ref.kind !== 'selection' || !entry.automaticSelection)
+      throw invalidContext('Only an automatically captured selection can be pinned.')
+    entry.pinned = pinned
+    return this.toItem(entry, false)
   }
 
   public release(contextRefs: readonly string[], owner: EditorContextOwner): void {
@@ -415,6 +470,8 @@ export class EditorContextStore {
       label: entry.label,
       stale,
       previewAvailable: !stale,
+      automaticSelection: entry.automaticSelection,
+      pinned: entry.pinned,
     }
   }
 

@@ -58,6 +58,8 @@ export function parseEditorContextItem(value: unknown): EditorContextItem | unde
     item.sizeBytes < 0 ||
     typeof item.stale !== 'boolean' ||
     typeof item.previewAvailable !== 'boolean' ||
+    (item.automaticSelection !== undefined && typeof item.automaticSelection !== 'boolean') ||
+    (item.pinned !== undefined && typeof item.pinned !== 'boolean') ||
     typeof item.expiresAt !== 'number' ||
     !Number.isSafeInteger(item.expiresAt) ||
     typeof scope.ownerId !== 'string' ||
@@ -99,6 +101,8 @@ export function parseEditorContextItem(value: unknown): EditorContextItem | unde
     label: item.label,
     stale: item.stale,
     previewAvailable: item.previewAvailable,
+    ...(item.automaticSelection === undefined ? {} : { automaticSelection: item.automaticSelection }),
+    ...(item.pinned === undefined ? {} : { pinned: item.pinned }),
   }
 }
 
@@ -144,7 +148,16 @@ export function mergeEditorContext(
         : item.ref.contextRef
     byIdentity.set(key, item)
   }
-  return [...byIdentity.values()].sort((left, right) => right.ref.capturedAt - left.ref.capturedAt)
+  // Pinned contexts stay ahead of live drafts in capture order (the newest
+  // pinned item comes last, beside the newest-first live drafts). The Host
+  // uses the same order.
+  return [...byIdentity.values()].sort((left, right) => {
+    const pinnedOrder = Number(right.pinned === true) - Number(left.pinned === true)
+    if (pinnedOrder !== 0) return pinnedOrder
+    return left.pinned === true
+      ? left.ref.capturedAt - right.ref.capturedAt
+      : right.ref.capturedAt - left.ref.capturedAt
+  })
 }
 
 export function attachmentFromResult(resultValue: unknown): PromptAttachment | undefined {

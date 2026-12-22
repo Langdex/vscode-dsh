@@ -477,6 +477,7 @@ export interface AppActions {
   readSessionAttachment(sessionId: string, image: MessageImageReference): Promise<string | undefined>
   releaseAttachments(uris: readonly string[]): Promise<void>
   captureEditorContext(kind: EditorContextKind, workspaceFolderId?: string): Promise<void>
+  setEditorContextPinned(contextRef: string, pinned: boolean): Promise<void>
   refreshEditorContext(workspaceFolderId?: string): Promise<void>
   previewEditorContext(contextRef: string): Promise<EditorContextPreview | undefined>
   releaseEditorContext(contextRefs: readonly string[]): Promise<void>

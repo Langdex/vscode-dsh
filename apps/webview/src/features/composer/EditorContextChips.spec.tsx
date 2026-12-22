@@ -31,6 +31,19 @@ const secondItem: EditorContextItem = {
   label: 'file: src/other.ts',
 }
 
+const selectionItem: EditorContextItem = {
+  ...item,
+  ref: {
+    ...item.ref,
+    contextRef: 'dsh-context:selection-1',
+    kind: 'selection',
+    range: { start: { line: 62, column: 0 }, end: { line: 62, column: 12 } },
+  },
+  label: 'selection: src/main.ts:63–63',
+  automaticSelection: true,
+  pinned: false,
+}
+
 const preview: EditorContextPreview = {
   contextRef: item.ref.contextRef,
   text: 'export const a = 1',
@@ -136,5 +149,50 @@ describe('EditorContextChips', () => {
 
     expect(screen.getByRole('dialog', { name: 'Editor context preview' })).toBeDefined()
     expect(screen.getByText('export const a = 1')).toBeDefined()
+  })
+
+  it('offers pinning only for automatically captured selections', () => {
+    renderChips({ items: [item, selectionItem], onPin: vi.fn() })
+    expect(screen.getAllByRole('button', { name: 'Pin selection' })).toHaveLength(1)
+  })
+
+  it('pins a selection and turns the tooltip into unpin once it is pinned', async () => {
+    const onPin = vi.fn().mockResolvedValue(undefined)
+    const props = {
+      disabled: false,
+      onRemove: vi.fn(),
+      onPreview: vi.fn().mockResolvedValue(preview),
+      onPin,
+    }
+    const { rerender } = renderChips({ ...props, items: [selectionItem] })
+    const pin = screen.getByRole('button', { name: 'Pin selection' })
+    expect(pin.getAttribute('title')).toBe('Pin selection')
+    expect(pin.getAttribute('aria-pressed')).toBe('false')
+    expect(pin.className).toContain('dsh-composer__context-pin')
+    expect(pin.className).not.toContain('dsh-composer__context-pin--active')
+
+    fireEvent.click(pin)
+    await waitFor(() => expect(onPin).toHaveBeenCalledWith(selectionItem.ref.contextRef, true))
+
+    rerender(<EditorContextChips {...props} items={[{ ...selectionItem, pinned: true }]} />)
+    const unpin = screen.getByRole('button', { name: 'Unpin selection' })
+    expect(unpin.getAttribute('title')).toBe('Unpin selection')
+    expect(unpin.getAttribute('aria-pressed')).toBe('true')
+    expect(unpin.className).toContain('dsh-composer__context-pin--active')
+    expect(screen.getByText('main.ts#63–63')).toBeDefined()
+
+    fireEvent.click(unpin)
+    await waitFor(() => expect(onPin).toHaveBeenLastCalledWith(selectionItem.ref.contextRef, false))
+  })
+
+  it('reports a pin request that the Host could not complete', async () => {
+    renderChips({
+      items: [selectionItem],
+      onPin: vi.fn().mockRejectedValue(new Error('expired')),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Pin selection' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('The editor context action could not be completed.'),
+    )
   })
 })

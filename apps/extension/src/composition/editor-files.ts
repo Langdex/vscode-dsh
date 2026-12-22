@@ -100,6 +100,8 @@ export function featureContextItem(item: EditorContextItem): unknown {
     ...(ref.documentVersion === undefined ? {} : { documentVersion: ref.documentVersion }),
     stale: item.stale,
     previewAvailable: item.previewAvailable,
+    ...(item.automaticSelection === undefined ? {} : { automaticSelection: item.automaticSelection }),
+    ...(item.pinned === undefined ? {} : { pinned: item.pinned }),
     expiresAt: ref.expiresAt,
     scope: {
       ownerId: ref.ownerId,
