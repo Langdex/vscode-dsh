@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -13,19 +14,63 @@ import { useStableCallback } from '../../app/useStableCallback.js'
 import { useI18n } from '../../i18n.js'
 import './mods-band.css'
 
+const DEFAULT_READ_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000, 8_000]
+
+export interface ModsBandFailure {
+  readonly retry: () => void
+}
+
+function waitForRetryDelay(delayMs: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = (proceed: boolean): void => {
+      if (timer !== undefined) clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      if (typeof document !== 'undefined')
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      resolve(proceed)
+    }
+    const onAbort = (): void => finish(false)
+    const schedule = (): void => {
+      if (signal.aborted) {
+        finish(false)
+        return
+      }
+      if (typeof document !== 'undefined' && document.hidden) return
+      timer = setTimeout(() => finish(!signal.aborted), delayMs)
+    }
+    const onVisibilityChange = (): void => {
+      if (typeof document !== 'undefined' && !document.hidden && timer === undefined) schedule()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange)
+    schedule()
+  })
+}
+
 /** A session-scoped long poll; leaving the session cancels its Host request. */
 export const ModsBand = memo(function ModsBand(props: {
   readonly sessionId: string
   readonly featureRequest: AppStore['featureRequest']
+  readonly onFailureChange?: (failure: ModsBandFailure | undefined) => void
+  readonly retryDelaysMs?: readonly number[]
 }): ReactElement | null {
   return <SessionModsBand key={props.sessionId} {...props} />
 })
 function SessionModsBand(props: {
   readonly sessionId: string
   readonly featureRequest: AppStore['featureRequest']
+  readonly onFailureChange?: (failure: ModsBandFailure | undefined) => void
+  readonly retryDelaysMs?: readonly number[]
 }): ReactElement | null {
   const { t } = useI18n()
   const request = useStableCallback(props.featureRequest)
+  const reportFailure = useStableCallback((failure: ModsBandFailure | undefined) => {
+    props.onFailureChange?.(failure)
+  })
+  const hasExternalFailureHost = props.onFailureChange !== undefined
+  const retryDelaysMs = props.retryDelaysMs ?? DEFAULT_READ_RETRY_DELAYS_MS
   const [snapshot, setSnapshot] = useState<ModsBandSnapshot | null>(null)
   const [failed, setFailed] = useState(false)
   const [pending, setPending] = useState(false)
@@ -33,15 +78,24 @@ function SessionModsBand(props: {
   const active = useRef<symbol | undefined>(undefined)
   const pressLock = useRef(false)
   const inFlight = useRef<string | undefined>(undefined)
+  const triggerRetry = useCallback((): void => {
+    setSnapshot(null)
+    setFailed(false)
+    setPending(false)
+    reportFailure(undefined)
+    setRetry((value) => value + 1)
+  }, [reportFailure])
   useEffect(() => {
     const epoch = Symbol()
     active.current = epoch
+    const controller = new AbortController()
     let requestId: string | undefined
     let generation: number | undefined
+    let consecutiveFailures = 0
     pressLock.current = false
     void (async () => {
-      try {
-        while (active.current === epoch) {
+      while (active.current === epoch && !controller.signal.aborted) {
+        try {
           requestId = `mods-read-${crypto.randomUUID()}`
           const result = await request<ModsBandReadResult>({
             type: 'mods.band.read',
@@ -52,7 +106,10 @@ function SessionModsBand(props: {
             },
           })
           requestId = undefined
-          if (active.current !== epoch) break
+          if (active.current !== epoch || controller.signal.aborted) break
+          consecutiveFailures = 0
+          setFailed(false)
+          reportFailure(undefined)
           if (!result.available) {
             setSnapshot(null)
             break
@@ -64,14 +121,26 @@ function SessionModsBand(props: {
               previous !== null && previous.generation > next.generation ? previous : next,
             )
           }
+        } catch {
+          requestId = undefined
+          if (active.current !== epoch || controller.signal.aborted) break
+          const backoffMs = retryDelaysMs[consecutiveFailures]
+          if (backoffMs !== undefined) {
+            consecutiveFailures += 1
+            const shouldContinue = await waitForRetryDelay(backoffMs, controller.signal)
+            if (!shouldContinue || active.current !== epoch) break
+            continue
+          }
+          setFailed(true)
+          reportFailure({ retry: triggerRetry })
+          break
         }
-      } catch {
-        requestId = undefined
-        if (active.current === epoch) setFailed(true)
       }
     })()
     return () => {
       active.current = undefined
+      controller.abort()
+      reportFailure(undefined)
       for (const targetRequestId of [requestId, inFlight.current])
         if (targetRequestId !== undefined)
           void request({
@@ -81,13 +150,14 @@ function SessionModsBand(props: {
           }).catch(() => {})
       inFlight.current = undefined
     }
-  }, [props.sessionId, request, retry])
+  }, [props.sessionId, reportFailure, request, retry, retryDelaysMs, triggerRetry])
   const press = (actionId: string): void => {
     if (snapshot === null || pressLock.current || active.current === undefined) return
     const epoch = active.current
     pressLock.current = true
     setPending(true)
     setFailed(false)
+    reportFailure(undefined)
     inFlight.current = `mods-press-${crypto.randomUUID()}`
     void request<ModsBandReadResult>({
       type: 'mods.band.press',
@@ -102,7 +172,10 @@ function SessionModsBand(props: {
         )
       })
       .catch(() => {
-        if (active.current === epoch) setFailed(true)
+        if (active.current === epoch) {
+          setFailed(true)
+          reportFailure({ retry: triggerRetry })
+        }
       })
       .finally(() => {
         if (active.current !== epoch) return
@@ -111,25 +184,21 @@ function SessionModsBand(props: {
         setPending(false)
       })
   }
-  if (!failed && (snapshot === null || snapshot.tree === null)) return null
+  const showInlineFailure = failed && !hasExternalFailureHost
+  if (!showInlineFailure && (snapshot === null || snapshot.tree === null)) return null
   return (
     <div className="dsh-mods-band" role="group" aria-label={t('mods.band')}>
       {snapshot?.tree?.map((node, index) => (
         <BandNode key={index} node={node} pending={pending || failed} press={press} />
       ))}
-      {failed ? (
+      {showInlineFailure ? (
         <div role="status">
           {t('mods.failed')}{' '}
           <button
             type="button"
             className="dsh-button dsh-button--secondary dsh-button--compact"
             disabled={pending}
-            onClick={() => {
-              setSnapshot(null)
-              setFailed(false)
-              setPending(false)
-              setRetry((value) => value + 1)
-            }}
+            onClick={triggerRetry}
           >
             {t('plugins.bundles.retry')}
           </button>

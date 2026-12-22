@@ -10,7 +10,7 @@ import { RuntimeMissingView } from './features/runtime/RuntimeMissingView.js'
 import { RuntimeConnectionView } from './features/runtime/RuntimeConnectionView.js'
 import { ConnectedComposer } from './features/composer/ConnectedComposer.js'
 import { ReadOnlySessionLabel } from './features/composer/ReadOnlySessionLabel.js'
-import { ModsBand } from './features/mods/ModsBand.js'
+import { ModsBand, type ModsBandFailure } from './features/mods/ModsBand.js'
 import { SessionInspector } from './features/inspector/SessionInspector.js'
 import type { AppNotice } from './features/shell/AppNotices.js'
 import { AppHeader } from './features/shell/AppHeader.js'
@@ -377,6 +377,25 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     setDismissedConnectionError(undefined)
   }
   const [dismissedTimelineNotices, setDismissedTimelineNotices] = useState<ReadonlySet<string>>(new Set())
+  const modsBandSessionKey =
+    backend.kind === 'connected' && active !== undefined ? `${state.connectionEpoch}:${active.id}` : undefined
+  const [modsBandFailure, setModsBandFailure] = useState<
+    { readonly key: string; readonly retry: () => void } | undefined
+  >()
+  const handleModsBandFailureChange = useCallback(
+    (failure: ModsBandFailure | undefined): void => {
+      if (modsBandSessionKey === undefined) return
+      setModsBandFailure((current) => {
+        if (failure === undefined) return current?.key === modsBandSessionKey ? undefined : current
+        return { key: modsBandSessionKey, retry: failure.retry }
+      })
+    },
+    [modsBandSessionKey],
+  )
+  const activeModsBandFailure =
+    modsBandSessionKey !== undefined && modsBandFailure?.key === modsBandSessionKey
+      ? modsBandFailure
+      : undefined
   const notices: AppNotice[] = []
   const [guidingConnection, setGuidingConnection] = useState(false)
   if (error !== undefined && !(guidingConnection && error.initializing)) {
@@ -456,6 +475,23 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     sessionNotices.delete(key)
     sessionNotices.set(key, notice)
     if (sessionNotices.size > 30) sessionNotices.delete(sessionNotices.keys().next().value!)
+  }
+  if (activeModsBandFailure !== undefined) {
+    notices.push({
+      id: `mods-band:${activeModsBandFailure.key}`,
+      tone: 'warning',
+      title: t('mods.failed'),
+      dismissLabel: t('app.dismissError'),
+      onDismiss: () => setModsBandFailure(undefined),
+      action: {
+        label: t('plugins.bundles.retry'),
+        icon: 'refresh',
+        run: () => {
+          setModsBandFailure(undefined)
+          activeModsBandFailure.retry()
+        },
+      },
+    })
   }
   notices.push(
     ...[...sessionNotices.values()].reverse().filter((notice) => !dismissedTimelineNotices.has(notice.id)),
@@ -942,6 +978,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         key={`${state.connectionEpoch}:${active.id}`}
                         sessionId={active.id}
                         featureRequest={store.featureRequest}
+                        onFailureChange={handleModsBandFailureChange}
                       />
                     ) : null}
                     {runningChildren > 0 ? (

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import type { AppStore } from '../../app/store.js'
-import { ModsBand } from './ModsBand.js'
+import { ModsBand, type ModsBandFailure } from './ModsBand.js'
 afterEach(cleanup)
 const drawing = (generation: number): unknown => ({
   kind: 'mods.band',
@@ -51,7 +51,59 @@ it('presses once, ignores an older reply, and cancels both outstanding requests 
   expect(cancelled).toHaveLength(2)
 })
 
-it('stops on an unavailable optional service and retries a safe failure', async () => {
+it('silently retries transient read failures with backoff before surfacing a failure', async () => {
+  const onFailureChange = vi.fn<(failure: ModsBandFailure | undefined) => void>()
+  const request = vi
+    .fn<AppStore['featureRequest']>()
+    .mockRejectedValueOnce(new Error('transient 1'))
+    .mockRejectedValueOnce(new Error('transient 2'))
+    .mockResolvedValue({ kind: 'mods.band', available: false, snapshot: null })
+  render(
+    <ModsBand
+      sessionId="s1"
+      retryDelaysMs={[5, 5]}
+      onFailureChange={onFailureChange}
+      featureRequest={async <T,>(message: FeatureRequest) => (await request(message)) as T}
+    />,
+  )
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
+  expect(screen.queryByRole('group')).toBeNull()
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(onFailureChange.mock.calls.some(([arg]) => arg !== undefined)).toBe(false)
+})
+
+it('reports exhausted read failures to the header bell host instead of rendering above the composer', async () => {
+  const onFailureChange = vi.fn<(failure: ModsBandFailure | undefined) => void>()
+  const request = vi
+    .fn<AppStore['featureRequest']>()
+    .mockRejectedValueOnce(new Error('PRIVATE diagnostic 1'))
+    .mockRejectedValueOnce(new Error('PRIVATE diagnostic 2'))
+    .mockResolvedValue({ kind: 'mods.band', available: false, snapshot: null })
+  render(
+    <ModsBand
+      sessionId="s1"
+      retryDelaysMs={[5]}
+      onFailureChange={onFailureChange}
+      featureRequest={async <T,>(message: FeatureRequest) => (await request(message)) as T}
+    />,
+  )
+  await waitFor(() =>
+    expect(onFailureChange.mock.calls.some(([arg]) => typeof arg?.retry === 'function')).toBe(true),
+  )
+  expect(request).toHaveBeenCalledTimes(2)
+  // Never renders an inline failure banner above the composer when hosted by the bell.
+  expect(screen.queryByRole('group')).toBeNull()
+  expect(screen.queryByText(/PRIVATE diagnostic/)).toBeNull()
+  const reported = onFailureChange.mock.calls.findLast(([arg]) => typeof arg?.retry === 'function')?.[0]
+  expect(reported).toBeDefined()
+  act(() => {
+    reported?.retry()
+  })
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3))
+  expect(onFailureChange).toHaveBeenLastCalledWith(undefined)
+})
+
+it('stops on an unavailable optional service and retries a safe failure when rendered standalone', async () => {
   const request = vi
     .fn<AppStore['featureRequest']>()
     .mockRejectedValueOnce(new Error('PRIVATE diagnostic'))
@@ -59,6 +111,7 @@ it('stops on an unavailable optional service and retries a safe failure', async 
   render(
     <ModsBand
       sessionId="s1"
+      retryDelaysMs={[]}
       featureRequest={async <T,>(message: FeatureRequest) => (await request(message)) as T}
     />,
   )
