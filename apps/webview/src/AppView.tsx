@@ -6,6 +6,7 @@ import { motionScale } from './app/motion.js'
 import { AppErrorBoundary } from './features/errors/AppErrorBoundary.js'
 import { AppSettingsDrawer } from './features/settings/AppSettingsDrawer.js'
 import { ScheduleDrawer } from './features/schedules/ScheduleDrawer.js'
+import { SessionPreviewDialog } from './features/sessions/SessionPreviewDialog.js'
 import { RuntimeMissingView } from './features/runtime/RuntimeMissingView.js'
 import { RuntimeConnectionView } from './features/runtime/RuntimeConnectionView.js'
 import { ConnectedComposer } from './features/composer/ConnectedComposer.js'
@@ -124,6 +125,9 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     runtimeUpdateVisible,
     scheduleOnOpenLinkedSession,
     scheduleOnStartSession,
+    schedulePrepareLinkedSession,
+    scheduleLinkedSessionPreview,
+    scheduleOnCloseLinkedSessionPreview,
     sessionControl,
     sidebarDocked,
     sidebarOpen,
@@ -568,6 +572,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           subscribeFeature={store.subscribeFeature}
           onStartScheduleSession={scheduleOnStartSession}
           getLinkedSession={getScheduleLinkedSession}
+          prepareLinkedSession={schedulePrepareLinkedSession}
           onOpenLinkedSession={scheduleOnOpenLinkedSession}
           connectionEpoch={state.connectionEpoch ?? 0}
         />
@@ -1125,6 +1130,24 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
           )}
         </ConversationBody>
       </main>
+      {scheduleLinkedSessionPreview === undefined ? null : (
+        <SessionPreviewDialog
+          key={`${scheduleLinkedSessionPreview.workspaceId}/${scheduleLinkedSessionPreview.sessionId}`}
+          workspace={{
+            id: scheduleLinkedSessionPreview.workspaceId,
+            name: scheduleLinkedSessionPreview.workspaceName,
+            canOpen: false,
+            canPin: false,
+          }}
+          session={{
+            id: scheduleLinkedSessionPreview.sessionId,
+            title: scheduleLinkedSessionPreview.title,
+          }}
+          request={store.workspaceBrowser}
+          allowOpen={false}
+          onClose={scheduleOnCloseLinkedSessionPreview}
+        />
+      )}
     </AppErrorBoundary>
   )
 }

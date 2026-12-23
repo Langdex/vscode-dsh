@@ -155,6 +155,29 @@ export async function workspaceBrowser(
     directory === undefined
       ? backend.sessions.list({ workspaceId }, signal)
       : backend.sessions.list({ workspaceId }, signal, { workspaceSnapshot: directory.registry })
+  if (request.action === 'locateLinkedSession') {
+    if (!request.sessionId) throw denied()
+    const archived =
+      directory?.registry.archivedSessionIds ??
+      new Set(await backend.workspaces.listArchivedSessionIds(signal))
+    signal.throwIfAborted()
+    if (archived.has(request.sessionId)) return { status: 'archived' }
+    for (const candidate of workspaces) {
+      const page = await listWorkspaceSessions(candidate.id)
+      signal.throwIfAborted()
+      const found = page.items.find(
+        (item) => item.id === request.sessionId && visibleBrowserSession(item, sessionFilters()),
+      )
+      if (found !== undefined)
+        return {
+          status: 'available',
+          title: found.title,
+          workspaceId: candidate.id,
+          workspaceName: candidate.name,
+        }
+    }
+    return { status: 'missing' }
+  }
   if (request.action === 'pin' || request.action === 'unpin') {
     const workspace = workspaces.find((item) => item.id === request.workspaceId)
     if (workspace === undefined || deps.parentWorkspaces === undefined || !vscode.workspace.isTrusted)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionSummary, WorkspaceSummary } from '@dsh-vscode/domain'
-import { resolveScheduleSessionLink } from './session-link.js'
+import { parseLinkedSessionLookup, resolveScheduleSessionLink } from './session-link.js'
 
 const session: SessionSummary = {
   id: 'session-one',
@@ -59,5 +59,66 @@ describe('resolveScheduleSessionLink', () => {
     expect(resolveScheduleSessionLink('session-one', 'error', [session], [workspace], [])).toEqual({
       status: 'error',
     })
+  })
+})
+
+describe('parseLinkedSessionLookup', () => {
+  it('returns the original workspace metadata for a located Session', () => {
+    expect(
+      parseLinkedSessionLookup(
+        {
+          status: 'available',
+          title: '  Remote review  ',
+          workspaceId: ' workspace-two ',
+          workspaceName: ' Other project ',
+        },
+        'remote-session',
+      ),
+    ).toEqual({
+      status: 'available',
+      title: 'Remote review',
+      preview: { workspaceId: 'workspace-two', workspaceName: 'Other project' },
+    })
+  })
+
+  it('falls back to the Session id for an empty title', () => {
+    expect(
+      parseLinkedSessionLookup(
+        {
+          status: 'available',
+          title: '   ',
+          workspaceId: 'workspace-two',
+          workspaceName: 'Other project',
+        },
+        'remote-session',
+      ),
+    ).toEqual({
+      status: 'available',
+      title: 'remote-session',
+      preview: { workspaceId: 'workspace-two', workspaceName: 'Other project' },
+    })
+  })
+
+  it('preserves archived and missing results', () => {
+    expect(parseLinkedSessionLookup({ status: 'archived' }, 'remote-session')).toEqual({
+      status: 'archived',
+    })
+    expect(parseLinkedSessionLookup({ status: 'missing' }, 'remote-session')).toEqual({
+      status: 'missing',
+    })
+  })
+
+  it.each([
+    null,
+    [],
+    'available',
+    {},
+    { status: 'available' },
+    { status: 'available', title: 'Task', workspaceId: '', workspaceName: 'Other' },
+    { status: 'available', title: 'Task', workspaceId: 'workspace-two', workspaceName: '   ' },
+    { status: 'available', title: 'Task', workspaceId: 2, workspaceName: 'Other' },
+    { status: 'unknown' },
+  ])('rejects a malformed or unknown lookup response %#', (value) => {
+    expect(parseLinkedSessionLookup(value, 'remote-session')).toEqual({ status: 'error' })
   })
 })

@@ -15,6 +15,7 @@ export interface ScheduleDrawerProps {
   readonly subscribeFeature: (listener: (message: FeatureHostEvent) => void) => () => void
   readonly onStartScheduleSession: (prompt: string) => Promise<string>
   readonly getLinkedSession: (sessionId: string) => ScheduleSessionLink
+  readonly prepareLinkedSession?: ((sessionId: string) => void) | undefined
   readonly onOpenLinkedSession: (sessionId: string) => void
   readonly connectionEpoch: number
 }
@@ -66,6 +67,7 @@ export function ScheduleDrawer(props: ScheduleDrawerProps): ReactElement | null 
             subscribeFeature={props.subscribeFeature}
             onStartScheduleSession={props.onStartScheduleSession}
             getLinkedSession={props.getLinkedSession}
+            prepareLinkedSession={props.prepareLinkedSession}
             onOpenLinkedSession={props.onOpenLinkedSession}
             connectionEpoch={props.connectionEpoch}
           />
