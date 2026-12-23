@@ -128,31 +128,22 @@ describe('automation schedule formatting', () => {
     expect(formatAutomationFrequency(weekly, translate, 'Asia/Shanghai')).toBe('Weekly on Fri at 17:45')
   })
   it('formats the next run with a localized countdown and overdue text', () => {
+    // The absolute label uses the device clock. Keep the countdown independent of its offset.
+    const run = new Date(2026, 11, 23, 17, 30)
+    const scheduledAt = run.toISOString()
+    const twoDays = 48 * 60 * 60 * 1000
+    const before = run.getTime() - twoDays + 30 * 60 * 1000
     setActiveLocale('zh')
-    const zh = formatAutomationNextRun(
-      '2026-12-23T09:30:00.000Z',
-      'zh',
-      translate,
-      Date.parse('2026-12-21T18:00:00.000+08:00'),
-    )
+    const zh = formatAutomationNextRun(scheduledAt, 'zh', translate, before)
     expect(zh).toEqual({ absolute: '12月23日 17:30', relative: '2天后' })
     setActiveLocale('en')
-    const en = formatAutomationNextRun(
-      '2026-12-23T09:30:00.000Z',
-      'en',
-      translate,
-      Date.parse('2026-12-21T18:00:00.000+08:00'),
-    )
+    const en = formatAutomationNextRun(scheduledAt, 'en', translate, before)
     expect(en).toEqual({ absolute: 'Dec 23, 2026, 17:30', relative: 'in 2 days' })
     setActiveLocale('zh')
-    expect(
-      formatAutomationNextRun(
-        '2026-12-23T09:30:00.000Z',
-        'zh',
-        translate,
-        Date.parse('2026-12-25T09:30:00.000Z'),
-      ),
-    ).toEqual({ absolute: '12月23日 17:30', relative: '已逾期 2天' })
+    expect(formatAutomationNextRun(scheduledAt, 'zh', translate, run.getTime() + twoDays)).toEqual({
+      absolute: '12月23日 17:30',
+      relative: '已逾期 2天',
+    })
     expect(formatAutomationNextRun('not-a-date', 'en', translate)).toBeUndefined()
   })
 })

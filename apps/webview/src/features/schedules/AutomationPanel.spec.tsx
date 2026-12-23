@@ -7,6 +7,11 @@ import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 
 import { AutomationPanel, type AutomationCatalog } from './AutomationPanel.js'
 
+vi.mock(import('./schedule-model.js'), async (original) => ({
+  ...(await original()),
+  systemTimeZone: () => 'Asia/Shanghai',
+}))
+
 type PanelProps = Parameters<typeof AutomationPanel>[0]
 type AutomationPayload = Extract<FeatureRequest, { type: 'automation.execute' }>['payload']
 

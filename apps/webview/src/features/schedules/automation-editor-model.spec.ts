@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Automation } from '@dsh-vscode/domain'
 
 import {
@@ -10,6 +10,11 @@ import {
   initialEditorDraft,
   type EditorDraft,
 } from './automation-editor-model.js'
+
+vi.mock(import('./schedule-model.js'), async (original) => ({
+  ...(await original()),
+  systemTimeZone: () => 'Asia/Shanghai',
+}))
 
 const NOW = Date.parse('2026-12-22T13:01:40.000Z') // 21:01:40 in Asia/Shanghai
 const ZONE = 'Asia/Shanghai'
