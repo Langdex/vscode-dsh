@@ -5,12 +5,27 @@ export interface Automation {
   readonly revision: string | null
   readonly target: 'session' | 'new' | 'new_once'
   readonly sessionId?: string
+  /** Workspace binding resolved by the application layer for new-session tasks. */
+  readonly workspaceId?: string
   readonly lastDelivery?: string
   readonly running: boolean
 }
-export type AutomationTiming = ScheduleTimingChange | { readonly kind: 'after'; readonly seconds: number }
+export type AutomationTiming =
+  | ScheduleTimingChange
+  | { readonly kind: 'after'; readonly seconds: number }
+  | { readonly kind: 'rrule'; readonly rrule: string }
+/** Destination chosen when an automation is created. */
+export type AutomationTargetKind = 'new_once' | 'new'
 export type AutomationAction =
-  | { action: 'create'; workspaceId: string; title: string; prompt: string; timing: AutomationTiming }
+  | {
+      action: 'create'
+      workspaceId: string
+      title: string
+      prompt: string
+      timing: AutomationTiming
+      /** `new_once` reuses the Session created by the first run; `new` starts one per run. */
+      target: AutomationTargetKind
+    }
   | {
       action: 'update'
       id: string
@@ -18,6 +33,12 @@ export type AutomationAction =
       title: string
       prompt: string
       timing?: AutomationTiming | undefined
+      /** Changing the destination is optional; an omitted target preserves the existing binding. */
+      target?: AutomationTargetKind | 'session' | undefined
+      /** Bound Session, required when keeping a `session` target through an update. */
+      sessionId?: string | undefined
+      /** Selected workspace when switching an existing task to a new-session target. */
+      workspaceId?: string | undefined
     }
   | { action: 'pause' | 'resume' | 'delete' | 'run'; id: string; revision: string | null }
   | { action: 'history'; id: string }

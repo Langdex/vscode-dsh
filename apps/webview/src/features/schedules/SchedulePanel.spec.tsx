@@ -157,17 +157,22 @@ describe('SchedulePanel', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: /Daily briefing/u }))
     expect(requests).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: 'New task' }))
-    await waitFor(() =>
-      expect(requests[1]).toMatchObject({
-        type: 'automation.execute',
-        payload: {
-          action: 'create',
-          workspaceId: 'w',
-          timing: { kind: 'weekly', weekdays: [1, 2, 3, 4, 5], time: '09:00:00' },
-        },
-      }),
+    const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Create' })
+    expect(create.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Task name'), { target: { value: '晨间简报' } })
+    expect(screen.getByText('Unsaved changes')).toBeDefined()
+    expect(create.disabled).toBe(false)
+    fireEvent.click(create)
+    await waitFor(() => expect(requests).toHaveLength(2))
+    const request = requests[1]
+    if (
+      request?.type !== 'automation.execute' ||
+      request.payload.action !== 'create' ||
+      request.payload.timing.kind !== 'rrule'
     )
+      throw new Error('Expected a guided RRULE creation request.')
+    expect(request).toMatchObject({ payload: { workspaceId: 'w', title: '晨间简报' } })
+    expect(request.payload.timing.rrule).toMatch(/\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR$/u)
   })
   it('offers templates from the split button even with active tasks', async () => {
     const { requests } = mountPanel({

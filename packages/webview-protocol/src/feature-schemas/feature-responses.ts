@@ -89,6 +89,7 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
               target: z.enum(['new', 'session', 'new_once']),
               status: z.enum(['active', 'paused', 'ended']),
               sessionId: id.optional(),
+              workspaceId: id.optional(),
               revision: scheduleTimestamp.nullable(),
               running: z.boolean(),
               lastDelivery: scheduleTimestamp.optional(),
