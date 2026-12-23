@@ -650,6 +650,8 @@
   "composer.runningHint": "按 Enter {enter}，按 Ctrl/Cmd+Enter {accelerated}，按 Shift+Enter 换行",
   "composer.idleHintShort": "Enter 发送",
   "composer.runningHintShort": "Enter {enter} · Ctrl+Enter {accelerated}",
+  "composer.resumeQueue": "恢复队列",
+  "app.error.resumeQueue": "无法恢复排队消息。",
   "composer.stopResponse": "停止响应",
   "composer.sendMessage": "发送消息",
   "composer.queueMessage": "排队发送消息",

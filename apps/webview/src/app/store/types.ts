@@ -184,6 +184,7 @@ export interface AppState extends SessionModelDirectoryState {
   readonly subagentModelSelection?: boolean
   readonly subagentFollowUpWithoutLiveParent?: boolean
   readonly workspaceArchiveAll?: boolean
+  readonly queueResume?: boolean
   readonly sessionRestore?: boolean
   readonly jobControllerAvailable: boolean
   /** Safe compatibility warning for an unknown/fallback DSH runtime. */
@@ -450,6 +451,7 @@ export interface AppActions {
   removeQueue(inputId: string): Promise<void>
   steerQueue(inputId: string): Promise<void>
   /** Steer every still-queued pending input into the running turn (official empty-draft accelerated Enter). */
+  resumeQueue(sessionId: string): Promise<void>
   steerAllQueued(): Promise<void>
   loadFeedback(sessionId: string): Promise<void>
   /** Ensure the active session's feedback catalog is seeded before deciding to retract. */

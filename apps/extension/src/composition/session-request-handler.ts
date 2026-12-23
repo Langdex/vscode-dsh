@@ -437,6 +437,22 @@ export function createSessionRequestHandler(
       return sessionUseCases.cancel(request.payload.sessionId, signal)
     }
 
+    if (request.type === 'session.queue.resume') {
+      const backend = backendService.requireBackend()
+      const { sessionId } = request.payload
+      await requireCurrentWorkspaceSession(sessionId, signal, { controlOnly: true })
+      if (
+        backend !== backendService.requireBackend() ||
+        !backend.connection.capabilities.queueResume ||
+        !backend.sessions.resumeQueue
+      )
+        throw new AppError({
+          code: 'CAPABILITY_UNAVAILABLE',
+          message: 'Queue resume unavailable.',
+          retryable: false,
+        })
+      return backend.sessions.resumeQueue(sessionId, signal)
+    }
     if (request.type === 'session.queue.list') {
       await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
       return publicList(

@@ -801,6 +801,16 @@ const useAppControllerImpl = () => {
       .cancelSession(active.id)
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t('app.error.cancel')))
   })
+  const composerOnResumeQueue = useStableCallback(async (): Promise<void> => {
+    if (!active || !state.queueResume) return
+    setComposerSubmitError(undefined)
+    try {
+      await store.resumeQueue(active.id)
+    } catch (reason) {
+      if (mountedRef.current && store.getState().activeSessionId === active.id)
+        setComposerSubmitError(composerErrorMessage(reason, t, t('app.error.resumeQueue')))
+    }
+  })
   const composerOnSteerQueue = useStableCallback((): Promise<void> => {
     // A retry starts from a clean slate; the previous rejection is stale now.
     setComposerSubmitError(undefined)
@@ -1139,6 +1149,7 @@ const useAppControllerImpl = () => {
     composerOnRemoveAttachment,
     composerOnRemoveEditorContext,
     composerOnSelectOpenFile,
+    composerOnResumeQueue,
     composerOnSteerQueue,
     composerOnSubmit,
     composerOnToggleOpenFilePicker,

@@ -53,6 +53,7 @@ export function requiresTrustedWorkspace(type: WebviewRequest['type']): boolean 
     case 'session.transcript.index':
     case 'session.transcript.openContent':
     case 'session.sendPrompt':
+    case 'session.queue.resume':
     case 'session.queue.list':
     case 'session.queue.update':
     case 'session.queue.steer':

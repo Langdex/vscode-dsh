@@ -171,6 +171,7 @@ export interface ComposerProps {
   readonly onSubmit: (mode: RunningInputMode, signal?: AbortSignal) => void | Promise<void>
   readonly onCancel: () => void
   /** Steer every still-queued pending input into the running turn. */
+  readonly onResumeQueue?: (() => Promise<void>) | undefined
   readonly onSteerQueue: () => void | Promise<void>
   /** Pending inbox rows, used to gate the empty-draft accelerated Enter. */
   readonly queue: readonly QueuedInput[]
@@ -356,13 +357,32 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
   const acceleratedModeLabel = t(busyEnter === 'steer' ? 'queue.mode.queue' : 'queue.mode.steer')
   const canSendWhileRunning = props.running && !inputBlocked && !empty
   const stoppable = sending || (props.running && !canSendWhileRunning)
-  const primaryLabel = sending
-    ? t('composer.cancelSend')
-    : stoppable
-      ? t('composer.stopResponse')
-      : props.running
-        ? t(sendMode === 'steer' ? 'composer.steerMessage' : 'composer.queueMessage')
-        : t('composer.sendMessage')
+  const resumePending = useRef(false)
+  const [resuming, setResuming] = useState(false)
+  const resumable =
+    !stoppable &&
+    !props.running &&
+    empty &&
+    !!props.onResumeQueue &&
+    props.queue.some((item) => item.mode === 'queue')
+  const resume = (): void => {
+    if (!props.onResumeQueue || resumePending.current) return
+    resumePending.current = true
+    setResuming(true)
+    void props.onResumeQueue().finally(() => {
+      resumePending.current = false
+      setResuming(false)
+    })
+  }
+  const primaryLabel = resumable
+    ? t('composer.resumeQueue')
+    : sending
+      ? t('composer.cancelSend')
+      : stoppable
+        ? t('composer.stopResponse')
+        : props.running
+          ? t(sendMode === 'steer' ? 'composer.steerMessage' : 'composer.queueMessage')
+          : t('composer.sendMessage')
   const cancel = (): void => {
     cancelSubmission()
     cancelCommand()
@@ -1066,17 +1086,17 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           ) : null}
           <button
             className={`dsh-button dsh-composer__submit ${stoppable ? 'dsh-button--danger' : 'dsh-button--primary'}`}
-            type={stoppable ? 'button' : 'submit'}
-            onClick={stoppable ? cancel : undefined}
+            type={stoppable || resumable ? 'button' : 'submit'}
+            onClick={stoppable ? cancel : resumable ? resume : undefined}
             aria-label={primaryLabel}
             title={primaryLabel}
-            aria-busy={sending}
+            aria-busy={sending || resuming}
             onMouseDown={(event) => {
               if (!focused || event.button !== 0 || props.disabled) return
               event.preventDefault()
               textareaRef.current?.focus({ preventScroll: true })
             }}
-            disabled={props.disabled || (!stoppable && (inputBlocked || empty))}
+            disabled={props.disabled || resuming || (!stoppable && (inputBlocked || (empty && !resumable)))}
           >
             {sending ? (
               <svg className="dsh-composer__sending" viewBox="0 0 24 24" aria-hidden="true">
@@ -1091,11 +1111,13 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
               />
             )}
             <span className="dsh-composer__send-label">
-              {stoppable
-                ? t('composer.stop')
-                : props.running
-                  ? t(sendMode === 'steer' ? 'queue.mode.steer' : 'queue.mode.queue')
-                  : t('composer.send')}
+              {resumable
+                ? t('composer.resumeQueue')
+                : stoppable
+                  ? t('composer.stop')
+                  : props.running
+                    ? t(sendMode === 'steer' ? 'queue.mode.steer' : 'queue.mode.queue')
+                    : t('composer.send')}
             </span>
           </button>
         </div>

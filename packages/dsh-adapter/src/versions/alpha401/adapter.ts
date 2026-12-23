@@ -1,4 +1,7 @@
-import type { BackendEndpoint } from '@dsh-vscode/domain'
+import type { BackendCandidate, BackendCapabilities, BackendEndpoint } from '@dsh-vscode/domain'
+import type { Rc6SessionRepositoryOptions } from '../../repositories/session-repository.js'
+import type { Rc6WorkspaceRepository } from '../../repositories/workspace-repository.js'
+import { Alpha401SessionRepository } from './session-repository.js'
 import type { VersionAdapterIdentity } from '../../adapter-base.js'
 import type { AlphaLoopbackApiClient, AlphaLoopbackApiClientOptions } from '../alpha/transport.js'
 import { Rc304VersionAdapter } from '../rc304/adapter.js'
@@ -28,6 +31,20 @@ export class Alpha401VersionAdapter extends Rc304VersionAdapter {
       validateEnvironmentBaseline,
       validateEnvironmentDelta,
     }
+  }
+  public override async probe(
+    candidate: BackendCandidate,
+    signal?: AbortSignal,
+  ): Promise<BackendCapabilities | undefined> {
+    const result = await super.probe(candidate, signal)
+    return result?.compatibilityMode === 'exact' ? { ...result, queueResume: true } : result
+  }
+  protected override createSessionRepository(
+    transport: AlphaLoopbackApiClient,
+    workspaces: Rc6WorkspaceRepository,
+    options: Rc6SessionRepositoryOptions,
+  ): Alpha401SessionRepository {
+    return new Alpha401SessionRepository(transport, workspaces, this.options.samePath, options)
   }
   protected override workspaceDirectory(transport: AlphaLoopbackApiClient): EnvironmentWorkspaceRepository {
     return new EnvironmentWorkspaceRepository(transport)

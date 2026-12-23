@@ -12,7 +12,7 @@ import { unwrapOptionalRpcResultValue, unwrapRpcResultValue } from '../rc6/rpc.j
 
 export class Rc301SessionRepository extends Rc222SessionRepository {
   public constructor(
-    private readonly client: AlphaLoopbackApiClient,
+    protected readonly client: AlphaLoopbackApiClient,
     workspaces: Rc6WorkspaceRepository,
     samePath: ((left: string, right: string) => boolean) | undefined,
     options: Rc6SessionRepositoryOptions,

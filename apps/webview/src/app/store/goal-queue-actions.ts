@@ -20,6 +20,7 @@ export interface GoalQueueActions {
   removeQueue(inputId: string): Promise<void>
   steerQueue(inputId: string): Promise<void>
   /** Steer every still-queued pending input into the running turn (official empty-draft accelerated Enter). */
+  resumeQueue(sessionId: string): Promise<void>
   steerAllQueued(): Promise<void>
 }
 
@@ -101,5 +102,19 @@ export function createGoalQueueActions(dependencies: GoalQueueActionDependencies
     if (failed) throw firstFailure
   }
 
-  return { updateGoal, clearGoal, updateQueue, removeQueue, steerQueue, steerAllQueued }
+  const resumeQueue = async (sessionId: string): Promise<void> => {
+    const state = getState()
+    if (
+      state.activeSessionId !== sessionId ||
+      !state.queueResume ||
+      !state.queue.some((item) => item.sessionId === sessionId && item.mode === 'queue')
+    )
+      return
+    await client.request<unknown>({
+      type: 'session.queue.resume',
+      requestId: requestId(),
+      payload: { sessionId },
+    })
+  }
+  return { resumeQueue, updateGoal, clearGoal, updateQueue, removeQueue, steerQueue, steerAllQueued }
 }

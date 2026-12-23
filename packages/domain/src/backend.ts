@@ -111,6 +111,7 @@ export interface SessionRepository {
   enqueuePrompt(input: PromptInput, mode: RunningInputMode, signal?: AbortSignal): Promise<QueuedInput>
   listQueue(sessionId: string, signal?: AbortSignal): Promise<readonly QueuedInput[]>
   updateQueuedInput(inputId: string, text: string, signal?: AbortSignal): Promise<void>
+  resumeQueue?(sessionId: string, signal?: AbortSignal): Promise<void>
   removeQueuedInput(inputId: string, signal?: AbortSignal): Promise<void>
   convertQueuedInputToSteer(inputId: string, signal?: AbortSignal): Promise<void>
   /** Host-side queue ownership used to authorize id-only queue mutations. */

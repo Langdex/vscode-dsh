@@ -650,6 +650,8 @@
   "composer.runningHint": "Enter: {enter}, Ctrl/Cmd+Enter: {accelerated}, Shift+Enter: New line",
   "composer.idleHintShort": "Enter to send",
   "composer.runningHintShort": "Enter: {enter} · Ctrl+Enter: {accelerated}",
+  "composer.resumeQueue": "Resume queue",
+  "app.error.resumeQueue": "Could not resume queued messages.",
   "composer.stopResponse": "Stop response",
   "composer.sendMessage": "Send message",
   "composer.queueMessage": "Queue message",

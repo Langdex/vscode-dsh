@@ -176,6 +176,9 @@ export const sessionRequestSchemas = [
     })
     .strict(),
   z
+    .object({ type: z.literal('session.queue.resume'), ...requestBase, payload: z.object(session).strict() })
+    .strict(),
+  z
     .object({ type: z.literal('session.queue.list'), ...requestBase, payload: z.object(session).strict() })
     .strict(),
   z

@@ -435,6 +435,7 @@ const SESSION_WRITE_REQUESTS = new Set([
   'session.setAgentTeamMode',
   'session.sendPrompt',
   'session.queue.steer',
+  'session.queue.resume',
   'subagent.send',
   'subagent.selectModel',
 ])

@@ -28,6 +28,7 @@ export function publicState(state: BackendState, output?: readonly ConnectionLog
             ? {}
             : { connectionSource: state.backend.connectionSource }),
           ...(state.backend.capabilities.workspaceArchiveAll === true ? { workspaceArchiveAll: true } : {}),
+          ...(state.backend.capabilities.queueResume === true ? { queueResume: true } : {}),
           sessionRestore: state.backend.capabilities.sessionRestore === true,
           jobController: state.backend.capabilities.jobController === true,
           accountLifecycleAvailable: state.backend.capabilities.features.has('account-lifecycle'),

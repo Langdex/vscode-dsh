@@ -77,6 +77,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     composerOnRemoveAttachment,
     composerOnRemoveEditorContext,
     composerOnSelectOpenFile,
+    composerOnResumeQueue,
     composerOnSteerQueue,
     composerOnSubmit,
     composerOnToggleOpenFilePicker,
@@ -1099,6 +1100,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                           onRemoveAttachment={composerOnRemoveAttachment}
                           onSubmit={handleComposerSubmit}
                           onCancel={composerOnCancel}
+                          onResumeQueue={state.queueResume ? composerOnResumeQueue : undefined}
                           onSteerQueue={composerOnSteerQueue}
                           queue={state.queue}
                           submitError={composerSubmitError}

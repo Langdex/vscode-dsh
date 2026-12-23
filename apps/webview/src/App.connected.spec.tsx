@@ -329,6 +329,7 @@ function storeFor(state: AppState): AppStore {
     updateQueue: vi.fn(),
     removeQueue: vi.fn(),
     steerQueue: vi.fn(),
+    resumeQueue: vi.fn().mockResolvedValue(undefined),
     steerAllQueued: vi.fn().mockResolvedValue(undefined),
     loadFeedback: vi.fn().mockResolvedValue(undefined),
     ensureFeedback: vi.fn().mockResolvedValue(undefined),

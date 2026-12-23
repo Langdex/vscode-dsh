@@ -796,6 +796,42 @@ describe('Composer', () => {
     expect(onSubmit).toHaveBeenCalledWith('queue', expect.any(AbortSignal))
   })
 
+  it('resumes only an idle supported queue without sending another prompt', async () => {
+    const onSubmit = vi.fn()
+    const onResumeQueue = vi.fn(() => Promise.resolve())
+    const props = {
+      ...baseProps(),
+      onSubmit,
+      draft: '',
+      running: false,
+      queue: [
+        {
+          id: 'q1',
+          sessionId: 's1',
+          text: 'first',
+          attachments: [],
+          textOnly: true,
+          mode: 'queue' as const,
+          createdAt: '2026-08-17T05:00:00.000Z',
+        },
+      ],
+    }
+    const view = render(<Composer {...props} />)
+    expect(screen.queryByRole('button', { name: 'Resume queue' })).toBeNull()
+    view.rerender(<Composer {...props} onResumeQueue={onResumeQueue} />)
+    const button = screen.getByRole('button', { name: 'Resume queue' })
+    await act(async () => {
+      fireEvent.click(button)
+      fireEvent.click(button)
+      await Promise.resolve()
+    })
+    expect(onResumeQueue).toHaveBeenCalledTimes(1)
+    expect(onSubmit).not.toHaveBeenCalled()
+    view.rerender(<Composer {...props} draft="new prompt" onResumeQueue={onResumeQueue} />)
+    expect(screen.queryByRole('button', { name: 'Resume queue' })).toBeNull()
+    view.rerender(<Composer {...props} running onResumeQueue={onResumeQueue} />)
+    expect(screen.queryByRole('button', { name: 'Resume queue' })).toBeNull()
+  })
   it('steers every still-queued pending input on empty accelerated Enter while running', () => {
     const onSteerQueue = vi.fn()
     const onSubmit = vi.fn()
