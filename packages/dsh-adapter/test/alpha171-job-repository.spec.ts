@@ -58,6 +58,63 @@ async function expectMalformedFollow(transport: AlphaLoopbackApiClient, from = 0
 }
 
 describe('alpha171 Job Controller repository', () => {
+  it('shows only detached jobs and prefers their user-facing description', async () => {
+    const transport = client(() =>
+      asyncSequence({
+        type: 'rows',
+        jobs: [
+          { ...row, attached: true },
+          { ...row, id: 'background', description: 'Run checks' },
+          { ...row, id: 'blank-desc', description: '   ', label: 'fallback label', attached: false },
+        ],
+      }),
+    )
+    const jobs = await new Alpha171JobRepository(transport.client).list('session-1')
+    expect(jobs).toHaveLength(2)
+    expect(jobs[0]).toMatchObject({ id: 'background', label: 'Run checks' })
+    expect(jobs[1]).toMatchObject({ id: 'blank-desc', label: 'fallback label' })
+  })
+
+  it('rejects malformed attached and description fields and preserves description during follow', async () => {
+    const badAttached = client(() => asyncSequence({ type: 'rows', jobs: [{ ...row, attached: 'yes' }] }))
+    await expect(new Alpha171JobRepository(badAttached.client).list('session-1')).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+
+    const badDescription = client(() => asyncSequence({ type: 'rows', jobs: [{ ...row, description: 42 }] }))
+    await expect(new Alpha171JobRepository(badDescription.client).list('session-1')).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+
+    const followTransport = client(() =>
+      asyncSequence(
+        { type: 'opened', from: 0, job: { ...row, description: 'Build workspace', attached: false } },
+        {
+          type: 'status',
+          job: {
+            ...row,
+            description: 'Build workspace',
+            attached: false,
+            status: 'completed',
+            finishedAt: 20,
+          },
+        },
+      ),
+    )
+    const frames = []
+    for await (const frame of new Alpha171JobRepository(followTransport.client).follow(
+      'session-1',
+      'job-1',
+      0,
+    ))
+      frames.push(frame)
+    expect(frames).toHaveLength(2)
+    expect(frames[0]).toMatchObject({ type: 'opened', job: { label: 'Build workspace' } })
+    expect(frames[1]).toMatchObject({
+      type: 'status',
+      job: { label: 'Build workspace', status: 'completed' },
+    })
+  })
   it('uses the first whole-set frame for list and closes the dedicated stream', async () => {
     let closed = false
     const transport = client(() => ({

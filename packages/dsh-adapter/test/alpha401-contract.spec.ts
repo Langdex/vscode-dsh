@@ -40,4 +40,36 @@ describe('environment-aware session contract', () => {
     expect(validateEnvironmentDelta({ type: 'environmentRemoved', environmentId: 'a' })).toBe(true)
     expect(() => validateEnvironmentDelta({ type: 'environmentRemoved' })).toThrow()
   })
+
+  it('continues to admit compaction, retry, and legacy workflow history events on alpha401', () => {
+    const events = [
+      { seq: 1, time: 100, type: 'compaction/start', data: { compactionId: 'c1' } },
+      { seq: 2, time: 101, type: 'compaction/end', data: { compactionId: 'c1' } },
+      { seq: 3, time: 102, type: 'llm/retry-started', data: { retryId: 'r1', turn: 1, step: 1, retry: 1 } },
+      { seq: 4, time: 103, type: 'tool-workflow/run-start', data: { runId: 'w1', name: 'legacy-flow' } },
+      {
+        seq: 5,
+        time: 104,
+        type: 'tool-workflow/agent-start',
+        data: { runId: 'w1', seq: 1, label: 'Step 1', childId: 'child-1' },
+      },
+      {
+        seq: 6,
+        time: 105,
+        type: 'tool-workflow/agent-end',
+        data: { runId: 'w1', seq: 1, outcome: 'completed' },
+      },
+      {
+        seq: 7,
+        time: 106,
+        type: 'tool-workflow/run-end',
+        data: { runId: 'w1', stopReason: 'completed' },
+      },
+    ]
+    for (const event of events) {
+      const frame = { type: 'event', event }
+      expect(validAlpha171SessionEventFrame(frame, profile)).toBe(true)
+      expect(readAlpha171HistoryRecord(frame, profile)?.event).toEqual(event)
+    }
+  })
 })

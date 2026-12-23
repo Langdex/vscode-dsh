@@ -46,7 +46,11 @@ export class Alpha171JobRepository implements EventAwareJobRepository {
       if (frame === undefined || !hasExactKeys(frame, ['type', 'jobs']) || frame.type !== 'rows')
         throw malformedJobResponse('list frame')
       if (!Array.isArray(frame.jobs) || !frame.jobs.every(validJob)) throw malformedJobResponse('rows')
-      yield { type: 'jobs.updated', sessionId, jobs: frame.jobs.map(mapJob) }
+      yield {
+        type: 'jobs.updated',
+        sessionId,
+        jobs: frame.jobs.filter((job) => job.attached !== true).map(mapJob),
+      }
     }
     if (!signal.aborted) throw malformedJobResponse('stream ended')
   }
@@ -193,7 +197,7 @@ function mapJob(value: Record<string, unknown>): JobView {
   return {
     id: value.id as string,
     kind: value.kind as string,
-    label: value.label as string,
+    label: isNonEmptyString(value.description) ? value.description : (value.label as string),
     status: value.status as JobView['status'],
     ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
     ...(typeof value.progress === 'string' ? { progress: value.progress } : {}),
@@ -211,6 +215,8 @@ function validJob(value: unknown): value is Record<string, unknown> {
     isNonEmptyString(record.id) &&
     isNonEmptyString(record.kind) &&
     typeof record.label === 'string' &&
+    (record.description === undefined || typeof record.description === 'string') &&
+    (record.attached === undefined || typeof record.attached === 'boolean') &&
     (record.owner === undefined || isNonEmptyString(record.owner)) &&
     (record.outputLimitBytes === undefined || isSafeCount(record.outputLimitBytes)) &&
     (record.status === 'running' ||
