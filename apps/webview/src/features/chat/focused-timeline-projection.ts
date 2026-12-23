@@ -268,12 +268,16 @@ function absorbable(node: DisplayTimelineNode | undefined, turn: number): boolea
 }
 
 /**
- * A node beside a finished Turn's own span that the Turn still owns: injected
- * context or a step whose wire event omitted its coordinates. Compaction
- * records stay standalone at Turn boundaries so manual `/compact` runs and
- * between-turn compactions remain directly visible in the conversation.
+ * A node beside a finished Turn's own span that the Turn still owns: the
+ * compaction record it provoked, or a step whose wire event omitted its
+ * coordinates. Both fold into the Turn's process instead of standing above
+ * running steps or beside finished headers. Anything else — a reply surface
+ * included — keeps its own row.
  */
 function boundaryAbsorbable(node: DisplayTimelineNode, turn: number): boolean {
+  // Compaction notices belong to the Turn process, so the thinking header and
+  // the finished fold both keep them out of the top-level transcript flow.
+  if (node.kind === 'compaction') return true
   // Context injected beside a Turn belongs to that Turn's process: once the
   // Turn has a row, the injection folds into it instead of standing above the
   // running step as a one-line summary.
