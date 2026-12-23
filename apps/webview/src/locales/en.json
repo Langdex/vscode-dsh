@@ -23,6 +23,8 @@
   "sessions.startup.failedHint": "DSH is connected, but the workspace or conversation could not be loaded. Retry or browse other conversations.",
   "sessions.browser.current": "This window",
   "sessions.browser.others": "Other workspaces",
+  "sessions.browser.editFolders": "Edit workspace folders",
+  "sessions.browser.editFoldersFailed": "Could not update the folders. Reopen the editor and check their availability.",
   "sessions.browser.pin": "Pin to This Window",
   "sessions.browser.pinned": "Pinned",
   "sessions.browser.pinnedGroup": "Pinned workspaces",

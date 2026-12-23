@@ -1,3 +1,4 @@
+import { editWorkspaceDirectories } from './workspace-directories.js'
 import { organizeSession } from './session-organizer.js'
 import { registerFolder } from './session-targets.js'
 import * as vscode from 'vscode'
@@ -245,6 +246,13 @@ export async function workspaceBrowser(
 
           current: current.some((entry) => entry.id === item.id),
           canOpen: local && item.path !== undefined,
+          ...(local &&
+          vscode.workspace.isTrusted &&
+          item.membershipById &&
+          backend.connection.capabilities.compatibilityMode === 'exact' &&
+          backend.workspaces.updateEnvironment
+            ? { canEditEnvironment: true }
+            : {}),
           ...(other === undefined ? {} : { isOtherFolder: true }),
           ...(child === undefined ? {} : { isChildFolder: true }),
           ...(pinnable === undefined ? {} : { canPin: true, ...(folderName === '' ? {} : { folderName }) }),
@@ -254,6 +262,32 @@ export async function workspaceBrowser(
   }
   const workspace = workspaces.find((item) => item.id === request.workspaceId)
   if (!workspace) throw denied()
+  if (request.action === 'editEnvironment') {
+    const assertCurrent = (): void => {
+      signal.throwIfAborted()
+      if (
+        !local ||
+        !vscode.workspace.isTrusted ||
+        backend.connection.capabilities.compatibilityMode !== 'exact' ||
+        deps.backendService.requireBackend() !== backend ||
+        !backend.workspaces.updateEnvironment
+      )
+        throw denied()
+    }
+    assertCurrent()
+    const changed = await editWorkspaceDirectories(
+      backend.workspaces,
+      workspace.id,
+      workspace.name,
+      signal,
+      assertCurrent,
+    )
+    if (changed) {
+      deps.invalidateCurrentWorkspaceSessionDetails?.()
+      await deps.postEvent('workspace.changed', {})
+    }
+    return { changed }
+  }
   if (request.action === 'open' && request.sessionId === undefined) {
     if (!local || !vscode.workspace.isTrusted || workspace.path === undefined) throw denied()
     // The path comes only from the authoritative registry, never browser input.

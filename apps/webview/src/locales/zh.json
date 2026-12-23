@@ -23,6 +23,8 @@
   "sessions.startup.failedHint": "DSH 已连接，但工作区或对话读取失败。请重试，或浏览其他会话。",
   "sessions.browser.current": "当前窗口",
   "sessions.browser.others": "其他工作区",
+  "sessions.browser.editFolders": "编辑工作区目录",
+  "sessions.browser.editFoldersFailed": "更新目录失败，请重新打开并检查目录是否可用。",
   "sessions.browser.pin": "固定到当前窗口",
   "sessions.browser.pinned": "已固定",
   "sessions.browser.pinnedGroup": "已固定工作区",

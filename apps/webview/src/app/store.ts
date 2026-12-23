@@ -1138,7 +1138,11 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
         if (state.activeSessionId === sessionId) markSessionUnavailable('moved', sessionId)
         await refresh()
       }
-      if ((action === 'pin' || action === 'unpin') && object(result)?.changed === true) await refresh()
+      if (
+        (action === 'pin' || action === 'unpin' || action === 'editEnvironment') &&
+        object(result)?.changed === true
+      )
+        await refresh()
       return result
     },
     configureConnection: async (mode, endpoint) => {

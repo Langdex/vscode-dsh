@@ -26,6 +26,7 @@ type Project = {
   name: string
   current: boolean
   canOpen: boolean
+  canEditEnvironment: boolean
   canPin: boolean
   isChildFolder: boolean
   isOtherFolder: boolean
@@ -63,6 +64,26 @@ export function WorkspaceBrowserGroups(props: {
   const { locale, t } = useI18n()
   const disclosureId = useId()
   const { open: browserOpen, request } = props
+  const [editingFolders, setEditingFolders] = useState(false)
+  const folderButton = (project: Project | undefined): ReactNode =>
+    project?.canEditEnvironment ? (
+      <button
+        type="button"
+        className="dsh-icon-button dsh-workspace-browser__action"
+        disabled={editingFolders}
+        title={t('sessions.browser.editFolders')}
+        aria-label={t('sessions.browser.editFolders')}
+        onClick={() => {
+          setEditingFolders(true)
+          setError(undefined)
+          void request('editEnvironment', project.id)
+            .catch(() => setError(t('sessions.browser.editFoldersFailed')))
+            .finally(() => setEditingFolders(false))
+        }}
+      >
+        <Icon name="folder-open" />
+      </button>
+    ) : null
   const [projects, setProjects] = useState<Project[]>([])
   const [rows, setRows] = useState<Record<string, Row[]>>({})
   const [searchBatch, setSearchBatch] = useState<AbortController>()
@@ -116,6 +137,7 @@ export function WorkspaceBrowserGroups(props: {
               name: String(row.name),
               current: row.current === true,
               canOpen: row.canOpen === true,
+              canEditEnvironment: row.canEditEnvironment === true,
               canPin: row.canPin === true,
               isChildFolder: row.isChildFolder === true,
               isOtherFolder: row.isOtherFolder === true,
@@ -419,6 +441,7 @@ export function WorkspaceBrowserGroups(props: {
                   <small>{t('sessions.browser.current')}</small>
                 </>
               )}
+              {folderButton(projects.find((project) => project.id === workspace.id))}
             </div>
             <AnimatedDisclosure id={disclosure.id} open={disclosure.expanded}>
               {props.renderCurrent(workspace)}
@@ -508,6 +531,7 @@ export function WorkspaceBrowserGroups(props: {
                 project.canOpen,
                 project.canOpen ? () => openWorkspaceInNewWindow(project.id) : undefined,
               )}
+              {folderButton(project)}
               {project.canPin ? (
                 <button
                   className="dsh-icon-button dsh-workspace-browser__action dsh-workspace-browser__pin"

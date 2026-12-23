@@ -170,7 +170,8 @@ export class ProtocolClient {
       return Promise.reject(new Error(translate('app.error.duplicateRequest')))
     return new Promise<T>((resolve, reject) => {
       const timeoutMs =
-        parsed.type === 'workspace.browser' && parsed.payload.action === 'relocateSession'
+        parsed.type === 'workspace.browser' &&
+        (parsed.payload.action === 'relocateSession' || parsed.payload.action === 'editEnvironment')
           ? Math.max(this.timeoutMs, NATIVE_DIALOG_TIMEOUT_MS)
           : timeoutMsFor(this.timeoutMs, parsed.type)
       const timer = window.setTimeout(() => {
