@@ -533,6 +533,11 @@ export function AutomationEditor({
           ) : (
             <span className="dsh-automation-editor__linked-state">
               {t(linkedSessionMessageKey(linkedSession))}
+              {linkedSession.status === 'error' && linkedSession.retryable && prepareLinkedSession && (
+                <button type="button" disabled={busy} onClick={() => prepareLinkedSession(boundSessionId)}>
+                  {t('schedules.retry')}
+                </button>
+              )}
             </span>
           )}
         </div>

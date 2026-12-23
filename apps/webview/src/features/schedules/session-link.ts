@@ -9,7 +9,8 @@ export type ScheduleSessionLink =
       /** Present when the original Session lives in another registered Workspace. */
       readonly preview?: { readonly workspaceId: string; readonly workspaceName: string }
     }
-  | { readonly status: 'loading' | 'error' | 'archived' | 'missing' }
+  | { readonly status: 'error'; readonly retryable?: boolean }
+  | { readonly status: 'loading' | 'archived' | 'missing' }
 
 /** Resolve a schedule's original Session only from a complete, current roster. */
 export function resolveScheduleSessionLink(

@@ -710,6 +710,19 @@ describe('AutomationPanel', () => {
     expect(opened).toEqual([])
   })
 
+  it('retries a failed remote session lookup only on request without submitting the editor', () => {
+    const prepareLinkedSession = vi.fn()
+    const { requests } = mount([task], {
+      getLinkedSession: () => ({ status: 'error', retryable: true }),
+      prepareLinkedSession,
+    })
+    openTaskEditor('推荐家常菜做法')
+    expect(prepareLinkedSession).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(prepareLinkedSession).toHaveBeenCalledExactlyOnceWith(task.sessionId)
+    expect(requests).toHaveLength(0)
+  })
+
   it('asks for a cross-workspace linked Session and opens its preview once it becomes available', async () => {
     let link: ReturnType<PanelProps['getLinkedSession']> = { status: 'missing' }
     const prepareLinkedSession = vi.fn()

@@ -74,14 +74,16 @@ export function useScheduleSessionActions({
     if (remote.current.epoch !== current.connectionEpoch) return local
     const entry = remote.current.entries.get(sessionId)
     if (entry === undefined) return local
-    return entry.status === 'pending' ? { status: 'loading' as const } : entry.link
+    if (entry.status === 'pending') return { status: 'loading' as const }
+    return entry.link.status === 'error' ? { ...entry.link, retryable: true } : entry.link
   })
   const prepareLinkedSession = useStableCallback((sessionId: string): void => {
     const current = store.getState()
     if (current.backend.kind !== 'connected') return
     if (resolveLocal(current, sessionId).status !== 'missing') return
     const entries = entriesFor(current.connectionEpoch)
-    if (entries.has(sessionId)) return
+    const previous = entries.get(sessionId)
+    if (previous && (previous.status === 'pending' || previous.link.status !== 'error')) return
     const epoch = current.connectionEpoch
     entries.set(sessionId, { status: 'pending' })
     setRevision((revision) => revision + 1)

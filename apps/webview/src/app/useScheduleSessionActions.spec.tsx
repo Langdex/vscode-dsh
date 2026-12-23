@@ -153,8 +153,8 @@ describe('useScheduleSessionActions cross-workspace preview', () => {
   it.each([
     ['archived', { status: 'archived' }, { status: 'archived' }],
     ['missing', { status: 'missing' }, { status: 'missing' }],
-    ['malformed', { status: 'available', title: 'No workspace' }, { status: 'error' }],
-    ['rejected', undefined, { status: 'error' }],
+    ['malformed', { status: 'available', title: 'No workspace' }, { status: 'error', retryable: true }],
+    ['rejected', undefined, { status: 'error', retryable: true }],
   ])('settles a %s lookup without offering a preview', async (_kind, response, expected) => {
     const h = harness()
     act(() => h.result.current.prepareLinkedSession('remote-session'))
@@ -167,6 +167,31 @@ describe('useScheduleSessionActions cross-workspace preview', () => {
     act(() => h.result.current.onOpenLinkedSession('remote-session'))
     expect(h.openSession).not.toHaveBeenCalled()
     expect(h.result.current.linkedSessionPreview).toBeUndefined()
+  })
+
+  it('retries a failed lookup in the same connection and shares the pending retry', async () => {
+    const h = harness()
+    h.workspaceBrowser.mockRejectedValueOnce(new Error('Temporary failure'))
+    act(() => h.result.current.prepareLinkedSession('remote-session'))
+    await waitFor(() =>
+      expect(h.result.current.getLinkedSession('remote-session')).toEqual({
+        status: 'error',
+        retryable: true,
+      }),
+    )
+    act(() => {
+      h.result.current.prepareLinkedSession('remote-session')
+      h.result.current.prepareLinkedSession('remote-session')
+    })
+    expect(h.workspaceBrowser).toHaveBeenCalledTimes(2)
+    expect(h.result.current.getLinkedSession('remote-session')).toEqual({ status: 'loading' })
+    await act(async () => {
+      h.lookup.resolve({ status: 'available', workspaceId: 'other', workspaceName: 'Other' })
+      await h.lookup.promise
+    })
+    expect(h.result.current.getLinkedSession('remote-session').status).toBe('available')
+    act(() => h.result.current.prepareLinkedSession('remote-session'))
+    expect(h.workspaceBrowser).toHaveBeenCalledTimes(2)
   })
 
   it('ignores a lookup that settles after the connection epoch changed', async () => {
