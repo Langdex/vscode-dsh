@@ -362,7 +362,7 @@ export class AlphaRemoteMux {
     try {
       const text = textOfSocketData(event)
       chars = text.length
-      if (chars > RECEIVE_QUEUE_MAX_CHARS) throw new Error('frame too large')
+      if (chars > RECEIVE_FRAME_MAX_CHARS) throw new Error('frame too large')
       const decoded: unknown = JSON.parse(text)
       if (!isPlainRecord(decoded)) throw new Error('frame is not an object')
       frame = decoded
@@ -484,6 +484,11 @@ const RECEIVE_QUEUE_LIMIT = 256
 // dropping them every 256 frames and repeatedly rereading the same history.
 const SESSION_RECEIVE_QUEUE_LIMIT = 4_096
 const RECEIVE_QUEUE_MAX_CHARS = 8 * 1024 * 1024
+// ws already refuses inbound messages above its default 100 MiB maxPayload.
+// Keep the same raw-frame ceiling for other AlphaWebSocket implementations.
+// This is distinct from the queue burst budget: session/follow sends a whole
+// history baseline as one item, and a large Session legitimately exceeds 8 MiB.
+const RECEIVE_FRAME_MAX_CHARS = 100 * 1024 * 1024
 
 class AsyncQueue<T> implements AsyncIterable<T> {
   private readonly values: { readonly value: T; readonly chars: number }[] = []
@@ -501,7 +506,13 @@ class AsyncQueue<T> implements AsyncIterable<T> {
     if (this.finished) return false
     const waiter = this.waiters.shift()
     if (waiter === undefined) {
-      if (this.values.length >= this.capacity || this.chars + chars > RECEIVE_QUEUE_MAX_CHARS) {
+      // Bound bursts of queued frames without rejecting one legitimate frame
+      // larger than the burst budget. A single oversized item may wait alone;
+      // any following queued item is still subject to the cumulative bound.
+      if (
+        this.values.length >= this.capacity ||
+        (this.values.length > 0 && this.chars + chars > RECEIVE_QUEUE_MAX_CHARS)
+      ) {
         // Session/follow includes transient frames that history cannot heal.
         // Losing even one requires a fresh authoritative baseline. Fail only
         // this logical stream; never silently discard part of an attempt.

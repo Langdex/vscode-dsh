@@ -122,6 +122,40 @@ describe('DshStreamController', () => {
     expect(received.find((event) => event.type === 'turn.ended')).not.toHaveProperty('replayed')
   })
 
+  it('deduplicates a large opening snapshot without serializing rows quadratically', async () => {
+    const stream = new ControlledStream()
+    const controller = new DshStreamController(streamTransport([]), undefined, undefined, {
+      streamSource: stream.source,
+      closeTransport: false,
+    })
+    controllers.push(controller)
+    const received: BackendEvent[] = []
+    controller.subscribe((event) => received.push(event))
+
+    const rowCount = 420
+    const duplicateCount = Math.floor(rowCount / 20)
+    for (let sequence = 1; sequence <= rowCount; sequence += 1) {
+      const data = { turn: sequence }
+      stream.push(canonicalFrame('s1', sequence, 'turn/start', data))
+      // A fresh object with identical JSON models a retried page repeating a row.
+      if (sequence % 20 === 0) stream.push(canonicalFrame('s1', sequence, 'turn/start', data))
+    }
+    stream.push(subscribeFrame('s1', rowCount))
+
+    // Every row is compared once through its serialized identity instead of
+    // being re-serialized for comparison with every earlier row.
+    const stringify = vi.spyOn(JSON, 'stringify')
+    try {
+      await waitFor(() => received.some((event) => event.type === 'session.subscribed'))
+      const replayed = received.filter((event) => event.type === 'turn.started')
+      expect(replayed).toHaveLength(rowCount)
+      expect(replayed.find((event) => event.type === 'turn.started')).toHaveProperty('replayed', true)
+      expect(stringify.mock.calls.length).toBeLessThanOrEqual(rowCount + duplicateCount + 32)
+    } finally {
+      stringify.mockRestore()
+    }
+  })
+
   it('does not drop the final assistant message when it is in the opening snapshot', async () => {
     const stream = new ControlledStream()
     const controller = new DshStreamController(streamTransport([]), undefined, undefined, {
