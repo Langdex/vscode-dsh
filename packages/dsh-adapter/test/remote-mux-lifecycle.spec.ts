@@ -133,6 +133,54 @@ describe('Remote mux lifecycle regressions', () => {
     }
   })
 
+  it('accepts a session/follow baseline larger than the receive queue burst budget', async () => {
+    const mux = fixture()
+    try {
+      const { iterator, first, socket, id } = await opening(mux, 'session/follow')
+      const payload = 'x'.repeat(9 * 1024 * 1024)
+      const snapshot = { type: 'snapshot', header: {}, cursor: 1, records: [], hasMore: true, payload }
+      expect(JSON.stringify({ type: 'item', streamId: id, value: snapshot }).length).toBeGreaterThan(
+        8 * 1024 * 1024,
+      )
+      socket.item(id, snapshot)
+      await expect(first).resolves.toMatchObject({
+        done: false,
+        value: { type: 'snapshot', cursor: 1, payload },
+      })
+      expect(socket.readyState).toBe(1)
+      expect(socket.sent.some((frame) => frame.type === 'cancel')).toBe(false)
+      // Accepting the baseline keeps the logical stream usable for later events.
+      socket.item(id, { type: 'event', payload: 'tail' })
+      await expect(iterator.next()).resolves.toMatchObject({ done: false, value: { type: 'event' } })
+    } finally {
+      await mux.close()
+    }
+  })
+
+  it('preserves one oversized frame that was queued while the consumer was busy', async () => {
+    const mux = fixture()
+    try {
+      const { iterator, first, socket, id } = await opening(mux, 'session/follow')
+      socket.item(id, { type: 'snapshot' })
+      await first
+      const payload = 'y'.repeat(9 * 1024 * 1024)
+      socket.item(id, { type: 'event', payload })
+      await expect(iterator.next()).resolves.toMatchObject({
+        done: false,
+        value: { type: 'event', payload },
+      })
+      // The single-item allowance must not lift the cumulative burst budget:
+      // one queued item of any admitted size still cannot grow into a burst.
+      socket.item(id, { type: 'event', payload })
+      socket.item(id, { type: 'event', payload: 'tail' })
+      await expect(iterator.next()).rejects.toMatchObject({ code: 'PROTOCOL_ERROR', retryable: true })
+      expect(socket.sent).toContainEqual({ type: 'cancel', streamId: id })
+      expect(socket.readyState).toBe(1)
+    } finally {
+      await mux.close()
+    }
+  })
+
   it('does not drain buffered items after the caller cancels', async () => {
     const mux = fixture()
     const controller = new AbortController()
