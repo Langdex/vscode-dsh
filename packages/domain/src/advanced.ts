@@ -201,7 +201,19 @@ export interface SettingsFieldSchema {
   readonly restartRequired: boolean
 }
 
+export interface AuxiliaryModels {
+  readonly automatic?: 'primary' | { readonly providerId: string; readonly modelId: string }
+  readonly slots: readonly {
+    readonly namespace: string
+    readonly en: string
+    readonly zh: string
+    readonly defaultModel: 'primary' | 'auxiliary'
+    readonly defaultEffort: 'lowest' | 'inherit'
+    readonly notice?: 'sessionLog' | 'history' | 'fullAccess'
+  }[]
+}
 export interface DshSettingsSchema {
+  readonly auxiliary?: AuxiliaryModels
   readonly version: string
   /** Global write capability from the pinned `settings.describe` answer. */
   readonly writable: boolean

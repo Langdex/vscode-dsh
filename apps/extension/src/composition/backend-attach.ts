@@ -115,6 +115,10 @@ export function createBackendAttach(deps: BackendAttachDependencies): BackendAtt
         if (progress !== undefined) void postFeatureEvent('plugin.install.progress', progress)
         return
       }
+      if (event.type === 'remote.event' && event.name === 'auxiliary-model/changed') {
+        void postFeatureEvent('auxiliary.invalidated', {})
+        return
+      }
       if (event.type === 'remote.event' && event.name === 'schedule/changed') {
         // Do not forward the upstream event arguments (which may contain task
         // details) to the generic Webview event channel. Signal a Host reload.

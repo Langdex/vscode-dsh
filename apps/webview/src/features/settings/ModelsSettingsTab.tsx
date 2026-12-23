@@ -12,6 +12,7 @@ import type {
   CustomProviderDraft,
   ModelDescriptor,
   ModelProvider,
+  SettingsPathOperation,
 } from '@dsh-vscode/domain'
 import type { Translate } from '../../i18n.js'
 import { formatDshError } from '../../app/friendly-error.js'
@@ -22,6 +23,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { formatWallet, isPositiveWallet } from '../account/wallet-display.js'
 import { CustomProviderCard, type CustomProviderTemplate } from './CustomProviderCard.js'
 import { ProviderAddCard, type ProviderAddMode } from './ProviderAddCard.js'
+import { AuxiliaryModelSettings } from './AuxiliaryModelSettings.js'
 import { ProviderSettingsEditor } from './ProviderSettingsEditor.js'
 import { SettingsDisclosure } from './SettingsDisclosure.js'
 import { isDeepSeekAccountProvider, modelReasoningLevels } from './provider-helpers.js'
@@ -30,6 +32,13 @@ import type { SettingsDrawerProps } from './settings-drawer-props.js'
 import type { DshSettingsState } from './general-controls.js'
 
 interface ModelsSettingsTabProps {
+  readonly mutateAuxiliarySettings: (
+    namespace: string,
+    operations: readonly SettingsPathOperation[],
+  ) => Promise<void>
+  readonly auxiliaryRefreshPending: boolean
+  readonly auxiliaryStale: boolean
+  readonly retryDshSettings: () => void
   readonly props: SettingsDrawerProps
   readonly t: Translate
   readonly orderedProviderRows: readonly ModelProvider[]
@@ -224,6 +233,18 @@ export function ModelsSettingsTab(input: ModelsSettingsTabProps): ReactElement {
         <p className="dsh-settings__error" role="alert">
           {saveError}
         </p>
+      )}
+      {dshState.status === 'ready' && (
+        <AuxiliaryModelSettings
+          snapshot={dshState.snapshot}
+          models={props.models}
+          disabled={busyField !== undefined || !dshSettingsSnapshotFresh || input.auxiliaryRefreshPending}
+          stale={input.auxiliaryStale}
+          onRetry={input.retryDshSettings}
+          save={input.mutateAuxiliarySettings}
+          setBusy={setBusyField}
+          setError={setSaveError}
+        />
       )}
       {dshState.status === 'loading' ? (
         <p className="dsh-settings__empty" role="status">

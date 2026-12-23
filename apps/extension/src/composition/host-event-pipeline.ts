@@ -53,6 +53,7 @@ export type PostFeatureEvent = (
     | 'editor.context.changed'
     | 'editor.context.availability.changed'
     | 'schedule.invalidated'
+    | 'auxiliary.invalidated'
     | 'plugin.manager.changed'
     | 'plugin.install.progress',
   payload:
@@ -122,6 +123,7 @@ export function createHostEventPipeline(deps: HostEventPipelineDependencies): Ho
       | 'editor.context.changed'
       | 'editor.context.availability.changed'
       | 'schedule.invalidated'
+      | 'auxiliary.invalidated'
       | 'plugin.manager.changed'
       | 'plugin.install.progress',
     payload:

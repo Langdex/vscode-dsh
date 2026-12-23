@@ -5,6 +5,41 @@
  * shared --dsh-* tokens, so light, dark and high-contrast themes all follow.
  */
 
+.dsh-auxiliary {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-block: 8px;
+  border: 1px solid var(--stg-line);
+  border-radius: 8px;
+  background: var(--stg-card);
+}
+.dsh-auxiliary p,
+.dsh-auxiliary small {
+  display: block;
+  margin: 0;
+  color: var(--dsh-muted);
+  overflow-wrap: anywhere;
+}
+.dsh-auxiliary__row,
+.dsh-auxiliary__choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.dsh-auxiliary__row {
+  justify-content: space-between;
+  border-top: 1px solid var(--stg-line-soft);
+  padding-top: 8px;
+}
+.dsh-auxiliary__row > div,
+.dsh-auxiliary__choices > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .dsh-app .dsh-settings,
 .dsh-context-meter__toolbar {
   --stg-panel: var(--dsh-widget-bg);

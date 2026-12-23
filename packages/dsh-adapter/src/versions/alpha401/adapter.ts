@@ -1,6 +1,7 @@
 import type { BackendCandidate, BackendCapabilities, BackendEndpoint } from '@dsh-vscode/domain'
 import type { Rc6SessionRepositoryOptions } from '../../repositories/session-repository.js'
 import type { Rc6WorkspaceRepository } from '../../repositories/workspace-repository.js'
+import { Alpha401SettingsRepository } from './settings-repository.js'
 import { Alpha401SessionRepository } from './session-repository.js'
 import type { VersionAdapterIdentity } from '../../adapter-base.js'
 import type { AlphaLoopbackApiClient, AlphaLoopbackApiClientOptions } from '../alpha/transport.js'
@@ -45,6 +46,9 @@ export class Alpha401VersionAdapter extends Rc304VersionAdapter {
     options: Rc6SessionRepositoryOptions,
   ): Alpha401SessionRepository {
     return new Alpha401SessionRepository(transport, workspaces, this.options.samePath, options)
+  }
+  protected override settingsRepository(transport: AlphaLoopbackApiClient): Alpha401SettingsRepository {
+    return new Alpha401SettingsRepository(transport)
   }
   protected override workspaceDirectory(transport: AlphaLoopbackApiClient): EnvironmentWorkspaceRepository {
     return new EnvironmentWorkspaceRepository(transport)

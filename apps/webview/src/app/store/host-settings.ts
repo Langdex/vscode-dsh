@@ -169,6 +169,34 @@ export function parseDshUpdateProgress(value: unknown): DshRuntimeUpdateProgress
   }
 }
 
+function isAuxiliary(value: unknown): value is NonNullable<DshSettingsSchema['auxiliary']> {
+  const data = object(value)
+  const auto = object(data?.automatic)
+  return (
+    !!data &&
+    (data.automatic === undefined ||
+      data.automatic === 'primary' ||
+      (typeof auto?.providerId === 'string' && typeof auto.modelId === 'string')) &&
+    Array.isArray(data.slots) &&
+    data.slots.every((item: unknown) => {
+      const slot = object(item)
+      return (
+        !!slot &&
+        typeof slot.namespace === 'string' &&
+        /^auxiliary-model-[a-z0-9_-]+$/iu.test(slot.namespace) &&
+        typeof slot.en === 'string' &&
+        typeof slot.zh === 'string' &&
+        (slot.defaultModel === 'primary' || slot.defaultModel === 'auxiliary') &&
+        (slot.defaultEffort === 'inherit' || slot.defaultEffort === 'lowest') &&
+        (slot.notice === undefined ||
+          slot.notice === 'sessionLog' ||
+          slot.notice === 'history' ||
+          slot.notice === 'fullAccess')
+      )
+    })
+  )
+}
+
 export function parseDshSettingsSnapshot(value: unknown): DshSettingsSnapshot | undefined {
   const settings = object(value)
   const schema = object(settings?.schema)
@@ -192,6 +220,7 @@ export function parseDshSettingsSnapshot(value: unknown): DshSettingsSnapshot | 
       hasDocument: schema.hasDocument,
       fields: schema.fields,
       namespaces: schema.namespaces,
+      ...(isAuxiliary(schema.auxiliary) ? { auxiliary: schema.auxiliary } : {}),
     },
     values,
   }

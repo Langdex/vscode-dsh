@@ -198,6 +198,9 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
     return new AlphaLoopbackApiClient(this.createTransportOptions(endpoint))
   }
 
+  protected settingsRepository(transport: AlphaLoopbackApiClient): Rc6SettingsRepository {
+    return new Rc6SettingsRepository(transport)
+  }
   protected workspaceDirectory(transport: AlphaLoopbackApiClient): Rc6WorkspaceRepository {
     return new Rc6WorkspaceRepository(transport, { supportsSessionRestore: this.supportsSessionRestore })
   }
@@ -303,7 +306,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
         maxPromptAttachmentTotalBytes: 200 * 1024 * 1024,
         addresses: subagentAddresses,
       }),
-      settings: new Rc6SettingsRepository(transport),
+      settings: this.settingsRepository(transport),
       skills: new Rc6SkillRepository(transport),
       commands: new Rc6CommandRepository(transport, this.commandAttachmentWire),
       plugins: this.createPluginRepository(transport),

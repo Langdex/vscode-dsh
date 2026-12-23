@@ -164,6 +164,7 @@ export function AppSettingsDrawer({
           setError(reason instanceof Error ? reason.message : t('app.error.createSession'))
         }
       }}
+      subscribeFeature={store.subscribeFeature}
       pluginInventoryRevision={store.pluginInventoryRevision}
       pluginInstallProgress={store.pluginInstallProgress}
       pluginInstallOperation={state.pluginInstallOperation}

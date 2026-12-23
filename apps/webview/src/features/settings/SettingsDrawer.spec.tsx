@@ -2729,4 +2729,187 @@ describe('SettingsDrawer', () => {
     expect(screen.getByRole('button', { name: 'Permission: Read Only' })).toBeDefined()
     expect(onUpdateDshSetting).toHaveBeenCalledTimes(1)
   })
+
+  it('defers external auxiliary refresh while editing a provider and reloads once editing closes', async () => {
+    const editableProvider: ModelProvider = {
+      ...baseProvider,
+      settingsNs: 'llm-deepseek',
+      settingsPath: [],
+    }
+    const base = dshSettingsFixture()
+    const makeSnapshot = (slotModel: 'primary' | 'auxiliary'): DshSettingsSnapshot => ({
+      schema: {
+        ...base.schema,
+        namespaces: [
+          ...base.schema.namespaces,
+          { ns: 'llm-deepseek', applies: 'live', revision: 4, userFields: [], secrets: [] },
+          { ns: 'auxiliary-model', applies: 'live', revision: 5, userFields: [], secrets: [] },
+          { ns: 'auxiliary-model-title', applies: 'live', revision: 6, userFields: [], secrets: [] },
+        ],
+        auxiliary: {
+          automatic: 'primary',
+          slots: [
+            {
+              namespace: 'auxiliary-model-title',
+              en: 'Title',
+              zh: '标题',
+              defaultModel: 'primary',
+              defaultEffort: 'lowest',
+            },
+          ],
+        },
+      },
+      values: {
+        ...base.values,
+        'llm-deepseek': { baseURL: 'https://api.deepseek.com' },
+        'auxiliary-model-title': { model: slotModel },
+      },
+    })
+    const listeners = new Set<
+      Parameters<NonNullable<Parameters<typeof SettingsDrawer>[0]['subscribeFeature']>>[0]
+    >()
+    const subscribeFeature: NonNullable<Parameters<typeof SettingsDrawer>[0]['subscribeFeature']> = (
+      listener,
+    ) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    }
+    const onLoadDshSettings = vi
+      .fn()
+      .mockResolvedValueOnce(makeSnapshot('primary'))
+      .mockResolvedValueOnce(makeSnapshot('auxiliary'))
+
+    renderDrawer({
+      providers: [editableProvider],
+      onLoadDshSettings,
+      subscribeFeature,
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Title: Conversation model' })).toBeDefined(),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const baseUrlInput = screen.getByLabelText<HTMLInputElement>(/^API URL/u)
+    fireEvent.change(baseUrlInput, { target: { value: 'https://proxy.example.com' } })
+
+    act(() => {
+      for (const listener of listeners) {
+        listener({
+          type: 'feature.event',
+          name: 'auxiliary.invalidated',
+          identity: {
+            backendInstanceId: 'backend-1',
+            connectionGeneration: 1,
+            stream: 'local',
+            localSeq: 1,
+          },
+        })
+      }
+    })
+
+    // Editing remains uninterrupted and no reload starts while the form is open.
+    expect(onLoadDshSettings).toHaveBeenCalledTimes(1)
+    expect(baseUrlInput.disabled).toBe(false)
+    expect(baseUrlInput.value).toBe('https://proxy.example.com')
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Title: Conversation model' }).disabled,
+    ).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(onLoadDshSettings).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Title: Shared auxiliary model' })).toBeDefined(),
+    )
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Title: Shared auxiliary model' }).disabled,
+    ).toBe(false)
+  })
+
+  it('refreshes auxiliary settings on external invalidation without marking general settings stale', async () => {
+    const base = dshSettingsFixture()
+    const makeSnapshot = (slotModel: 'primary' | 'auxiliary'): DshSettingsSnapshot => ({
+      schema: {
+        ...base.schema,
+        namespaces: [
+          ...base.schema.namespaces,
+          { ns: 'auxiliary-model', applies: 'live', revision: 5, userFields: [], secrets: [] },
+          { ns: 'auxiliary-model-title', applies: 'live', revision: 6, userFields: [], secrets: [] },
+        ],
+        auxiliary: {
+          automatic: 'primary',
+          slots: [
+            {
+              namespace: 'auxiliary-model-title',
+              en: 'Title',
+              zh: '标题',
+              defaultModel: 'primary',
+              defaultEffort: 'lowest',
+            },
+          ],
+        },
+      },
+      values: {
+        ...base.values,
+        'auxiliary-model-title': { model: slotModel },
+      },
+    })
+    const listeners = new Set<
+      Parameters<NonNullable<Parameters<typeof SettingsDrawer>[0]['subscribeFeature']>>[0]
+    >()
+    const subscribeFeature: NonNullable<Parameters<typeof SettingsDrawer>[0]['subscribeFeature']> = (
+      listener,
+    ) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    }
+    let resolveReload: ((snapshot: DshSettingsSnapshot) => void) | undefined
+    const onLoadDshSettings = vi
+      .fn()
+      .mockResolvedValueOnce(makeSnapshot('primary'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<DshSettingsSnapshot>((resolve) => {
+            resolveReload = resolve
+          }),
+      )
+
+    renderDrawer({
+      onLoadDshSettings,
+      subscribeFeature,
+    })
+
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Permission' })).toBeDefined())
+    act(() => {
+      for (const listener of listeners) {
+        listener({
+          type: 'feature.event',
+          name: 'auxiliary.invalidated',
+          identity: {
+            backendInstanceId: 'backend-1',
+            connectionGeneration: 1,
+            stream: 'local',
+            localSeq: 2,
+          },
+        })
+      }
+    })
+
+    // General settings stay writable and do not flash a stale-revision warning.
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Permission: Workspace Write' }).disabled,
+    ).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+
+    await act(async () => {
+      resolveReload?.(makeSnapshot('auxiliary'))
+      await Promise.resolve()
+    })
+    fireEvent.click(screen.getByRole('tab', { name: 'Models' }))
+    expect(await screen.findByRole('button', { name: 'Title: Shared auxiliary model' })).toBeDefined()
+  })
 })

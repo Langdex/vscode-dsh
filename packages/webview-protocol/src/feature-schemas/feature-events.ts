@@ -76,6 +76,13 @@ export const featureHostEventSchema = z.discriminatedUnion('name', [
   z
     .object({
       type: z.literal('feature.event'),
+      name: z.literal('auxiliary.invalidated'),
+      identity: featureEventIdentitySchema,
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('feature.event'),
       name: z.literal('schedule.invalidated'),
       identity: featureEventIdentitySchema,
     })

@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
-import type { ExtensionSettingsSummary, ModelDescriptor } from '@dsh-vscode/domain'
+import type { ExtensionSettingsSummary, ModelDescriptor, SettingsPathOperation } from '@dsh-vscode/domain'
 import { ModalWrapper } from '../../components/common/PopoverCard.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
@@ -76,6 +76,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
   const [dshState, setDshState] = useState<DshSettingsState>({ status: 'loading' })
   const [dshSettingsSnapshotFresh, setDshSettingsSnapshotFresh] = useState(false)
   const dshSettingsOpenedRef = useRef(false)
+  const [auxiliaryEventSeq, setAuxiliaryEventSeq] = useState(0)
+  const [loadedAuxiliarySeq, setLoadedAuxiliarySeq] = useState(0)
+  const [auxiliaryStale, setAuxiliaryStale] = useState(false)
+  const auxiliaryEventSeqRef = useRef(0)
   /**
    * Incremented on every close. Async flows started while the drawer was open
    * capture the generation and discard results that land under a newer one, so
@@ -85,7 +89,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
    */
   const openEpochRef = useRef(0)
   useLayoutEffect(() => {
-    if (!open) openEpochRef.current += 1
+    if (!open) {
+      openEpochRef.current += 1
+      auxiliaryEventSeqRef.current = 0
+    }
   }, [open])
   const [savingPath, setSavingPath] = useState<string | undefined>(undefined)
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
@@ -132,6 +139,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
 
   const retryDshSettings = useStableCallback((): void => {
     const epoch = openEpochRef.current
+    const startedAtSeq = auxiliaryEventSeqRef.current
     void onLoadDshSettings()
       .then((snapshot) => {
         if (openEpochRef.current !== epoch) return
@@ -142,6 +150,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         }
         setDshState({ status: 'ready', snapshot })
         setDshSettingsSnapshotFresh(true)
+        setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+        setAuxiliaryStale(false)
         setSaveError(undefined)
       })
       .catch(() => {
@@ -235,6 +245,9 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
       // until the re-read lands.
       setDshState({ status: 'loading' })
       setDshSettingsSnapshotFresh(false)
+      setAuxiliaryEventSeq(0)
+      setLoadedAuxiliarySeq(0)
+      setAuxiliaryStale(false)
     }
   }
 
@@ -248,6 +261,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     if (!opened && dshState.status !== 'loading') return
     const hadSnapshot = dshState.status === 'ready'
     const epoch = openEpochRef.current
+    const startedAtSeq = auxiliaryEventSeqRef.current
     let cancelled = false
     void onLoadDshSettings()
       .catch(() => undefined)
@@ -260,6 +274,8 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
           if (snapshot !== undefined) {
             setDshState({ status: 'ready', snapshot })
             setDshSettingsSnapshotFresh(true)
+            setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+            setAuxiliaryStale(false)
           } else if (!hadSnapshot) {
             setDshState({ status: 'unavailable' })
             setDshSettingsSnapshotFresh(false)
@@ -271,6 +287,46 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     }
   }, [open, onLoadDshSettings, onLocaleFromDsh, dshState.status])
 
+  const subscribeFeature = props.subscribeFeature
+  useEffect(() => {
+    if (!open || !subscribeFeature) return
+    return subscribeFeature((message) => {
+      if (message.name !== 'auxiliary.invalidated') return
+      auxiliaryEventSeqRef.current += 1
+      setAuxiliaryEventSeq(auxiliaryEventSeqRef.current)
+    })
+  }, [open, subscribeFeature])
+
+  const auxiliaryRefreshPending = auxiliaryEventSeq > loadedAuxiliarySeq
+  const editingOrBusy =
+    editingProviderId !== undefined ||
+    addingProviderMode !== undefined ||
+    savingPath !== undefined ||
+    busyField !== undefined ||
+    pendingRemoval !== undefined ||
+    riskPending !== undefined
+  useEffect(() => {
+    if (!open || !auxiliaryRefreshPending || editingOrBusy || dshState.status !== 'ready') return
+    const targetSeq = auxiliaryEventSeq
+    const epoch = openEpochRef.current
+    let cancelled = false
+    void onLoadDshSettings()
+      .catch(() => undefined)
+      .then((snapshot) => {
+        if (cancelled || openEpochRef.current !== epoch) return
+        setLoadedAuxiliarySeq((current) => Math.max(current, targetSeq))
+        if (snapshot !== undefined) {
+          setDshState({ status: 'ready', snapshot })
+          setDshSettingsSnapshotFresh(true)
+          setAuxiliaryStale(false)
+        } else {
+          setAuxiliaryStale(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, auxiliaryRefreshPending, auxiliaryEventSeq, editingOrBusy, dshState.status, onLoadDshSettings])
   const restartFlow = useRestartDshFlow({
     open,
     ...(props.onReadRestartDshStatus === undefined ? {} : { onReadStatus: props.onReadRestartDshStatus }),
@@ -364,6 +420,7 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     try {
       await props.onUpdateDshSetting(path, value, expectedRevision)
     } catch (reason: unknown) {
+      const startedAtSeq = auxiliaryEventSeqRef.current
       const snapshot = await onLoadDshSettings().catch(() => undefined)
       if (openEpochRef.current === epoch) {
         if (snapshot === undefined) {
@@ -372,10 +429,13 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
         } else {
           setDshState({ status: 'ready', snapshot })
           setDshSettingsSnapshotFresh(true)
+          setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+          setAuxiliaryStale(false)
         }
       }
       throw reason
     }
+    const startedAtSeq = auxiliaryEventSeqRef.current
     const snapshot = await onLoadDshSettings().catch(() => undefined)
     if (openEpochRef.current !== epoch) return
     if (snapshot === undefined) {
@@ -385,7 +445,54 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     }
     setDshState({ status: 'ready', snapshot })
     setDshSettingsSnapshotFresh(true)
+    setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+    setAuxiliaryStale(false)
   })
+
+  const mutateAuxiliarySettings = useStableCallback(
+    async (namespace: string, operations: readonly SettingsPathOperation[]): Promise<void> => {
+      if (
+        dshState.status !== 'ready' ||
+        !dshSettingsSnapshotFresh ||
+        auxiliaryEventSeqRef.current > loadedAuxiliarySeq ||
+        auxiliaryStale
+      )
+        throw new Error(t('settings.updateFailed'))
+      const expectedRevision = settingsNamespaceRevision(dshState.snapshot, namespace)
+      if (expectedRevision === undefined) throw new Error(t('settings.updateFailed'))
+      const epoch = openEpochRef.current
+      try {
+        await props.onMutateDshSettings(namespace, operations, expectedRevision)
+      } catch (reason: unknown) {
+        const startedAtSeq = auxiliaryEventSeqRef.current
+        const snapshot = await onLoadDshSettings().catch(() => undefined)
+        if (openEpochRef.current === epoch) {
+          if (snapshot === undefined) {
+            setDshState({ status: 'unavailable' })
+            setDshSettingsSnapshotFresh(false)
+          } else {
+            setDshState({ status: 'ready', snapshot })
+            setDshSettingsSnapshotFresh(true)
+            setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+            setAuxiliaryStale(false)
+          }
+        }
+        throw reason
+      }
+      const startedAtSeq = auxiliaryEventSeqRef.current
+      const snapshot = await onLoadDshSettings().catch(() => undefined)
+      if (openEpochRef.current !== epoch) return
+      if (snapshot === undefined) {
+        setDshState({ status: 'unavailable' })
+        setDshSettingsSnapshotFresh(false)
+        return
+      }
+      setDshState({ status: 'ready', snapshot })
+      setDshSettingsSnapshotFresh(true)
+      setLoadedAuxiliarySeq((current) => Math.max(current, startedAtSeq))
+      setAuxiliaryStale(false)
+    },
+  )
 
   const applyConnection = useStableCallback((): void => {
     if (connectionBusy || connectionChoice === 'unchanged') return
@@ -714,6 +821,10 @@ export function SettingsDrawer(props: SettingsDrawerProps): ReactElement {
     generalRestartRequired,
   }
   const modelsView = {
+    mutateAuxiliarySettings,
+    auxiliaryRefreshPending,
+    auxiliaryStale,
+    retryDshSettings,
     props,
     t,
     orderedProviderRows,

@@ -982,6 +982,31 @@ describe('Schedule feature protocol', () => {
     expect(
       featureHostEventSchema.safeParse({
         type: 'feature.event',
+        name: 'auxiliary.invalidated',
+        identity: {
+          backendInstanceId: 'backend-1',
+          connectionGeneration: 2,
+          stream: 'local',
+          localSeq: 4,
+        },
+      }).success,
+    ).toBe(true)
+    expect(
+      featureHostEventSchema.safeParse({
+        type: 'feature.event',
+        name: 'auxiliary.invalidated',
+        identity: {
+          backendInstanceId: 'backend-1',
+          connectionGeneration: 2,
+          stream: 'local',
+          localSeq: 4,
+        },
+        slots: ['raw upstream data is disallowed'],
+      }).success,
+    ).toBe(false)
+    expect(
+      featureHostEventSchema.safeParse({
+        type: 'feature.event',
         name: 'schedule.invalidated',
         identity: {
           backendInstanceId: 'backend-1',

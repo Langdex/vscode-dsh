@@ -20,7 +20,7 @@ import type {
   AccountProfileDetailsSnapshotDto,
   AccountLifecycleSnapshotDto,
 } from '@dsh-vscode/webview-protocol'
-import type { DshSettingsSnapshot } from '../../app/store.js'
+import type { AppStore, DshSettingsSnapshot } from '../../app/store.js'
 import type { DshRestartExecutionView, DshRestartStatusView } from '../../app/store/types.js'
 import type { PluginInstallInput, PluginInstallRecoveryState } from '../../app/plugin-install-recovery.js'
 import type { ConversationFontSize, ThemePreference } from '../../app/ui-preferences.js'
@@ -90,6 +90,7 @@ export interface SettingsDrawerProps {
   readonly onRemovePreset: (presetId: string) => Promise<void>
   readonly onOpenPresetDocument: (presetId: string) => Promise<AgentPresetLocation | undefined>
   readonly onStartCreatorDraft?: () => Promise<void>
+  readonly subscribeFeature?: AppStore['subscribeFeature']
   readonly pluginInventoryRevision?: number
   readonly pluginInstallProgress?: PluginInstallProgressView | undefined
   readonly pluginInstallOperation?: PluginInstallRecoveryState | undefined
