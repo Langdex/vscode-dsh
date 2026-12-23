@@ -43,6 +43,7 @@ export type AutomationAction =
   | { action: 'pause' | 'resume' | 'delete' | 'run'; id: string; revision: string | null }
   | { action: 'history'; id: string }
 export interface AutomationRepository {
+  readonly binding?: 'cwd' | 'workspaceId'
   catalog(signal?: AbortSignal): Promise<readonly (Automation & { readonly cwd?: string })[]>
   execute(
     action: AutomationAction,

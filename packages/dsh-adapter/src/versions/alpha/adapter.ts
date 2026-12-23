@@ -198,6 +198,9 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
     return new AlphaLoopbackApiClient(this.createTransportOptions(endpoint))
   }
 
+  protected workspaceDirectory(transport: AlphaLoopbackApiClient): Rc6WorkspaceRepository {
+    return new Rc6WorkspaceRepository(transport, { supportsSessionRestore: this.supportsSessionRestore })
+  }
   protected createSubagentRepository(
     transport: AlphaLoopbackApiClient,
     options: SubagentRepositoryOptions,
@@ -232,9 +235,7 @@ export class Alpha1VersionAdapter extends DshVersionAdapterBase {
       // task center keeps a needs-input row that can only fail.
       onSettled: (event) => eventsHolder.value?.publish(event),
     })
-    const workspaces = new Rc6WorkspaceRepository(transport, {
-      supportsSessionRestore: this.supportsSessionRestore,
-    })
+    const workspaces = this.workspaceDirectory(transport)
     const sessions = this.createSessionRepository(transport, workspaces, {
       preallocatedSessionId: true,
       supportsSessionRestore: this.supportsSessionRestore,

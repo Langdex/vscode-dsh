@@ -88,6 +88,9 @@ export class AlphaLoopbackApiClient implements DshTransport {
   private readonly legacyRpc: AlphaLegacyRpc
   private isClosed = false
 
+  public get sessionWireProfile(): AlphaLoopbackApiClientOptions['sessionWireProfile'] {
+    return this.options.sessionWireProfile
+  }
   public readonly sessionHistoryTurnWindow: boolean
 
   public constructor(private readonly options: AlphaLoopbackApiClientOptions) {
@@ -1059,10 +1062,13 @@ export class AlphaLoopbackApiClient implements DshTransport {
           (pinnedWorkspace && !isNonEmptyStringArray(value.pinnedSessionIds))
         )
           throw malformedResponse('workspace/follow baseline')
+        this.options.validateEnvironmentBaseline?.(value)
         yield { type: 'host/workspace-changed' }
         yield { type: 'host/archived-sessions-changed', sessionIds: value.archivedSessionIds }
         if (pinnedWorkspace)
           yield { type: 'host/pinned-sessions-changed', sessionIds: value.pinnedSessionIds }
+      } else if (frame && this.options.validateEnvironmentDelta?.(frame)) {
+        yield { type: 'host/workspace-changed' }
       } else if (frame?.type === 'upsert') {
         if (!isPlainRecord(frame.workspace)) throw malformedResponse('workspace/follow upsert')
         yield { type: 'host/workspace-changed', workspace: frame.workspace }

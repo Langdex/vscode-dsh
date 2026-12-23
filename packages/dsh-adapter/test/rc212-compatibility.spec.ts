@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '@dsh-vscode/domain'
+import { Alpha401VersionAdapter } from '../src/versions/alpha401/adapter.js'
 import { Rc304VersionAdapter } from '../src/versions/rc304/adapter.js'
 import { Rc303VersionAdapter } from '../src/versions/rc303/adapter.js'
 import { Rc302VersionAdapter } from '../src/versions/rc302/adapter.js'
@@ -93,8 +94,9 @@ describe('rc.2 protocol family compatibility', () => {
     ['0.3.0-rc.5', 'best-effort', 'rc304', '0.3.0-rc.4'],
     ['0.3.0-rc.10+local', 'best-effort', 'rc304', '0.3.0-rc.4'],
     ['0.3.0', 'best-effort', 'rc304', '0.3.0-rc.4'],
-    ['0.4.0-alpha.1', 'best-effort', 'rc304', '0.3.0-rc.4'],
-    ['1.0.0', 'best-effort', 'rc304', '0.3.0-rc.4'],
+    ['0.4.0-alpha.1', 'exact', 'alpha401', '0.4.0-alpha.1'],
+    ['0.4.0-alpha.2', 'best-effort', 'alpha401', '0.4.0-alpha.1'],
+    ['1.0.0', 'best-effort', 'alpha401', '0.4.0-alpha.1'],
     ['0.3.0-rc.1', 'exact', 'rc301', '0.3.0-rc.1'],
     ['0.2.3-alpha.4', 'exact', 'alpha234', '0.2.3-alpha.4'],
     ['0.2.3-alpha.3', 'exact', 'alpha233', '0.2.3-alpha.3'],
@@ -107,6 +109,7 @@ describe('rc.2 protocol family compatibility', () => {
     const fixture = new ProbeFixtureTransport()
     const older = new ProbeFixtureTransport()
     const adapters = [
+      Alpha401VersionAdapter,
       Rc304VersionAdapter,
       Rc303VersionAdapter,
       Rc302VersionAdapter,
@@ -136,7 +139,7 @@ describe('rc.2 protocol family compatibility', () => {
     if (mode === 'exact') expect(result?.capabilities.compatibilityWarning).toBeUndefined()
     expect(fixture.methods).toEqual(['session.list', 'workspace.list'])
     expect(fixture.closeCalls).toBe(1)
-    if (['rc302', 'rc303', 'rc304'].includes(protocolVersion)) {
+    if (['rc302', 'rc303', 'rc304', 'alpha401'].includes(protocolVersion)) {
       if (mode === 'exact') expect(result?.capabilities.workspaceArchiveAll).toBe(true)
       else {
         expect(result?.capabilities.workspaceArchiveAll).not.toBe(true)

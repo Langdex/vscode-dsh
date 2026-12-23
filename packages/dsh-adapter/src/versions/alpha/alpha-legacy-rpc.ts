@@ -190,7 +190,7 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
     const snapshot = await followSnapshot({ address, ...historyWindow }, signal)
     if (value.beforeSeq !== undefined) {
       const page = await unary(
-        'session/page',
+        options.historyEndpoint ?? 'session/page',
         {
           request: {
             address,
@@ -226,7 +226,7 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
       value.beforeSeq === undefined
         ? { records: snapshot.records, hasMore: snapshot.hasMore, projections: snapshot.projections }
         : await unary(
-            'session/page',
+            options.historyEndpoint ?? 'session/page',
             {
               request: {
                 address,
@@ -443,6 +443,7 @@ export function createAlphaLegacyRpc(dependencies: AlphaLegacyRpcDependencies): 
         !isNonEmptyStringArray(baseline.pinnedSessionIds))
     )
       throw malformedResponse('workspace/follow baseline value')
+    options.validateEnvironmentBaseline?.(baseline)
     return { rpcId: randomUUID(), result: { ok: true, value: baseline } }
   }
 

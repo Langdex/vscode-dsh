@@ -124,7 +124,21 @@ export interface SessionRepository {
   ): Promise<{ readonly enabled: boolean; readonly sequence: number }>
 }
 
+/** Directory paths stay in the Extension Host. */
+export interface WorkspaceEnvironment {
+  readonly id: string
+  readonly updatedAt: string
+  readonly directories: readonly string[]
+}
 export interface WorkspaceRepository {
+  readEnvironment?(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceEnvironment>
+  unavailableDirectories?(directories: readonly string[], signal?: AbortSignal): Promise<readonly string[]>
+  updateEnvironment?(
+    workspaceId: string,
+    previous: WorkspaceEnvironment,
+    directories: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<void>
   setSessionPinned?(sessionId: string, pinned: boolean, signal?: AbortSignal): Promise<void>
   list(signal?: AbortSignal): Promise<readonly WorkspaceSummary[]>
   listWithArchiveState?(signal?: AbortSignal): Promise<WorkspaceDirectorySnapshot>

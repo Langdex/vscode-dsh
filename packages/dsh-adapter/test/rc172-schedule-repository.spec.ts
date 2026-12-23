@@ -46,6 +46,22 @@ const at = {
 } as const satisfies ScheduleRecord
 describe('Host automation migration', () => {
   const task = { ...at, status: 'active', target: { kind: 'new', create: { cwd: '/example' } } }
+  it('binds new and edited environment tasks by id, never by the shared path', async () => {
+    const bound = { ...task, target: { kind: 'new', create: { workspaceId: 'w2' } } }
+    const { transport, calls } = recordingTransport(
+      [[bound, task], bound, bound].map((value) => ({ ok: true, value })),
+    )
+    const repo = new Rc221AutomationRepository(transport, 'workspaceId')
+    const catalog = await repo.catalog()
+    expect(catalog[0]?.workspaceId).toBe('w2')
+    expect(catalog[1]).not.toHaveProperty('cwd')
+    const fields = { title: task.title, prompt: task.prompt, target: 'new' as const, workspaceId: 'w2' }
+    await repo.execute({ ...fields, action: 'create', timing: { kind: 'after', seconds: 60 } }, '/example')
+    await repo.execute({ ...fields, action: 'update', id: task.id, revision: null }, '/example')
+    expect(calls[1]?.args).toMatchObject({ request: { target: bound.target } })
+    expect(calls[2]?.args).toMatchObject({ request: { patch: { target: bound.target } } })
+    expect(JSON.stringify(calls)).not.toContain('/example')
+  })
   it('uses typed create and optimistic edit requests without session-bound writes', async () => {
     const { transport, calls } = recordingTransport([
       { ok: true, value: task },

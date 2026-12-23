@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  Alpha401VersionAdapter,
   Rc304VersionAdapter,
   Rc303VersionAdapter,
   Rc302VersionAdapter,
@@ -75,6 +76,7 @@ describe('production version adapter registry', () => {
     expect(marker).toBeInstanceOf(Rc202VersionAdapter)
     expect(marker?.fallback).toBe(false)
     const newestAdapters = [
+      Alpha401VersionAdapter,
       Rc304VersionAdapter,
       Rc303VersionAdapter,
       Rc302VersionAdapter,
@@ -95,7 +97,8 @@ describe('production version adapter registry', () => {
       expect(adapters[index]?.fallback).toBe(false)
     }
     expect(new Set(adapters.map((adapter) => adapter.supportedVersion)).size).toBe(adapters.length)
-    expect(adapters.slice(0, 23).map((adapter) => adapter.supportedVersion)).toEqual([
+    expect(adapters.slice(0, 24).map((adapter) => adapter.supportedVersion)).toEqual([
+      '0.4.0-alpha.1',
       '0.3.0-rc.4',
       '0.3.0-rc.3',
       '0.3.0-rc.2',
@@ -124,8 +127,8 @@ describe('production version adapter registry', () => {
     expect(adapters.filter((adapter) => adapter.supportedVersion === '0.2.0-rc.2')).toHaveLength(1)
     expect(adapters.filter((adapter) => adapter.supportedVersion === '0.2.0-rc.1')).toHaveLength(1)
     // Published releases, exact adapter support, and the installer tag are tracked separately.
-    expect(LATEST_PUBLISHED_DSH_VERSION).toBe('0.3.0-rc.4')
-    expect(LATEST_SUPPORTED_DSH_VERSION).toBe('0.3.0-rc.4')
+    expect(LATEST_PUBLISHED_DSH_VERSION).toBe('0.4.0-alpha.1')
+    expect(LATEST_SUPPORTED_DSH_VERSION).toBe('0.4.0-alpha.1')
     expect(
       adapters.filter((a) => a.supportsCompatibilityVersion?.('1.0.0')).map((a) => a.supportedVersion),
     ).toEqual([LATEST_SUPPORTED_DSH_VERSION])

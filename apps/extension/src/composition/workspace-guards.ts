@@ -13,7 +13,8 @@ export function sessionBelongsToWorkspaces(
       (workspace) =>
         workspace.id === session.workspaceId &&
         (workspace.sessionIds === undefined || workspace.sessionIds.includes(session.id)) &&
-        (session.cwd === undefined ||
+        ((workspace.membershipById && workspace.sessionIds?.includes(session.id)) ||
+          session.cwd === undefined ||
           workspace.path === undefined ||
           sameWorkspacePath(workspace.path, session.cwd)),
     )
@@ -23,7 +24,10 @@ export function sessionBelongsToWorkspaces(
     workspaces.some(
       (workspace) =>
         workspace.sessionIds?.includes(session.id) === true &&
-        (cwd === undefined || workspace.path === undefined || sameWorkspacePath(workspace.path, cwd)),
+        (workspace.membershipById ||
+          cwd === undefined ||
+          workspace.path === undefined ||
+          sameWorkspacePath(workspace.path, cwd)),
     )
   )
 }

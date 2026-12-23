@@ -54,6 +54,7 @@ export interface AlphaLoopbackApiClientOptions {
   readonly autoReviewDenialContract?: boolean
   /** Session Controller wire profile; old alpha uses v0, alpha13 uses v2, and alpha151+ uses v3. */
   readonly sessionWireVersion?: AlphaSessionWireVersion
+  readonly historyEndpoint?: 'session/events'
   readonly sessionWireProfile?: AlphaV4SessionProfile
   /** The exact Host profile requires its registered durable model-selection projection. */
   readonly requireModelSelectionProjection?: boolean
@@ -65,6 +66,8 @@ export interface AlphaLoopbackApiClientOptions {
   /** Session Controller control profile; alpha.2 replaces queue snapshots with Inbox projections. */
   readonly controlWireVersion?: AlphaSessionControlWireVersion
   /** Workspace follow profile; alpha171 adds a registry-global pinned-session set. */
+  readonly validateEnvironmentBaseline?: (value: unknown) => void
+  readonly validateEnvironmentDelta?: (frame: Record<string, unknown>) => boolean
   readonly workspaceWireVersion?: AlphaWorkspaceWireVersion
   /** Preset roster profile; alpha171's registry has no user-root authoring fields. */
   readonly presetWireVersion?: AlphaPresetWireVersion

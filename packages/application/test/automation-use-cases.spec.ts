@@ -64,6 +64,21 @@ describe('AutomationUseCases', () => {
     workspace('workspace-no-path', undefined, ['session-no-path']),
   ]
 
+  it('keeps identity-bound tasks distinct from directory-only tasks and permits reassignment after deletion', async () => {
+    const catalog = vi
+      .fn<AutomationRepository['catalog']>()
+      .mockResolvedValue([taskWith({ workspaceId: 'deleted' }), taskWith({}, '/work/a')])
+    const execute = vi.fn<AutomationRepository['execute']>().mockResolvedValue('changed')
+    const useCases = new AutomationUseCases(
+      { binding: 'workspaceId', catalog, execute },
+      workspaces,
+      () => true,
+    )
+    expect(await useCases.catalog()).toEqual([{ ...base, workspaceId: 'deleted' }])
+    expect(await useCases.execute({ ...update, target: 'new', workspaceId: 'deleted' })).toBe('conflict')
+    expect(await useCases.execute({ ...update, target: 'new', workspaceId: 'workspace-b' })).toBe('changed')
+    expect(execute).toHaveBeenCalledTimes(1)
+  })
   it('scopes catalog entries and projects host-only workspace identity without cwd', async () => {
     const { catalog, useCases, samePath } = harness(workspaces)
     catalog.mockResolvedValue([

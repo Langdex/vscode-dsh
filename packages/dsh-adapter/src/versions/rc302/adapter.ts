@@ -1,5 +1,4 @@
 import type { VersionAdapterIdentity } from '../../adapter-base.js'
-import { LATEST_SUPPORTED_DSH_VERSION } from '../../contracts.js'
 import { acceptsLatestCompatibilityVersion } from '../rc212/compatibility.js'
 import { Rc301VersionAdapter } from '../rc301/adapter.js'
 
@@ -13,10 +12,12 @@ export class Rc302VersionAdapter extends Rc301VersionAdapter {
     fallback: false,
   }
 
-  // Only the newest registered descendant can claim future versions.
+  // Later families use workspace identities instead of paths.
   public override supportsCompatibilityVersion(version: string): boolean {
     return (
-      this.supportedVersion === LATEST_SUPPORTED_DSH_VERSION && acceptsLatestCompatibilityVersion(version)
+      this.supportedVersion === '0.3.0-rc.4' &&
+      version.startsWith('0.3.') &&
+      acceptsLatestCompatibilityVersion(version)
     )
   }
 }

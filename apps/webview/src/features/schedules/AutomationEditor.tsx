@@ -339,7 +339,7 @@ export function AutomationEditor({
               placement="below"
               label={
                 workspaces.find((workspace) => workspace.id === workspaceId)?.name ??
-                t('automation.editor.workspacePlaceholder')
+                (workspaceId ? t('automation.deletedWorkspace') : t('automation.editor.workspacePlaceholder'))
               }
               ariaLabel={t('automation.editor.workspace')}
               title={t('automation.editor.workspace')}

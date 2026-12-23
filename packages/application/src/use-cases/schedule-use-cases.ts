@@ -23,6 +23,10 @@ export class AutomationUseCases {
   async catalog(signal?: AbortSignal): Promise<Automation[]> {
     const sessions = new Set(this.workspaces.flatMap((w) => w.sessionIds ?? []))
     return (await this.repo.catalog(signal)).flatMap(({ cwd, ...task }) => {
+      if (this.repo.binding === 'workspaceId' && task.sessionId === undefined) {
+        // A directory-only target is ungrouped. Never infer its ownership from a matching path.
+        return task.workspaceId !== undefined ? [task] : []
+      }
       const workspace =
         cwd === undefined
           ? undefined

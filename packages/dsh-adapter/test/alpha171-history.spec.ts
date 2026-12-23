@@ -142,9 +142,14 @@ function rpcResponse(rpcId: string, value: unknown): Response {
 }
 
 describe('alpha171 V4 history replay', () => {
-  it.each(historyReplayCases)(
-    'maps a $label tool/result consistently from live events, opening history, and a page',
-    async ({ event: wireEvent, expectedCallId, expectedStatus }) => {
+  it.each(
+    historyReplayCases.flatMap((entry) => [
+      { ...entry, endpointName: 'session/page' as const },
+      { ...entry, endpointName: 'session/events' as const },
+    ]),
+  )(
+    'maps a $label tool/result consistently from live events, opening history, and $endpointName',
+    async ({ event: wireEvent, expectedCallId, expectedStatus, endpointName }) => {
       FakeWebSocket.instances.length = 0
       expect(validAlpha171SessionEvent(wireEvent)).toBe(true)
 
@@ -169,6 +174,7 @@ describe('alpha171 V4 history replay', () => {
         authCookie: () => 'dsh_session=test-cookie',
         webSocket: FakeWebSocket,
         sessionWireVersion: 'v4',
+        ...(endpointName === 'session/events' ? { historyEndpoint: endpointName } : {}),
       })
       const sessions = new Rc6SessionRepository(transport)
       const liveController = new AbortController()
@@ -212,7 +218,7 @@ describe('alpha171 V4 history replay', () => {
         expect(pageHistory.events[0]?.event).toEqual(liveMapped)
 
         const requestPayload = pageRequest?.payload as { readonly args?: unknown } | undefined
-        expect(pageRequest?.method).toBe('session/page')
+        expect(pageRequest?.method).toBe(endpointName)
         expect(requestPayload?.args).toEqual({
           request: {
             address: { kind: 'session', sessionId: 's1' },

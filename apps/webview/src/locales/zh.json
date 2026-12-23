@@ -2282,6 +2282,7 @@
   "automation.failed": "操作未确认，请刷新并检查任务状态和时间规则。",
   "automation.conflict": "任务或工作区已变更，请重新打开后再试。",
   "automation.pending": "任务正在运行，请稍后刷新。",
+  "automation.deletedWorkspace": "工作区已删除",
   "automation.noWorkspace": "请先在 DSH 中打开当前工作区。",
   "schedules.title": "提醒",
   "schedules.createViaChat": "在新会话中创建提醒，创建后请到提醒列表确认。",

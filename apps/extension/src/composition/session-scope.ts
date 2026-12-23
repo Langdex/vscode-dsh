@@ -51,9 +51,10 @@ export function belongsToPinnedWorkspace(
 ): boolean {
   return (
     (workspace.sessionIds?.includes(session.id) ?? session.workspaceId === workspace.id) &&
-    session.cwd !== undefined &&
-    workspace.path !== undefined &&
-    sameWorkspacePath(session.cwd, workspace.path)
+    ((workspace.membershipById && workspace.sessionIds?.includes(session.id) === true) ||
+      (session.cwd !== undefined &&
+        workspace.path !== undefined &&
+        sameWorkspacePath(session.cwd, workspace.path)))
   )
 }
 

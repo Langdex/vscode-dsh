@@ -296,6 +296,11 @@ export function AutomationPanel({
               const { id } = record
               const nextRun =
                 task.status === 'active' ? formatAutomationNextRun(record.scheduledAt, locale, t) : undefined
+              const destination =
+                task.workspaceId === undefined
+                  ? undefined
+                  : catalog.workspaces.find((item) => item.id === task.workspaceId)
+              const missingDestination = task.workspaceId !== undefined && !destination
               const statusLabel = task.status === 'active' ? undefined : t(`automation.${task.status}`)
               const confirm =
                 confirmation &&
@@ -311,6 +316,9 @@ export function AutomationPanel({
                 >
                   <header>
                     <strong>{record.title}</strong>
+                    {task.workspaceId !== undefined && (
+                      <small>{destination?.name ?? t('automation.deletedWorkspace')}</small>
+                    )}
                   </header>
                   <small className="dsh-automation__trigger">
                     {statusLabel === undefined ? null : `${statusLabel} · `}
@@ -324,7 +332,7 @@ export function AutomationPanel({
                       <>
                         <button
                           type="button"
-                          disabled={busy || task.running}
+                          disabled={busy || task.running || missingDestination}
                           onClick={() => setConfirmation({ action: 'run', id, revision })}
                         >
                           {t('automation.run')}

@@ -303,10 +303,17 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
         const tasks = new AutomationUseCases(repo, workspaces, sameWorkspacePath)
         if (request.type === 'automation.execute')
           return { kind: 'automation.result', result: await tasks.execute(request.payload, signal) }
+        const nameCounts = new Map<string, number>()
+        for (const { name } of workspaces) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
         return {
           kind: 'automation.catalog',
           items: await tasks.catalog(signal),
-          workspaces: workspaces.filter((w) => w.path).map(({ id, name }) => ({ id, name })),
+          workspaces: workspaces
+            .filter((w) => w.path)
+            .map(({ id, name }) => ({
+              id,
+              name: (nameCounts.get(name) ?? 0) > 1 ? name + ' · ' + id : name,
+            })),
         }
       }
       if (request.type === 'automation.execute')

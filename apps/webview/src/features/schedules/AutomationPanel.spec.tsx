@@ -710,6 +710,11 @@ describe('AutomationPanel', () => {
     expect(opened).toEqual([])
   })
 
+  it('identifies a deleted workspace and disables immediate execution until reassigned', () => {
+    mount([{ ...task, target: 'new', workspaceId: 'gone' }])
+    expect(screen.getByText('Workspace deleted')).toBeDefined()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Run now' }).disabled).toBe(true)
+  })
   it('retries a failed remote session lookup only on request without submitting the editor', () => {
     const prepareLinkedSession = vi.fn()
     const { requests } = mount([task], {

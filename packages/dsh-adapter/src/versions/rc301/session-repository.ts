@@ -86,7 +86,10 @@ export class Rc301SessionRepository extends Rc222SessionRepository {
     // Leave the ordinary follow stream (including its reconnects) passive.
     const request = { address: { kind: 'session', sessionId }, activate: true, maxMessages: 1 }
     for await (const frame of this.client.openRemoteStream('session/follow', { request }, signal)) {
-      const snapshot = readAlpha171SessionSnapshot(frame, rc222SessionProfile)
+      const snapshot = readAlpha171SessionSnapshot(
+        frame,
+        this.client.sessionWireProfile ?? rc222SessionProfile,
+      )
       if (recordOrUndefined(snapshot?.header)?.id !== sessionId)
         throw malformedResponse('session/follow snapshot')
       // The first frame is a readable history, not a migration receipt. Keep

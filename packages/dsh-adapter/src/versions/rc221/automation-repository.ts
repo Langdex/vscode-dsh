@@ -13,7 +13,9 @@ import { scheduleRecord, historyPage, toRemoteTimingChange } from '../rc172/sche
 
 const stamp = z.string().datetime()
 const id = z.string().min(1).max(256)
-const create = z.object({ cwd: z.string().min(1).optional() })
+const create = z
+  .object({ cwd: z.string().min(1).optional(), workspaceId: id.optional() })
+  .refine((value) => value.cwd === undefined || value.workspaceId === undefined)
 const metadata = z.object({
   target: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('session'), sessionId: id }),
@@ -36,7 +38,7 @@ const recurrence = z.object({
 function malformed(): never {
   throw new AppError({ code: 'PROTOCOL_ERROR', message: 'Invalid automation response.', retryable: false })
 }
-function project(value: unknown): Automation & { cwd?: string } {
+function project(value: unknown, binding: 'cwd' | 'workspaceId'): Automation & { cwd?: string } {
   const parsed = metadata.safeParse(value)
   if (!parsed.success) return malformed()
   const { target, status, updatedAt, executionActive, lastDelivery } = parsed.data
@@ -48,7 +50,12 @@ function project(value: unknown): Automation & { cwd?: string } {
     running: executionActive === true,
     target: target.kind,
     ...(target.kind === 'session' ? { sessionId: target.sessionId } : {}),
-    ...('create' in target && target.create.cwd !== undefined ? { cwd: target.create.cwd } : {}),
+    ...('create' in target && binding === 'workspaceId' && target.create.workspaceId !== undefined
+      ? { workspaceId: target.create.workspaceId }
+      : {}),
+    ...('create' in target && binding === 'cwd' && target.create.cwd !== undefined
+      ? { cwd: target.create.cwd }
+      : {}),
     ...(lastDelivery ? { lastDelivery: lastDelivery.deliveredAt } : {}),
   }
 }
@@ -60,24 +67,35 @@ function wireTiming(value: AutomationTiming): Record<string, unknown> {
 function wireTarget(
   action: Extract<AutomationAction, { action: 'update' }>,
   cwd: string | undefined,
+  binding: 'cwd' | 'workspaceId',
 ): Record<string, unknown> | undefined {
   if (action.target === undefined) return undefined
   if (action.target === 'session') {
     if (!action.sessionId) return malformed()
     return { kind: 'session', sessionId: action.sessionId }
   }
-  if (!cwd) return malformed()
-  return { kind: action.target, create: { cwd } }
+  return { kind: action.target, create: destination(binding, action.workspaceId, cwd) }
+}
+function destination(
+  binding: 'cwd' | 'workspaceId',
+  workspaceId: string | undefined,
+  cwd: string | undefined,
+): { workspaceId: string } | { cwd: string } {
+  if (binding === 'workspaceId') return workspaceId ? { workspaceId } : malformed()
+  return cwd ? { cwd } : malformed()
 }
 export class Rc221AutomationRepository implements AutomationRepository {
-  constructor(private readonly transport: DshTransport) {}
+  constructor(
+    private readonly transport: DshTransport,
+    readonly binding: 'cwd' | 'workspaceId' = 'cwd',
+  ) {}
   private async call(method: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     return unwrapRpcResultValue<unknown>(await this.transport.remoteRequest(method, args, signal), method)
   }
   async catalog(signal?: AbortSignal): Promise<readonly (Automation & { cwd?: string })[]> {
     const result = await this.call('schedule/catalog', {}, signal)
     if (!Array.isArray(result)) return malformed()
-    return result.map(project)
+    return result.map((value) => project(value, this.binding))
   }
   async execute(
     action: AutomationAction,
@@ -85,7 +103,6 @@ export class Rc221AutomationRepository implements AutomationRepository {
     signal?: AbortSignal,
   ): Promise<ScheduleHistoryResult | 'changed' | 'pending' | 'conflict'> {
     if (action.action === 'create') {
-      if (!cwd) return malformed()
       project(
         await this.call(
           'schedule/create',
@@ -94,16 +111,17 @@ export class Rc221AutomationRepository implements AutomationRepository {
               title: action.title,
               prompt: action.prompt,
               timing: wireTiming(action.timing),
-              target: { kind: action.target, create: { cwd } },
+              target: { kind: action.target, create: destination(this.binding, action.workspaceId, cwd) },
             },
           },
           signal,
         ),
+        this.binding,
       )
       return 'changed'
     }
     const { id } = action
-    const target = action.action === 'update' ? wireTarget(action, cwd) : undefined
+    const target = action.action === 'update' ? wireTarget(action, cwd, this.binding) : undefined
     const edit = { id, expectedUpdatedAt: 'revision' in action ? action.revision : null }
     const result =
       action.action === 'history'
@@ -141,7 +159,7 @@ export class Rc221AutomationRepository implements AutomationRepository {
     if (action.action === 'history') return historyPage({ ...result })
     if (action.action === 'delete') {
       if (!('deleted' in result) || result.deleted !== true) return malformed()
-    } else project(result)
+    } else project(result, this.binding)
     return 'changed'
   }
 }

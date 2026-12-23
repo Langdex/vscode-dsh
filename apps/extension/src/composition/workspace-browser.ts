@@ -215,7 +215,10 @@ export async function workspaceBrowser(
     )
       return {}
     const workspace = current.find(
-      (item) => item.path !== undefined && sameWorkspacePath(item.path, pending.path),
+      (item) =>
+        item.path !== undefined &&
+        sameWorkspacePath(item.path, pending.path) &&
+        (!item.membershipById || item.sessionIds?.includes(pending.sessionId)),
     )
     if (!workspace) return {}
     const page = await listWorkspaceSessions(workspace.id)
@@ -285,7 +288,12 @@ export async function workspaceBrowser(
     if (!local || !vscode.workspace.isTrusted || workspace.path === undefined) throw denied()
     // The path comes only from the authoritative registry, never browser input.
     if (!(await stat(workspace.path)).isDirectory()) throw denied()
-    if (session.cwd && !sameWorkspacePath(session.cwd, workspace.path)) throw denied()
+    if (
+      !(workspace.membershipById && workspace.sessionIds?.includes(session.id)) &&
+      session.cwd &&
+      !sameWorkspacePath(session.cwd, workspace.path)
+    )
+      throw denied()
     signal.throwIfAborted()
     await deps.context.globalState.update(WORKSPACE_HANDOFF, {
       path: workspace.path,
