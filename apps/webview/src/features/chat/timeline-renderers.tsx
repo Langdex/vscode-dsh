@@ -14,7 +14,11 @@ import { CodeContextAttachment } from './CodeContextAttachment.js'
 import { MessageActions, MessageTimestamp } from './MessageActions.js'
 import { containsUserTextReferences, projectUserText } from './UserText.js'
 import { splitMessageQuotes } from './message-quotes.js'
-import { isInjectedUserTimelineNode, isTaskNotice } from './timeline-user-text-facts.js'
+import {
+  isAutomationTriggerNode,
+  isInjectedUserTimelineNode,
+  isTaskNotice,
+} from './timeline-user-text-facts.js'
 import { ReasoningDisclosure } from './ReasoningDisclosure.js'
 import { ToolCallCollection, type ToolTimelineNode } from './ToolCallCollection.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
@@ -48,6 +52,7 @@ import {
   branchUnavailableForNode,
   compactionMeta,
   formatExactTokens,
+  formatTriggerClock,
   reasoningExpandedChange,
   turnFailureLabel,
   turnTerminalLabel,
@@ -305,6 +310,26 @@ export function renderTimelineNode(
           translate={t}
         />
       )
+      if (isAutomationTriggerNode(node)) {
+        const toggled = expanded.has(node.id)
+        return (
+          <TaskMessageDisclosure
+            title={t('timeline.automationTrigger')}
+            icon="automation-clock"
+            time={node.messageTime}
+            clockLabel={formatTriggerClock(node.messageTime, t)}
+            open={toggled}
+            onToggle={() => reasoningExpandedChange(setExpanded, node.id)(!toggled)}
+          >
+            <p className="dsh-timeline__automation-trigger-explanation">
+              {t('timeline.automationTriggerExplanation')}
+            </p>
+            {images}
+            {attachments}
+            <MarkdownContent markdown={node.markdown} onOpenLink={onOpenLink} />
+          </TaskMessageDisclosure>
+        )
+      }
       if (isTaskNotice(node.source)) {
         const receivedTask = node.source === 'agent-message'
         const toggled = expanded.has(node.id)
@@ -1122,24 +1147,29 @@ const subagentSettlementTitle = {
   unknown: 'timeline.subagentSettled',
 } as const
 
-function TaskMessageDisclosure({
+export function TaskMessageDisclosure({
   title,
   icon,
   time,
+  clockLabel,
   open,
   onToggle,
   children,
 }: {
   readonly title: string
-  readonly icon: 'send' | 'users'
+  readonly icon: 'send' | 'users' | 'automation-clock'
   readonly time: number | undefined
+  readonly clockLabel?: string | undefined
   readonly open: boolean
   readonly onToggle: () => void
   readonly children: ReactNode
 }): ReactElement {
   const contentId = useId()
+  const date = time === undefined ? undefined : new Date(time)
   return (
-    <section className="dsh-timeline__task-message">
+    <section
+      className={`dsh-timeline__task-message${icon === 'automation-clock' ? ' dsh-timeline__task-message--automation' : ''}`}
+    >
       <button
         type="button"
         className="dsh-timeline__turn-usage-toggle dsh-timeline__task-message-toggle"
@@ -1152,7 +1182,13 @@ function TaskMessageDisclosure({
       >
         <Icon name={icon} />
         <span>{title}</span>
-        {time === undefined ? null : <MessageTimestamp time={time} />}
+        {clockLabel !== undefined && date !== undefined && !Number.isNaN(date.getTime()) ? (
+          <time className="dsh-timeline__task-message-time" dateTime={date.toISOString()}>
+            {clockLabel}
+          </time>
+        ) : icon === 'automation-clock' || time === undefined ? null : (
+          <MessageTimestamp time={time} />
+        )}
         <DisclosureChevron expanded={open} />
       </button>
       <AnimatedDisclosure id={contentId} open={open}>

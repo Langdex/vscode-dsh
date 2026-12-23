@@ -484,6 +484,18 @@ button.dsh-timeline__retry-summary:hover:not(:disabled),
   flex: 1;
 }
 
+.dsh-timeline__task-message-time {
+  flex: 0 0 auto;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dsh-timeline__automation-trigger-explanation {
+  margin: 0 0 var(--dsh-space-2);
+  color: var(--dsh-muted);
+}
+
 .dsh-timeline__task-message-body {
   max-block-size: min(18rem, var(--dsh-reasoning-max-height));
   overflow: auto;

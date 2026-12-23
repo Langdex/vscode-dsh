@@ -320,6 +320,80 @@ describe('workspace browser Host boundary', () => {
     expect(native.execute).not.toHaveBeenCalled()
   })
 
+  it('retains automation schedule triggers and their clock metadata in the preview', async () => {
+    const f = fixture()
+    const triggeredAt = new Date(2026, 11, 21, 17, 30).getTime()
+    f.history.mockResolvedValue({
+      events: [
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'trigger-1',
+            source: 'schedule',
+            time: triggeredAt,
+            markdown: '**Plan dinner** and keep it simple.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'context-runtime',
+            source: 'runtime-context',
+            contextInjectionLabels: ['Runtime context'],
+            time: triggeredAt - 5,
+            markdown: 'Hidden runtime context.',
+          },
+        },
+        { event: { type: 'message.delta', messageId: 'reply-1', delta: 'Tonight: ' } },
+        {
+          event: {
+            type: 'message.completed',
+            messageId: 'reply-1',
+            markdown: 'Tonight: **garlic noodles**.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'trigger-undated',
+            source: 'schedule',
+            markdown: 'A second scheduled turn.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'authored',
+            source: 'user',
+            time: triggeredAt + 5000,
+            markdown: 'Please also check tomorrow.',
+          },
+        },
+      ],
+      hasMore: false,
+      beforeSequence: 9,
+    })
+
+    expect(await f.request({ action: 'preview', workspaceId: 'w1', sessionId: 's1' })).toEqual({
+      title: 'Task',
+      items: [
+        {
+          id: 'trigger-1',
+          role: 'automation-trigger',
+          text: '**Plan dinner** and keep it simple.',
+          time: triggeredAt,
+        },
+        { id: 'reply-1', role: 'assistant', text: 'Tonight: **garlic noodles**.' },
+        { id: 'trigger-undated', role: 'automation-trigger', text: 'A second scheduled turn.' },
+        { id: 'authored', role: 'user', text: 'Please also check tomorrow.' },
+      ],
+      hasMore: false,
+      beforeSequence: 9,
+    })
+    expect(f.backend.sessions.open).not.toHaveBeenCalled()
+    expect(native.execute).not.toHaveBeenCalled()
+  })
+
   it('retains the raw page cursor when a page contains only hidden context', async () => {
     const f = fixture()
     f.history

@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,9 +14,7 @@ import type { WorkspaceSummary } from '@dsh-vscode/domain'
 import type { AppStore } from '../../app/store.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
-import { MarkdownContent } from '../chat/MarkdownContent.js'
-import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { SessionPreviewDialog } from './SessionPreviewDialog.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { ModalDialog } from '../../components/common/ModalDialog.js'
 import type { WorkspaceDisclosure, WorkspaceTarget } from './session-list-rows.js'
@@ -35,7 +32,6 @@ type Project = {
   folderName?: string
 }
 type Row = { id: string; title: string; archived: boolean; updatedAt?: string }
-type Message = { id: string; role: string; text: string }
 type PathHintTarget = { id: string; anchor: HTMLElement }
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -635,197 +631,14 @@ export function WorkspaceBrowserGroups(props: {
         </ModalDialog>
       ) : null}
       {preview ? (
-        <ProjectPreview
+        <SessionPreviewDialog
           key={`${preview.project.id}/${preview.session.id}`}
-          project={preview.project}
+          workspace={preview.project}
           session={preview.session}
           request={props.request}
           onClose={() => setPreview(undefined)}
         />
       ) : null}
     </div>
-  )
-}
-function ProjectPreview({
-  project,
-  session,
-  request,
-  onClose,
-}: {
-  project: Project
-  session: Row
-  request: Request
-  onClose: () => void
-}): ReactElement {
-  const { t } = useI18n()
-  const conversationLayout = useConversationLayout()?.layout ?? 'focused'
-  const noticeId = useId()
-  const panel = useRef<HTMLDivElement>(null)
-  const scroll = useRef<HTMLDivElement>(null)
-  const alive = useRef(true)
-  const anchor = useRef<{ height: number; top: number } | 'latest'>('latest')
-  const [messages, setMessages] = useState<Message[]>([])
-  const [before, setBefore] = useState<number>()
-  const [more, setMore] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  useDismissibleLayer({ open: true, refs: [panel], onDismiss: onClose, onEscape: onClose, trapFocus: true })
-  const read = useCallback(
-    async (cursor?: number): Promise<void> => {
-      if (!alive.current) return
-      const older = cursor !== undefined
-      setBusy(true)
-      setError(undefined)
-      try {
-        const result = record(await request('preview', project.id, session.id, cursor))
-        if (!alive.current) return
-        const next = items(result)
-          .filter(
-            (item) =>
-              typeof item.id === 'string' &&
-              typeof item.text === 'string' &&
-              (item.role === 'user' || item.role === 'assistant'),
-          )
-          .map((item) => ({ id: String(item.id), role: String(item.role), text: String(item.text) }))
-        anchor.current =
-          older && scroll.current
-            ? { height: scroll.current.scrollHeight, top: scroll.current.scrollTop }
-            : 'latest'
-        setMessages((previous) =>
-          older ? [...next, ...previous.filter((item) => !next.some((row) => row.id === item.id))] : next,
-        )
-        setBefore(typeof result.beforeSequence === 'number' ? result.beforeSequence : undefined)
-        setMore(result.hasMore === true && typeof result.beforeSequence === 'number')
-      } catch {
-        if (alive.current) setError(t('sessions.browser.loadFailed'))
-      } finally {
-        if (alive.current) setBusy(false)
-      }
-    },
-    [request, project.id, session.id, t],
-  )
-  useLayoutEffect(() => {
-    const element = scroll.current
-    if (!element) return
-    element.scrollTop =
-      anchor.current === 'latest'
-        ? element.scrollHeight
-        : anchor.current.top + element.scrollHeight - anchor.current.height
-  }, [messages])
-  useEffect(() => {
-    alive.current = true
-    void Promise.resolve().then(() => read())
-    return () => {
-      alive.current = false
-    }
-  }, [read])
-  return createPortal(
-    <div className="dsh-project-preview__backdrop">
-      <div
-        ref={panel}
-        className="dsh-project-preview"
-        role="dialog"
-        aria-modal="true"
-        aria-label={session.title}
-        aria-describedby={noticeId}
-        tabIndex={-1}
-      >
-        <header>
-          <div>
-            <strong>{session.title}</strong>
-            <small>{project.name}</small>
-          </div>
-          <button className="dsh-icon-button" aria-label={t('sessions.browser.close')} onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </header>
-        <div id={noticeId} className="dsh-project-preview__notice">
-          <strong>{t('sessions.browser.readonly')}</strong> {t('sessions.browser.readonlyHint')}
-          {project.canPin && !session.archived ? (
-            <div className="dsh-project-preview__pin-hint">
-              <Icon name="pin" />
-              <span>{t('sessions.browser.pinHint')}</span>
-            </div>
-          ) : null}
-        </div>
-        <div
-          ref={scroll}
-          className="dsh-project-preview__messages dsh-timeline"
-          data-conversation-layout={conversationLayout}
-          aria-busy={busy}
-        >
-          {more ? (
-            <button
-              className="dsh-button"
-              disabled={busy}
-              onClick={() => {
-                void read(before)
-              }}
-            >
-              {t('sessions.browser.older')}
-            </button>
-          ) : null}
-          <div className="dsh-timeline__canvas">
-            {messages.map((message) => (
-              <div className="dsh-timeline__row" key={message.id}>
-                <div
-                  className={`dsh-timeline__message-stack${message.role === 'user' ? ' dsh-timeline__message-stack--user' : ''}`}
-                >
-                  <article
-                    className={`dsh-timeline__card dsh-timeline__card--${message.role}`}
-                    data-role={message.role}
-                    aria-label={t(
-                      message.role === 'user' ? 'timeline.yourMessage' : 'sessions.browser.assistant',
-                    )}
-                  >
-                    <MarkdownContent markdown={message.text} onOpenLink={() => undefined} />
-                  </article>
-                </div>
-              </div>
-            ))}
-          </div>
-          {busy ? <p role="status">{t('sessions.browser.loading')}</p> : null}
-          {error ? (
-            <p role="alert">
-              {error}{' '}
-              <button
-                onClick={() => {
-                  void read()
-                }}
-              >
-                {t('runtime.retry')}
-              </button>
-            </p>
-          ) : null}
-          {!busy && !error && messages.length === 0 ? <p>{t('sessions.browser.noText')}</p> : null}
-        </div>
-        <footer>
-          <button
-            className={project.canOpen && !session.archived ? 'dsh-button dsh-button--primary' : 'dsh-button'}
-            disabled={!project.canOpen || busy || session.archived}
-            onClick={() => {
-              setBusy(true)
-              setError(undefined)
-              void request('open', project.id, session.id)
-                .then(onClose)
-                .catch(() => {
-                  if (alive.current) setError(t('sessions.browser.openFailed'))
-                })
-                .finally(() => {
-                  if (alive.current) setBusy(false)
-                })
-            }}
-          >
-            {t('sessions.browser.continue')}
-          </button>
-          {session.archived ? (
-            <small>{t('sessions.browser.archivedHint')}</small>
-          ) : project.canOpen ? null : (
-            <small>{t('sessions.browser.remote')}</small>
-          )}
-        </footer>
-      </div>
-    </div>,
-    document.body,
   )
 }

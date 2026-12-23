@@ -9,7 +9,7 @@ import {
 import { renderTimelineNode } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
 import { TurnDurationLine } from './TurnDurationLine.js'
-import { isTaskNotice } from './timeline-user-text-facts.js'
+import { isAutomationTriggerNode, isTaskNotice } from './timeline-user-text-facts.js'
 import type { PresentedTimelineNode } from './focused-timeline-projection.js'
 
 export const TimelineRow = memo(
@@ -105,7 +105,7 @@ function expandedDetailsEqualForNode(
     case 'tool':
       return check(node.id)
     case 'user-message':
-      return !isTaskNotice(node.source) || check(node.id)
+      return (!isAutomationTriggerNode(node) && !isTaskNotice(node.source)) || check(node.id)
     case 'turn-terminal':
       return check(`failure:${node.id}`)
     case 'assistant-message':

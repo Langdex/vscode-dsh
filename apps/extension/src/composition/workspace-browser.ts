@@ -283,13 +283,27 @@ export async function workspaceBrowser(
     pageSize: 30,
     pagePurpose: 'transcript',
   })
-  const messages = new Map<string, { id: string; role: string; text: string }>()
+  type PreviewMessage =
+    | { id: string; role: 'user' | 'assistant'; text: string }
+    | { id: string; role: 'automation-trigger'; text: string; time?: number }
+  const messages = new Map<string, PreviewMessage>()
   for (const { event } of history.events) {
     if (event.type === 'message.user') {
+      // Automation notifications are structured schedule triggers, not authored prompts.
+      // Keep their identity and trigger time so the preview can render a trigger card.
+      const automated = event.source?.trim().toLowerCase() === 'schedule'
       // Match the normal chat's visibility rule before constructing its DTO.
       // Host-authored context can look like prose; its body is not evidence.
-      if (isInjectedUserMessage(event)) continue
-      messages.set(event.messageId, { id: event.messageId, role: 'user', text: event.markdown })
+      if (event.contextInjectionLabels !== undefined || (!automated && isInjectedUserMessage(event))) continue
+      if (automated) {
+        const time = typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : undefined
+        messages.set(event.messageId, {
+          id: event.messageId,
+          role: 'automation-trigger',
+          text: event.markdown,
+          ...(time === undefined ? {} : { time }),
+        })
+      } else messages.set(event.messageId, { id: event.messageId, role: 'user', text: event.markdown })
     } else if (event.type === 'message.delta') {
       const previous = messages.get(event.messageId)
       messages.set(event.messageId, {
