@@ -155,6 +155,29 @@ export async function workspaceBrowser(
     directory === undefined
       ? backend.sessions.list({ workspaceId }, signal)
       : backend.sessions.list({ workspaceId }, signal, { workspaceSnapshot: directory.registry })
+  if (request.action === 'locateLinkedSession') {
+    if (!request.sessionId) throw denied()
+    const archived =
+      directory?.registry.archivedSessionIds ??
+      new Set(await backend.workspaces.listArchivedSessionIds(signal))
+    signal.throwIfAborted()
+    if (archived.has(request.sessionId)) return { status: 'archived' }
+    for (const candidate of workspaces) {
+      const page = await listWorkspaceSessions(candidate.id)
+      signal.throwIfAborted()
+      const found = page.items.find(
+        (item) => item.id === request.sessionId && visibleBrowserSession(item, sessionFilters()),
+      )
+      if (found !== undefined)
+        return {
+          status: 'available',
+          title: found.title,
+          workspaceId: candidate.id,
+          workspaceName: candidate.name,
+        }
+    }
+    return { status: 'missing' }
+  }
   if (request.action === 'pin' || request.action === 'unpin') {
     const workspace = workspaces.find((item) => item.id === request.workspaceId)
     if (workspace === undefined || deps.parentWorkspaces === undefined || !vscode.workspace.isTrusted)
@@ -283,13 +306,27 @@ export async function workspaceBrowser(
     pageSize: 30,
     pagePurpose: 'transcript',
   })
-  const messages = new Map<string, { id: string; role: string; text: string }>()
+  type PreviewMessage =
+    | { id: string; role: 'user' | 'assistant'; text: string }
+    | { id: string; role: 'automation-trigger'; text: string; time?: number }
+  const messages = new Map<string, PreviewMessage>()
   for (const { event } of history.events) {
     if (event.type === 'message.user') {
+      // Automation notifications are structured schedule triggers, not authored prompts.
+      // Keep their identity and trigger time so the preview can render a trigger card.
+      const automated = event.source?.trim().toLowerCase() === 'schedule'
       // Match the normal chat's visibility rule before constructing its DTO.
       // Host-authored context can look like prose; its body is not evidence.
-      if (isInjectedUserMessage(event)) continue
-      messages.set(event.messageId, { id: event.messageId, role: 'user', text: event.markdown })
+      if (event.contextInjectionLabels !== undefined || (!automated && isInjectedUserMessage(event))) continue
+      if (automated) {
+        const time = typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : undefined
+        messages.set(event.messageId, {
+          id: event.messageId,
+          role: 'automation-trigger',
+          text: event.markdown,
+          ...(time === undefined ? {} : { time }),
+        })
+      } else messages.set(event.messageId, { id: event.messageId, role: 'user', text: event.markdown })
     } else if (event.type === 'message.delta') {
       const previous = messages.get(event.messageId)
       messages.set(event.messageId, {

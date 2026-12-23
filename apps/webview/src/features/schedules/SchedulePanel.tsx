@@ -60,6 +60,8 @@ export interface SchedulePanelProps {
   /** Creates a Session, sends the first prompt, then resolves at that Session turn's terminal event. */
   readonly onStartScheduleSession: (prompt: string) => Promise<string>
   readonly getLinkedSession: (sessionId: string) => ScheduleSessionLink
+  /** Resolves linked Sessions that live outside the active Workspace, for read-only preview. */
+  readonly prepareLinkedSession?: ((sessionId: string) => void) | undefined
   readonly onOpenLinkedSession: (sessionId: string) => void
   readonly connectionEpoch: number
 }
@@ -723,6 +725,7 @@ export function SchedulePanel(props: SchedulePanelProps): ReactElement {
         refresh={refreshCatalog}
         request={send}
         getLinkedSession={props.getLinkedSession}
+        prepareLinkedSession={props.prepareLinkedSession}
         onOpenLinkedSession={props.onOpenLinkedSession}
       />
     )

@@ -320,6 +320,80 @@ describe('workspace browser Host boundary', () => {
     expect(native.execute).not.toHaveBeenCalled()
   })
 
+  it('retains automation schedule triggers and their clock metadata in the preview', async () => {
+    const f = fixture()
+    const triggeredAt = new Date(2026, 11, 21, 17, 30).getTime()
+    f.history.mockResolvedValue({
+      events: [
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'trigger-1',
+            source: 'schedule',
+            time: triggeredAt,
+            markdown: '**Plan dinner** and keep it simple.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'context-runtime',
+            source: 'runtime-context',
+            contextInjectionLabels: ['Runtime context'],
+            time: triggeredAt - 5,
+            markdown: 'Hidden runtime context.',
+          },
+        },
+        { event: { type: 'message.delta', messageId: 'reply-1', delta: 'Tonight: ' } },
+        {
+          event: {
+            type: 'message.completed',
+            messageId: 'reply-1',
+            markdown: 'Tonight: **garlic noodles**.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'trigger-undated',
+            source: 'schedule',
+            markdown: 'A second scheduled turn.',
+          },
+        },
+        {
+          event: {
+            type: 'message.user',
+            messageId: 'authored',
+            source: 'user',
+            time: triggeredAt + 5000,
+            markdown: 'Please also check tomorrow.',
+          },
+        },
+      ],
+      hasMore: false,
+      beforeSequence: 9,
+    })
+
+    expect(await f.request({ action: 'preview', workspaceId: 'w1', sessionId: 's1' })).toEqual({
+      title: 'Task',
+      items: [
+        {
+          id: 'trigger-1',
+          role: 'automation-trigger',
+          text: '**Plan dinner** and keep it simple.',
+          time: triggeredAt,
+        },
+        { id: 'reply-1', role: 'assistant', text: 'Tonight: **garlic noodles**.' },
+        { id: 'trigger-undated', role: 'automation-trigger', text: 'A second scheduled turn.' },
+        { id: 'authored', role: 'user', text: 'Please also check tomorrow.' },
+      ],
+      hasMore: false,
+      beforeSequence: 9,
+    })
+    expect(f.backend.sessions.open).not.toHaveBeenCalled()
+    expect(native.execute).not.toHaveBeenCalled()
+  })
+
   it('retains the raw page cursor when a page contains only hidden context', async () => {
     const f = fixture()
     f.history
@@ -371,6 +445,70 @@ describe('workspace browser Host boundary', () => {
     expect(f.history).not.toHaveBeenCalled()
     expect(native.stat).not.toHaveBeenCalled()
     expect(native.execute).not.toHaveBeenCalled()
+  })
+
+  it('locates a linked Session in another workspace without reading history or opening it', async () => {
+    const f = fixture(true)
+    f.backend.sessions.list.mockImplementation((query: { workspaceId?: string }) =>
+      Promise.resolve({
+        items:
+          query.workspaceId === 'w2'
+            ? [{ id: 's9', title: '  Elsewhere task  ', blank: false }]
+            : [f.session],
+      }),
+    )
+    expect(await f.request({ action: 'locateLinkedSession', sessionId: 's9' })).toEqual({
+      status: 'available',
+      title: '  Elsewhere task  ',
+      workspaceId: 'w2',
+      workspaceName: 'Other',
+    })
+    expect(f.backend.sessions.list).toHaveBeenCalledTimes(2)
+    const lastListCall = (f.backend.sessions.list.mock.calls as unknown[][]).at(-1)
+    expect(lastListCall?.slice(0, 2)).toEqual([{ workspaceId: 'w2' }, expect.any(AbortSignal)])
+    const listOptions = lastListCall?.[2] as
+      { readonly workspaceSnapshot?: { readonly items?: readonly { readonly id?: unknown }[] } } | undefined
+    expect(listOptions?.workspaceSnapshot?.items?.some((item) => item.id === 'w2')).toBe(true)
+    expect(f.history).not.toHaveBeenCalled()
+    expect(f.backend.sessions.open).not.toHaveBeenCalled()
+    expect(f.update).not.toHaveBeenCalled()
+    expect(native.execute).not.toHaveBeenCalled()
+  })
+
+  it('reports archived and missing linked Sessions without exposing hidden ones', async () => {
+    const f = fixture(true)
+    expect(await f.request({ action: 'locateLinkedSession', sessionId: 's2' })).toEqual({
+      status: 'archived',
+    })
+    expect(f.backend.sessions.list).not.toHaveBeenCalled()
+    f.backend.sessions.list.mockResolvedValue({
+      items: [
+        { id: 'child', parentSessionId: 's', origin: 'subagent', blank: false },
+        { id: 'empty', blank: true },
+        { id: 'mnemon-scratch', blank: false },
+      ],
+    })
+    native.config = 'mnemon-'
+    for (const sessionId of ['missing', 'child', 'empty', 'mnemon-scratch'])
+      expect(await f.request({ action: 'locateLinkedSession', sessionId })).toEqual({
+        status: 'missing',
+      })
+    expect(f.history).not.toHaveBeenCalled()
+    expect(f.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects an empty linked Session id and honors cancellation while locating', async () => {
+    const f = fixture(true)
+    await expect(f.request({ action: 'locateLinkedSession', sessionId: '' })).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    })
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      f.request({ action: 'locateLinkedSession', sessionId: 's9' }, controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(f.history).not.toHaveBeenCalled()
+    expect(f.update).not.toHaveBeenCalled()
   })
 
   it('opens only the registry path in a new window and stores a validated handoff', async () => {

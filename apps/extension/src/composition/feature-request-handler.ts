@@ -293,9 +293,13 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       return handlePluginBundleFeatureRequest(request, bundles, signal, undefined, pluginInstallRequests)
     }
     if (request.type === 'automation.execute' || request.type === 'schedule.catalog') {
-      const repo = backendService.requireBackend().automations
+      const backend = backendService.requireBackend()
+      const repo = backend.automations
       if (repo) {
-        const workspaces = await listCurrentWorkspaces(signal)
+        // Automations are host-wide in DSH: a task may belong to a Session or
+        // folder that is not open in this VS Code window. Scope them against
+        // every DSH workspace rather than only the folders of this window.
+        const workspaces = await backend.workspaces.list(signal)
         const tasks = new AutomationUseCases(repo, workspaces, sameWorkspacePath)
         if (request.type === 'automation.execute')
           return { kind: 'automation.result', result: await tasks.execute(request.payload, signal) }

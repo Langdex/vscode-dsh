@@ -25,6 +25,7 @@ export const connectionRequestSchemas = [
             'pinSession',
             'unpinSession',
             'relocateSession',
+            'locateLinkedSession',
           ]),
           folderId: z.string().uuid().optional(),
           workspaceId: id.optional(),

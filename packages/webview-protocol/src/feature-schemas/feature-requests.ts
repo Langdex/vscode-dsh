@@ -61,6 +61,7 @@ const scheduleTiming = z.discriminatedUnion('kind', [
 const automationTiming = z.union([
   scheduleTiming,
   z.object({ kind: z.literal('after'), seconds: z.number().int().positive() }).strict(),
+  z.object({ kind: z.literal('rrule'), rrule: z.string().min(1).max(16_384) }).strict(),
 ])
 const automationRevision = { id, revision: z.string().datetime().nullable() }
 export const featureRequestBase = { requestId: id }
@@ -429,6 +430,7 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
             title: scheduleTitle,
             prompt: schedulePrompt,
             timing: automationTiming,
+            target: z.enum(['new_once', 'new']),
           })
           .strict(),
         z
@@ -438,6 +440,9 @@ export const featureRequestSchema = z.discriminatedUnion('type', [
             title: scheduleTitle,
             prompt: schedulePrompt,
             timing: automationTiming.optional(),
+            target: z.enum(['session', 'new_once', 'new']).optional(),
+            sessionId: id.optional(),
+            workspaceId: id.optional(),
           })
           .strict(),
         z.object({ action: z.enum(['pause', 'resume', 'delete', 'run']), ...automationRevision }).strict(),

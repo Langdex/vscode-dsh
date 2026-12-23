@@ -1,4 +1,12 @@
-import type { Dispatch, FormEvent, KeyboardEvent, ReactElement, RefObject, SetStateAction } from 'react'
+import {
+  useEffect,
+  type Dispatch,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactElement,
+  type RefObject,
+  type SetStateAction,
+} from 'react'
 import type { ScheduleCatalogEntry } from '@dsh-vscode/domain'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import type { Locale, Translate } from '../../i18n.js'
@@ -100,6 +108,10 @@ export function ScheduleDetail(input: ScheduleDetailProps): ReactElement {
     showRetentionDetails,
     setShowRetentionDetails,
   } = input
+  const prepareLinkedSession = props.prepareLinkedSession
+  useEffect(() => {
+    if (selectedLinkedSession?.status === 'missing') prepareLinkedSession?.(selected.sessionId)
+  }, [prepareLinkedSession, selected.sessionId, selectedLinkedSession?.status])
   return (
     <aside
       className="dsh-schedule-panel__detail"

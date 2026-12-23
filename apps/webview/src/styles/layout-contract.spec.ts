@@ -23,6 +23,7 @@ const appStyles = readStylesheet(new URL('./app.css', import.meta.url), [
   new URL('./compatibility.css', import.meta.url),
 ])
 const focusedStyles = readStylesheet(new URL('./focused-workbench.css', import.meta.url))
+const scheduleStyles = readStylesheet(new URL('../features/schedules/schedule-panel.css', import.meta.url))
 const selectionStyles = readStylesheet(new URL('./components/02-selection.css', import.meta.url))
 
 describe('Conversation space ownership', () => {
@@ -307,6 +308,34 @@ describe('Provider card layout', () => {
     const size = effective(cascade, '.dsh-settings__provider-identity code', 'font-size') ?? ''
     expect(resolveFontSize(size)).toBeLessThan(BODY_FONT_SIZE_PX)
     expect(effective(cascade, '.dsh-settings__provider-identity code', 'text-overflow')).toBe('ellipsis')
+  })
+})
+
+describe('Automation editor actions', () => {
+  it('greys Save while it is disabled and keeps Discard active as a back action', () => {
+    const save = '.dsh-automations .dsh-automation-editor .dsh-automation-editor__save:disabled'
+    expect(effective(scheduleStyles, save, 'color')).toBe('var(--dsh-muted)')
+    expect(effective(scheduleStyles, save, 'background')).toBe('var(--dsh-surface-raised)')
+    expect(effective(scheduleStyles, save, 'border-color')).toBe('var(--dsh-border)')
+    const discard = '.dsh-automations .dsh-automation-editor .dsh-automation-editor__discard'
+    expect(effective(scheduleStyles, discard, 'color')).toBe('var(--dsh-text)')
+    expect(effective(scheduleStyles, discard, 'background')).toBe('transparent')
+    expect(scheduleStyles).not.toMatch(/\.dsh-automation-editor__discard:disabled/u)
+  })
+})
+
+describe('Automation timezone picker', () => {
+  it('keeps its popup right-aligned with the trigger in narrow task editors', () => {
+    expect(effective(scheduleStyles, '.dsh-automation-zone', 'position')).toBe('relative')
+    expect(effective(scheduleStyles, '.dsh-automation-zone__popup', 'right')).toBe('0')
+    expect(effective(scheduleStyles, '.dsh-automation-zone__popup', 'left')).toBe('auto')
+    // A narrow-screen override once set left: 0 and pushed the menu past the trigger's right edge.
+    const popupBodies = [...scheduleStyles.matchAll(/\.dsh-automation-zone__popup\s*\{([^}]*)\}/gu)].map(
+      (match) => match[1] ?? '',
+    )
+    expect(popupBodies).toHaveLength(1)
+    expect(popupBodies[0]).toContain('right: 0;')
+    expect(popupBodies[0]).toContain('left: auto;')
   })
 })
 

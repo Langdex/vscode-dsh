@@ -757,11 +757,39 @@ describe('Schedule feature protocol', () => {
       title: record.title,
       prompt: record.prompt,
       timing: { kind: 'after', seconds: 60 },
+      target: 'new_once',
     }
     const submit = (payload: unknown): boolean =>
       featureRequestSchema.safeParse({ type: 'automation.execute', requestId: 'create', payload }).success
     expect(submit(create)).toBe(true)
+    expect(submit({ ...create, target: 'new' })).toBe(true)
+    expect(submit({ ...create, target: 'session' })).toBe(false)
+    const withoutTarget: Record<string, unknown> = { ...create }
+    delete withoutTarget.target
+    expect(submit(withoutTarget)).toBe(false)
     expect(submit({ ...create, cwd: '/example' })).toBe(false)
+    const rrule = 'DTSTART;TZID=Asia/Shanghai:20261222T210500\nRRULE:FREQ=DAILY;COUNT=1'
+    expect(submit({ ...create, timing: { kind: 'rrule', rrule } })).toBe(true)
+    expect(submit({ ...create, timing: { kind: 'rrule', rrule: '' } })).toBe(false)
+    expect(submit({ ...create, timing: { kind: 'rrule', rrule, extra: true } })).toBe(false)
+    expect(snapshot({ ...item, workspaceId: 'w' })).toBe(true)
+    expect(snapshot({ ...item, workspaceId: 'w', cwd: '/example' })).toBe(false)
+    const edited = {
+      action: 'update',
+      id: 'schedule-1',
+      revision: null,
+      title: record.title,
+      prompt: record.prompt,
+      timing: { kind: 'rrule', rrule },
+      target: 'session',
+      sessionId: 'session-1',
+      workspaceId: 'w',
+    }
+    expect(submit(edited)).toBe(true)
+    for (const target of ['session', 'new_once', 'new']) expect(submit({ ...edited, target })).toBe(true)
+    expect(submit({ ...edited, target: 'other' })).toBe(false)
+    expect(submit({ ...edited, sessionId: '' })).toBe(false)
+    expect(submit({ ...edited, path: '/example' })).toBe(false)
   })
   it('accepts only the pinned Schedule catalog, list, history, update, and delete requests', () => {
     const requests = [

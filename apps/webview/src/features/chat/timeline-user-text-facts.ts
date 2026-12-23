@@ -29,6 +29,13 @@ export function isTaskNotice(source: string | undefined): boolean {
   return source === 'agent-message' || source === 'subagent-settled'
 }
 
+/** A schedule notification opens an automation Turn and stays visible as its trigger card. */
+export function isAutomationTriggerNode(
+  node: Extract<TimelineNode, { readonly kind: 'user-message' }>,
+): boolean {
+  return node.contextInjection === undefined && node.source === 'schedule'
+}
+
 /** Context rows enrich only the immediately preceding authored user group. */
 export function createUserTextFactsProjector(): (
   nodes: readonly TimelineNode[],

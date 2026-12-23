@@ -152,6 +152,32 @@ export function turnDurationLabel(milliseconds: number, t: Translate): string {
   return t('timeline.turnDuration', { duration: formatElapsedDuration(milliseconds, t) })
 }
 
+/**
+ * The clock on an automation trigger follows the desktop transcript:
+ * time today, calendar date earlier this year, and the full date in previous years.
+ */
+export function formatTriggerClock(
+  time: number | undefined,
+  t: Translate,
+  nowMs: number = Date.now(),
+): string | undefined {
+  if (time === undefined || !Number.isFinite(time)) return undefined
+  const date = new Date(time)
+  if (Number.isNaN(date.getTime())) return undefined
+  const clock = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  const current = new Date(nowMs)
+  if (Number.isNaN(current.getTime())) return clock
+  const month = date.getMonth() + 1
+  const day = date.getDate()
+  if (date.getFullYear() !== current.getFullYear()) {
+    return `${t('timeline.triggerClockYmd', { year: date.getFullYear(), month, day })} ${clock}`
+  }
+  if (date.getMonth() !== current.getMonth() || date.getDate() !== current.getDate()) {
+    return `${t('timeline.triggerClockMd', { month, day })} ${clock}`
+  }
+  return clock
+}
+
 export function formatMetricDuration(milliseconds: number): string {
   if (milliseconds < 1_000) return `${Math.round(milliseconds)}ms`
   return `${Math.round((milliseconds / 1_000) * 10) / 10}s`

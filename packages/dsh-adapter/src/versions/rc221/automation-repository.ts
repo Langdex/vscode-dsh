@@ -53,9 +53,21 @@ function project(value: unknown): Automation & { cwd?: string } {
   }
 }
 function wireTiming(value: AutomationTiming): Record<string, unknown> {
-  return value.kind === 'after'
-    ? { kind: 'after', after_seconds: value.seconds }
-    : toRemoteTimingChange(value)
+  if (value.kind === 'after') return { kind: 'after', after_seconds: value.seconds }
+  if (value.kind === 'rrule') return { kind: 'rrule', rrule: value.rrule }
+  return toRemoteTimingChange(value)
+}
+function wireTarget(
+  action: Extract<AutomationAction, { action: 'update' }>,
+  cwd: string | undefined,
+): Record<string, unknown> | undefined {
+  if (action.target === undefined) return undefined
+  if (action.target === 'session') {
+    if (!action.sessionId) return malformed()
+    return { kind: 'session', sessionId: action.sessionId }
+  }
+  if (!cwd) return malformed()
+  return { kind: action.target, create: { cwd } }
 }
 export class Rc221AutomationRepository implements AutomationRepository {
   constructor(private readonly transport: DshTransport) {}
@@ -82,7 +94,7 @@ export class Rc221AutomationRepository implements AutomationRepository {
               title: action.title,
               prompt: action.prompt,
               timing: wireTiming(action.timing),
-              target: { kind: 'new', create: { cwd } },
+              target: { kind: action.target, create: { cwd } },
             },
           },
           signal,
@@ -91,6 +103,7 @@ export class Rc221AutomationRepository implements AutomationRepository {
       return 'changed'
     }
     const { id } = action
+    const target = action.action === 'update' ? wireTarget(action, cwd) : undefined
     const edit = { id, expectedUpdatedAt: 'revision' in action ? action.revision : null }
     const result =
       action.action === 'history'
@@ -112,6 +125,7 @@ export class Rc221AutomationRepository implements AutomationRepository {
                                 title: action.title,
                                 prompt: action.prompt,
                                 ...(action.timing ? { timing: wireTiming(action.timing) } : {}),
+                                ...(target ? { target } : {}),
                               }
                             : { active: action.action === 'resume' },
                       },

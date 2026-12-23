@@ -1038,8 +1038,11 @@ const useAppControllerImpl = () => {
   })
   const {
     getLinkedSession: getScheduleLinkedSession,
+    prepareLinkedSession: schedulePrepareLinkedSession,
     onOpenLinkedSession: scheduleOnOpenLinkedSession,
     onStartSession: scheduleOnStartSession,
+    linkedSessionPreview: scheduleLinkedSessionPreview,
+    onCloseLinkedSessionPreview: scheduleOnCloseLinkedSessionPreview,
   } = useScheduleSessionActions({
     store,
     workspaceId: active?.workspaceId ?? state.workspaces[0]?.id,
@@ -1187,6 +1190,9 @@ const useAppControllerImpl = () => {
     runtimeUpdateVisible,
     scheduleOnOpenLinkedSession,
     scheduleOnStartSession,
+    schedulePrepareLinkedSession,
+    scheduleLinkedSessionPreview,
+    scheduleOnCloseLinkedSessionPreview,
     sessionControl,
     sessionOnOpenChange,
     sidebarOpen: state.drawer === 'sessions' && sessionPresentation === 'sidebar',

@@ -59,6 +59,7 @@ describe('Host automation migration', () => {
         title: task.title,
         prompt: task.prompt,
         timing: { kind: 'daily', time: '09:00:00', timeZone: 'UTC' },
+        target: 'new',
       },
       '/example',
     )
@@ -77,6 +78,34 @@ describe('Host automation migration', () => {
       args: { request: { id: task.id, action: 'update', expectedUpdatedAt: null, patch: { active: false } } },
     })
   })
+  it('creates a reusable new_once task with the selected workspace', async () => {
+    const { transport, calls } = recordingTransport([
+      {
+        ok: true,
+        value: { ...task, target: { kind: 'new_once', sessionId: 'reserved', create: { cwd: '/example' } } },
+      },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    await expect(
+      repo.execute(
+        {
+          action: 'create',
+          workspaceId: 'w',
+          title: task.title,
+          prompt: task.prompt,
+          timing: { kind: 'weekly', weekdays: [3, 5], time: '17:30:00', timeZone: 'Asia/Shanghai' },
+          target: 'new_once',
+        },
+        '/example',
+      ),
+    ).resolves.toBe('changed')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      endpoint: 'schedule/create',
+      args: { request: { target: { kind: 'new_once', create: { cwd: '/example' } } } },
+    })
+  })
+
   it('projects RRULE tasks and rejects a malformed target', async () => {
     const { transport } = recordingTransport([
       {
@@ -97,6 +126,186 @@ describe('Host automation migration', () => {
     expect(tasks).toMatchObject([{ record: { kind: 'rrule' }, target: 'new_once', cwd: '/example' }])
     expect(tasks[0]).not.toHaveProperty('sessionId')
     await expect(repo.catalog()).rejects.toMatchObject({ code: 'PROTOCOL_ERROR' })
+  })
+
+  const rrule = 'DTSTART;TZID=Asia/Shanghai:20261221T173000\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,FR'
+  const ruleTask = { ...task, kind: 'rrule', rrule }
+
+  it('creates guided RRULE timing and sends it verbatim', async () => {
+    const { transport, calls } = recordingTransport([
+      {
+        ok: true,
+        value: {
+          ...ruleTask,
+          target: { kind: 'new_once', sessionId: 'reserved', create: { cwd: '/example' } },
+        },
+      },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    await expect(
+      repo.execute(
+        {
+          action: 'create',
+          workspaceId: 'w',
+          title: task.title,
+          prompt: task.prompt,
+          timing: { kind: 'rrule', rrule },
+          target: 'new_once',
+        },
+        '/example',
+      ),
+    ).resolves.toBe('changed')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ endpoint: 'schedule/create' })
+    expect(calls[0]?.args).toEqual({
+      request: {
+        title: task.title,
+        prompt: task.prompt,
+        timing: { kind: 'rrule', rrule },
+        target: { kind: 'new_once', create: { cwd: '/example' } },
+      },
+    })
+  })
+
+  it('sends the destination workspace and guided RRULE timing in an optimistic edit', async () => {
+    const revision = '2026-10-01T08:00:00.000Z'
+    const { transport, calls } = recordingTransport([
+      {
+        ok: true,
+        value: {
+          ...ruleTask,
+          title: 'Edited',
+          updatedAt: '2026-12-22T00:00:00.000Z',
+          target: { kind: 'new_once', sessionId: 'reserved', create: { cwd: '/second' } },
+        },
+      },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    await expect(
+      repo.execute(
+        {
+          action: 'update',
+          id: task.id,
+          revision,
+          title: 'Edited',
+          prompt: task.prompt,
+          timing: { kind: 'rrule', rrule },
+          target: 'new_once',
+          workspaceId: 'w',
+        },
+        '/second',
+      ),
+    ).resolves.toBe('changed')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.endpoint).toBe('schedule/edit')
+    expect(calls[0]?.args).toEqual({
+      request: {
+        id: task.id,
+        action: 'update',
+        expectedUpdatedAt: revision,
+        patch: {
+          title: 'Edited',
+          prompt: task.prompt,
+          timing: { kind: 'rrule', rrule },
+          target: { kind: 'new_once', create: { cwd: '/second' } },
+        },
+      },
+    })
+  })
+
+  it('maps new and linked-session destinations to their typed edit target', async () => {
+    const { transport, calls } = recordingTransport([
+      { ok: true, value: { ...task, title: 'Fresh every run' } },
+      {
+        ok: true,
+        value: { ...task, title: 'Keep linked', target: { kind: 'session', sessionId: 'session-bound' } },
+      },
+    ])
+    const repo = new Rc221AutomationRepository(transport)
+    const base = {
+      action: 'update',
+      id: task.id,
+      revision: null,
+      title: 'Fresh every run',
+      prompt: task.prompt,
+    } as const
+    await expect(repo.execute({ ...base, target: 'new' }, '/another-workspace')).resolves.toBe('changed')
+    expect(calls[0]?.args).toEqual({
+      request: {
+        id: task.id,
+        action: 'update',
+        expectedUpdatedAt: null,
+        patch: {
+          title: base.title,
+          prompt: base.prompt,
+          target: { kind: 'new', create: { cwd: '/another-workspace' } },
+        },
+      },
+    })
+    await expect(
+      repo.execute(
+        { ...base, title: 'Keep linked', target: 'session', sessionId: 'session-bound' },
+        undefined,
+      ),
+    ).resolves.toBe('changed')
+    expect(calls[1]?.args).toEqual({
+      request: {
+        id: task.id,
+        action: 'update',
+        expectedUpdatedAt: null,
+        patch: {
+          title: 'Keep linked',
+          prompt: task.prompt,
+          target: { kind: 'session', sessionId: 'session-bound' },
+        },
+      },
+    })
+  })
+
+  it('keeps destination and timing out of text-only edits', async () => {
+    const { transport, calls } = recordingTransport([{ ok: true, value: { ...task, title: 'Renamed' } }])
+    const repo = new Rc221AutomationRepository(transport)
+    await expect(
+      repo.execute(
+        { action: 'update', id: task.id, revision: null, title: 'Renamed', prompt: task.prompt },
+        undefined,
+      ),
+    ).resolves.toBe('changed')
+    expect(calls[0]?.args).toEqual({
+      request: {
+        id: task.id,
+        action: 'update',
+        expectedUpdatedAt: null,
+        patch: { title: 'Renamed', prompt: task.prompt },
+      },
+    })
+  })
+
+  it('rejects destination edits without a workspace path or linked session id', async () => {
+    const { transport, calls } = recordingTransport([])
+    const repo = new Rc221AutomationRepository(transport)
+    const base = {
+      action: 'update',
+      id: task.id,
+      revision: null,
+      title: 'Edited',
+      prompt: task.prompt,
+    } as const
+    await expect(repo.execute({ ...base, target: 'new_once' }, undefined)).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+    await expect(repo.execute({ ...base, target: 'new' }, '')).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+    await expect(repo.execute({ ...base, target: 'session' }, undefined)).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+    await expect(
+      repo.execute({ ...base, target: 'session', sessionId: '' }, undefined),
+    ).rejects.toMatchObject({
+      code: 'PROTOCOL_ERROR',
+    })
+    expect(calls).toHaveLength(0)
   })
 })
 const after = {

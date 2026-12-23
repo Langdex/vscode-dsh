@@ -31,6 +31,15 @@
   justify-content: space-between;
   gap: var(--dsh-space-2);
 }
+
+.dsh-automation--paused header strong,
+.dsh-automation--paused .dsh-automation__trigger {
+  color: var(--dsh-muted);
+}
+
+.dsh-automation--paused header strong {
+  font-weight: 500;
+}
 .dsh-automation p {
   white-space: pre-wrap;
   margin: 0;
@@ -786,5 +795,750 @@
   .dsh-schedule-panel__actions {
     align-items: stretch;
     flex-wrap: wrap;
+  }
+}
+
+/* DSH-style task drawer: stacked fields, grouped rule rows and a sticky-looking action bar. */
+.dsh-automations .dsh-automation-editor {
+  display: grid;
+  gap: 22px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  justify-self: center;
+  align-content: start;
+  padding: 4px 0 24px;
+  color: var(--dsh-text);
+}
+
+.dsh-automation-editor__heading {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsh-automation-editor__heading h2 {
+  margin: 0;
+  font-size: var(--dsh-markdown-heading-2);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.dsh-automation-editor__subtitle {
+  margin: 0;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-automation-editor__field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dsh-automation-editor__field-label {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+}
+
+.dsh-automations .dsh-automation-editor__input,
+.dsh-automations .dsh-automation-editor__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: var(--dsh-border);
+  border-radius: 12px;
+  color: var(--dsh-text);
+  background: var(--dsh-input-bg);
+  font: inherit;
+  line-height: 1.5;
+  transition: border-color 120ms ease;
+}
+
+.dsh-automations .dsh-automation-editor__textarea {
+  min-height: 104px;
+  resize: vertical;
+}
+
+.dsh-automations .dsh-automation-editor__input:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor__textarea:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsh-primary) 38%, var(--dsh-border-color));
+}
+
+.dsh-automations .dsh-automation-editor__input:focus-visible,
+.dsh-automations .dsh-automation-editor__textarea:focus-visible {
+  border-color: var(--dsh-focus);
+  outline-offset: 1px;
+}
+
+.dsh-automations .dsh-automation-editor__input:disabled,
+.dsh-automations .dsh-automation-editor__textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dsh-automation-editor__schedule {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dsh-automation-editor__schedule h3 {
+  margin: 0;
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.dsh-automation-editor__rows {
+  display: grid;
+  min-width: 0;
+  border: var(--dsh-border);
+  border-radius: 14px;
+  background: var(--dsh-surface-raised);
+}
+
+.dsh-automation-editor__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 52px;
+  padding: 10px 16px;
+}
+
+.dsh-automation-editor__row + .dsh-automation-editor__row {
+  border-top: var(--dsh-border);
+}
+
+.dsh-automation-editor__label {
+  color: var(--dsh-text);
+  font-size: var(--dsh-font-size-sm);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.dsh-automation-editor__row > :last-child {
+  margin-inline-start: auto;
+}
+
+/* Inline selects and pickers live on the row surface instead of drawing a second card. */
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--dsh-text);
+  background: transparent;
+  font: inherit;
+  line-height: 1.4;
+  text-align: end;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger[aria-expanded='true'],
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger[aria-expanded='true'],
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor__select.dsh-select-menu--open .dsh-select-menu__trigger {
+  border-color: var(--dsh-border);
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automation-repeat,
+.dsh-automation-zone {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsh-automation-repeat__value,
+.dsh-automation-zone__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-automation-repeat__chevron,
+.dsh-automation-zone__chevron {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--dsh-muted);
+}
+
+.dsh-automation-repeat__menu,
+.dsh-automation-zone__popup,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__menu {
+  z-index: 45;
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: var(--dsh-border);
+  border-radius: 12px;
+  color: var(--dsh-text);
+  background: var(--dsh-widget-bg);
+  box-shadow: var(--dsh-shadow);
+  font: inherit;
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-automation-repeat__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 13rem;
+  max-width: min(19rem, calc(100vw - 2rem));
+  max-height: min(26rem, calc(100vh - 2rem));
+  overflow: auto;
+}
+
+.dsh-automations .dsh-automation-editor__select {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger-text {
+  flex: 0 1 auto;
+}
+
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__chevron {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: 0;
+  color: var(--dsh-muted);
+}
+
+/* Keep the trigger on its card row. The overlay is fixed to the viewport by
+ * useViewportMenuPosition, so opening it never changes the editor's height. */
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__menu {
+  width: max-content;
+  min-width: min(15rem, calc(100vw - 2rem));
+  max-width: min(20rem, calc(100vw - 2rem));
+  max-height: min(17rem, calc(100vh - 3rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dsh-automation-repeat__list {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__option,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--dsh-text);
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option:hover,
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option:focus-visible,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__option:hover,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__option:focus-visible,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option:focus-visible {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option--selected,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option--selected {
+  background: color-mix(in srgb, var(--dsh-primary) 10%, transparent);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option > span,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__option > span,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__option .dsh-icon,
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__option .dsh-icon,
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option .dsh-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  color: var(--dsh-primary);
+}
+
+.dsh-automation-repeat__units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 8px 4px 2px;
+  border-top: var(--dsh-border);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__unit {
+  flex: 1 1 auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 5px 10px;
+  border: var(--dsh-border);
+  border-radius: 8px;
+  color: var(--dsh-muted);
+  background: transparent;
+  font: inherit;
+  font-size: var(--dsh-font-size-xs);
+  cursor: pointer;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__unit:hover {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-repeat__unit--active {
+  border-color: color-mix(in srgb, var(--dsh-primary) 60%, var(--dsh-border-color));
+  color: var(--dsh-primary);
+  background: color-mix(in srgb, var(--dsh-primary) 10%, transparent);
+}
+
+/* Keep the popup's right edge on the trigger's right edge at every panel width. */
+.dsh-automation-zone__popup {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: auto;
+  gap: 8px;
+  width: min(390px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  padding: 10px;
+  border-radius: 14px;
+}
+
+.dsh-automation-zone__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0 10px;
+  border: var(--dsh-border);
+  border-radius: 9px;
+  color: var(--dsh-muted);
+  background: var(--dsh-input-bg);
+}
+
+.dsh-automation-zone__search .dsh-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--dsh-text);
+  background: transparent;
+  font: inherit;
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-zone__search input:focus-visible {
+  outline-offset: 0;
+}
+
+.dsh-automation-zone__list {
+  display: grid;
+  gap: 2px;
+  max-height: min(300px, 46vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 0;
+  scrollbar-gutter: stable;
+}
+
+.dsh-automation-zone__empty {
+  margin: 6px 4px;
+  padding: 12px 6px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+  text-align: center;
+}
+
+/* Stepper: quiet minus/plus buttons flank a tabular, directly editable number. */
+.dsh-automation-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 2px;
+  border: var(--dsh-border);
+  border-radius: 10px;
+  background: var(--dsh-input-bg);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--dsh-muted);
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__button:hover:not(:disabled) {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__button .dsh-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__input {
+  box-sizing: border-box;
+  width: 3.5rem;
+  min-width: 2.5rem;
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--dsh-text);
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__input::-webkit-inner-spin-button,
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__input:focus-visible {
+  background: var(--dsh-surface-hover);
+  outline-offset: 0;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-stepper__suffix {
+  padding-inline-end: 8px;
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+}
+
+/* Native date/time controls blend into the row until hovered or focused. */
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__native {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--dsh-text);
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__native--time {
+  min-width: 7.5rem;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__native:hover:not(:disabled) {
+  border-color: var(--dsh-border);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__native:focus-visible {
+  border-color: var(--dsh-focus);
+  background: var(--dsh-surface-hover);
+  outline-offset: 0;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__cron {
+  flex: 1 1 12rem;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 22rem;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 10px;
+  border: var(--dsh-border);
+  border-radius: 9px;
+  color: var(--dsh-text);
+  background: var(--dsh-input-bg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Weekday toggles are round chips, matching DSH's compact weekly rule row. */
+.dsh-automation-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-weekdays__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  border: var(--dsh-border);
+  border-radius: 999px;
+  color: var(--dsh-muted);
+  background: transparent;
+  font: inherit;
+  font-size: var(--dsh-font-size-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-weekdays__day:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dsh-primary) 55%, var(--dsh-border-color));
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-weekdays__day--selected,
+.dsh-automations .dsh-automation-editor .dsh-automation-weekdays__day--selected:hover:not(:disabled) {
+  border-color: var(--dsh-primary);
+  color: var(--dsh-primary-text);
+  background: var(--dsh-primary);
+  font-weight: 600;
+}
+
+/* Bound session row and bottom action bar. */
+.dsh-automation-editor__linked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+
+.dsh-automation-editor__linked-label {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-automation-editor__linked-state {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-sm);
+  margin-inline-start: auto;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__session {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(100%, 24rem);
+  min-height: 34px;
+  margin: 0;
+  padding: 6px 12px;
+  border: var(--dsh-border);
+  border-radius: 9px;
+  color: var(--dsh-text);
+  background: var(--dsh-surface-raised);
+  font: inherit;
+  font-size: var(--dsh-font-size-sm);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__session:hover:not(:disabled) {
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automation-editor__session .dsh-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--dsh-primary);
+}
+
+.dsh-automation-editor__session > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-automation-editor__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: var(--dsh-border);
+}
+
+.dsh-automation-editor__unsaved {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+}
+
+.dsh-automation-editor__footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__discard,
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__save {
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: var(--dsh-font-size-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__discard {
+  border: var(--dsh-border);
+  color: var(--dsh-text);
+  background: transparent;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__discard:hover:not(:disabled) {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__save {
+  border: 1px solid var(--dsh-primary);
+  color: var(--dsh-primary-text);
+  background: var(--dsh-primary);
+}
+
+/* Save stays grey until there is a valid change. Discard is a back action and is always available. */
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__save:disabled {
+  border-color: var(--dsh-border);
+  color: var(--dsh-muted);
+  background: var(--dsh-surface-raised);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__save:hover:not(:disabled) {
+  color: var(--dsh-primary-text);
+  background: var(--dsh-primary-hover);
+  border-color: var(--dsh-primary-hover);
+}
+
+@media (max-width: 560px) {
+  .dsh-automation-editor__row {
+    padding: 10px 12px;
+  }
+
+  .dsh-automation-editor__footer-actions {
+    width: 100%;
+  }
+
+  .dsh-automations .dsh-automation-editor .dsh-automation-editor__discard,
+  .dsh-automations .dsh-automation-editor .dsh-automation-editor__save {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-automations .dsh-automation-editor * {
+    transition: none;
   }
 }

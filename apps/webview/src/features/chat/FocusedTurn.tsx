@@ -57,10 +57,6 @@ export function FocusedTurn(props: {
           live={live && part === lastProcess}
           ended={node.foldable || index < segments.length - 1}
         />
-      ) : part.kind === 'compaction' ? (
-        <div key={part.key} data-source-node-id={part.node.id}>
-          {renderTimelineNode(part.node, context)}
-        </div>
       ) : (
         <div className="dsh-focused-turn__answer" key={part.key} data-transcript-message-id={part.node.id}>
           {renderTimelineNode(part.node, context)}
@@ -106,17 +102,15 @@ export function FocusedTurn(props: {
     )
   const tail = content.findLast((part) => part.kind === 'reply')
   const tailIndex = tail === undefined ? -1 : content.lastIndexOf(tail)
-  const beforeTail = tailIndex < 0 ? content : content.slice(0, tailIndex)
-  // Keep mid-turn compaction notices outside the folded process so context
-  // compaction and its summary preview stay directly visible.
-  const hidden = beforeTail.filter((part) => part.kind !== 'compaction')
-  const visibleCompactions = tailIndex < 0 ? [] : beforeTail.filter((part) => part.kind === 'compaction')
+  // Only the closing reply sits outside the fold; a step recorded after it stays
+  // with the reply instead of disappearing behind the finished header.
+  const hidden = tailIndex < 0 ? content : content.slice(0, tailIndex)
   const trailing = tailIndex < 0 ? [] : content.slice(tailIndex + 1)
   const closing = tail !== undefined
   // A Turn that closed cleanly folds its whole process — including the context
-  // it injected — behind one finished header. Its closing reply and any
-  // compaction milestone stay readable; a live, failed or interrupted Turn, and
-  // a Turn with nothing to hide, keeps every step in place.
+  // it injected and its context compaction notices — behind one finished
+  // header. Its closing reply stays readable; a live, failed or interrupted
+  // Turn, and a Turn with nothing to hide, keeps every step in place.
   const folded = node.foldable && !live && closing && hidden.length > 0
 
   // The closing reply keeps its key in both phases, so a reply that streamed
@@ -136,7 +130,6 @@ export function FocusedTurn(props: {
           durationMs={props.durationMs}
           segments={parts(hidden)}
         />,
-        ...parts(visibleCompactions),
         ...(answer === null ? [] : [answer]),
         ...parts(trailing),
       ]
@@ -485,11 +478,6 @@ function liveReasoningPreview(members: readonly ProcessMember[]): string {
 
 type FocusedContent =
   | { readonly kind: 'process'; readonly key: string; readonly members: ProcessMember[] }
-  | {
-      readonly kind: 'compaction'
-      readonly key: string
-      readonly node: Extract<FocusedWorkNode, { readonly kind: 'compaction' }>
-    }
   | { readonly kind: 'reply'; readonly key: string; readonly node: FocusedAnswerNode }
 
 function isStreamingTailMarkdownGrowth(
@@ -607,13 +595,28 @@ function splitFocusedContent(nodes: readonly FocusedWorkNode[]): readonly Focuse
     if (previous?.kind === 'process') previous.members.push(member)
     else content.push({ kind: 'process', key, members: [member] })
   }
+  // Compaction notices are Turn-level bookkeeping: keep them with the work
+  // process so the live thinking header and the finished fold both own them.
+  // When a notice follows a reply-only Turn, place that process before the
+  // reply so it does not escape the finished fold as a trailing live process.
+  const attachToWork = (node: FocusedWorkNode, key: string): void => {
+    const process = content.findLast((part) => part.kind === 'process')
+    const member = { key, node }
+    if (process?.kind === 'process') process.members.push(member)
+    else {
+      const nextProcess = { kind: 'process' as const, key, members: [member] }
+      const replyIndex = content.findIndex((part) => part.kind === 'reply')
+      if (replyIndex < 0) content.push(nextProcess)
+      else content.splice(replyIndex, 0, nextProcess)
+    }
+  }
   for (const node of nodes) {
     if (node.kind === 'context-injection-group') {
       appendProcess(node, `context:${node.id}`)
       continue
     }
     if (node.kind === 'compaction') {
-      content.push({ kind: 'compaction', key: `compaction:${node.id}`, node })
+      attachToWork(node, `compaction:${node.id}`)
       continue
     }
     if (node.kind === 'tool') {

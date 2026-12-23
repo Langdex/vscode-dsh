@@ -13,7 +13,7 @@ import type {
   ScheduleUpdateResult,
 } from '@dsh-vscode/domain'
 
-/** Scope both reads and writes to this window before exposing any task content. */
+/** Scope reads and writes to the DSH workspaces the Host supplies before exposing task content. */
 export class AutomationUseCases {
   constructor(
     private readonly repo: AutomationRepository,
@@ -23,12 +23,12 @@ export class AutomationUseCases {
   async catalog(signal?: AbortSignal): Promise<Automation[]> {
     const sessions = new Set(this.workspaces.flatMap((w) => w.sessionIds ?? []))
     return (await this.repo.catalog(signal)).flatMap(({ cwd, ...task }) => {
-      const visible =
-        task.sessionId !== undefined
-          ? sessions.has(task.sessionId)
-          : cwd !== undefined &&
-            this.workspaces.some((w) => w.path !== undefined && this.samePath(w.path, cwd))
-      return visible ? [task] : []
+      const workspace =
+        cwd === undefined
+          ? undefined
+          : this.workspaces.find((w) => w.path !== undefined && this.samePath(w.path, cwd))
+      const visible = task.sessionId !== undefined ? sessions.has(task.sessionId) : workspace !== undefined
+      return visible ? [{ ...task, ...(workspace ? { workspaceId: workspace.id } : {}) }] : []
     })
   }
   async execute(action: AutomationAction, signal?: AbortSignal): ReturnType<AutomationRepository['execute']> {
@@ -39,7 +39,17 @@ export class AutomationUseCases {
     }
     const task = (await this.catalog(signal)).find((item) => item.record.id === action.id)
     if (!task || ('revision' in action && task.revision !== action.revision)) return 'conflict'
-    return this.repo.execute(action, undefined, signal)
+    if (action.action !== 'update' || action.target === undefined)
+      return this.repo.execute(action, undefined, signal)
+    if (action.target === 'session') {
+      return task.sessionId
+        ? this.repo.execute({ ...action, sessionId: task.sessionId }, undefined, signal)
+        : 'conflict'
+    }
+    const workspaceId = action.workspaceId ?? task.workspaceId
+    if (workspaceId === undefined) return 'conflict'
+    const cwd = this.workspaces.find((w) => w.id === workspaceId)?.path
+    return cwd ? this.repo.execute({ ...action, workspaceId }, cwd, signal) : 'conflict'
   }
 }
 

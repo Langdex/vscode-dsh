@@ -1,21 +1,24 @@
-import { useState, type ReactElement, type FormEvent } from 'react'
+import { useState, type ReactElement } from 'react'
 import type { Automation, ScheduleHistoryResult } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 import { useI18n } from '../../i18n.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 import { Icon } from '../../ui/Icon.js'
 import { EmptyTasks, RecommendationIcon } from './AutomationArtwork.js'
-import { ScheduleFields } from './ScheduleCreateForm.js'
+import { formatAutomationFrequency, formatAutomationNextRun } from './automation-format.js'
 import type { SchedulePanelProps } from './SchedulePanel.js'
+import { AutomationEditor } from './AutomationEditor.js'
 import {
-  createValidation,
-  featureTimingChange,
-  formatRule,
-  initialCreateDraft,
-  newRequestId,
-  timingChange,
-  type CreateDraft,
-} from './schedule-model.js'
+  automationDraftTiming,
+  draftFromTask,
+  editorDraftChanged,
+  editorTimingChanged,
+  editorValidation,
+  initialEditorDraft,
+  type EditorDraft,
+  type EditorTarget,
+} from './automation-editor-model.js'
+import { newRequestId } from './schedule-model.js'
 
 export interface AutomationCatalog {
   kind: 'automation.catalog'
@@ -27,11 +30,16 @@ type Result = {
   kind: 'automation.result'
   result: 'changed' | 'conflict' | 'pending' | ScheduleHistoryResult
 }
-type Props = Pick<SchedulePanelProps, 'getLinkedSession' | 'onOpenLinkedSession'> & {
+type Props = Pick<SchedulePanelProps, 'getLinkedSession' | 'prepareLinkedSession' | 'onOpenLinkedSession'> & {
   catalog: AutomationCatalog
   status: string
   refresh: () => void
   request: SchedulePanelProps['featureRequest']
+}
+function featureTiming(
+  timing: ReturnType<typeof automationDraftTiming>,
+): Extract<Action, { action: 'create' }>['timing'] {
+  return timing.kind === 'weekly' ? { ...timing, weekdays: [...timing.weekdays] } : timing
 }
 const filters = ['active', 'paused', 'ended', 'all'] as const
 const templates = [
@@ -41,54 +49,63 @@ const templates = [
   { key: 'plugins', time: '10:00', weekdays: [] },
 ] as const
 
-function draftTiming(draft: CreateDraft): Extract<Action, { action: 'create' }>['timing'] {
-  if (draft.timing === 'after') return { kind: 'after', seconds: Number(draft.seconds) }
-  const change = timingChange({ ...draft, timing: draft.timing })
-  if (!change) throw new Error('Missing timing')
-  return featureTimingChange(change)
-}
-
 export function AutomationPanel({
   catalog,
   status,
   refresh,
   request,
   getLinkedSession,
+  prepareLinkedSession,
   onOpenLinkedSession,
 }: Props): ReactElement {
   const { t, locale } = useI18n()
   const [filter, setFilter] = useState<(typeof filters)[number]>('active')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Automation | 'new'>()
-  const [draft, setDraft] = useState(initialCreateDraft)
+  const [draft, setDraft] = useState<EditorDraft>(() => initialEditorDraft())
+  const [baseline, setBaseline] = useState<EditorDraft>(() => initialEditorDraft())
   const [workspace, setWorkspace] = useState('')
-  const [replace, setReplace] = useState(false)
+  const [startingWorkspace, setStartingWorkspace] = useState('')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
   const [confirmation, setConfirmation] = useState<Action>()
   const [history, setHistory] = useState<{ id: string; dates: string[] }>()
   const busy = pending || status !== 'ready'
+  const dirty =
+    editing !== undefined && (editorDraftChanged(draft, baseline) || workspace !== startingWorkspace)
   const items = catalog.items.filter(
     ({ status, record }) =>
       (filter === 'all' || status === filter) &&
       [record.title, record.prompt].some((text) => text.toLowerCase().includes(query.trim().toLowerCase())),
   )
   const date = (value: string): string => new Date(value).toLocaleString(locale)
-  const start = (task: Automation | 'new', values: Partial<CreateDraft> = {}): void => {
+  const start = (task: Automation | 'new', values?: Partial<EditorDraft>): void => {
+    const base = initialEditorDraft()
+    let nextWorkspace: string
+    if (task === 'new') {
+      const opening: EditorDraft = { ...base, ...values }
+      nextWorkspace = catalog.workspaces[0]?.id ?? ''
+      setDraft(opening)
+      setBaseline(opening)
+    } else {
+      const seed = draftFromTask(task)
+      nextWorkspace = task.workspaceId ?? catalog.workspaces[0]?.id ?? ''
+      setDraft(seed)
+      setBaseline(seed)
+    }
     setEditing(task)
-    setWorkspace(catalog.workspaces[0]?.id ?? '')
-    setReplace(task === 'new')
+    setWorkspace(nextWorkspace)
+    setStartingWorkspace(nextWorkspace)
     setError(undefined)
     setConfirmation(undefined)
-    setDraft({ ...initialCreateDraft(), timing: 'daily', ...values })
   }
   const openTemplate = ({ key, time, weekdays }: (typeof templates)[number]): void =>
     start('new', {
       title: t(`automation.${key}`),
       prompt: t(`automation.${key}.prompt`),
-      time,
-      weekdays,
-      timing: weekdays.length ? 'weekly' : 'daily',
+      repeat: weekdays.length ? 'weekly' : 'daily',
+      time: `${time}:00`,
+      ...(weekdays.length ? { weekdays: [...weekdays] } : {}),
     })
   const execute = async (payload: Action): Promise<void> => {
     if (busy) return
@@ -125,67 +142,92 @@ export function AutomationPanel({
       setPending(false)
     }
   }
-  const submit = (event: FormEvent): void => {
-    event.preventDefault()
+  const submit = (): void => {
     if (!editing) return
-    const validation = createValidation(draft)
+    const creating = editing === 'new'
+    const timingChanged = creating || editorTimingChanged(draft, baseline)
+    const now = Date.now()
+    const validation = editorValidation(draft, { timingChanged, now })
     if (validation) {
       setError(validation)
       return
     }
     const fields = { title: draft.title.trim(), prompt: draft.prompt.trim() }
-    if (editing === 'new')
-      void execute({ action: 'create', workspaceId: workspace, ...fields, timing: draftTiming(draft) })
-    else
+    if (creating) {
       void execute({
-        action: 'update',
-        id: editing.record.id,
-        revision: editing.revision,
+        action: 'create',
+        workspaceId: workspace,
         ...fields,
-        ...(replace ? { timing: draftTiming(draft) } : {}),
+        timing: featureTiming(automationDraftTiming(draft, { intervalFromNow: true, now })),
+        target: draft.target === 'new' ? 'new' : 'new_once',
       })
+      return
+    }
+    const originalTarget: EditorTarget =
+      editing.target === 'session' && editing.sessionId ? 'session' : editing.target
+    const destinationChanged = draft.target !== originalTarget || workspace !== startingWorkspace
+    const destination = !destinationChanged
+      ? {}
+      : draft.target === 'session'
+        ? { target: 'session' as const, sessionId: editing.sessionId ?? '' }
+        : {
+            target: draft.target === 'new' ? ('new' as const) : ('new_once' as const),
+            workspaceId: workspace,
+          }
+    void execute({
+      action: 'update',
+      id: editing.record.id,
+      revision: editing.revision,
+      ...fields,
+      ...destination,
+      ...(timingChanged
+        ? { timing: featureTiming(automationDraftTiming(draft, { intervalFromNow: true, now })) }
+        : {}),
+    })
   }
   return (
     <section className="dsh-schedule-panel dsh-automations">
       <div className="dsh-schedule-panel__catalog">
-        <header className="dsh-schedule-panel__heading">
-          <h1>{t('automation.title')}</h1>
-          {!editing && (
-            <div className="dsh-automation-create">
-              <button
-                type="button"
-                className="dsh-schedule-panel__new"
-                disabled={busy || !catalog.workspaces.length}
-                onClick={() => start('new')}
-              >
-                <Icon name="add" />
-                {t('automation.new')}
-              </button>
-              <SelectMenu
-                className="dsh-automation-more"
-                placement="below"
-                value=""
-                ariaLabel={t('automation.new')}
-                title={t('automation.new')}
-                label={t('automation.recommended')}
-                disabled={pending || status === 'loading'}
-                options={[
-                  ...templates.map(({ key }) => ({
-                    value: key,
-                    label: t(`automation.${key}`),
-                    disabled: busy || !catalog.workspaces.length,
-                  })),
-                  { value: 'refresh', label: t('automation.refresh') },
-                ]}
-                onChange={(value) => {
-                  const template = templates.find((item) => item.key === value)
-                  if (template) openTemplate(template)
-                  else refresh()
-                }}
-              />
-            </div>
-          )}
-        </header>
+        {!editing && (
+          <header className="dsh-schedule-panel__heading">
+            <h1>{t('automation.title')}</h1>
+            {!editing && (
+              <div className="dsh-automation-create">
+                <button
+                  type="button"
+                  className="dsh-schedule-panel__new"
+                  disabled={busy || !catalog.workspaces.length}
+                  onClick={() => start('new')}
+                >
+                  <Icon name="add" />
+                  {t('automation.new')}
+                </button>
+                <SelectMenu
+                  className="dsh-automation-more"
+                  placement="below"
+                  value=""
+                  ariaLabel={t('automation.new')}
+                  title={t('automation.new')}
+                  label={t('automation.recommended')}
+                  disabled={pending || status === 'loading'}
+                  options={[
+                    ...templates.map(({ key }) => ({
+                      value: key,
+                      label: t(`automation.${key}`),
+                      disabled: busy || !catalog.workspaces.length,
+                    })),
+                    { value: 'refresh', label: t('automation.refresh') },
+                  ]}
+                  onChange={(value) => {
+                    const template = templates.find((item) => item.key === value)
+                    if (template) openTemplate(template)
+                    else refresh()
+                  }}
+                />
+              </div>
+            )}
+          </header>
+        )}
         {status === 'error' && (
           <p role="alert">
             {t('schedules.stale')}{' '}
@@ -201,67 +243,24 @@ export function AutomationPanel({
         )}
         {!catalog.workspaces.length && <p>{t('automation.noWorkspace')}</p>}
         {editing ? (
-          <form className="dsh-schedule-panel__editor" onSubmit={submit}>
-            {editing === 'new' ? (
-              <>
-                <label>
-                  {t('automation.workspace')}
-                  <SelectMenu
-                    icon="folder"
-                    menuMode="flow"
-                    label={
-                      catalog.workspaces.find((w) => w.id === workspace)?.name ?? t('automation.workspace')
-                    }
-                    title={t('automation.workspace')}
-                    ariaLabel={t('automation.workspace')}
-                    value={workspace}
-                    onChange={setWorkspace}
-                    options={catalog.workspaces.map((w) => ({ value: w.id, label: w.name }))}
-                  />
-                </label>
-                <p className="dsh-schedule-panel__muted">{t('automation.newSession')}</p>
-              </>
-            ) : (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={replace}
-                  onChange={(e) => {
-                    setReplace(e.target.checked)
-                    if (!e.target.checked)
-                      setDraft({ ...initialCreateDraft(), title: draft.title, prompt: draft.prompt })
-                  }}
-                />
-                {t('automation.replace')}
-              </label>
-            )}
-            <ScheduleFields
-              t={t}
-              createDraft={draft}
-              setCreateDraft={setDraft}
-              setCreateError={setError}
-              showTiming={replace}
-            />
-            <div className="dsh-schedule-panel__actions">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  setEditing(undefined)
-                  setError(undefined)
-                }}
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={busy || (!workspace && editing === 'new')}
-                className="dsh-schedule-panel__primary"
-              >
-                {editing === 'new' ? t('automation.create') : t('common.save')}
-              </button>
-            </div>
-          </form>
+          <AutomationEditor
+            editing={editing}
+            draft={draft}
+            workspaces={catalog.workspaces}
+            workspaceId={workspace}
+            busy={busy}
+            dirty={dirty}
+            getLinkedSession={getLinkedSession}
+            prepareLinkedSession={prepareLinkedSession}
+            onOpenLinkedSession={onOpenLinkedSession}
+            onChange={setDraft}
+            onWorkspaceChange={setWorkspace}
+            onSubmit={submit}
+            onDiscard={() => {
+              setEditing(undefined)
+              setError(undefined)
+            }}
+          />
         ) : (
           <>
             <div className="dsh-schedule-panel__filters">
@@ -293,9 +292,11 @@ export function AutomationPanel({
               />
             </label>
             {items.map((task) => {
-              const { record, revision, sessionId } = task
+              const { record, revision } = task
               const { id } = record
-              const link = sessionId ? getLinkedSession(sessionId) : undefined
+              const nextRun =
+                task.status === 'active' ? formatAutomationNextRun(record.scheduledAt, locale, t) : undefined
+              const statusLabel = task.status === 'active' ? undefined : t(`automation.${task.status}`)
               const confirm =
                 confirmation &&
                 'revision' in confirmation &&
@@ -304,27 +305,21 @@ export function AutomationPanel({
                   ? confirmation
                   : undefined
               return (
-                <article className="dsh-automation" key={id}>
+                <article
+                  className={`dsh-automation${task.status === 'paused' ? ' dsh-automation--paused' : ''}`}
+                  key={id}
+                >
                   <header>
                     <strong>{record.title}</strong>
-                    <span>{t(`automation.${task.status}`)}</span>
                   </header>
-                  <p>{record.prompt}</p>
-                  <small>{record.kind === 'rrule' ? record.rrule : formatRule(record, t)}</small>
-                  {task.status === 'active' && (
-                    <small>{t('schedules.next', { time: date(record.scheduledAt) })}</small>
-                  )}
-                  {task.lastDelivery && (
-                    <small>
-                      {t('schedules.field.lastDelivery')} · {date(task.lastDelivery)}
-                    </small>
-                  )}
+                  <small className="dsh-automation__trigger">
+                    {statusLabel === undefined ? null : `${statusLabel} · `}
+                    {formatAutomationFrequency(record, t)}
+                    {nextRun === undefined
+                      ? null
+                      : ` · ${t('automation.nextScheduled', { time: nextRun.absolute, relative: nextRun.relative })}`}
+                  </small>
                   <div className="dsh-schedule-panel__actions">
-                    {sessionId && link?.status === 'available' && (
-                      <button type="button" onClick={() => onOpenLinkedSession(sessionId)}>
-                        {link.title}
-                      </button>
-                    )}
                     {task.status !== 'ended' && (
                       <>
                         <button
@@ -347,11 +342,7 @@ export function AutomationPanel({
                         >
                           {t(task.status === 'active' ? 'automation.pause' : 'automation.resume')}
                         </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => start(task, { title: record.title, prompt: record.prompt })}
-                        >
+                        <button type="button" disabled={busy} onClick={() => start(task)}>
                           {t('schedules.edit')}
                         </button>
                       </>

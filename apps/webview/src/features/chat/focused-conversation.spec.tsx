@@ -378,7 +378,7 @@ describe('focused conversation interactions', () => {
     expect(canvas.querySelector('.dsh-focused-turn__process')).toBeNull()
   })
 
-  it('keeps settled context compactions directly visible both between Turns and mid-Turn', () => {
+  it('folds settled context compactions into the finished Turn that provoked them', () => {
     const betweenTurns: readonly TimelineNode[] = [
       { kind: 'user-message', id: 'prompt', markdown: 'Investigate the project' },
       {
@@ -428,11 +428,76 @@ describe('focused conversation interactions', () => {
       },
     ]
     const view = render(session('standard', betweenTurns))
-    expect(view.container.querySelectorAll('.dsh-focused-turn')).toHaveLength(2)
-    expect(screen.getByText('Context compaction')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Preview summary' })).toBeDefined()
+    const turns = (): NodeListOf<HTMLElement> =>
+      view.container.querySelectorAll<HTMLElement>('.dsh-focused-turn')
+    expect(turns()).toHaveLength(2)
+    // Neither the between-turn compaction nor its preview leaks outside the fold.
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    expect(view.container.querySelector('.dsh-timeline__compaction')).toBeNull()
+    expect(screen.getByText('The next answer')).toBeDefined()
 
-    // Mid-turn compaction stays visible outside the collapsed process fold too.
+    const first = turns()[0]!
+    fireEvent.click(first.querySelector<HTMLElement>('.dsh-focused-turn__finish-summary')!)
+    expect(first.querySelector('.dsh-focused-turn__finish-body')).not.toBeNull()
+    // The inner work process stays folded after the finished header opens.
+    expect(within(first).queryByText('Context compaction')).toBeNull()
+    fireEvent.click(
+      first.querySelector<HTMLElement>('.dsh-focused-turn__summary:not(.dsh-focused-turn__finish-summary)')!,
+    )
+    const compaction = within(first).getByText('Context compaction')
+    expect(compaction.closest('.dsh-focused-turn__process')).not.toBeNull()
+    expect(first.querySelector('.dsh-focused-turn__finish-body')?.contains(compaction)).toBe(true)
+    expect(turns()[1]?.querySelector('.dsh-timeline__compaction')).toBeNull()
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Preview summary' }))
+    const preview = screen.getByRole('dialog', { name: 'Context compaction summary' })
+    expect(within(preview).getByText('Collapsed the first half')).toBeDefined()
+    fireEvent.click(within(preview).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('folds a trailing compaction after a reply-only Turn into its finished header', () => {
+    const replyThenCompaction: readonly TimelineNode[] = [
+      { kind: 'user-message', id: 'prompt-reply', markdown: 'Summarize the project' },
+      {
+        kind: 'assistant-message',
+        id: 'reply-only',
+        markdown: 'The final answer stays visible',
+        streaming: false,
+        turn: 1,
+        step: 1,
+        turnCompleted: true,
+        sequence: 2,
+      },
+      {
+        kind: 'compaction',
+        id: 'compaction:trailing',
+        compaction: {
+          id: 'compaction:trailing',
+          phase: 'end',
+          summary: 'Compacted after the answer',
+          replacedCount: 1,
+          estimatedTokens: 3100,
+        },
+      },
+    ]
+    render(session('standard', replyThenCompaction))
+    expect(screen.getByText('The final answer stays visible')).toBeDefined()
+    // The record is not a trailing row beside the finished Turn.
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Preview summary' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Work completed' }))
+    // The inner process starts folded, so opening the finished header alone is not enough.
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis complete' }))
+    const compaction = screen.getByText('Context compaction')
+    expect(compaction.closest('.dsh-focused-turn__finish-body')).not.toBeNull()
+    expect(compaction.closest('.dsh-focused-turn__process')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Preview summary' })).toBeDefined()
+    expect(screen.getByText('The final answer stays visible')).toBeDefined()
+  })
+
+  it('folds a mid-turn context compaction into the finished Turn and keeps its summary preview', () => {
     const midTurn: readonly TimelineNode[] = [
       { kind: 'user-message', id: 'prompt-mid', markdown: 'Continue' },
       {
@@ -471,10 +536,86 @@ describe('focused conversation interactions', () => {
         sequence: 4,
       },
     ]
-    view.rerender(session('standard', midTurn))
-    expect(view.container.querySelectorAll('.dsh-focused-turn')).toHaveLength(1)
-    expect(screen.getByText('Context compaction')).toBeDefined()
+    render(session('standard', midTurn))
+    expect(screen.getByText('Done after compaction')).toBeDefined()
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    const finished = screen.getByRole('button', { name: 'Work completed' })
+    fireEvent.click(finished)
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Called 1 tools' }))
+    const compaction = screen.getByText('Context compaction')
+    expect(compaction.closest('.dsh-focused-turn__finish-body')).not.toBeNull()
+    expect(compaction.closest('.dsh-focused-turn__process')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview summary' }))
+    expect(
+      within(screen.getByRole('dialog', { name: 'Context compaction summary' })).getByText(
+        'Compacted mid-turn context',
+      ),
+    ).toBeDefined()
+  })
+
+  it('keeps live context compactions inside the thinking process', () => {
+    const live: readonly TimelineNode[] = [
+      { kind: 'user-message', id: 'prompt-live', markdown: 'Keep going' },
+      {
+        kind: 'assistant-message',
+        id: 'live-reasoning',
+        markdown: '',
+        streaming: true,
+        turn: 1,
+        step: 1,
+        turnCompleted: false,
+        reasoning: { markdown: 'Checking the context', streaming: true },
+      },
+      {
+        kind: 'compaction',
+        id: 'compaction:live',
+        compaction: {
+          id: 'compaction:live',
+          phase: 'end',
+          summary: 'Compacted while thinking',
+          replacedCount: 2,
+          estimatedTokens: 5000,
+        },
+      },
+    ]
+    render(session('standard', live))
+    const toggle = screen.getByRole('button', { name: 'Thinking' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(toggle.classList.contains('dsh-focused-turn__finish-summary')).toBe(false)
+    const compaction = screen.getByText('Context compaction')
+    expect(compaction.closest('.dsh-focused-turn__process')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Preview summary' })).toBeDefined()
+  })
+
+  it('hides a live context compaction behind the folded thinking header until it is opened', () => {
+    localStorage.setItem('dsh-webview-reasoning', 'folded')
+    const live: readonly TimelineNode[] = [
+      { kind: 'user-message', id: 'prompt-live-folded', markdown: 'Keep going' },
+      {
+        kind: 'assistant-message',
+        id: 'live-reasoning-folded',
+        markdown: '',
+        streaming: true,
+        turn: 1,
+        step: 1,
+        turnCompleted: false,
+        reasoning: { markdown: 'Checking the context', streaming: true },
+      },
+      {
+        kind: 'compaction',
+        id: 'compaction:live-folded',
+        compaction: { id: 'compaction:live-folded', phase: 'end', summary: 'Compacted while thinking' },
+      },
+    ]
+    const view = render(session('standard', live))
+    expect(screen.queryByText('Context compaction')).toBeNull()
+    const toggle = view.container.querySelector<HTMLElement>('.dsh-focused-turn__summary')!
+    expect(toggle.textContent).toContain('Thinking')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Context compaction').closest('.dsh-focused-turn__process')).not.toBeNull()
   })
 
   it.each([

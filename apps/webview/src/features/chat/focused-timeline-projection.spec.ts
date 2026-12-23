@@ -226,7 +226,7 @@ describe('focused Turn presentation', () => {
     expect(rows[0].foldable).toBe(false)
   })
 
-  it('keeps boundary compactions standalone and preserves mid-turn compactions inside their Turn', () => {
+  it('folds compaction records into the finished Turn that provoked them', () => {
     const compaction = (id: string): DisplayTimelineNode => ({
       kind: 'compaction',
       id,
@@ -235,28 +235,32 @@ describe('focused Turn presentation', () => {
     const record = compaction('c1')
     const first = message('first', 1)
     const second = message('second', 2)
-    // A compaction between Turns stays visible as its own row.
-    expect(createFocusedTimelineProjector()([first, record, second]).map((row) => row.kind)).toEqual([
-      'focused-turn',
-      'compaction',
-      'focused-turn',
-    ])
-    // A trailing `/compact` after a finished Turn stays directly visible.
-    expect(createFocusedTimelineProjector()([first, record]).map((row) => row.kind)).toEqual([
-      'focused-turn',
-      'compaction',
-    ])
-    // A leading compaction before any Turn also stays standalone.
-    expect(createFocusedTimelineProjector()([record, first]).map((row) => row.kind)).toEqual([
-      'compaction',
-      'focused-turn',
-    ])
-    // A trailing compaction after a live step stays visible as its own row.
+    const rows = createFocusedTimelineProjector()([first, record, second])
+    expect(rows.map((row) => row.kind)).toEqual(['focused-turn', 'focused-turn'])
+    if (rows[0]?.kind !== 'focused-turn' || rows[1]?.kind !== 'focused-turn')
+      throw new Error('Expected focused turns')
+    expect(rows[0].nodes).toContain(record)
+    expect(rows[1].nodes).not.toContain(record)
+    // A record between two Turns follows the preceding one, never both.
+    const reused = createFocusedTimelineProjector()([first, record, second])
+    expect(reused.map((row) => row.kind)).toEqual(['focused-turn', 'focused-turn'])
+    // A trailing compaction still folds into the Turn it followed.
+    expect(createFocusedTimelineProjector()([first, record]).map((row) => row.kind)).toEqual(['focused-turn'])
+    // A record with no Turn before it joins the Turn that absorbed it instead of
+    // standing on its own.
+    const leading = createFocusedTimelineProjector()([record, first])
+    expect(leading.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (leading[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(leading[0].nodes).toContain(record)
+    // A running Turn absorbs its record too, so the live thinking header stays
+    // the only line while the process streams.
     const live = message('live', 3, false)
-    expect(createFocusedTimelineProjector()([live, compaction('c2')]).map((row) => row.kind)).toEqual([
-      'focused-turn',
-      'compaction',
-    ])
+    const trailing = compaction('c2')
+    const streaming = createFocusedTimelineProjector()([live, trailing])
+    expect(streaming.map((row) => row.kind)).toEqual(['focused-turn'])
+    if (streaming[0]?.kind !== 'focused-turn') throw new Error('Expected focused turn')
+    expect(streaming[0].nodes).toContain(live)
+    expect(streaming[0].nodes).toContain(trailing)
     // A mid-turn compaction between two steps of the same Turn stays with that Turn.
     const step1 = { ...message('step1', 4), turnCompleted: false, step: 1 }
     const step2 = { ...message('step2', 4), step: 2 }
