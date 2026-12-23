@@ -1218,7 +1218,7 @@
   "settings.invalidCapacity": "{field} must be a positive integer, optionally using K or M.",
   "settings.modelReasoning": "Reasoning effort",
   "settings.modelReasoningHelp": "About reasoning levels",
-  "settings.modelReasoningHint": "The API parameter value is sent in the request's reasoning field, such as OpenAI's reasoning_effort. It defaults to the level name. Use your provider's API documentation for other values. The off level disables thinking without a value. Any existing value for off is kept and sent.",
+  "settings.modelReasoningHint": "The API parameter value is sent in the request's reasoning field, such as OpenAI's reasoning_effort. It defaults to the level name. Use your provider's API documentation for other values. For off, leave the field empty to omit the value or enter the value required by your provider.",
   "settings.modelReasoningLevel": "Level",
   "settings.modelReasoningValue": "API parameter value",
   "settings.modelReasoningOffValue": "Thinking off",

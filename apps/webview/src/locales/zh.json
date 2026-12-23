@@ -1218,7 +1218,7 @@
   "settings.invalidCapacity": "{field} 必须是正整数，也可以使用 K 或 M 后缀。",
   "settings.modelReasoning": "推理等级",
   "settings.modelReasoningHelp": "推理等级说明",
-  "settings.modelReasoningHint": "API 参数值会用于请求的推理强度字段，例如 OpenAI 的 reasoning_effort。默认与档位同名，也可以按服务商的 API 文档填写。off 表示关闭思考，无需填写参数值。已有的 off 参数值会保留并发送。",
+  "settings.modelReasoningHint": "API 参数值会用于请求的推理强度字段，例如 OpenAI 的 reasoning_effort。默认与档位同名，也可以按服务商的 API 文档填写。off 档位留空时不发送参数值，也可按服务商要求填写。",
   "settings.modelReasoningLevel": "档位",
   "settings.modelReasoningValue": "API 参数值",
   "settings.modelReasoningOffValue": "关闭思考",

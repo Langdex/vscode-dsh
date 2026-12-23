@@ -543,4 +543,66 @@ describe('ProviderSettingsEditor write-time validation', () => {
       'Declare at least one reasoning level besides off.',
     )
   })
+
+  it('defaults newly added DeepSeek models to text and image input without altering existing rows', async () => {
+    const deepseekProvider: ModelProvider = {
+      id: 'deepseek-official',
+      name: 'DeepSeek',
+      kind: 'remote',
+      configurable: true,
+      settingsNs: 'llm-deepseek',
+      settingsPath: [],
+      fields: [],
+    }
+    const settings: DshSettingsSnapshot = {
+      schema: {
+        version: 'rc6-settings-v2',
+        writable: true,
+        hasDocument: false,
+        fields: [
+          {
+            path: 'llm-deepseek.models',
+            label: 'models',
+            type: 'array',
+            required: false,
+            restartRequired: false,
+          },
+        ],
+        namespaces: [{ ns: 'llm-deepseek', applies: 'live', revision: 2, userFields: [], secrets: [] }],
+      },
+      values: { 'llm-deepseek': { models: [{ id: 'deepseek-chat' }] } },
+    }
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <I18nProvider>
+        <ProviderSettingsEditor
+          provider={deepseekProvider}
+          settings={settings}
+          writable
+          saving={false}
+          onSave={onSave as (changes: readonly ProviderSettingChange[]) => Promise<void>}
+          onDiscover={vi.fn().mockResolvedValue([])}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add model' }))
+    const idInputs = screen.getAllByPlaceholderText('Model ID')
+    fireEvent.change(idInputs[1]!, { target: { value: 'deepseek-vl' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        [
+          {
+            kind: 'set',
+            path: ['llm-deepseek', 'models'],
+            value: [{ id: 'deepseek-chat' }, { id: 'deepseek-vl', inputModalities: ['text', 'image'] }],
+          },
+        ],
+        2,
+      ),
+    )
+  })
 })

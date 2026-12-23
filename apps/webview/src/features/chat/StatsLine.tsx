@@ -79,7 +79,10 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
       </StatsLineVisibility.Provider>
     )
   }
-  if (props.composerVisible === false || (stats.turns === 0 && props.usage === undefined))
+  if (
+    props.composerVisible === false ||
+    (stats.turns === 0 && stats.steps === 0 && props.usage === undefined)
+  )
     return renderLine(null)
   const cachePercent =
     props.usage === undefined

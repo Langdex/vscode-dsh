@@ -31,6 +31,23 @@ function renderEditor(onDiscover = vi.fn().mockResolvedValue([{ id: 'model-new' 
 describe('ModelListEditor state notifications', () => {
   afterEach(() => cleanup())
 
+  it('sets image and text inputs only on newly added rows when requested', () => {
+    const onChange = vi.fn()
+    render(
+      <ModelListEditor
+        models={[{ id: 'old' }]}
+        newModelInput={['text', 'image']}
+        discoveryInput={{ settingsNamespace: 'llm-deepseek', providerId: 'deepseek' }}
+        writable
+        saving={false}
+        onChange={onChange}
+        onSave={vi.fn()}
+        onDiscover={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add model' }))
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'old' }, { id: '', inputModalities: ['text', 'image'] }])
+  })
   it('does not notify the parent during render and reports edits from the event handler', () => {
     const onChange = vi.fn()
     render(

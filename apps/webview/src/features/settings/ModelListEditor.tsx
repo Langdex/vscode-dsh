@@ -44,6 +44,7 @@ interface ModelDraftRow {
 
 export interface ModelListEditorProps {
   readonly models: readonly EditableModel[]
+  readonly newModelInput?: readonly ModelInputModality[] | undefined
   readonly inputField?: InputField
   readonly catalogModels?: readonly ModelDescriptor[]
   readonly providerDefaultInput?: readonly ModelInputModality[]
@@ -361,7 +362,11 @@ export function ModelListEditor(props: ModelListEditorProps): ReactElement {
         className="dsh-button dsh-button--secondary dsh-button--compact dsh-settings__model-add-action"
         type="button"
         disabled={!props.writable || props.saving}
-        onClick={() => appendModels([{ id: '' }])}
+        onClick={() =>
+          appendModels([
+            { id: '', ...(props.newModelInput ? { [inputField]: [...props.newModelInput] } : {}) },
+          ])
+        }
       >
         <Icon name="add" />
         {t('settings.addModel')}

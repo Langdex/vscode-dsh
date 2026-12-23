@@ -272,9 +272,7 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactE
                   placeholder={level === 'off' ? t('settings.modelReasoningOffValue') : level}
                   aria-label={`${level} ${t('settings.modelReasoningValue')}`}
                   aria-invalid={!acceptedValue(level, wire)}
-                  // Off only turns reasoning off; a protocol accepting only its
-                  // offered levels sends each under its own name.
-                  disabled={disabled || level === 'off' || levelsOnly}
+                  disabled={disabled || levelsOnly}
                   onChange={(event) => editValue(entries, index, level, event.target.value)}
                   onBlur={() => leaveValue(entries, index, level, wire)}
                 />

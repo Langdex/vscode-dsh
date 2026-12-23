@@ -250,6 +250,11 @@ export function ProviderSettingsEditor(props: ProviderSettingsEditorProps): Reac
               {hasModelList ? (
                 <ModelListEditor
                   models={models}
+                  newModelInput={
+                    settingsNs === 'llm-deepseek' || settingsNs === 'llm-deepseek-account'
+                      ? ['text', 'image']
+                      : undefined
+                  }
                   inputField={inputField}
                   reasoningLevels={routeReasoning.levels}
                   reasoningLevelsOnly={routeReasoning.levelsOnly}

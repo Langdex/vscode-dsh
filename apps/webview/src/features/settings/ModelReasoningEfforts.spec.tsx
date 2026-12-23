@@ -99,7 +99,7 @@ describe('ModelReasoningEfforts', () => {
     expect(changes.at(-1)?.reasoningEfforts).toEqual({ off: null, low: 'low', high: 'high' })
   })
 
-  it('keeps the off value unsent and removes or adds levels', () => {
+  it('allows an explicit off value, restores null when cleared and edits levels', () => {
     const changes: EditableModel[] = []
     render(
       <Harness
@@ -108,7 +108,11 @@ describe('ModelReasoningEfforts', () => {
       />,
     )
 
-    expect(screen.getByLabelText<HTMLInputElement>('off API parameter value').disabled).toBe(true)
+    const off = screen.getByLabelText<HTMLInputElement>('off API parameter value')
+    fireEvent.change(off, { target: { value: 'none' } })
+    expect(changes.at(-1)?.reasoningEfforts).toEqual({ off: 'none', low: 'low', high: 'high' })
+    fireEvent.change(off, { target: { value: '' } })
+    expect(changes.at(-1)?.reasoningEfforts).toEqual({ off: null, low: 'low', high: 'high' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove reasoning level low' }))
     expect(changes.at(-1)?.reasoningEfforts).toEqual({ off: null, high: 'high' })

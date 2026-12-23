@@ -117,6 +117,33 @@ describe('StatsLine', () => {
     expect(screen.getByText('TTFT 0.8s · 40 tk/s')).toBeDefined()
   })
 
+  it('shows the first completed step before the turn count advances', () => {
+    const firstStep = {
+      turns: 0,
+      steps: 1,
+      llmMs: 1000,
+      toolMs: 0,
+      ttftMs: 0,
+      ttftSteps: 0,
+      decodeMs: 1000,
+      decodeTokens: 20,
+    }
+    const view = render(<StatsLine nodes={[]} cacheHit={0} usage={undefined} sessionStats={firstStep} />)
+    expect(screen.getByText('0 turns')).toBeDefined()
+    expect(screen.getByText('1 step')).toBeDefined()
+    expect(screen.getByText('20 tk/s', { selector: 'span' })).toBeDefined()
+
+    view.rerender(
+      <StatsLine
+        nodes={[]}
+        cacheHit={0}
+        usage={undefined}
+        sessionStats={firstStep}
+        performanceUsage="compact"
+      />,
+    )
+    expect(screen.getByText('20 tk/s')).toBeDefined()
+  })
   it('computes timing metrics from the fallback timeline fold', () => {
     render(
       <StatsLine
