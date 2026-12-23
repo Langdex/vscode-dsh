@@ -427,19 +427,25 @@ export class DshStreamController implements AsyncEventSource<BackendEvent> {
     // previous watermark; otherwise a restarted DSH process loses the new
     // epoch before the lower session/subscribed cursor can reset delivery.
     if (previous === undefined || event.lastSequence < previous) {
-      const emittedSnapshot: BackendEvent[] = []
+      // Serialize each snapshot row once. Comparing the candidate against every
+      // previously emitted row serialized both events again for each comparison,
+      // which kept a large baseline on the Extension Host's event loop for tens of
+      // seconds and starved WebSocket heartbeats. A keyed set preserves exact-row
+      // dedupe while making the pass linear in the number of rows.
+      const emittedSnapshotIdentities = new Set<BackendEventIdentity>()
       for (const candidate of orderedSnapshot) {
         // A retried follow page can repeat an identical durable row before the
         // cursor marker arrives. Dedupe exact records only: distinct projection
         // keys or distinct events sharing one DSH sequence are still valid.
-        if (emittedSnapshot.some((existing) => sameBackendEvent(existing, candidate))) continue
+        const identity = backendEventIdentity(candidate)
+        if (emittedSnapshotIdentities.has(identity)) continue
         if (
           candidate.type === 'session.projection' &&
           (candidate.sequence === undefined ||
             !this.rememberProjectionSequence(event.sessionId, candidate.key, candidate.sequence))
         )
           continue
-        emittedSnapshot.push(candidate)
+        emittedSnapshotIdentities.add(identity)
         this.emit({ ...candidate, replayed: true })
       }
       this.lastSequences.set(event.sessionId, event.lastSequence)
@@ -755,11 +761,19 @@ function smallestSkippedSequence(
   return smallest
 }
 
-function sameBackendEvent(left: BackendEvent, right: BackendEvent): boolean {
-  if (left === right) return true
+const unreadableEventIdentity = Symbol('unreadable-event-identity')
+
+/** Object identity stands in for values JSON cannot serialize, matching reference equality. */
+type BackendEventIdentity = string | BackendEvent | typeof unreadableEventIdentity
+
+function backendEventIdentity(event: BackendEvent): BackendEventIdentity {
   try {
-    return JSON.stringify(left) === JSON.stringify(right)
+    return JSON.stringify(event) ?? unreadableEventIdentity
   } catch {
-    return false
+    return event
   }
+}
+
+function sameBackendEvent(left: BackendEvent, right: BackendEvent): boolean {
+  return backendEventIdentity(left) === backendEventIdentity(right)
 }
