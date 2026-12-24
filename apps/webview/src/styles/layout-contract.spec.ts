@@ -134,7 +134,7 @@ describe('Form control base styles', () => {
 })
 
 describe('Readable session choices', () => {
-  it('gives enabled and disabled selectors distinct text in both layouts', () => {
+  it('gives enabled and disabled selectors distinct text colors', () => {
     expect(effective(selectionStyles, '.dsh-select-menu__trigger', 'color')).toBe('var(--dsh-text)')
     expect(effective(selectionStyles, '.dsh-select-menu__trigger:disabled', 'color')).toBe('var(--dsh-muted)')
   })
@@ -434,17 +434,17 @@ describe('Automation clock picker', () => {
       'tabular-nums',
     )
     expect(effective(scheduleStyles, '.dsh-automation-clock__icon', 'color')).toBe('var(--dsh-muted)')
-    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'position')).toBe('absolute')
-    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'top')).toBe('calc(100% + 8px)')
-    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'right')).toBe('0')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'position')).toBe('fixed')
     expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'border-radius')).toBe('14px')
     expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'background')).toBe(
       'var(--dsh-widget-bg)',
     )
-    expect(effective(scheduleStyles, '.dsh-automation-clock__columns', 'max-height')).toBe('15rem')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__columns', 'max-height')).toContain(
+      '--dsh-menu-available-height',
+    )
     // The column is each option's offset parent so opening aligns the chosen value at its top.
     expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'position')).toBe('relative')
-    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'max-height')).toBe('15rem')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'max-height')).toBe('inherit')
     expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'overflow-y')).toBe('auto')
     expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'scrollbar-width')).toBe('none')
     const option = '.dsh-automations .dsh-automation-editor .dsh-automation-clock__option'

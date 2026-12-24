@@ -6,7 +6,7 @@ import {
   type DisplayTimelineNode,
   type TimelineNodeRenderContext,
 } from './timeline-shared.js'
-import { renderTimelineNode } from './timeline-renderers.js'
+import { renderTimelineNode, renderAnswerActions } from './timeline-renderers.js'
 import { FocusedTurn } from './FocusedTurn.js'
 import { TurnDurationLine } from './TurnDurationLine.js'
 import { isAutomationTriggerNode, isTaskNotice } from './timeline-user-text-facts.js'
@@ -16,11 +16,21 @@ export const TimelineRow = memo(
   function TimelineRow(props: {
     readonly node: PresentedTimelineNode
     readonly context: TimelineNodeRenderContext
+    readonly delivery?: Extract<PresentedTimelineNode, { kind: 'deliverables' }> | undefined
     readonly footerInTail: boolean
     readonly interrupted: boolean
     readonly durationMs?: number | undefined
   }): ReactElement {
-    const { node, context, footerInTail, interrupted, durationMs } = props
+    const { node, footerInTail, interrupted, durationMs } = props
+    const files = props.delivery?.files
+    const context: TimelineNodeRenderContext =
+      files === undefined
+        ? props.context
+        : {
+            ...props.context,
+            requestOpenLink: (href, onFailure) => props.context.requestOpenLink(href, onFailure, files),
+          }
+    const delivery = props.delivery === undefined ? null : renderTimelineNode(props.delivery, context)
     // A focused Turn owns its own timing: the finished header carries it once the
     // Turn folds, so the row must never stack a second duration line above it.
     if (node.kind === 'focused-turn')
@@ -28,12 +38,23 @@ export const TimelineRow = memo(
         <FocusedTurn
           node={node}
           context={context}
+          delivery={delivery}
           footerInTail={footerInTail}
           durationMs={durationMs}
           interrupted={interrupted}
         />
       )
-    const content = renderTimelineNode(node, context, footerInTail)
+    const body = renderTimelineNode(node, context, { footerInTail, delivery })
+    // History without a turn number has no enclosing FocusedTurn to own the actions.
+    const content =
+      !footerInTail && (node.kind === 'assistant-message' || node.kind === 'assistant-turn') ? (
+        <>
+          {body}
+          {renderAnswerActions(node, context)}
+        </>
+      ) : (
+        body
+      )
     if (durationMs === undefined && !interrupted) return content
     return (
       <div>
@@ -44,6 +65,7 @@ export const TimelineRow = memo(
   },
   (previous, next) =>
     previous.node === next.node &&
+    previous.delivery === next.delivery &&
     previous.footerInTail === next.footerInTail &&
     previous.interrupted === next.interrupted &&
     previous.durationMs === next.durationMs &&
@@ -57,14 +79,14 @@ function timelineRowContextEqual(
 ): boolean {
   if (previous === next) return true
   if (
-    previous.conversationLayout !== next.conversationLayout ||
     previous.revealSourceNodeId !== next.revealSourceNodeId ||
     previous.revealRequestId !== next.revealRequestId
   )
     return false
   if (node.kind === 'focused-turn') return previous === next
   if (
-    previous.assistantLabel !== next.assistantLabel ||
+    (node.kind === 'assistant-turn' &&
+      (previous.changes !== next.changes || previous.legacyChangeFallback !== next.legacyChangeFallback)) ||
     previous.setExpandedDetails !== next.setExpandedDetails ||
     previous.onOpenLink !== next.onOpenLink ||
     previous.requestOpenLink !== next.requestOpenLink ||

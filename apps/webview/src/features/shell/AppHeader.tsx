@@ -1,6 +1,5 @@
 import { memo, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { WebviewBackendState } from '../../app/store.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { ToolbarNotices } from './ToolbarNotices.js'
@@ -27,9 +26,7 @@ export interface AppHeaderProps {
 /** Frequent chat controls stay here; secondary actions live in Settings. */
 export const AppHeader = memo(function AppHeader(props: AppHeaderProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
-  const showSidebarToggle =
-    props.runtime.kind === 'connected' && props.onToggleSidebar !== undefined && focused
+  const showSidebarToggle = props.runtime.kind === 'connected' && props.onToggleSidebar !== undefined
   const sidebarToggleLabel = props.sidebarOpen === true ? t('sessions.closeNavigation') : t('sessions.open')
   return (
     <header className="dsh-app-toolbar" role="toolbar" aria-label={t('app.toolbar')}>

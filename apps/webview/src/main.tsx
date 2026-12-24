@@ -17,7 +17,7 @@ import './styles/settings-surface.css'
 import { App } from './App.js'
 import { readThemePreference } from './app/ui-preferences.js'
 import { I18nProvider } from './i18n.js'
-import { ConversationLayoutProvider } from './app/ConversationLayoutProvider.js'
+import { ReasoningProvider } from './app/ReasoningProvider.js'
 import { initializeMotion } from './app/motion.js'
 
 // Set the theme before React paints so a persisted light preference does not
@@ -31,9 +31,9 @@ if (rootElement === null) throw new Error('Missing #root element')
 createRoot(rootElement).render(
   <StrictMode>
     <I18nProvider>
-      <ConversationLayoutProvider>
+      <ReasoningProvider>
         <App />
-      </ConversationLayoutProvider>
+      </ReasoningProvider>
     </I18nProvider>
   </StrictMode>,
 )

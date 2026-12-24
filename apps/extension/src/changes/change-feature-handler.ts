@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import * as vscode from 'vscode'
 import {
   AppError,
@@ -77,9 +78,11 @@ export async function handleChangeFeatureRequest(
         ? undefined
         : await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
     const currentWorkspaceId = featureWorkspaceFolderId(request.payload.workspaceFolderId, session)
+    const backend = session === undefined ? undefined : requireBackend()
     const refreshed =
       session === undefined ||
-      (await changeTracker.refreshAuthoritative(requireBackend(), session.id, currentWorkspaceId, signal))
+      backend?.workspaceChanges === undefined ||
+      (await changeTracker.refreshAuthoritative(backend, session.id, currentWorkspaceId, signal))
     const changes = await changeUseCases.list(
       {
         workspaceFolderId: currentWorkspaceId,
@@ -92,7 +95,12 @@ export async function handleChangeFeatureRequest(
       },
       signal,
     )
-    return { kind: 'changes', items: changes.map(featureChangeSummary), refreshFailed: !refreshed }
+    return {
+      kind: 'changes',
+      items: changes.map(featureChangeSummary),
+      ...(backend === undefined ? {} : { workspaceChangesSupported: backend.workspaceChanges !== undefined }),
+      refreshFailed: !refreshed,
+    }
   }
   if (request.type === 'changes.detail') {
     const detail = await changeUseCases.get(request.payload.changeId, signal)
@@ -117,7 +125,7 @@ export async function handleChangeFeatureRequest(
   }
   if (request.type === 'changes.markReviewed') {
     const current = await changeUseCases.get(request.payload.changeId, signal)
-    if (!isOpenWorkspaceFolderId(current.workspaceFolderId))
+    if (isArtifactReference(current.relativePath) || !isOpenWorkspaceFolderId(current.workspaceFolderId))
       throw new AppError({
         code: 'RESOURCE_NOT_OWNED',
         message: 'The requested change is not owned by this workspace.',
@@ -257,14 +265,17 @@ export async function handleChangeFeatureRequest(
             ? buildSideBySideFromUnifiedDiff(detail.redactedDiff)
             : undefined
       if (sideBySide !== undefined) {
-        const leftUri = dependencies.snapshotDiffProvider.registerText(detail.relativePath, sideBySide.left)
-        const rightUri = dependencies.snapshotDiffProvider.registerText(detail.relativePath, sideBySide.right)
+        const displayPath = isArtifactReference(detail.relativePath)
+          ? detail.relativePath.slice(detail.relativePath.lastIndexOf('/') + 1)
+          : detail.relativePath
+        const leftUri = dependencies.snapshotDiffProvider.registerText(displayPath, sideBySide.left)
+        const rightUri = dependencies.snapshotDiffProvider.registerText(displayPath, sideBySide.right)
         const turnSuffix = detail.turn === undefined ? 'Diff' : `Turn ${detail.turn} Diff`
-        await openDiff(leftUri, rightUri, `${detail.relativePath} (${turnSuffix})`)
+        await openDiff(leftUri, rightUri, `${displayPath} (${turnSuffix})`)
         return { kind: 'changes.diff.opened', mode: 'diff' }
       }
     }
-    if (dependencies.navigationUseCases !== undefined) {
+    if (dependencies.navigationUseCases !== undefined && !isArtifactReference(detail.relativePath)) {
       const location =
         detail.locations.find(
           (candidate) => candidate.path === detail.relativePath && candidate.line !== undefined,

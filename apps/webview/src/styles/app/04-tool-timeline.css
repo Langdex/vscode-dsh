@@ -19,8 +19,7 @@
 }
 
 .dsh-timeline__card-meta,
-.dsh-timeline__event-group-meta,
-.dsh-timeline__produced-label {
+.dsh-timeline__event-group-meta {
   min-width: 0;
   overflow: hidden;
   color: var(--dsh-muted);
@@ -71,14 +70,9 @@
   overflow-wrap: anywhere;
 }
 
-.dsh-timeline__tool-group,
 .dsh-timeline__event-group {
   width: 100%;
   overflow: hidden;
-}
-
-.dsh-timeline__tool-group {
-  overflow: clip;
 }
 
 .dsh-timeline__event-group-summary,
@@ -97,7 +91,6 @@
   gap: var(--dsh-space-1);
 }
 
-.dsh-timeline__tool-group-list,
 .dsh-timeline__event-group-list,
 .dsh-timeline__event-list {
   display: grid;
@@ -114,127 +107,96 @@
   scrollbar-gutter: stable;
 }
 
-/* Delivered files follow the desktop Harness shape instead of a nested event
-   card: one compact card per file with an icon badge, the name as the open
-   action, a one-line description, and a single folder action. */
 .dsh-timeline__presented-card {
-  width: 100%;
   min-width: 0;
+  margin-block: var(--dsh-space-2);
 }
 
 .dsh-timeline__presented-files {
-  display: grid;
-  gap: var(--dsh-space-2);
-  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .dsh-timeline__presented-file {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--dsh-space-1) var(--dsh-space-3);
-  min-width: 0;
-  padding: var(--dsh-space-2) var(--dsh-space-3);
-  border: var(--dsh-border);
-  border-radius: var(--dsh-radius-md);
-  background: var(--dsh-surface-raised);
-}
-
-.dsh-timeline__presented-file-badge {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--dsh-radius-sm);
-  color: var(--dsh-link);
-  background: color-mix(in srgb, var(--dsh-link) 14%, transparent);
-}
-
-.dsh-timeline__presented-file-badge .dsh-icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-.dsh-timeline__presented-file-body {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   min-width: 0;
-  gap: 0.125rem;
+  max-width: 100%;
+  background: color-mix(in srgb, var(--dsh-text) 6%, transparent);
+  border-radius: var(--dsh-radius-sm);
 }
 
-.dsh-timeline__presented-file-name {
+.dsh-timeline__presented-file-name,
+.dsh-timeline__presented-file-reveal {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  min-height: 0;
-  padding: 0;
+  min-height: max(24px, 1.75rem);
+  padding: 0 0.5rem;
   border: 0;
-  color: var(--dsh-link);
-  background: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--dsh-text);
   font: inherit;
-  font-weight: 600;
-  text-align: start;
+  font-size: var(--dsh-font-size-sm);
+  gap: 0.375rem;
+}
+
+.dsh-timeline__presented-file-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-button.dsh-timeline__presented-file-name {
-  cursor: pointer;
-}
-
-button.dsh-timeline__presented-file-name:hover {
-  background: none;
-  text-decoration: underline;
-}
-
-button.dsh-timeline__presented-file-name:focus-visible {
-  outline: 2px solid var(--dsh-focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--dsh-radius-sm);
-}
-
-.dsh-timeline__presented-file-description {
-  display: -webkit-box;
-  min-width: 0;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-2xs);
-  line-height: 1.4;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.dsh-timeline__presented-file-reveal {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: var(--dsh-control-height-compact);
-  height: var(--dsh-control-height-compact);
-  min-height: 0;
-  padding: 0;
-  border: var(--dsh-border);
-  border-radius: var(--dsh-radius-sm);
-  color: var(--dsh-muted);
-  background: var(--dsh-surface-soft);
-  cursor: pointer;
-}
-
-.dsh-timeline__presented-file-reveal .dsh-icon {
+.dsh-timeline__presented-file .dsh-icon {
+  flex: none;
   width: 0.875rem;
   height: 0.875rem;
 }
 
-button.dsh-timeline__presented-file-reveal:hover {
-  color: var(--dsh-text);
+.dsh-delivery-icon--monitor {
+  color: var(--dsh-link);
+}
+.dsh-delivery-icon--code {
+  color: var(--dsh-warning);
+}
+.dsh-delivery-icon--image {
+  color: var(--dsh-success);
+}
+.dsh-delivery-icon--file {
+  color: var(--dsh-muted);
+}
+
+.dsh-timeline__presented-file-reveal {
+  flex: none;
+  justify-content: center;
+  width: max(24px, 1.625rem);
+  padding: 0;
+  color: var(--dsh-muted);
+}
+
+.dsh-timeline__presented-file button {
+  cursor: pointer;
+}
+
+.dsh-timeline__presented-file button:hover {
+  color: var(--dsh-link);
   background: var(--dsh-surface-hover);
 }
 
-.dsh-timeline__presented-file-reveal:focus-visible {
+.dsh-timeline__presented-file button:focus-visible {
   outline: 2px solid var(--dsh-focus-ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .dsh-timeline__presented-file {
+    border: 1px solid ButtonText;
+  }
 }
 
 .dsh-timeline__tool-group-latest {
@@ -459,7 +421,7 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   background: var(--dsh-bg);
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__tail-footer {
+.dsh-timeline[data-transcript-view] .dsh-timeline__tail-footer {
   padding-inline: 0;
 }
 
@@ -528,8 +490,8 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   white-space: nowrap;
 }
 
-.dsh-message-actions--reserved {
-  min-block-size: 24px;
+.dsh-message-actions.dsh-message-actions--reserved > .dsh-message-actions__time {
+  margin-inline-start: 0;
 }
 
 /* Pin the live status strip while running; once settled, keep usage and actions
@@ -748,19 +710,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   border-left: var(--dsh-border);
 }
 
-/* A single call and a collapsed batch share one compact collection contract.
- * Only the expanded body differs; the closed footprint never depends on the
- * number of calls returned by DSH. */
-.dsh-timeline__tool-group.dsh-timeline__tool-collection {
-  border: var(--dsh-border);
-  border-radius: var(--dsh-radius-md);
-  background: var(--dsh-surface-raised);
-  padding: 0;
-}
-
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary {
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: max-content max-content minmax(0, max-content) max-content;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -775,10 +727,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   text-align: start;
   list-style: none;
   cursor: pointer;
-}
-
-.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary {
-  grid-template-columns: max-content max-content minmax(0, max-content) max-content;
   justify-content: start;
   overflow: clip;
 }
@@ -803,8 +751,8 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   text-align: center;
 }
 
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary:hover,
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary:focus-visible {
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary:hover,
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary:focus-visible {
   color: var(--dsh-text);
   background: var(--dsh-surface-hover);
 }
@@ -813,83 +761,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   color: var(--dsh-muted);
 }
 
-.dsh-timeline__produced-files {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: var(--dsh-space-2);
-  margin-top: var(--dsh-space-1);
-  overflow: hidden;
-}
-
-.dsh-timeline__produced-label {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* The chips are one row tall; a row wider than the card scrolls sideways
-   rather than clipping, and the paging buttons only render when it does. */
-.dsh-timeline__produced-rail {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  min-width: 0;
-  gap: var(--dsh-space-1);
-}
-
-.dsh-timeline__produced-list {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: var(--dsh-space-2);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.dsh-timeline__produced-list::-webkit-scrollbar {
-  display: none;
-}
-
-/* Borderless paging arrows: quiet by default, they pick up a hover surface so
-   the row keeps reading as one line of chips instead of three widgets. */
-.dsh-timeline__produced-page {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 1.375rem;
-  height: 1.375rem;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsh-radius-sm);
-  color: var(--dsh-muted);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard),
-    background var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard);
-}
-
-.dsh-timeline__produced-page .dsh-icon {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-button.dsh-timeline__produced-page:hover {
-  color: var(--dsh-text);
-  background: var(--dsh-surface-hover);
-}
-
-.dsh-timeline__produced-page:focus-visible {
-  outline: 2px solid var(--dsh-focus-ring);
-  outline-offset: 1px;
-}
-
-.dsh-timeline__produced-chip,
 .dsh-timeline__attachment {
   display: inline-flex;
   align-items: center;
@@ -909,21 +780,9 @@ button.dsh-timeline__produced-page:hover {
   text-overflow: ellipsis;
 }
 
-.dsh-timeline__produced-chip > .dsh-icon,
 .dsh-timeline__attachment > .dsh-icon {
   width: 0.875rem;
   height: 0.875rem;
-}
-
-button.dsh-timeline__produced-chip:hover {
-  background: var(--dsh-surface-hover);
-}
-
-.dsh-timeline__produced-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dsh-timeline__history-more {

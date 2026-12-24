@@ -108,12 +108,10 @@ export type ExpandedDetailsSetter = (
 ) => void
 
 export interface TimelineNodeRenderContext {
-  readonly conversationLayout?: 'focused' | 'classic'
   readonly revealSourceNodeId?: string | undefined
   readonly revealRequestId?: string | undefined
   readonly expandedDetails: ReadonlySet<string>
   readonly setExpandedDetails: ExpandedDetailsSetter
-  readonly assistantLabel: string | undefined
   readonly onOpenLink: ((href: string) => void) | undefined
   readonly onLoadImage: ((image: MessageImageReference) => Promise<string | undefined>) | undefined
   readonly onShowInFolder: ((href: string) => void) | undefined
@@ -124,7 +122,11 @@ export interface TimelineNodeRenderContext {
   readonly userTextFacts: ReadonlyMap<string, UserTextFacts>
   readonly onBranch: ((atSeq: number) => void) | undefined
   readonly branching: boolean
-  readonly requestOpenLink: (href: string, onFailure?: () => void) => void
+  readonly requestOpenLink: (
+    href: string,
+    onFailure?: () => void,
+    files?: readonly { readonly path: string }[],
+  ) => void
   readonly running: boolean
   readonly feedback: Readonly<Record<string, MessageFeedbackItem>> | undefined
   readonly feedbackUnavailable: boolean | undefined
@@ -133,6 +135,7 @@ export interface TimelineNodeRenderContext {
   readonly onFeedback: ((messageId: string, rating: MessageFeedbackRating) => void) | undefined
   readonly onFeedbackSubmit: FeedbackSubmit | undefined
   readonly onFeedbackPrepare: FeedbackPrepare | undefined
+  readonly legacyChangeFallback?: boolean | undefined
   readonly changes?: readonly ChangeSetFile[] | undefined
   readonly onOpenChangeDiff?: ((changeId: string) => Promise<void>) | undefined
   readonly onOpenTurnDiff?: ((input: OpenTurnDiffInput) => Promise<void>) | undefined

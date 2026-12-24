@@ -1,9 +1,9 @@
+import { ReasoningProvider } from '../../app/ReasoningProvider.js'
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ReactElement } from 'react'
 import type { TimelineNode } from '@dsh-vscode/timeline'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { Timeline } from './Timeline.js'
 import { createFocusedTimelineProjector, summarizeFocusedWork } from './focused-timeline-projection.js'
 import type { AssistantTurnNode, DisplayTimelineNode } from './timeline-shared.js'
@@ -24,9 +24,9 @@ const call = (id: string, category = 'execution'): ToolTimelineNode => ({
 })
 function conversation(nodes: readonly TimelineNode[]): ReactElement {
   return (
-    <ConversationLayoutProvider>
+    <ReasoningProvider>
       <Timeline sessionId="fixture" nodes={nodes} streaming={false} />
-    </ConversationLayoutProvider>
+    </ReasoningProvider>
   )
 }
 afterEach(() => {
@@ -162,14 +162,14 @@ describe('quiet process summaries', () => {
       'true',
     )
     view.rerender(
-      <ConversationLayoutProvider>
+      <ReasoningProvider>
         <Timeline
           sessionId="fixture"
           nodes={[source[0]!, answer]}
           streaming={false}
           transcriptView="verbose"
         />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     // The open choice survives the view change, so the header starts expanded.
     const header = screen.getByRole('button', { name: 'Work completed' })

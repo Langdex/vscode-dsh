@@ -115,6 +115,10 @@ describe('Store to Timeline streamed rendering', () => {
     const view = render(
       <Timeline sessionId="session-stream" nodes={store.timeline.nodes} streaming={false} running />,
     )
+    for (const button of view.container.querySelectorAll<HTMLButtonElement>(
+      '.dsh-focused-tools__summary[aria-expanded="false"]',
+    ))
+      fireEvent.click(button)
     expect(view.container.querySelector('[data-state="preparing"]')?.textContent).toContain(
       'Preparing arguments',
     )
@@ -311,6 +315,10 @@ describe('Store to Timeline streamed rendering', () => {
         },
       }),
     )
+    for (const button of view.container.querySelectorAll<HTMLButtonElement>(
+      '.dsh-focused-tools__summary[aria-expanded="false"]',
+    ))
+      fireEvent.click(button)
     expect(view.container.querySelector('.dsh-tool-card')).not.toBeNull()
 
     await push(
@@ -364,6 +372,15 @@ describe('Store to Timeline streamed rendering', () => {
         expect.objectContaining({ kind: 'tool', id: 'tool-1' }),
       ]),
     )
+    for (const selector of [
+      '.dsh-focused-turn__finish-summary',
+      '.dsh-focused-turn__summary:not(.dsh-focused-turn__finish-summary)',
+    ]) {
+      for (const button of view.container.querySelectorAll<HTMLButtonElement>(
+        selector + '[aria-expanded="false"]',
+      ))
+        fireEvent.click(button)
+    }
     expect(view.container.querySelector('[data-reasoning-id]')).not.toBeNull()
     expect(view.container.textContent).toContain('The documentation is available.')
     expect(view.container.querySelector('.dsh-timeline__row--enter')).toBeNull()
@@ -1530,7 +1547,11 @@ describe('Store to Timeline streamed rendering', () => {
       expect(preview).toContain(footer)
       expect(store.getState().transcript?.omittedNodeIds).toContain('call-glob-capped')
 
-      const summary = view.container.querySelector<HTMLButtonElement>('.dsh-tool-row__summary')
+      for (const button of view.container.querySelectorAll<HTMLButtonElement>(
+        '.dsh-focused-tools__summary[aria-expanded="false"]',
+      ))
+        fireEvent.click(button)
+      const summary = view.container.querySelector<HTMLButtonElement>('.dsh-tool-row__summary button')
       expect(summary).not.toBeNull()
       fireEvent.click(summary!)
 

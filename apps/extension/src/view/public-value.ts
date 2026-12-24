@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type { SessionArtifacts } from '../navigation/session-artifacts.js'
 
 import type { WorkspaceSummary } from '@dsh-vscode/domain'
 import { isCanonicalWorkspaceRelativePath } from '@dsh-vscode/domain'
@@ -53,6 +54,8 @@ export function sanitizePublicValue(
   parentKey?: string,
   roots: readonly string[] = [],
   sessionCwd?: string,
+  artifacts?: SessionArtifacts,
+  artifactRows = false,
 ): unknown {
   if (Array.isArray(value))
     return value.flatMap((entry: unknown) => {
@@ -73,9 +76,19 @@ export function sanitizePublicValue(
         // Drop the entire row rather than leave a file without its required path.
         (isAbsoluteHostPath(entry.path) || sessionCwd !== undefined) &&
         publicWorkspaceRelativePath(entry.path, sessionCwd, roots) === undefined
-      )
-        return []
-      return [sanitizePublicValue(entry, parentKey, roots, sessionCwd)]
+      ) {
+        if (!artifactRows || artifacts === undefined) return []
+        const absolute = path.isAbsolute(entry.path)
+          ? entry.path
+          : sessionCwd !== undefined && path.isAbsolute(sessionCwd)
+            ? path.resolve(sessionCwd, entry.path)
+            : undefined
+        const ref = absolute === undefined ? undefined : artifacts.register(absolute)
+        if (ref === undefined) return []
+        const row = sanitizePublicValue(entry, parentKey, roots, sessionCwd)
+        return [{ ...(row as Record<string, unknown>), path: ref }]
+      }
+      return [sanitizePublicValue(entry, parentKey, roots, sessionCwd, artifacts)]
     })
   if (typeof value !== 'object' || value === null) return value
   const source = value as Record<string, unknown>
@@ -107,7 +120,28 @@ export function sanitizePublicValue(
       if (relative !== undefined) result[key] = relative
       continue
     }
-    result[key] = sanitizePublicValue(entry, key, roots, sessionCwd)
+    const allowArtifactRows =
+      ((parentKey === undefined || parentKey === 'nodes') &&
+        publicSource.kind === 'deliverables' &&
+        key === 'files') ||
+      (parentKey === 'presentation' &&
+        publicSource.card === 'diff' &&
+        publicSource.phase === 'result' &&
+        key === 'diffs')
+    // Never register paths found in nested tool metadata, arguments or generic event payloads.
+    const forwardArtifacts =
+      allowArtifactRows ||
+      (parentKey === undefined && key === 'nodes') ||
+      (publicSource.kind === 'tool' && key === 'tool' && publicSource.tool !== undefined) ||
+      (parentKey === 'tool' && publicSource.status === 'completed' && key === 'presentation')
+    result[key] = sanitizePublicValue(
+      entry,
+      key,
+      roots,
+      sessionCwd,
+      forwardArtifacts ? artifacts : undefined,
+      allowArtifactRows,
+    )
   }
   return result
 }

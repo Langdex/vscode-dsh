@@ -1371,9 +1371,8 @@
 }
 
 .dsh-automation-clock__popup {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  position: fixed;
+  visibility: hidden;
   z-index: 45;
   box-sizing: border-box;
   width: max-content;
@@ -1392,7 +1391,7 @@
   display: flex;
   align-items: stretch;
   gap: 2px;
-  max-height: 15rem;
+  max-height: min(15rem, max(0px, var(--dsh-menu-available-height, 100vh) - 14px));
 }
 
 .dsh-automation-clock__column {
@@ -1401,7 +1400,7 @@
   align-content: start;
   gap: 2px;
   width: 3.25rem;
-  max-height: 15rem;
+  max-height: inherit;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;

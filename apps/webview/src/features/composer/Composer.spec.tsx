@@ -7,7 +7,6 @@ import type { AgentConfiguration, DynamicCommand, EditorContextItem } from '@dsh
 import { I18nProvider, LOCALE_EXPLICIT_STORAGE_KEY, LOCALE_STORAGE_KEY, setActiveLocale } from '../../i18n.js'
 import { Composer } from './Composer.js'
 import { PopupSelectRegistry } from '../commands/popupSelectRegistry.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 
 function baseProps(): Parameters<typeof Composer>[0] {
   return {
@@ -100,11 +99,7 @@ describe('Composer', () => {
 
   it('keeps the draft caret when the focused card or Send is pressed and retains submission', () => {
     const onSubmit = vi.fn()
-    render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <Composer {...baseProps()} draft="Keep this draft" onSubmit={onSubmit} />
-      </ConversationLayoutProvider>,
-    )
+    render(<Composer {...baseProps()} draft="Keep this draft" onSubmit={onSubmit} />)
     const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
     textarea.focus()
     textarea.setSelectionRange(5, 9)
@@ -183,9 +178,9 @@ describe('Composer', () => {
     expect(textarea.style.height).toBe('104px')
     expect(textarea.style.overflowY).toBe('auto')
 
-    scrollHeight = 220
+    scrollHeight = 300
     fireEvent.change(textarea, { target: { value: 'A very long prompt' } })
-    expect(textarea.style.height).toBe('132px')
+    expect(textarea.style.height).toBe('240px')
     expect(textarea.style.overflowY).toBe('auto')
   })
 
@@ -1538,7 +1533,6 @@ describe('Composer model availability notice', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: /^Model and reasoning/u }))
-    fireEvent.click(screen.getByRole('menuitem'))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Child model/u }))
     expect(onSubagentModelChange).toHaveBeenCalledExactlyOnceWith({
       providerId: 'fixture',
@@ -1570,7 +1564,6 @@ describe('Composer model availability notice', () => {
     const picker = screen.getByRole('button', { name: /^Model and reasoning/u })
     expect(picker.hasAttribute('disabled')).toBe(false)
     fireEvent.click(picker)
-    fireEvent.click(screen.getByRole('menuitem'))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /User model/u }))
     expect(onConfigurationChange).toHaveBeenCalledWith({
       ...configuration,
@@ -1607,7 +1600,7 @@ describe('Composer model availability notice', () => {
     const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
 
     expect(textarea.disabled).toBe(false)
-    expect(textarea.getAttribute('placeholder')).toBe('Message…')
+    expect(textarea.getAttribute('placeholder')).toBe('Message or describe a task…')
     const unavailableNotice = screen.getByText(
       'This model is not currently listed as available; DSH may ask you to sign in',
     )
@@ -1644,7 +1637,7 @@ describe('Composer model availability notice', () => {
     render(<Composer {...baseProps()} />)
     const textarea = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' })
     expect(textarea.disabled).toBe(false)
-    expect(textarea.getAttribute('placeholder')).toBe('Message…')
+    expect(textarea.getAttribute('placeholder')).toBe('Message or describe a task…')
     const suggestionStatus = document.querySelector('.dsh-composer__suggestion-status')
     expect(suggestionStatus).not.toBeNull()
     expect(suggestionStatus?.textContent).toBe('')

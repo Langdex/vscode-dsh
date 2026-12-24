@@ -8,8 +8,10 @@ import { inspectChatNode, type InspectorRecord } from './inspector-model.js'
 import { InspectorDevtoolsActions } from './InspectorDevtoolsActions.js'
 import './inspector.css'
 import { createDisplayNodeProjector } from '../chat/timeline-projection.js'
-import { timelineSourceNodeIds } from '../chat/timeline-inspector-target.js'
-import type { TranscriptViewMode } from '../../app/ui-preferences.js'
+import {
+  createFocusedTimelineProjector,
+  presentedSourceNodeIds,
+} from '../chat/focused-timeline-projection.js'
 import { Icon } from '../../ui/Icon.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
 
@@ -22,7 +24,6 @@ export function SessionInspector(props: {
   readonly loadOlder: () => Promise<void> | void
   readonly featureRequest: AppStore['featureRequest']
   readonly showDshEvents?: boolean
-  readonly transcriptView?: TranscriptViewMode
   readonly onRevealNode?: (nodeId: string) => void
   /** A fresh request opens this mounted session; remounts ignore older requests. */
   readonly openRequestId?: string | undefined
@@ -44,6 +45,7 @@ export function SessionInspector(props: {
     setPicking(false)
     setOpen(props.openRequestId !== undefined)
   }
+  const focusedProjector = useMemo(() => createFocusedTimelineProjector(), [])
   const displayProjector = useMemo(() => createDisplayNodeProjector(), [])
   const records = useMemo<readonly InspectorRecord[]>(
     () =>
@@ -103,12 +105,11 @@ export function SessionInspector(props: {
         event.target instanceof Element
           ? event.target.closest<HTMLElement>('.dsh-timeline__row[data-node-id]')
           : null
-      const display = displayProjector(
-        props.nodes,
-        props.showDshEvents ?? false,
-        props.transcriptView ?? 'standard',
-      ).nodes.find((item) => item.id === target?.dataset.nodeId)
-      const sourceIds = display === undefined ? [target?.dataset.nodeId] : timelineSourceNodeIds(display)
+      const projection = displayProjector(props.nodes, props.showDshEvents ?? false)
+      const display = focusedProjector(projection.nodes, projection.reusedPrefix).find(
+        (item) => item.id === target?.dataset.nodeId,
+      )
+      const sourceIds = display === undefined ? [target?.dataset.nodeId] : presentedSourceNodeIds(display)
       const node = props.nodes.find((item) => sourceIds.includes(item.id))
       if (node === undefined) return
       event.preventDefault()
@@ -129,7 +130,7 @@ export function SessionInspector(props: {
       document.removeEventListener('click', pick, true)
       document.removeEventListener('keydown', cancel)
     }
-  }, [displayProjector, picking, props.nodes, props.showDshEvents, props.transcriptView])
+  }, [displayProjector, picking, props.nodes, props.showDshEvents, focusedProjector])
   const openInspector = (): void => {
     setPicking(false)
     setOpen(true)

@@ -67,6 +67,7 @@ export const STATE_VIEW_KEYS_C = [
   'editorContextAvailableKinds',
   'editorContextLoading',
   'changes',
+  'legacyChangeFallback',
   'changesRefreshFailed',
   'changesLoading',
   'tasks',

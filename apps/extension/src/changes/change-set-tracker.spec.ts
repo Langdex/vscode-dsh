@@ -884,6 +884,44 @@ it('reports unavailable authoritative changes instead of a successful empty refr
   }
 })
 
+it('keeps outside live summaries read-only and retrieves the upstream diff without snapshotting', async () => {
+  const events = eventSource()
+  const snapshot = vi.fn()
+  const ref = '.dsh-artifacts/11111111-1111-4111-8111-111111111111/index.html'
+  const tracker = new ChangeSetTracker({ externalArtifact: () => ref, observeToolResultSnapshot: snapshot })
+  const diff = vi.fn().mockResolvedValue('+hello')
+  const live = {
+    ...backend(events, 1),
+    sessions: { get: vi.fn().mockResolvedValue({ id: 'session-1' }) },
+    workspaceChanges: {
+      summary: vi.fn().mockResolvedValue({
+        turn: 2,
+        total: 1,
+        files: [{ path: '/outside/index.html', additions: 1, deletions: 0, diffAvailable: true }],
+      }),
+      diff,
+    },
+  } as unknown as DshBackend
+  tracker.attach(live, () => 'workspace-1')
+  try {
+    events.emit({
+      type: 'unknown',
+      name: 'workspace/changes',
+      sessionId: 'session-1',
+      sequence: 8,
+      payload: {},
+    })
+    await vi.waitFor(async () =>
+      expect(await tracker.list()).toMatchObject([{ historyOnly: true, relativePath: ref }]),
+    )
+    expect(tracker.unsettledPaths('session-1', 'workspace-1')).toEqual([])
+    expect(snapshot).not.toHaveBeenCalled()
+    expect(await tracker.get('upstream:session-1:2:0')).toMatchObject({ redactedDiff: '+hello' })
+  } finally {
+    tracker.dispose()
+  }
+})
+
 it('marks history-replayed authoritative changes as historyOnly while keeping live events pending', async () => {
   const events = eventSource()
   const summary = vi.fn().mockResolvedValue({

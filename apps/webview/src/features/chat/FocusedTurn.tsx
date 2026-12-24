@@ -1,4 +1,4 @@
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { useReasoningPreference } from '../../app/ReasoningProvider.js'
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { DisclosureChevron, ToolGroupIcon } from '@dsh-vscode/ui'
 import {
@@ -25,7 +25,6 @@ import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { createNodeSignatureProjector } from './timeline-projection.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
-import { producedFilePaths, renderProducedFiles } from './timeline-produced-files.js'
 import { TurnChangesCard } from './TurnChangesCard.js'
 import { projectTurnChanges } from './turn-changes.js'
 import { formatElapsedDuration } from './timeline-labels.js'
@@ -34,6 +33,7 @@ import { TurnDurationLine } from './TurnDurationLine.js'
 export function FocusedTurn(props: {
   readonly node: FocusedTurnNode
   readonly context: TimelineNodeRenderContext
+  readonly delivery?: ReactElement | null
   readonly footerInTail?: boolean
   readonly durationMs?: number | undefined
   readonly interrupted?: boolean
@@ -70,18 +70,13 @@ export function FocusedTurn(props: {
       {answerActions}
     </AnimatedDisclosure>
   )
-  const producedFilesProjector = useMemo(() => createProducedFilesProjector(), [])
   const turnToolsProjector = useMemo(() => createTurnToolsProjector(), [])
   const turnTools = useMemo(() => turnToolsProjector(node.nodes), [turnToolsProjector, node.nodes])
   const turnChanges = useMemo(
-    () => projectTurnChanges(turnTools, context.changes, node.turn),
-    [turnTools, context.changes, node.turn],
+    () => projectTurnChanges(turnTools, context.changes, node.turn, context.legacyChangeFallback),
+    [turnTools, context.changes, node.turn, context.legacyChangeFallback],
   )
-  const producedPaths = useMemo(
-    () => (turnChanges !== undefined ? [] : producedFilesProjector(node.nodes)),
-    [producedFilesProjector, node.nodes, turnChanges],
-  )
-  const produced =
+  const changesCard =
     turnChanges !== undefined ? (
       <TurnChangesCard
         summary={turnChanges}
@@ -91,13 +86,7 @@ export function FocusedTurn(props: {
         onGetChangeDetail={context.onGetChangeDetail}
         t={context.t}
       />
-    ) : (
-      renderProducedFiles(
-        producedPaths,
-        context.onOpenLink === undefined ? undefined : context.requestOpenLink,
-        context.t,
-      )
-    )
+    ) : null
   const tail = content.findLast((part) => part.kind === 'reply')
   const tailIndex = tail === undefined ? -1 : content.lastIndexOf(tail)
   // Only the closing reply sits outside the fold; a step recorded after it stays
@@ -144,7 +133,8 @@ export function FocusedTurn(props: {
     <section className="dsh-focused-turn" data-turn={node.turn} data-process-live={live}>
       {/* Stopped and failed turns can end without a closing reply or a finish header. */}
       <FinishedTurnContext.Provider value={!live}>{children}</FinishedTurnContext.Provider>
-      {produced}
+      {changesCard}
+      {props.delivery}
       {footer}
     </section>
   )
@@ -240,7 +230,7 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     ) &&
     !context.expandedDetails.has(revealDismissedId)
   const collapsedId = `${processId}:collapsed`
-  const level = useConversationLayout()?.reasoning
+  const level = useReasoningPreference()?.reasoning
   const open =
     revealed ||
     (!context.expandedDetails.has(collapsedId) &&
@@ -262,7 +252,6 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     autoFollow: followLiveWork,
     viewportOpen: open,
     smoothTailGrowth: true,
-    bottomThreshold: 1,
   })
   // Keep the start fixed while reading. A new tool result must not evict a row
   // above the reader or change the identity of the first grouped tool row.
@@ -515,23 +504,6 @@ function createTurnToolsProjector(): (nodes: readonly FocusedWorkNode[]) => read
     )
     previous = { nodes, tools }
     return tools
-  }
-}
-
-function createProducedFilesProjector(): (nodes: readonly FocusedWorkNode[]) => readonly string[] {
-  let previous: { readonly nodes: readonly FocusedWorkNode[]; readonly paths: readonly string[] } | undefined
-  return (nodes) => {
-    if (previous !== undefined && isStreamingTailMarkdownGrowth(previous.nodes, nodes)) {
-      previous = { nodes, paths: previous.paths }
-      return previous.paths
-    }
-    const paths = producedFilePaths(
-      nodes.flatMap((member) =>
-        member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
-      ),
-    )
-    previous = { nodes, paths }
-    return paths
   }
 }
 

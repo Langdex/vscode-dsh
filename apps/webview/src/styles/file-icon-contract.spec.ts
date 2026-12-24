@@ -56,10 +56,7 @@ describe('selection file icon styles', () => {
   })
 
   it('matches the smaller focused composer icon size', () => {
-    const icon = declarations(
-      focused,
-      ".dsh-app[data-conversation-layout='focused'] .dsh-composer__context-chip .dsh-file-icon",
-    )
+    const icon = declarations(focused, ':root .dsh-app .dsh-composer__context-chip .dsh-file-icon')
     expect(icon).toMatch(/width:\s*12px/u)
     expect(icon).toMatch(/height:\s*12px/u)
   })

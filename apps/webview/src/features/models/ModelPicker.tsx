@@ -15,7 +15,6 @@ import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { rankByName } from './rank-by-name.js'
 import { publicProtocolErrorCode } from '../../app/protocol-client.js'
 import { AgentTeamDisableDialog } from './AgentTeamDisableDialog.js'
@@ -64,7 +63,6 @@ export interface ModelPickerProps {
  */
 export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
   const [search, setSearch] = useState<{ readonly query: string; readonly index?: number }>({ query: '' })
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -98,7 +96,7 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
   const selected = props.models.find(
     (model) => model.providerId === props.value.providerId && model.id === props.value.modelId,
   )
-  const showSearch = focused && props.models.length > 4
+  const showSearch = props.models.length > 4
   const groups = useMemo(
     () =>
       groupModels(props.models)
@@ -173,10 +171,10 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
     (entry: 'first' | 'last' = 'first'): void => {
       openEntryRef.current = entry
       setSearch({ query: '' })
-      setPane(focused && !hasSelection ? 'models' : 'root')
+      setPane(!hasSelection ? 'models' : 'root')
       setOpen(true)
     },
-    [focused, hasSelection],
+    [hasSelection],
   )
 
   /**
@@ -197,13 +195,10 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
     const returnedPane = returnPaneRef.current
     returnPaneRef.current = undefined
     const checked =
-      focused && pane !== 'root'
-        ? menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')
-        : undefined
-    const index =
-      focused && pane === 'root' && returnedPane === 'effort' ? 1 : entry === 'last' ? items.length - 1 : 0
+      pane !== 'root' ? menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') : undefined
+    const index = pane === 'root' && returnedPane === 'effort' ? 1 : entry === 'last' ? items.length - 1 : 0
     ;(checked ?? items[index])?.focus()
-  }, [focused, open, pane, showSearch])
+  }, [open, pane, showSearch])
 
   useLayoutEffect(() => {
     if (open && pane === 'models' && showSearch && activeIndex >= 0)
@@ -255,9 +250,9 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.nativeEvent.isComposing) return
-    if (event.key === 'Escape' || (focused && event.key === 'Tab' && event.shiftKey)) {
+    if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
       event.preventDefault()
-      if (pane === 'root' || (focused && selected === undefined)) {
+      if (pane === 'root' || selected === undefined) {
         close()
         triggerRef.current?.focus()
       } else {
@@ -286,7 +281,7 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
         return
       }
     }
-    if (focused && event.key === 'Tab') {
+    if (event.key === 'Tab') {
       const target = event.target
       if (target instanceof HTMLButtonElement && menuItems(menuRef.current).includes(target)) {
         event.preventDefault()
@@ -394,7 +389,7 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
           ref={menuRef}
           id={menuId}
           className="dsh-select-menu__menu dsh-model-picker__menu"
-          role={focused && pane === 'models' ? 'group' : 'menu'}
+          role={pane === 'models' ? 'group' : 'menu'}
           aria-label={t('model.select')}
           aria-busy={applying}
           style={menuPosition}
@@ -405,7 +400,7 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
               <button
                 className="dsh-model-picker__back"
                 type="button"
-                role={focused && pane === 'models' ? undefined : 'menuitem'}
+                role={pane === 'models' ? undefined : 'menuitem'}
                 onClick={back}
               >
                 <Icon name="chevron-left" />
@@ -550,8 +545,8 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
                     <div
                       id={`${menuId}-models`}
                       className="dsh-model-picker__groups"
-                      role={focused && groups.length > 0 ? 'menu' : undefined}
-                      aria-label={focused && groups.length > 0 ? t('model.menuModel') : undefined}
+                      role={groups.length > 0 ? 'menu' : undefined}
+                      aria-label={groups.length > 0 ? t('model.menuModel') : undefined}
                     >
                       {groups.length === 0 ? (
                         showSearch && search.query.trim() !== '' ? (
@@ -571,13 +566,9 @@ export const ModelPicker = memo(function ModelPicker(props: ModelPickerProps): R
                             role="group"
                             aria-label={group.id}
                           >
-                            {focused ? (
-                              <div className="dsh-model-picker__group-heading" title={group.id}>
-                                {group.id}
-                              </div>
-                            ) : (
-                              <h3 title={group.id}>{group.id}</h3>
-                            )}
+                            <div className="dsh-model-picker__group-heading" title={group.id}>
+                              {group.id}
+                            </div>
                             {group.models.map((model) => {
                               const isSelected =
                                 model.providerId === props.value.providerId &&

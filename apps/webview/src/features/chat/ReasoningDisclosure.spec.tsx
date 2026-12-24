@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ReasoningDisclosure } from './ReasoningDisclosure.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { ReasoningProvider } from '../../app/ReasoningProvider.js'
 
 describe('ReasoningDisclosure', () => {
   afterEach(() => cleanup())
@@ -16,30 +16,30 @@ describe('ReasoningDisclosure', () => {
       translate: (key: string): string => key,
     }
     const view = render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <ReasoningDisclosure {...props} markdown={'**First**\nDetails\n\nSecond partial'} streaming />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     expect(view.container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe(
       'Second partial',
     )
     expect(view.container.querySelector('.dsh-markdown')).toBeNull()
     view.rerender(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <ReasoningDisclosure
           {...props}
           markdown={'**First**\nDetails\n\nSecond completed\nDetails'}
           streaming
         />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     expect(view.container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe(
       'Second completed',
     )
     view.rerender(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <ReasoningDisclosure {...props} markdown={'**First**\n\n- Detail'} streaming={false} expanded />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     expect(view.container.querySelector('.dsh-markdown strong')?.textContent).toBe('First')
     expect(view.container.querySelector('.dsh-markdown li')?.textContent).toBe('Detail')
@@ -48,7 +48,7 @@ describe('ReasoningDisclosure', () => {
   it('retains native disclosure semantics and the source identity in focused mode', () => {
     let expanded = false
     const view = render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <ReasoningDisclosure
           id="reasoning-source"
           markdown="Inspect source"
@@ -59,7 +59,7 @@ describe('ReasoningDisclosure', () => {
           }}
           translate={(key) => key}
         />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     const toggle = screen.getByRole('button', { name: 'timeline.showReasoning' })
     fireEvent.click(toggle)
@@ -68,7 +68,7 @@ describe('ReasoningDisclosure', () => {
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).not.toBeNull()
   })
 
-  it('keeps only the latest three non-blank reasoning lines in the streaming preview', () => {
+  it('shows the heading of the latest non-empty paragraph in the streaming preview', () => {
     const { container } = render(
       <ReasoningDisclosure
         id="reasoning-1"
@@ -81,7 +81,7 @@ describe('ReasoningDisclosure', () => {
     )
 
     expect(screen.getByText('timeline.thinking')).toBeDefined()
-    expect(container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe('two three four')
+    expect(container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe('one')
   })
 
   it('normalizes CRLF and hides a whitespace-only reasoning value', () => {
@@ -96,7 +96,7 @@ describe('ReasoningDisclosure', () => {
       />,
     )
 
-    expect(container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe('two three four')
+    expect(container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toBe('one')
 
     rerender(
       <ReasoningDisclosure

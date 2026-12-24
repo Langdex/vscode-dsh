@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactEleme
 
 import { useI18n } from '../../i18n.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
+import { useViewportMenuPosition } from '../../components/common/useViewportMenuPosition.js'
 import { Icon } from '../../ui/Icon.js'
 
 const HOURS: readonly number[] = Array.from({ length: 24 }, (_, value) => value)
@@ -119,9 +120,18 @@ export function ClockPicker({
 }: ClockPickerProps): ReactElement {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
+  if (disabled && open) setOpen(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popupId = useId()
+  const popupRef = useRef<HTMLDivElement>(null)
+  const position = useViewportMenuPosition({
+    open,
+    anchorRef: triggerRef,
+    menuRef: popupRef,
+    fitHeight: true,
+    refreshKey: showSeconds,
+  })
   const parsed = readClock(value)
   const selected: ClockParts = { ...parsed, second: showSeconds ? parsed.second : 0 }
   const display = formatClock(selected)
@@ -154,7 +164,14 @@ export function ClockPicker({
   let popup
   if (open) {
     popup = (
-      <div id={popupId} className="dsh-automation-clock__popup" role="dialog" aria-label={label}>
+      <div
+        ref={popupRef}
+        style={position}
+        id={popupId}
+        className="dsh-automation-clock__popup"
+        role="dialog"
+        aria-label={label}
+      >
         <div className="dsh-automation-clock__columns">
           <ClockColumn
             label={t('automation.editor.hour')}

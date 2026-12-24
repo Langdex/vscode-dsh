@@ -1997,7 +1997,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 /* --------------------------------------------------------------- Plugins -- */
 
 /* Catalogue, configuration and installation share one visual hierarchy. */
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins {
+:root .dsh-app #dsh-settings-panel-plugins {
   --dsh-plugin-section-max-height: min(24rem, 55dvh);
   gap: 12px;
 }
@@ -2142,7 +2142,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 /* Section and group headers are full-bleed rows. The hover wash therefore ends
  * where the hairline above it ends, instead of floating as an inset chip that
  * stops short of the count. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(.dsh-plugin-inventory__heading, .dsh-plugin-configuration__heading, .dsh-optional-bundles__heading) {
   display: flex;
@@ -2161,13 +2162,15 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* A section header is a 44px row, so its label sits as far from the rule above
  * as from the rule below, whether or not the section has content. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(.dsh-plugin-configuration__heading, .dsh-optional-bundles__heading) {
   min-height: 44px;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(
     .dsh-plugin-inventory__heading,
@@ -2181,7 +2184,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
  * section, and the focused layout adds a grid variant of it. Both are loaded
  * from other bundles, so the row is pinned here for collapsible instances;
  * embedded mode uses its own clean page header. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles:not(.dsh-optional-bundles--embedded)
   .dsh-optional-bundles__heading {
@@ -2197,7 +2201,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   text-align: start !important;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles:not(.dsh-optional-bundles--embedded)
   .dsh-optional-bundles__heading
@@ -2212,7 +2217,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   text-align: start !important;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles:not(.dsh-optional-bundles--embedded)
   .dsh-optional-bundles__heading
@@ -2229,7 +2235,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   text-align: start !important;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-plugin-inventory__group-body {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-plugin-inventory__group-body {
   display: grid;
   gap: 6px;
   padding: 0 12px 10px;
@@ -2237,7 +2243,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* The toggle owns the row width, so its label starts at the same 12px gutter
  * as the card title and the section content. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(
     .dsh-plugin-inventory__group-toggle,
@@ -2261,7 +2268,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   text-align: start;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(
     .dsh-plugin-inventory__group-toggle,
@@ -2273,7 +2281,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 
 /* Section rows are taller than the in-card group rows so the label clears the
  * hairlines on both sides by the same amount. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(.dsh-plugin-configuration__section-toggle, .dsh-optional-bundles__section-toggle) {
   min-height: 44px;
@@ -2281,7 +2290,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
 }
 
 /* The row paints the hover, so the count and the actions keep its right edge. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(
     .dsh-plugin-inventory__heading > [data-plugin-count],
@@ -2292,7 +2302,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   margin-inline: 0 12px;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading h2 {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading h2 {
   display: flex;
   flex: 1 1 auto;
   width: auto;
@@ -2301,13 +2311,13 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   text-align: start;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions {
   flex: 0 0 auto;
   margin-inline-start: auto;
   padding-inline-end: 12px;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
   min-height: 28px;
   padding: 4px 0;
   border-radius: 4px;
@@ -2316,9 +2326,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   font-weight: 500;
 }
 
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__toggle:hover:not(:disabled) {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__toggle:hover:not(:disabled) {
   background: var(--stg-hover);
 }
 
@@ -2366,7 +2374,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   align-content: start;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles--embedded {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles--embedded {
   margin: 0;
   padding: 0;
   border: 0;
@@ -2375,10 +2383,7 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   box-shadow: none;
 }
 
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles--embedded
-  .dsh-optional-bundles__heading {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles--embedded .dsh-optional-bundles__heading {
   min-height: 28px;
   padding: 0;
   border-radius: 0;
@@ -2387,14 +2392,16 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   gap: 8px 10px;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles--embedded
   .dsh-optional-bundles__heading:hover {
   background: transparent;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles--embedded
   .dsh-optional-bundles__heading-actions {
@@ -2402,7 +2409,8 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   flex-wrap: wrap;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   .dsh-optional-bundles--embedded
   .dsh-optional-bundles__section-body {
@@ -2539,18 +2547,18 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   padding-inline: 0;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__list {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__list {
   gap: 2px;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__head {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px 12px;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__toggle {
   align-items: center;
   gap: 12px;
   min-height: 0;
@@ -2558,19 +2566,17 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   border-radius: 4px;
 }
 
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__toggle:hover:not(:disabled) {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__toggle:hover:not(:disabled) {
   background: transparent;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__actions {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__actions {
   align-items: center;
   min-height: 20px;
   padding-top: 0;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__item {
   position: relative;
   margin-inline: -9px;
   padding: 9px 8px;
@@ -2579,26 +2585,24 @@ html[data-dsh-theme='dark']:has(body:is(.vscode-dark, .vscode-high-contrast)) .d
   background: transparent;
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item:hover {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__item:hover {
   background: var(--stg-hover);
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item[data-open='true'] {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__item[data-open='true'] {
   border-color: var(--stg-line-soft);
   background: var(--stg-card);
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__item:last-child {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__item:last-child {
   border-bottom: 1px solid transparent;
 }
 
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__item[data-open='true']:last-child {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__item[data-open='true']:last-child {
   border-bottom-color: var(--stg-line-soft);
 }
 
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__body {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__body {
   margin-block-start: 8px;
   margin-inline-start: 0;
   padding: 8px 0 2px;

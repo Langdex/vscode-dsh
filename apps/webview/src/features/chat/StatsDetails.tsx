@@ -1,6 +1,5 @@
-import type { ReactElement } from 'react'
 import type { SessionStatsProjection, TokenUsage } from '@dsh-vscode/domain'
-import { useI18n } from '../../i18n.js'
+import type { useI18n } from '../../i18n.js'
 import './stats-details.css'
 
 export interface StatisticsRow {
@@ -8,40 +7,18 @@ export interface StatisticsRow {
   readonly value: string
 }
 
-export function StatsDetails(props: {
-  readonly stats: SessionStatsProjection
-  readonly usage: TokenUsage | undefined
-}): ReactElement | null {
-  const { t, locale } = useI18n()
-  const rows = statisticsRows(props.stats, props.usage, t, locale)
-  if (rows.length === 0) return null
-  return (
-    <details className="dsh-stats-details dsh-native-disclosure">
-      <summary>{t('stats.details')}</summary>
-      <dl>
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  )
-}
-
 export function statisticsRows(
   stats: SessionStatsProjection,
   usage: TokenUsage | undefined,
   t: ReturnType<typeof useI18n>['t'],
   locale: string,
-  category: 'all' | 'time' | 'tokens' = 'all',
+  category: 'time' | 'tokens',
 ): readonly StatisticsRow[] {
   const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
   const exact = (value: number): string => numberFormat.format(value)
   const secondsFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
   const duration = (milliseconds: number): string => {
-    if (category !== 'time' || milliseconds < 1000) return `${exact(milliseconds)} ms`
+    if (milliseconds < 1000) return `${exact(milliseconds)} ms`
     const seconds = Math.round(milliseconds / 1000)
     if (seconds >= 60) {
       return t('duration.minutesSeconds', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
@@ -55,29 +32,22 @@ export function statisticsRows(
     rows.push({ label: t('stats.toolTime'), value: duration(stats.toolMs) })
   if (category !== 'tokens' && stats.ttftSteps > 0)
     rows.push({
-      label: category === 'time' ? t('stats.firstTokenTime') : 'TTFT',
+      label: t('stats.firstTokenTime'),
       value: duration(stats.ttftMs / stats.ttftSteps),
     })
   if (category !== 'tokens' && stats.decodeMs > 0 && stats.decodeTokens > 0)
     rows.push({
-      label: category === 'time' ? t('stats.decodeSpeed') : t('stats.speed'),
-      value:
-        category === 'time'
-          ? t('stats.tokenRate', { count: exact(Math.round(stats.decodeTokens / (stats.decodeMs / 1000))) })
-          : `${exact(stats.decodeTokens / (stats.decodeMs / 1000))} tk/s`,
+      label: t('stats.decodeSpeed'),
+      value: t('stats.tokenRate', { count: exact(Math.round(stats.decodeTokens / (stats.decodeMs / 1000))) }),
     })
   if (category !== 'time' && usage !== undefined) {
-    const tokenValue = (count: number): string =>
-      category === 'tokens' ? t('stats.tokenAmount', { count: exact(count) }) : exact(count)
+    const tokenValue = (count: number): string => t('stats.tokenAmount', { count: exact(count) })
     rows.push({ label: t('stats.uncachedInput'), value: tokenValue(usage.inputTokens) })
-    if (category === 'all') rows.push({ label: t('stats.output'), value: tokenValue(usage.outputTokens) })
     if (usage.cacheReadTokens !== undefined)
       rows.push({ label: t('stats.cacheRead'), value: tokenValue(usage.cacheReadTokens) })
-    if (usage.cacheWriteTokens !== undefined && (category === 'all' || usage.cacheWriteTokens > 0))
+    if (usage.cacheWriteTokens !== undefined && usage.cacheWriteTokens > 0)
       rows.push({ label: t('stats.cacheWrite'), value: tokenValue(usage.cacheWriteTokens) })
-    if (category === 'tokens') rows.push({ label: t('stats.output'), value: tokenValue(usage.outputTokens) })
-    if (category === 'all' && usage.totalTokens !== undefined)
-      rows.push({ label: t('stats.totalTokens'), value: exact(usage.totalTokens) })
+    rows.push({ label: t('stats.output'), value: tokenValue(usage.outputTokens) })
   }
   return rows
 }

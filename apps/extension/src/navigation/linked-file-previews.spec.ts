@@ -50,6 +50,10 @@ describe('linked workspace file previews', () => {
     expect(host.execute).not.toHaveBeenCalled()
     expect(host.create).not.toHaveBeenCalled()
   })
+  it('uses the editor image preview for screenshots', async () => {
+    expect(await new LinkedFilePreviews().open({ kind: 'file', path: 'preview.PNG' })).toBe(true)
+    expect(host.execute).toHaveBeenCalledWith('vscode.open', host.uri, { preview: true })
+  })
   it('isolates HTML, reuses the editor and releases the save listener', async () => {
     const previews = new LinkedFilePreviews()
     const file = { kind: 'file', path: 'page.html' } as const

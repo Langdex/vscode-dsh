@@ -132,6 +132,7 @@ function connectedState(activeSession: boolean): AppState {
     editorContextLoading: false,
     changes: [],
     changesLoading: false,
+    legacyChangeFallback: false,
     changesRefreshFailed: false,
     tasks: [],
     tasksLoading: false,
@@ -629,6 +630,7 @@ describe('App connected rendering', () => {
   )
 
   afterEach(() => {
+    sessionStorage.removeItem('dsh-webview-settings-section')
     cleanup()
     window.localStorage.clear()
     document.documentElement.lang = 'en'
@@ -1354,7 +1356,7 @@ describe('App connected rendering', () => {
     render(<App />)
 
     expect(document.querySelector('.dsh-conversation__utility')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open sessions' })).toBeDefined()
+    expect(screen.getAllByRole('button', { name: 'Open sessions' })).toHaveLength(2)
     expect(screen.getByRole('dialog', { name: 'Sessions' })).toBeDefined()
     expect(screen.getByText('Existing session')).toBeDefined()
   })
@@ -2031,7 +2033,7 @@ describe('App connected rendering', () => {
     })
     render(<App />)
 
-    expect(screen.getByText('Σ 117 tokens')).toBeDefined()
+    expect(screen.getByText(/117 tok ·/u)).toBeDefined()
   })
 
   it('does not infer a projected total from incomplete legacy cache buckets', () => {
@@ -2632,7 +2634,7 @@ describe('App connected rendering', () => {
     await screen.findByRole('button', { name: 'Remove notes.txt' })
 
     fireEvent.click(await screen.findByText('Another'))
-    await waitFor(() => expect(openSession).toHaveBeenCalledWith('s2'))
+    await waitFor(() => expect(openSession).toHaveBeenCalledWith('s2', 'select'))
 
     // The open failed, so the user is still in the session that owns the draft.
     // Losing it here would cost them both the text and the host-file handle.
@@ -2871,7 +2873,7 @@ describe('App connected rendering', () => {
     fireEvent.click(await screen.findByRole('button', { name: '中文' }))
 
     expect(screen.getByRole('toolbar', { name: 'DSH 工具栏' })).toBeDefined()
-    expect(screen.getByPlaceholderText('输入消息…')).toBeDefined()
+    expect(screen.getByPlaceholderText('发送消息或描述任务…')).toBeDefined()
     expect(screen.getByRole('button', { name: '发送消息' })).toBeDefined()
     expect(document.documentElement.lang).toBe('zh-CN')
 
@@ -2906,10 +2908,16 @@ describe('App connected rendering', () => {
   })
 
   it.each([
-    { preference: 'en', local: 'zh', advertised: true, expected: 'Message…', lang: 'en' },
-    { preference: 'zh-Hans', local: 'en', advertised: true, expected: '输入消息…', lang: 'zh-CN' },
-    { preference: 'fr-FR', local: 'zh', advertised: true, expected: 'Message…', lang: 'en' },
-    { preference: 'en', local: 'zh', advertised: false, expected: '输入消息…', lang: 'zh-CN' },
+    { preference: 'en', local: 'zh', advertised: true, expected: 'Message or describe a task…', lang: 'en' },
+    { preference: 'zh-Hans', local: 'en', advertised: true, expected: '发送消息或描述任务…', lang: 'zh-CN' },
+    {
+      preference: 'fr-FR',
+      local: 'zh',
+      advertised: true,
+      expected: 'Message or describe a task…',
+      lang: 'en',
+    },
+    { preference: 'en', local: 'zh', advertised: false, expected: '发送消息或描述任务…', lang: 'zh-CN' },
   ])(
     'adopts only an advertised DSH locale preference ($preference, advertised=$advertised)',
     async ({ preference, local, advertised, expected, lang }) => {
@@ -2950,7 +2958,7 @@ describe('App connected rendering', () => {
       </I18nProvider>,
     )
 
-    await screen.findByPlaceholderText('输入消息…')
+    await screen.findByPlaceholderText('发送消息或描述任务…')
     await waitFor(() => expect(document.documentElement.lang).toBe('zh-CN'))
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull()
     expect(window.localStorage.getItem(LOCALE_EXPLICIT_STORAGE_KEY)).toBeNull()
@@ -2975,7 +2983,7 @@ describe('App connected rendering', () => {
     )
     const view = render(tree())
 
-    await screen.findByPlaceholderText('Message…')
+    await screen.findByPlaceholderText('Message or describe a task…')
     expect(screen.getByTestId('active-locale').textContent).toBe('en')
     expect(document.documentElement.lang).toBe('en')
 
@@ -3069,7 +3077,7 @@ describe('App connected rendering', () => {
       )
       const view = render(tree())
 
-      await screen.findByPlaceholderText('输入消息…')
+      await screen.findByPlaceholderText('发送消息或描述任务…')
       await waitFor(() => expect(readDshSettings).toHaveBeenCalledTimes(1))
       if (transition === 'disconnect') {
         state = { ...state, backend: { kind: 'idle' } }

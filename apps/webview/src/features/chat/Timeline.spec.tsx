@@ -10,12 +10,22 @@ import {
   type TimelineState,
 } from '@dsh-vscode/timeline'
 import { transcriptNodeSchema, type TranscriptIndexPage } from '@dsh-vscode/webview-protocol'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { ReasoningProvider } from '../../app/ReasoningProvider.js'
 import { I18nProvider, setActiveLocale } from '../../i18n.js'
 import { ConversationEventToggle } from '../shell/ConversationEventToggle.js'
 import { TrajectoryView } from '../trajectory/TrajectoryView.js'
 import { Timeline } from './Timeline.js'
 
+function expandTools(): void {
+  for (const selector of [
+    '.dsh-focused-turn__finish-summary',
+    '.dsh-focused-turn__summary:not(.dsh-focused-turn__finish-summary)',
+    '.dsh-focused-tools__summary',
+  ]) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>(selector))
+      if (button.getAttribute('aria-expanded') === 'false' && !button.disabled) fireEvent.click(button)
+  }
+}
 describe('Timeline', () => {
   it('shows the inherited history boundary without displaying raw notice text', () => {
     const state = reduceTimeline(
@@ -43,293 +53,274 @@ describe('Timeline', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['classic', 'focused'] as const)(
-    'shows the child task before its reply in %s layout, live and after reopening',
-    (layout) => {
-      const initial: TimelineState = { sessionId: 'child', nodes: [], lastSequence: -1 }
-      const events = [
-        {
-          type: 'message.user',
-          sessionId: 'child',
-          messageId: 'task',
-          source: 'agent-message',
-          sourceForm: 'relay',
-          time: 1_000,
-          markdown: 'Agent lead sent a message:\n\nInspect **the project**.',
-        },
-        { type: 'turn.started', sessionId: 'child', turn: 1, time: 1_001 },
-        {
-          type: 'message.completed',
-          sessionId: 'child',
-          messageId: 'reply',
-          markdown: 'Task finished.',
-          turn: 1,
-          step: 1,
-        },
-        { type: 'turn.ended', sessionId: 'child', turn: 1, reason: 'completed', time: 3_001 },
-        {
-          type: 'message.user',
-          sessionId: 'child',
-          messageId: 'follow-up',
-          source: 'user',
-          markdown: 'Show the result.',
-        },
-      ] as const
-      const sequenced = events.map((event, sequence) => ({ event, sequence }))
-      const view = (state: TimelineState): ReactElement => (
-        <ConversationLayoutProvider initialLayout={layout}>
+  it('shows the child task before its reply, live and after reopening', () => {
+    const initial: TimelineState = { sessionId: 'child', nodes: [], lastSequence: -1 }
+    const events = [
+      {
+        type: 'message.user',
+        sessionId: 'child',
+        messageId: 'task',
+        source: 'agent-message',
+        sourceForm: 'relay',
+        time: 1_000,
+        markdown: 'Agent lead sent a message:\n\nInspect **the project**.',
+      },
+      { type: 'turn.started', sessionId: 'child', turn: 1, time: 1_001 },
+      {
+        type: 'message.completed',
+        sessionId: 'child',
+        messageId: 'reply',
+        markdown: 'Task finished.',
+        turn: 1,
+        step: 1,
+      },
+      { type: 'turn.ended', sessionId: 'child', turn: 1, reason: 'completed', time: 3_001 },
+      {
+        type: 'message.user',
+        sessionId: 'child',
+        messageId: 'follow-up',
+        source: 'user',
+        markdown: 'Show the result.',
+      },
+    ] as const
+    const sequenced = events.map((event, sequence) => ({ event, sequence }))
+    const view = (state: TimelineState): ReactElement => (
+      <ReasoningProvider>
+        <Timeline
+          sessionId="child"
+          nodes={state.nodes}
+          streaming={false}
+          turnDurations={state.turnDurations}
+        />
+      </ReasoningProvider>
+    )
+    const assertTask = (): void => {
+      const toggle = screen.getByRole('button', { name: /Task message received/u, expanded: true })
+      const panel = screen.getByRole('region', { name: 'Task message received' })
+      expect(within(panel).getByText('the project').tagName).toBe('STRONG')
+      expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
+      expect(
+        toggle.compareDocumentPosition(screen.getByText('Task finished.')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        within(screen.getByRole('article', { name: 'Your message' })).getByText('Show the result.'),
+      ).toBeDefined()
+      fireEvent.click(toggle)
+      const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(disclosure?.getAttribute('data-open')).toBe('false')
+      expect(disclosure?.hasAttribute('inert')).toBe(true)
+      fireEvent.click(toggle)
+      expect(disclosure?.getAttribute('data-open')).toBe('true')
+      expect(disclosure?.hasAttribute('inert')).toBe(false)
+    }
+    let state = initial
+    const live = render(view(state))
+    for (const event of sequenced) {
+      state = reduceTimeline(state, event)
+      live.rerender(view(state))
+    }
+    assertTask()
+    live.unmount()
+    const replay = reduceTimelineBatch(initial, sequenced)
+    expect(transcriptNodeSchema.safeParse(replay.nodes[0]).success).toBe(true)
+    render(view(replay))
+    assertTask()
+  })
+
+  it('keeps the newlines a user typed in the sent message', () => {
+    render(
+      <ReasoningProvider>
+        <Timeline
+          sessionId="typed"
+          nodes={[
+            {
+              kind: 'user-message',
+              id: 'typed',
+              markdown: '1、第一行\n2、第二行\n3、第三行',
+            },
+          ]}
+          streaming={false}
+        />
+      </ReasoningProvider>,
+    )
+
+    const card = screen.getByRole('article', { name: 'Your message' })
+    expect(card.querySelectorAll('br')).toHaveLength(2)
+    expect(card.textContent).toContain('2、第二行')
+  })
+
+  it('shows a collapsed child result before the next reply, live and after reopening', () => {
+    const initial: TimelineState = { sessionId: 'parent', nodes: [], lastSequence: -1 }
+    const events = [
+      {
+        type: 'message.user',
+        sessionId: 'parent',
+        messageId: 'settlement',
+        source: 'subagent-settled',
+        sourceForm: 'notice',
+        subagentSettlementReason: 'completed',
+        time: 1_000,
+        markdown: 'Child returned **the result**.',
+      },
+      { type: 'turn.started', sessionId: 'parent', turn: 1, time: 1_001 },
+      {
+        type: 'message.completed',
+        sessionId: 'parent',
+        messageId: 'reply',
+        markdown: 'I received the result.',
+        turn: 1,
+        step: 1,
+      },
+      { type: 'turn.ended', sessionId: 'parent', turn: 1, reason: 'completed', time: 3_001 },
+      {
+        type: 'message.user',
+        sessionId: 'parent',
+        messageId: 'older-format',
+        source: 'subagent-settled',
+        markdown: 'An older notice without a reason.',
+      },
+    ] as const
+    const sequenced = events.map((event, sequence) => ({ event, sequence }))
+    const view = (state: TimelineState): ReactElement => {
+      for (const node of state.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
+      return (
+        <ReasoningProvider>
           <Timeline
-            sessionId="child"
+            sessionId="parent"
             nodes={state.nodes}
             streaming={false}
             turnDurations={state.turnDurations}
           />
-        </ConversationLayoutProvider>
+        </ReasoningProvider>
       )
-      const assertTask = (): void => {
-        const toggle = screen.getByRole('button', { name: /Task message received/u, expanded: true })
-        const panel = screen.getByRole('region', { name: 'Task message received' })
-        expect(within(panel).getByText('the project').tagName).toBe('STRONG')
-        expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
-        expect(
-          toggle.compareDocumentPosition(screen.getByText('Task finished.')) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
-        expect(
-          within(screen.getByRole('article', { name: 'Your message' })).getByText('Show the result.'),
-        ).toBeDefined()
-        fireEvent.click(toggle)
-        const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
-        expect(toggle.getAttribute('aria-expanded')).toBe('false')
-        expect(disclosure?.getAttribute('data-open')).toBe('false')
-        expect(disclosure?.hasAttribute('inert')).toBe(true)
-        fireEvent.click(toggle)
-        expect(disclosure?.getAttribute('data-open')).toBe('true')
-        expect(disclosure?.hasAttribute('inert')).toBe(false)
-      }
-      let state = initial
-      const live = render(view(state))
-      for (const event of sequenced) {
-        state = reduceTimeline(state, event)
-        live.rerender(view(state))
-      }
-      assertTask()
-      live.unmount()
-      const replay = reduceTimelineBatch(initial, sequenced)
-      expect(transcriptNodeSchema.safeParse(replay.nodes[0]).success).toBe(true)
-      render(view(replay))
-      assertTask()
-    },
-  )
+    }
+    const assertNotice = (): void => {
+      const toggle = screen.getByRole('button', {
+        name: /Subagent completed the task/u,
+        expanded: false,
+      })
+      expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
+      expect(
+        toggle.compareDocumentPosition(screen.getByText('Took 2s')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(screen.getByText('I received the result.')).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Subagent task ended' })).toBeDefined()
+      const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      expect(disclosure?.hasAttribute('inert')).toBe(true)
+      fireEvent.click(toggle)
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      const panel = screen.getByRole('region', { name: 'Subagent completed the task' })
+      expect(within(panel).getByText('the result').tagName).toBe('STRONG')
+      fireEvent.click(toggle)
+      expect(disclosure?.hasAttribute('inert')).toBe(true)
+    }
 
-  it.each(['classic', 'focused'] as const)(
-    'keeps the newlines a user typed in the sent message in %s layout',
-    (layout) => {
-      render(
-        <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline
-            sessionId="typed"
-            nodes={[
-              {
-                kind: 'user-message',
-                id: 'typed',
-                markdown: '1、第一行\n2、第二行\n3、第三行',
-              },
-            ]}
-            streaming={false}
-          />
-        </ConversationLayoutProvider>,
-      )
+    let state = initial
+    const live = render(view(state))
+    for (const event of sequenced) {
+      state = reduceTimeline(state, event)
+      live.rerender(view(state))
+    }
+    assertNotice()
+    live.unmount()
+    render(view(reduceTimelineBatch(initial, sequenced)))
+    assertNotice()
+  })
 
-      const card = screen.getByRole('article', { name: 'Your message' })
-      expect(card.querySelectorAll('br')).toHaveLength(2)
-      expect(card.textContent).toContain('2、第二行')
-    },
-  )
-
-  it.each(['classic', 'focused'] as const)(
-    'shows a collapsed child result before the next reply in %s layout, live and after reopening',
-    (layout) => {
-      const initial: TimelineState = { sessionId: 'parent', nodes: [], lastSequence: -1 }
-      const events = [
-        {
-          type: 'message.user',
-          sessionId: 'parent',
-          messageId: 'settlement',
-          source: 'subagent-settled',
-          sourceForm: 'notice',
-          subagentSettlementReason: 'completed',
-          time: 1_000,
-          markdown: 'Child returned **the result**.',
-        },
-        { type: 'turn.started', sessionId: 'parent', turn: 1, time: 1_001 },
-        {
-          type: 'message.completed',
-          sessionId: 'parent',
-          messageId: 'reply',
-          markdown: 'I received the result.',
-          turn: 1,
-          step: 1,
-        },
-        { type: 'turn.ended', sessionId: 'parent', turn: 1, reason: 'completed', time: 3_001 },
-        {
-          type: 'message.user',
-          sessionId: 'parent',
-          messageId: 'older-format',
-          source: 'subagent-settled',
-          markdown: 'An older notice without a reason.',
-        },
-      ] as const
-      const sequenced = events.map((event, sequence) => ({ event, sequence }))
-      const view = (state: TimelineState): ReactElement => {
-        for (const node of state.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
-        return (
-          <ConversationLayoutProvider initialLayout={layout}>
-            <Timeline
-              sessionId="parent"
-              nodes={state.nodes}
-              streaming={false}
-              turnDurations={state.turnDurations}
-            />
-          </ConversationLayoutProvider>
-        )
-      }
-      const assertNotice = (): void => {
-        const toggle = screen.getByRole('button', {
-          name: /Subagent completed the task/u,
-          expanded: false,
-        })
-        expect(toggle.querySelector('time')?.dateTime).toBe(new Date(1_000).toISOString())
-        expect(
-          toggle.compareDocumentPosition(screen.getByText('Took 2s')) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
-        expect(screen.getByText('I received the result.')).toBeDefined()
-        expect(screen.getByRole('button', { name: 'Subagent task ended' })).toBeDefined()
-        const disclosure = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
-        expect(disclosure?.hasAttribute('inert')).toBe(true)
-        fireEvent.click(toggle)
-        expect(toggle.getAttribute('aria-expanded')).toBe('true')
-        const panel = screen.getByRole('region', { name: 'Subagent completed the task' })
-        expect(within(panel).getByText('the result').tagName).toBe('STRONG')
-        fireEvent.click(toggle)
-        expect(disclosure?.hasAttribute('inert')).toBe(true)
-      }
-
-      let state = initial
-      const live = render(view(state))
-      for (const event of sequenced) {
-        state = reduceTimeline(state, event)
-        live.rerender(view(state))
-      }
-      assertNotice()
-      live.unmount()
-      render(view(reduceTimelineBatch(initial, sequenced)))
-      assertNotice()
-    },
-  )
-
-  it.each(['classic', 'focused'] as const)(
-    'shows durable context injections live and after replay in %s layout',
-    (layout) => {
-      const initial: TimelineState = { sessionId: 's1', nodes: [], lastSequence: -1 }
-      const entries = [
-        { type: 'turn.started', sessionId: 's1', turn: 1, time: 1_000 },
-        { type: 'message.user', sessionId: 's1', messageId: 'prompt', markdown: 'Question' },
-        {
-          type: 'message.user',
-          sessionId: 's1',
-          messageId: 'instructions',
-          source: 'agent-instructions',
-          markdown:
-            '# Workspace instructions\n\n- Read `README.md` first.\n- Follow **project conventions**.',
-          contextInjectionLabels: ['AGENTS.md'],
-        },
-        {
-          type: 'message.user',
-          sessionId: 's1',
-          messageId: 'runtime',
-          source: 'runtime-context',
-          markdown: '',
-          contextInjectionLabels: ['runtime-context'],
-        },
-        {
-          type: 'message.user',
-          sessionId: 's1',
-          messageId: 'hidden',
-          source: 'session-reference',
-          markdown: 'Existing hidden reference',
-        },
-        {
-          type: 'message.completed',
-          sessionId: 's1',
-          messageId: 'answer',
-          markdown: 'Assistant reply',
-          turn: 1,
-          step: 1,
-        },
-        { type: 'turn.ended', sessionId: 's1', turn: 1, reason: 'aborted', time: 3_000 },
-      ] as const
-      const events = entries.map((event, sequence) => ({ event, sequence }))
-      const view = (state: TimelineState): ReactElement => (
-        <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline
-            sessionId="s1"
-            nodes={state.nodes}
-            streaming={false}
-            turnDurations={state.turnDurations}
-          />
-        </ConversationLayoutProvider>
-      )
-      let state = initial
-      const live = render(view(state))
-      for (const event of events) {
-        state = reduceTimeline(state, event)
-        live.rerender(view(state))
-      }
-      const assertContext = (): void => {
-        const disclosure = screen.getByRole('button', { name: 'Context injected', expanded: false })
-        expect(screen.queryByText('Existing hidden reference')).toBeNull()
-        const stopped = screen.getByText('Stopped')
-        expect(stopped.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        fireEvent.click(disclosure)
-        expect(disclosure.getAttribute('aria-expanded')).toBe('true')
-        const instructions = screen.getByRole('button', {
-          name: 'Context injection · AGENTS.md',
-          expanded: false,
-        })
-        const runtime = screen.getByRole('button', {
-          name: 'Context injection · runtime-context',
-          expanded: false,
-        })
-        const panel = document.getElementById(instructions.getAttribute('aria-controls') ?? '')
-        expect(panel?.getAttribute('data-open')).toBe('false')
-        fireEvent.click(instructions)
-        expect(instructions.getAttribute('aria-expanded')).toBe('true')
-        expect(panel?.getAttribute('data-open')).toBe('true')
-        expect(runtime.getAttribute('aria-expanded')).toBe('false')
-        const preview = within(screen.getByRole('region', { name: 'Context injection · AGENTS.md' }))
-        expect(preview.getByRole('heading', { name: 'Workspace instructions' })).toBeDefined()
-        expect(preview.getAllByRole('listitem')).toHaveLength(2)
-        expect(preview.getByText('README.md').tagName).toBe('CODE')
-        expect(preview.getByText('project conventions').tagName).toBe('STRONG')
-        fireEvent.click(instructions)
-        expect(instructions.getAttribute('aria-expanded')).toBe('false')
-        expect(panel?.getAttribute('data-open')).toBe('false')
-        expect(screen.queryByRole('region', { name: 'Context injection · AGENTS.md' })).toBeNull()
-        fireEvent.click(runtime)
-        expect(runtime.getAttribute('aria-expanded')).toBe('true')
-        expect(screen.getByText('No text was recorded for this entry.')).toBeDefined()
-        const reply = screen.getByText('Assistant reply')
-        expect(disclosure.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      }
-      assertContext()
-      live.unmount()
-      const replay = reduceTimelineBatch(initial, events)
-      for (const node of replay.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
-      render(view(replay))
-      assertContext()
-    },
-  )
+  it('shows durable context injections live and after replay', () => {
+    const initial: TimelineState = { sessionId: 's1', nodes: [], lastSequence: -1 }
+    const entries = [
+      { type: 'turn.started', sessionId: 's1', turn: 1, time: 1_000 },
+      { type: 'message.user', sessionId: 's1', messageId: 'prompt', markdown: 'Question' },
+      {
+        type: 'message.user',
+        sessionId: 's1',
+        messageId: 'instructions',
+        source: 'agent-instructions',
+        markdown: '# Workspace instructions\n\n- Read `README.md` first.\n- Follow **project conventions**.',
+        contextInjectionLabels: ['AGENTS.md'],
+      },
+      {
+        type: 'message.user',
+        sessionId: 's1',
+        messageId: 'runtime',
+        source: 'runtime-context',
+        markdown: '',
+        contextInjectionLabels: ['runtime-context'],
+      },
+      {
+        type: 'message.user',
+        sessionId: 's1',
+        messageId: 'hidden',
+        source: 'session-reference',
+        markdown: 'Existing hidden reference',
+      },
+      {
+        type: 'message.completed',
+        sessionId: 's1',
+        messageId: 'answer',
+        markdown: 'Assistant reply',
+        turn: 1,
+        step: 1,
+      },
+      { type: 'turn.ended', sessionId: 's1', turn: 1, reason: 'aborted', time: 3_000 },
+    ] as const
+    const events = entries.map((event, sequence) => ({ event, sequence }))
+    const view = (state: TimelineState): ReactElement => (
+      <ReasoningProvider>
+        <Timeline sessionId="s1" nodes={state.nodes} streaming={false} turnDurations={state.turnDurations} />
+      </ReasoningProvider>
+    )
+    let state = initial
+    const live = render(view(state))
+    for (const event of events) {
+      state = reduceTimeline(state, event)
+      live.rerender(view(state))
+    }
+    const assertContext = (): void => {
+      const disclosure = screen.getByRole('button', { name: 'Context injected', expanded: false })
+      expect(screen.queryByText('Existing hidden reference')).toBeNull()
+      const stopped = screen.getByText('Stopped')
+      expect(stopped.compareDocumentPosition(disclosure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.click(disclosure)
+      expect(disclosure.getAttribute('aria-expanded')).toBe('true')
+      const instructions = screen.getByRole('button', {
+        name: 'Context injection · AGENTS.md',
+        expanded: false,
+      })
+      const runtime = screen.getByRole('button', {
+        name: 'Context injection · runtime-context',
+        expanded: false,
+      })
+      const panel = document.getElementById(instructions.getAttribute('aria-controls') ?? '')
+      expect(panel?.getAttribute('data-open')).toBe('false')
+      fireEvent.click(instructions)
+      expect(instructions.getAttribute('aria-expanded')).toBe('true')
+      expect(panel?.getAttribute('data-open')).toBe('true')
+      expect(runtime.getAttribute('aria-expanded')).toBe('false')
+      const preview = within(screen.getByRole('region', { name: 'Context injection · AGENTS.md' }))
+      expect(preview.getByRole('heading', { name: 'Workspace instructions' })).toBeDefined()
+      expect(preview.getAllByRole('listitem')).toHaveLength(2)
+      expect(preview.getByText('README.md').tagName).toBe('CODE')
+      expect(preview.getByText('project conventions').tagName).toBe('STRONG')
+      fireEvent.click(instructions)
+      expect(instructions.getAttribute('aria-expanded')).toBe('false')
+      expect(panel?.getAttribute('data-open')).toBe('false')
+      expect(screen.queryByRole('region', { name: 'Context injection · AGENTS.md' })).toBeNull()
+      fireEvent.click(runtime)
+      expect(runtime.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByText('No text was recorded for this entry.')).toBeDefined()
+      const reply = screen.getByText('Assistant reply')
+      expect(disclosure.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    assertContext()
+    live.unmount()
+    const replay = reduceTimelineBatch(initial, events)
+    for (const node of replay.nodes) expect(transcriptNodeSchema.safeParse(node).success).toBe(true)
+    render(view(replay))
+    assertContext()
+  })
 
   it('shows earlier markers and their previews before fetching the associated transcript rows', async () => {
     const recent: TimelineNode = { kind: 'user-message', id: 'recent', markdown: 'Recent question' }
@@ -850,12 +841,12 @@ describe('Timeline', () => {
     )
 
     expect(document.querySelector('.dsh-timeline')?.getAttribute('data-transcript-view')).toBe('standard')
-    expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(2)
+    expect(document.querySelectorAll('.dsh-focused-turn')).toHaveLength(2)
     expect(document.querySelector('.dsh-timeline__reasoning-preview')).not.toBeNull()
 
     view.rerender(<Timeline sessionId="session-1" nodes={nodes} streaming={false} transcriptView="compact" />)
     expect(document.querySelector('.dsh-timeline')?.getAttribute('data-transcript-view')).toBe('compact')
-    expect(document.querySelector('.dsh-timeline__reasoning-preview')).not.toBeNull()
+    expect(document.querySelector('.dsh-timeline__reasoning-preview')).toBeNull()
     expect(document.querySelector('.dsh-timeline__reasoning-summary')).toBeNull()
 
     view.rerender(
@@ -864,11 +855,11 @@ describe('Timeline', () => {
     expect(screen.getByText('Turn 1 · step 1')).toBeDefined()
 
     view.rerender(<Timeline sessionId="session-1" nodes={nodes} streaming={false} transcriptView="verbose" />)
-    expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(3)
+    expect(document.querySelectorAll('.dsh-focused-turn')).toHaveLength(2)
   })
 
-  it('keeps completed reasoning manually inspectable in compact mode without a preview', () => {
-    const { container } = render(
+  it('keeps completed reasoning hidden in compact mode and inspectable in standard mode', () => {
+    const { container, rerender } = render(
       <Timeline
         sessionId="session-1"
         nodes={[
@@ -893,14 +884,32 @@ describe('Timeline', () => {
       />,
     )
 
+    expect(container.querySelector('.dsh-timeline__reasoning-preview')).toBeNull()
+    rerender(
+      <Timeline
+        sessionId="session-1"
+        nodes={[
+          {
+            kind: 'reasoning',
+            id: 'reasoning-compact',
+            markdown: 'A completed step that can be opened on demand.',
+            streaming: false,
+          },
+        ]}
+        streaming={false}
+        transcriptView="standard"
+      />,
+    )
     const toggle = screen.getByRole('button', { name: 'Show reasoning' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(container.querySelector('.dsh-timeline__reasoning-summary')).toBeNull()
-    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toBe('')
+    expect(container.querySelector('.dsh-timeline__reasoning-summary')?.textContent).toContain(
+      'A completed step',
+    )
+    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')).toBeNull()
 
     fireEvent.click(toggle)
     expect(screen.getByRole('button', { name: 'Hide reasoning' }).getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toBe(
+    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toContain(
       'A completed step that can be opened on demand.',
     )
   })
@@ -1568,6 +1577,42 @@ describe('Timeline', () => {
     expect(loadOlder).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the top anchor when wheel input continues at the boundary during an automatic page load', () => {
+    const current = { kind: 'user-message', id: 'current', markdown: 'Current' } as const
+    const earlier = { kind: 'user-message', id: 'earlier', markdown: 'Earlier' } as const
+    const loadOlder = vi.fn()
+    const props = {
+      sessionId: 'session-1',
+      streaming: false,
+      hasMoreHistory: true,
+      onLoadOlderHistory: loadOlder,
+    }
+    const view = render(<Timeline {...props} nodes={[current]} />)
+    const timeline = screen.getByRole('region', { name: 'Conversation timeline' })
+    let height = 1000
+    Object.defineProperty(timeline, 'scrollHeight', { configurable: true, get: () => height })
+    Object.defineProperty(timeline, 'clientHeight', { configurable: true, value: 300 })
+    timeline.scrollTop = 80
+    fireEvent.wheel(timeline, { deltaY: -60 })
+    timeline.scrollTop = 20
+    fireEvent.scroll(timeline)
+    expect(loadOlder).toHaveBeenCalledOnce()
+    view.rerender(<Timeline {...props} nodes={[current]} loadingOlderHistory />)
+    fireEvent.wheel(timeline, { deltaY: -60 })
+    timeline.scrollTop = 0
+    fireEvent.scroll(timeline)
+    // At the boundary Chromium delivers wheels without any further scroll event.
+    for (let i = 0; i < 6; i++) fireEvent.wheel(timeline, { deltaY: -80 })
+    height += 600
+    view.rerender(<Timeline {...props} nodes={[earlier, current]} loadingOlderHistory={false} />)
+    expect(timeline.scrollTop).toBe(600)
+    expect(loadOlder).toHaveBeenCalledOnce()
+    fireEvent.wheel(timeline, { deltaY: -600 })
+    timeline.scrollTop = 0
+    fireEvent.scroll(timeline)
+    expect(loadOlder).toHaveBeenCalledTimes(2)
+  })
+
   it('does not load older history when layout temporarily clamps a pinned reader to the top', () => {
     vi.useFakeTimers()
     const loadOlder = vi.fn(() => Promise.resolve())
@@ -1940,22 +1985,21 @@ describe('Timeline', () => {
 
     const reasoningToggle = screen.getByRole('button', { name: 'Show reasoning' })
     const collapsedContent = container.querySelector<HTMLElement>('.dsh-timeline__reasoning-preview-content')
-    expect(collapsedContent).not.toBeNull()
-    expect(collapsedContent?.textContent).toBe('')
-    expect(collapsedContent?.getAttribute('aria-hidden')).toBe('true')
-    expect(collapsedContent?.parentElement?.parentElement?.getAttribute('data-open')).toBe('false')
+    expect(collapsedContent).toBeNull()
+    expect(reasoningToggle.getAttribute('aria-expanded')).toBe('false')
+
     expect(screen.getByRole('heading', { name: 'Done' })).toBeDefined()
     expect(screen.getByText('result')).toBeDefined()
     expect(screen.queryByText('Ran for 3m 08s')).toBeNull()
 
     fireEvent.click(reasoningToggle)
-    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toBe(
+    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toContain(
       'A long private chain that should not take over the conversation.',
     )
     expect(screen.getByRole('button', { name: 'Hide reasoning' })).toBeDefined()
   })
 
-  it('previews only the latest three reasoning lines while streaming', () => {
+  it('previews the latest reasoning paragraph heading while streaming', () => {
     const { container, rerender } = render(
       <Timeline
         sessionId="session-1"
@@ -1966,7 +2010,7 @@ describe('Timeline', () => {
             markdown: 'The answer is ready.',
             streaming: true,
             reasoning: {
-              markdown: 'old line\nlatest one\nlatest two\nlatest three',
+              markdown: 'old line\n\nlatest one\nlatest two\nlatest three',
               streaming: true,
             },
           },
@@ -1975,9 +2019,9 @@ describe('Timeline', () => {
       />,
     )
 
-    const preview = container.querySelector<HTMLElement>('.dsh-timeline__reasoning-preview-content')
+    const preview = container.querySelector<HTMLElement>('.dsh-timeline__reasoning-summary')
     expect(container.querySelector('.dsh-timeline__reasoning-icon.dsh-activity-icon--active')).not.toBeNull()
-    expect(preview?.textContent).toBe('latest one\nlatest two\nlatest three')
+    expect(preview?.textContent).toBe('latest one')
     expect(preview?.textContent).not.toContain('old line')
     const answer = screen.getByText('The answer is ready.')
     expect(answer.compareDocumentPosition(preview!)).toBe(Node.DOCUMENT_POSITION_PRECEDING)
@@ -2001,117 +2045,108 @@ describe('Timeline', () => {
       />,
     )
 
-    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')?.textContent).toBe('')
+    expect(container.querySelector('.dsh-timeline__reasoning-preview-content')).toBeNull()
     expect(container.querySelector('.dsh-timeline__reasoning-icon.dsh-activity-icon--active')).toBeNull()
-    expect(
-      container.querySelector('.dsh-timeline__reasoning-preview-content')?.getAttribute('aria-hidden'),
-    ).toBe('true')
   })
 
-  it.each(['classic', 'focused'] as const)(
-    'shows one retry row before live activity and keeps its details with the failed turn in the %s layout',
-    (layout) => {
-      const prompt: TimelineNode = { kind: 'user-message', id: 'prompt', markdown: 'Try the model' }
-      const retry: TimelineNode = {
-        kind: 'retry',
-        id: 'retry:one',
-        turn: 1,
-        step: 1,
-        attempt: 4,
-        maxRetries: 5,
-        state: 'scheduled',
-        delayMs: 8_617,
-        message: 'fetch failed',
-      }
-      const view = (nodes: readonly TimelineNode[], running: boolean): ReactElement => (
-        <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline sessionId="session-1" nodes={nodes} streaming={false} running={running} activeTurn={1} />
-        </ConversationLayoutProvider>
-      )
-      const { rerender } = render(view([prompt, retry], true))
-      const scheduled = screen.getByRole('button', {
-        name: 'Waiting to retry model request (4/5)',
-        expanded: false,
-      })
-      expect(scheduled.compareDocumentPosition(screen.getByText(/^Responding/))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      fireEvent.click(scheduled)
-      expect(screen.getByText('Retry delay 8617 ms')).toBeDefined()
-      expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
+  it('shows one retry row before live activity and keeps its details with the failed turn', () => {
+    const prompt: TimelineNode = { kind: 'user-message', id: 'prompt', markdown: 'Try the model' }
+    const retry: TimelineNode = {
+      kind: 'retry',
+      id: 'retry:one',
+      turn: 1,
+      step: 1,
+      attempt: 4,
+      maxRetries: 5,
+      state: 'scheduled',
+      delayMs: 8_617,
+      message: 'fetch failed',
+    }
+    const view = (nodes: readonly TimelineNode[], running: boolean): ReactElement => (
+      <ReasoningProvider>
+        <Timeline sessionId="session-1" nodes={nodes} streaming={false} running={running} activeTurn={1} />
+      </ReasoningProvider>
+    )
+    const { rerender } = render(view([prompt, retry], true))
+    const scheduled = screen.getByRole('button', {
+      name: 'Waiting to retry model request (4/5)',
+      expanded: false,
+    })
+    expect(scheduled.compareDocumentPosition(screen.getByText(/^Responding/))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    fireEvent.click(scheduled)
+    expect(screen.getByText('Retry delay 8617 ms')).toBeDefined()
+    expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
 
-      const started = { ...retry, attempt: 5, state: 'started' } as const
-      const failure: TimelineNode = {
+    const started = { ...retry, attempt: 5, state: 'started' } as const
+    const failure: TimelineNode = {
+      kind: 'turn-terminal',
+      id: 'turn-terminal:1',
+      sequence: 3,
+      turn: 1,
+      reason: 'error',
+    }
+    rerender(view([prompt, started, failure], false))
+    expect(screen.queryByRole('button', { name: /Waiting to retry/ })).toBeNull()
+    const settled = screen.getByRole('button', { name: 'Retried model request (5/5)', expanded: true })
+    expect(settled.compareDocumentPosition(screen.getByText('Turn failed'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
+  })
+
+  it('shows collapsible terminal failures in turn order', () => {
+    const failureMessage = `Provider unavailable: ${'diagnostic detail '.repeat(25)}end of message`
+    const nodes: readonly TimelineNode[] = [
+      { kind: 'user-message', id: 'user-1', markdown: 'The failed request' },
+      {
         kind: 'turn-terminal',
         id: 'turn-terminal:1',
-        sequence: 3,
         turn: 1,
+        sequence: 3,
         reason: 'error',
-      }
-      rerender(view([prompt, started, failure], false))
-      expect(screen.queryByRole('button', { name: /Waiting to retry/ })).toBeNull()
-      const settled = screen.getByRole('button', { name: 'Retried model request (5/5)', expanded: true })
-      expect(settled.compareDocumentPosition(screen.getByText('Turn failed'))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(screen.getByText('Failure reason: fetch failed')).toBeDefined()
-    },
-  )
+        failure: { code: 'PROVIDER_UNAVAILABLE', message: failureMessage },
+      },
+      { kind: 'user-message', id: 'user-2', markdown: 'The next request' },
+      {
+        kind: 'turn-terminal',
+        id: 'turn-terminal:2',
+        turn: 2,
+        sequence: 5,
+        reason: 'aborted',
+      },
+    ]
+    render(
+      <ReasoningProvider>
+        <Timeline sessionId="session-1" nodes={nodes} streaming={false} />
+      </ReasoningProvider>,
+    )
 
-  it.each(['classic', 'focused'] as const)(
-    'shows collapsible terminal failures in turn order in the %s layout',
-    (layout) => {
-      const failureMessage = `Provider unavailable: ${'diagnostic detail '.repeat(25)}end of message`
-      const nodes: readonly TimelineNode[] = [
-        { kind: 'user-message', id: 'user-1', markdown: 'The failed request' },
-        {
-          kind: 'turn-terminal',
-          id: 'turn-terminal:1',
-          turn: 1,
-          sequence: 3,
-          reason: 'error',
-          failure: { code: 'PROVIDER_UNAVAILABLE', message: failureMessage },
-        },
-        { kind: 'user-message', id: 'user-2', markdown: 'The next request' },
-        {
-          kind: 'turn-terminal',
-          id: 'turn-terminal:2',
-          turn: 2,
-          sequence: 5,
-          reason: 'aborted',
-        },
-      ]
-      render(
-        <ConversationLayoutProvider initialLayout={layout}>
-          <Timeline sessionId="session-1" nodes={nodes} streaming={false} />
-        </ConversationLayoutProvider>,
-      )
+    const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
+    const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
+    if (panel === null) throw new Error('Missing turn failure details')
+    expect(panel.textContent).toBe('')
+    expect(screen.getByText('The failed request').compareDocumentPosition(title)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(panel.compareDocumentPosition(screen.getByText('The next request'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(screen.queryByText('Turn was aborted')).toBeNull()
 
-      const title = screen.getByRole('button', { name: 'Turn failed', expanded: false })
-      const panel = document.getElementById(title.getAttribute('aria-controls') ?? '')
-      if (panel === null) throw new Error('Missing turn failure details')
-      expect(panel.textContent).toBe('')
-      expect(screen.getByText('The failed request').compareDocumentPosition(title)).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(panel.compareDocumentPosition(screen.getByText('The next request'))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-      expect(screen.queryByText('Turn was aborted')).toBeNull()
+    const beforeToggle: (string | undefined)[] = []
+    title.addEventListener('dsh:scroll-disclosure', () => beforeToggle.push(panel.dataset.open))
+    fireEvent.click(title)
+    expect(title.getAttribute('aria-expanded')).toBe('true')
+    expect(panel.textContent).toContain(failureMessage)
+    expect(within(panel).getByText('PROVIDER_UNAVAILABLE')).toBeDefined()
 
-      const beforeToggle: (string | undefined)[] = []
-      title.addEventListener('dsh:scroll-disclosure', () => beforeToggle.push(panel.dataset.open))
-      fireEvent.click(title)
-      expect(title.getAttribute('aria-expanded')).toBe('true')
-      expect(panel.textContent).toContain(failureMessage)
-      expect(within(panel).getByText('PROVIDER_UNAVAILABLE')).toBeDefined()
-
-      fireEvent.click(title)
-      expect(title.getAttribute('aria-expanded')).toBe('false')
-      expect(panel.getAttribute('aria-hidden')).toBe('true')
-      expect(beforeToggle).toEqual(['false', 'true'])
-    },
-  )
+    fireEvent.click(title)
+    expect(title.getAttribute('aria-expanded')).toBe('false')
+    expect(panel.getAttribute('aria-hidden')).toBe('true')
+    expect(beforeToggle).toEqual(['false', 'true'])
+  })
 
   it('keeps a token-limit stop visible with its details folded and a plain error without a button', () => {
     render(
@@ -2340,6 +2375,7 @@ describe('Timeline', () => {
     )
 
     expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(1)
+    expandTools()
     expect(screen.getByText('Before the tool.')).toBeDefined()
     expect(screen.getByText('After the tool.')).toBeDefined()
     const tool = screen.getByRole('button', { name: 'Expand Read details' })
@@ -2418,10 +2454,10 @@ describe('Timeline', () => {
       />,
     )
 
-    expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(1)
+    expect(document.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(3)
     const reasoning = screen.getByRole('button', { name: 'Show reasoning' })
     const before = screen.getByText('Before the tools.')
-    const tools = screen.getByRole('button', { name: 'Show 2 tool calls' })
+    const tools = screen.getByRole('button', { name: /Called 2 tools/u })
     const after = screen.getByText('After the tools.')
     expect(before.compareDocumentPosition(reasoning)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(reasoning.compareDocumentPosition(tools)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -2474,6 +2510,7 @@ describe('Timeline', () => {
     expect(container.querySelectorAll('.dsh-timeline__card--assistant')).toHaveLength(2)
     expect(screen.getByText('First answer')).toBeDefined()
     expect(screen.getByText('Second answer')).toBeDefined()
+    expandTools()
     expect(screen.getByRole('button', { name: 'Expand Read details' })).toBeDefined()
   })
 
@@ -2506,6 +2543,15 @@ describe('Timeline', () => {
               metadata: {},
             },
           },
+          {
+            kind: 'assistant-message',
+            id: 'final-answer',
+            turn: 1,
+            step: 1,
+            markdown: 'Finished',
+            streaming: false,
+            turnCompleted: true,
+          },
         ]}
         streaming={false}
         onFeedback={onFeedback}
@@ -2513,7 +2559,7 @@ describe('Timeline', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Good response' }))
-    expect(onFeedback).toHaveBeenCalledWith('assistant-message-real-1', 'positive')
+    expect(onFeedback).toHaveBeenCalledWith('final-answer', 'positive')
   })
 
   it('closes only the feedback dialog when Escape lands on a message action above the refusal modal', async () => {
@@ -2555,6 +2601,15 @@ describe('Timeline', () => {
               metadata: {},
             },
           },
+          {
+            kind: 'assistant-message',
+            id: 'final-answer',
+            turn: 1,
+            step: 1,
+            markdown: 'Finished',
+            streaming: false,
+            turnCompleted: true,
+          },
         ]}
         streaming={false}
         onOpenLink={openLink}
@@ -2562,6 +2617,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     await screen.findByRole('dialog', { name: 'Unable to open tool output' })
@@ -2613,6 +2669,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     const row = document.querySelector<HTMLElement>('[data-tool="skill"]')
     expect(row?.getAttribute('data-variant')).toBe('skill')
     expect(screen.getByText('Skill')).toBeDefined()
@@ -2658,11 +2715,171 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     expect(screen.getByText('11: export const answer = 42')).toBeDefined()
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     expect(openLink).toHaveBeenCalledWith('src/feature.ts')
   })
+
+  it.each([[false], [true]] as const)(
+    'keeps deliveries between the answer and usage (history: %s)',
+    (history) => {
+      const nodes = [
+        {
+          kind: 'deliverables',
+          id: 'delivery',
+          callId: 'present',
+          turn: 1,
+          files: [
+            { path: 'inside.md' },
+            { path: '.dsh-artifacts/11111111-1111-4111-8111-111111111111/outside.html' },
+          ],
+        },
+      ] as const
+      const { rerender } = render(
+        <ReasoningProvider>
+          <Timeline nodes={nodes} streaming={true} sessionId="session-1" />
+        </ReasoningProvider>,
+      )
+      rerender(
+        <ReasoningProvider key={history ? 'history' : undefined}>
+          <Timeline
+            nodes={[
+              ...nodes,
+              {
+                kind: 'assistant-message',
+                id: 'reply',
+                turn: 1,
+                markdown: 'Final reply',
+                streaming: false,
+                turnCompleted: true,
+                turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+              },
+            ]}
+            streaming={false}
+            sessionId="session-1"
+          />
+        </ReasoningProvider>,
+      )
+      const reply = screen.getByText('Final reply')
+      const usage = within(screen.getByRole('toolbar', { name: 'Message actions' })).getByRole('button', {
+        name: 'Turn usage: Usage 15 tok',
+      })
+      for (const name of ['inside.md', 'outside.html']) {
+        expect(
+          screen.getByText(name).compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(
+          reply.compareDocumentPosition(screen.getByText(name)) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      }
+    },
+  )
+
+  it.each([false, true])(
+    'offers only a unique same-turn delivery for a missing diff file (ambiguous: %s)',
+    async (ambiguous) => {
+      const oldPath = '.dsh-artifacts/11111111-1111-4111-8111-111111111111/extract.py'
+      const delivered = '.dsh-artifacts/22222222-2222-4222-8222-222222222222/extract.py'
+      const openLink = vi.fn().mockRejectedValueOnce(new Error('Missing', { cause: 'fileMissing' }))
+      const view = (published: boolean): ReactElement => (
+        <ReasoningProvider>
+          <Timeline
+            changes={
+              published
+                ? [
+                    {
+                      changeId: 'upstream:session-1:1:0',
+                      sessionId: 'session-1',
+                      workspaceFolderId: 'ws',
+                      relativePath: oldPath,
+                      status: 'modified',
+                      additions: 3,
+                      deletions: 2,
+                      locations: [],
+                      evidence: 'filesystemObserved',
+                      applicationState: 'appliedObserved',
+                      reviewState: 'unreviewed',
+                      sourceIds: ['workspace/changes:77'],
+                      sourceInteractionIds: [],
+                      sourceToolCallIds: [],
+                      firstSeenAt: 1,
+                      lastSeenAt: 2,
+                      identity: {
+                        stream: 'mux',
+                        sessionId: 'session-1',
+                        serverSeq: 77,
+                        backendInstanceId: 'host',
+                        connectionGeneration: 1,
+                      },
+                      diffAvailable: true,
+                      turn: 1,
+                    },
+                  ]
+                : []
+            }
+            nodes={[
+              {
+                kind: 'tool',
+                id: 'tool:edit',
+                tool: {
+                  id: 'edit',
+                  name: 'edit',
+                  title: 'edit',
+                  category: 'edit',
+                  status: 'completed',
+                  turn: 1,
+                  metadata: { card: 'diff' },
+                  locations: [{ path: 'tmp.py' }],
+                  presentation: {
+                    phase: 'result',
+                    card: 'diff',
+                    title: 'edit',
+                    diffs: [{ path: oldPath, oldText: 'a', newText: 'b' }],
+                  },
+                },
+              },
+              {
+                kind: 'deliverables',
+                id: 'delivery',
+                callId: 'present',
+                turn: 1,
+                files: [{ path: delivered }, ...(ambiguous ? [{ path: 'other/extract.py' }] : [])],
+              },
+              {
+                kind: 'assistant-message',
+                id: 'reply',
+                turn: 1,
+                markdown: 'Done',
+                streaming: false,
+                turnCompleted: true,
+              },
+            ]}
+            streaming={false}
+            sessionId="session-1"
+            onOpenLink={openLink}
+          />
+        </ReasoningProvider>
+      )
+      const { rerender } = render(view(false))
+      expect(screen.queryByRole('button', { name: /file.*changed/i })).toBeNull()
+      expect(screen.queryByText('tmp.py')).toBeNull()
+      expect(screen.getAllByText('extract.py')).toHaveLength(ambiguous ? 2 : 1)
+      rerender(view(true))
+      fireEvent.click(screen.getByRole('button', { name: /1 file.*changed/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Open current file extract.py' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog.textContent).not.toContain('.dsh-artifacts')
+      expect(openLink.mock.calls).toEqual([[oldPath]])
+      const action = within(dialog).queryByRole('button', { name: /Open matching delivery/ })
+      if (ambiguous) expect(action).toBeNull()
+      else {
+        fireEvent.click(action!)
+        expect(openLink.mock.calls).toEqual([[oldPath], [delivered]])
+      }
+    },
+  )
 
   it('renders explicitly delivered files with open and reveal actions', () => {
     const openLink = vi.fn()
@@ -2688,7 +2905,9 @@ describe('Timeline', () => {
 
     expect(screen.getByRole('region', { name: 'Files ready to open' })).toBeDefined()
     expect(screen.getByText('Generated report')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Open delivered file report.txt' }))
+    const open = screen.getByRole('button', { name: 'Open delivered file report.txt' })
+    expect(open.title).toBe('artifacts/report.txt\nGenerated report')
+    fireEvent.click(open.querySelector('svg')!)
     fireEvent.click(screen.getByRole('button', { name: 'Show delivered file report.txt in folder' }))
     expect(openLink).toHaveBeenCalledWith('artifacts/report.txt')
     expect(showInFolder).toHaveBeenCalledWith('artifacts/report.txt')
@@ -2730,6 +2949,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     await waitFor(() => expect(screen.getByRole('dialog')).toBeDefined())
@@ -2774,6 +2994,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     const trigger = screen.getByTitle('src/feature.ts')
     fireEvent.click(trigger)
@@ -2825,6 +3046,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     const trigger = screen.getByTitle('src/feature.ts')
     fireEvent.click(trigger)
@@ -2868,6 +3090,7 @@ describe('Timeline', () => {
     const view = render(
       <Timeline sessionId="session-1" nodes={[node]} streaming={false} onOpenLink={openLink} />,
     )
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     const dialog = await screen.findByRole('dialog')
@@ -2930,6 +3153,7 @@ describe('Timeline', () => {
       </div>,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     await screen.findByRole('dialog')
@@ -2986,6 +3210,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     fireEvent.click(screen.getByRole('button', { name: 'Expand Read details' }))
     fireEvent.click(screen.getByTitle('src/feature.ts'))
     await screen.findByRole('dialog')
@@ -3292,6 +3517,7 @@ describe('Timeline', () => {
       />,
     )
 
+    expandTools()
     expect(screen.getByText('Subagent')).toBeDefined()
     expect(screen.getByText('Task · 子代理功能演示任务')).toBeDefined()
     expect(screen.getByText('Completed')).toBeDefined()
@@ -3482,7 +3708,7 @@ describe('Timeline transcript copy fallback', () => {
       />,
     )
 
-    const row = container.querySelector<HTMLElement>('[data-node-id="assistant-1"]')
+    const row = container.querySelector<HTMLElement>('[data-transcript-message-id="assistant-1"]')
     expect(row).not.toBeNull()
     fireEvent.contextMenu(row!)
 

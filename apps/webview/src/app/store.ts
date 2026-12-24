@@ -348,6 +348,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       editorContext: [],
       editorContextLoading: false,
       changes: [],
+      legacyChangeFallback: false,
       changesLoading: false,
       tasks: [],
       tasksLoading: false,
@@ -457,6 +458,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
     )
       setState((current) => ({ ...current, sessionStartup: { kind: 'loading' } }))
     let failed = false
+    let earlyRestore: Promise<void> | undefined
     try {
       // Session/workspace visibility is enough to choose the startup session.
       // Global providers, models, and presets are merged in the background so
@@ -484,10 +486,15 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
             !state.archivedSessionIds.includes(rememberedId) &&
             state.workspaces.some((workspace) => workspace.sessionIds?.includes(rememberedId) === true)
           ) {
-            void attemptStartupRestore().catch(() => undefined)
+            earlyRestore = attemptStartupRestore()
+            // Observe failures immediately even if the directory is still loading.
+            void earlyRestore.catch(() => undefined)
           }
         },
       )
+      // Opening the remembered session advances openIntent. Join that parallel
+      // open before the stale-navigation check can publish an empty ready view.
+      if (earlyRestore !== undefined) await earlyRestore
       if (disposed || version !== refreshVersion || navigationIntent !== openIntent) return
       // A reconnect gap can miss the live archive event. The authoritative
       // archive roster is sufficient evidence even after it cleared the view.
@@ -999,9 +1006,18 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
    * opens its own tab. The sidebar always navigates locally, independently of
    * how many editor tabs exist.
    */
-  const openSession = (sessionId: string): Promise<void> => {
+  const openSession = (sessionId: string, intent: 'select' | 'reload' = 'reload'): Promise<void> => {
     if (state.surface?.kind === 'editor' && state.surface.sessionId !== sessionId)
       return surfaceActions.methods.openSessionInEditor(sessionId)
+    // A selection must still supersede an in-flight switch to a different session.
+    if (
+      intent === 'select' &&
+      manualOpenOwner === undefined &&
+      state.pendingSession === undefined &&
+      state.activeSessionId === sessionId &&
+      state.transcript?.sessionId === sessionId
+    )
+      return Promise.resolve()
     const owner = Symbol('manual-session-open')
     manualOpenOwner = owner
     if (state.activeSessionId === undefined && state.pendingSession === undefined) {

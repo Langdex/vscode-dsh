@@ -37,6 +37,26 @@ function displayedValue(): string | null {
 }
 
 describe('ClockPicker', () => {
+  it('opens above a low trigger and closes if the editor becomes busy', () => {
+    const picker = (disabled: boolean): ReactElement => (
+      <I18nProvider>
+        <ClockPicker label="Time" value="14:04:00" disabled={disabled} onChange={() => undefined} />
+      </I18nProvider>
+    )
+    const view = render(picker(false))
+    const trigger = screen.getByRole('button', { name: 'Time: 14:04:00' })
+    trigger.getBoundingClientRect = () => new DOMRect(40, window.innerHeight - 40, 100, 30)
+    fireEvent.click(trigger)
+    const popup = screen.getByRole('dialog')
+    expect(popup.style.position).toBe('fixed')
+    expect(popup.dataset.flipY).toBe('true')
+    expect(popup.style.bottom).toBe('48px')
+    view.rerender(picker(true))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.rerender(picker(false))
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('opens a three-column clock and updates hours, minutes and seconds without closing', () => {
     renderClock()
     const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Time: 14:04:00' })

@@ -2,7 +2,7 @@ import { cloneElement, useEffect, useRef, type ReactElement, type ReactNode } fr
 import { createPortal } from 'react-dom'
 import './focused-dialog-portal.css'
 
-/** Keep editing and confirmation surfaces independent from their scrollable list in either layout. */
+/** Keep editing and confirmation surfaces independent from their scrollable list. */
 export function FocusedDialogPortal(props: {
   readonly children: ReactElement<{ readonly children?: ReactNode }>
   readonly error?: string | undefined

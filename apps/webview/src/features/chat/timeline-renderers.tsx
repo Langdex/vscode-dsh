@@ -20,7 +20,7 @@ import {
   isTaskNotice,
 } from './timeline-user-text-facts.js'
 import { ReasoningDisclosure } from './ReasoningDisclosure.js'
-import { ToolCallCollection, type ToolTimelineNode } from './ToolCallCollection.js'
+import { type ToolTimelineNode } from './ToolCallCollection.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
 
 import { TodoItems } from '../goals/TodoList.js'
@@ -43,7 +43,7 @@ import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.j
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
-import { producedFilePaths, renderDeliverables, renderProducedFiles } from './timeline-produced-files.js'
+import { producedFilePaths, renderDeliverables } from './timeline-produced-files.js'
 import { TurnChangesCard } from './TurnChangesCard.js'
 import { TurnUsagePopover } from './TurnUsagePopover.js'
 import { projectTurnChanges } from './turn-changes.js'
@@ -58,11 +58,17 @@ import {
   turnTerminalLabel,
 } from './timeline-labels.js'
 
+interface TimelineRowTail {
+  readonly footerInTail: boolean
+  readonly delivery: ReactElement | null
+}
+
 export function renderTimelineNode(
   node: DisplayTimelineNode,
   context: TimelineNodeRenderContext,
-  footerInTail = false,
+  row?: TimelineRowTail,
 ): ReactElement {
+  const { delivery = null } = row ?? {}
   const {
     expandedDetails: expanded,
     setExpandedDetails: setExpanded,
@@ -74,7 +80,6 @@ export function renderTimelineNode(
     t,
   } = context
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
-  const focused = context.conversationLayout === 'focused'
   switch (node.kind) {
     case 'context-injection-group':
       return (
@@ -87,24 +92,13 @@ export function renderTimelineNode(
         />
       )
     case 'tool':
-      if (focused)
-        return (
-          <FocusedToolActivity
-            tools={[node]}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            translate={t}
-            transcriptView={transcriptView}
-            {...(onOpenLink === undefined ? {} : { onOpenLink })}
-            {...(onLoadImage === undefined ? {} : { onLoadImage })}
-          />
-        )
       return (
-        <ToolCallCollection
+        <FocusedToolActivity
           tools={[node]}
           expanded={expanded}
           onExpandedChange={setExpanded}
           translate={t}
+          transcriptView={transcriptView}
           {...(onOpenLink === undefined ? {} : { onOpenLink })}
           {...(onLoadImage === undefined ? {} : { onLoadImage })}
         />
@@ -112,7 +106,7 @@ export function renderTimelineNode(
     case 'deliverables':
       return renderDeliverables(node, onOpenLink, onShowInFolder, t)
     case 'assistant-turn':
-      return renderAssistantTurn(node, context, footerInTail)
+      return renderAssistantTurn(node, context, row)
     case 'goal':
       return (
         <section className="dsh-timeline__card dsh-timeline__card--event">
@@ -256,7 +250,7 @@ export function renderTimelineNode(
                     <DisclosureChevron />
                     {t('timeline.payload')}
                   </summary>
-                  <pre tabIndex={focused ? 0 : undefined}>{formatEventPayload(event.payload, t)}</pre>
+                  <pre tabIndex={0}>{formatEventPayload(event.payload, t)}</pre>
                 </details>
               </li>
             ))}
@@ -443,7 +437,7 @@ export function renderTimelineNode(
       )
     }
     case 'assistant-message':
-      return renderAssistantMessage(node, context, footerInTail)
+      return renderAssistantMessage(node, context, delivery)
     case 'reasoning':
       if (transcriptView === 'compact') return <></>
       return renderAssistantTurn(
@@ -587,13 +581,16 @@ function UserQuoteDisclosure({
 function renderAssistantTurn(
   node: AssistantTurnNode,
   context: TimelineNodeRenderContext,
-  footerInTail = false,
+  row?: TimelineRowTail,
 ): ReactElement {
-  const { assistantLabel = 'Model', transcriptView, performanceUsage, t } = context
-  const focused = context.conversationLayout === 'focused'
+  const { delivery = null } = row ?? {}
+  const { transcriptView, performanceUsage, t } = context
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const producedFiles = producedFilePaths(node.tools)
-  const turnChanges = projectTurnChanges(node.tools, context.changes, node.turn)
+  const turnChanges =
+    row === undefined
+      ? undefined
+      : projectTurnChanges(node.tools, context.changes, node.turn, context.legacyChangeFallback)
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
   const detailLabel =
@@ -602,18 +599,9 @@ function renderAssistantTurn(
       : undefined
   return (
     <div className="dsh-timeline__message-stack">
-      <article
-        className="dsh-timeline__card dsh-timeline__card--assistant"
-        title={focused ? metricsLabel : undefined}
-      >
+      <article className="dsh-timeline__card dsh-timeline__card--assistant" title={metricsLabel}>
         <header className="dsh-timeline__card-header">
-          {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
           {detailLabel === undefined ? null : <span className="dsh-timeline__card-meta">{detailLabel}</span>}
-          {focused || metricsLabel === undefined ? null : (
-            <span className="dsh-timeline__assistant-metrics" title={metricsLabel}>
-              {metricsLabel}
-            </span>
-          )}
         </header>
         {renderAssistantBlocks(
           node,
@@ -624,7 +612,6 @@ function renderAssistantTurn(
           t,
           producedFiles,
           transcriptView,
-          focused,
         )}
         {turnChanges !== undefined ? (
           <TurnChangesCard
@@ -635,18 +622,16 @@ function renderAssistantTurn(
             onGetChangeDetail={context.onGetChangeDetail}
             t={t}
           />
-        ) : (
-          renderProducedFiles(producedFiles, onOpenLink, t)
-        )}
+        ) : null}
       </article>
-      {focused || footerInTail ? null : renderAnswerActions(node, context)}
+      {delivery}
     </div>
   )
 }
 
 /**
  * Focused turns own the answer's controls: they sit at the very bottom of the
- * Turn, after the produced-files row, and stay visible instead of appearing
+ * Turn, after changes and deliverables, and stay visible instead of appearing
  * between the answer card and those files on hover.
  */
 export function renderAnswerActions(
@@ -709,10 +694,9 @@ export function renderAnswerActions(
 function renderAssistantMessage(
   node: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }>,
   context: TimelineNodeRenderContext,
-  footerInTail: boolean,
+  delivery: ReactElement | null,
 ): ReactElement {
-  const { assistantLabel = 'Model', transcriptView, performanceUsage, onLoadImage, t } = context
-  const focused = context.conversationLayout === 'focused'
+  const { transcriptView, performanceUsage, onLoadImage, t } = context
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
@@ -722,18 +706,9 @@ function renderAssistantMessage(
       : undefined
   return (
     <div className="dsh-timeline__message-stack">
-      <article
-        className="dsh-timeline__card dsh-timeline__card--assistant"
-        title={focused ? metricsLabel : undefined}
-      >
+      <article className="dsh-timeline__card dsh-timeline__card--assistant" title={metricsLabel}>
         <header className="dsh-timeline__card-header">
-          {focused ? null : <strong>{node.modelLabel ?? assistantLabel}</strong>}
           {detailLabel === undefined ? null : <span className="dsh-timeline__card-meta">{detailLabel}</span>}
-          {focused || metricsLabel === undefined ? null : (
-            <span className="dsh-timeline__assistant-metrics" title={metricsLabel}>
-              {metricsLabel}
-            </span>
-          )}
         </header>
         {node.reasoning === undefined ? null : (
           <ReasoningDisclosure
@@ -741,7 +716,6 @@ function renderAssistantMessage(
             markdown={node.reasoning.markdown}
             streaming={node.reasoning.streaming}
             quoteSource={node.interrupted !== true}
-            hideSettledPreview={!focused && transcriptView === 'compact'}
             collapsed={context.expandedDetails.has(`closed:reasoning:${node.id}`)}
             expanded={context.expandedDetails.has(`reasoning:${node.id}`)}
             onExpandedChange={reasoningExpandedChange(context.setExpandedDetails, `reasoning:${node.id}`)}
@@ -764,7 +738,7 @@ function renderAssistantMessage(
           />
         )}
       </article>
-      {focused || footerInTail ? null : renderAnswerActions(node, context)}
+      {delivery}
     </div>
   )
 }
@@ -778,7 +752,6 @@ function renderAssistantBlocks(
   t: Translate,
   producedFiles: readonly string[],
   transcriptView: TranscriptViewMode,
-  focused = false,
 ): ReactElement[] {
   const blocks = node.blocks.length === 0 ? assistantBlocksFromAggregates(node) : node.blocks
   const lastMessageIndex = blocks.reduce(
@@ -798,7 +771,6 @@ function renderAssistantBlocks(
             markdown={block.markdown}
             streaming={block.streaming}
             quoteSource={node.interrupted !== true}
-            hideSettledPreview={!focused && transcriptView === 'compact'}
             collapsed={expanded.has(`closed:reasoning:${node.id}:${block.id}`)}
             expanded={expanded.has(`reasoning:${node.id}:${block.id}`)}
             onExpandedChange={reasoningExpandedChange(setExpanded, `reasoning:${node.id}:${block.id}`)}
@@ -840,26 +812,15 @@ function renderAssistantBlocks(
     }
     rendered.push(
       <div className="dsh-timeline__assistant-tools" key={`tools:${tools.map((tool) => tool.id).join('|')}`}>
-        {focused ? (
-          <FocusedToolActivity
-            tools={tools}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            translate={t}
-            transcriptView={transcriptView}
-            {...(onOpenLink === undefined ? {} : { onOpenLink })}
-            {...(onLoadImage === undefined ? {} : { onLoadImage })}
-          />
-        ) : (
-          <ToolCallCollection
-            tools={tools}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            translate={t}
-            {...(onOpenLink === undefined ? {} : { onOpenLink })}
-            {...(onLoadImage === undefined ? {} : { onLoadImage })}
-          />
-        )}
+        <FocusedToolActivity
+          tools={tools}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          translate={t}
+          transcriptView={transcriptView}
+          {...(onOpenLink === undefined ? {} : { onOpenLink })}
+          {...(onLoadImage === undefined ? {} : { onLoadImage })}
+        />
       </div>,
     )
   }

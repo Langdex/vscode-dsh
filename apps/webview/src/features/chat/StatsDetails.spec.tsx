@@ -3,30 +3,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, expect, it } from 'vitest'
 import type { SessionStatsProjection } from '@dsh-vscode/domain'
 import { StatsLine } from './StatsLine.js'
-import { StatsDetails } from './StatsDetails.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import type { ReactElement } from 'react'
 afterEach(() => {
   cleanup()
   localStorage.clear()
-})
-it('omits an empty statistics disclosure when no measurements are reported', () => {
-  render(
-    <StatsDetails
-      stats={{
-        turns: 1,
-        steps: 1,
-        llmMs: 0,
-        toolMs: 0,
-        ttftMs: 0,
-        ttftSteps: 0,
-        decodeMs: 0,
-        decodeTokens: 0,
-      }}
-      usage={undefined}
-    />,
-  )
-  expect(document.querySelector('details')).toBeNull()
 })
 const stats: SessionStatsProjection = {
   turns: 2,
@@ -53,14 +33,14 @@ it('shows exact authoritative timings and disjoint billing buckets in detailed m
       }}
     />,
   )
-  fireEvent.click(screen.getByText('Statistics details'))
-  expect(document.querySelector('details')?.open).toBe(true)
-  expect(screen.getByText('1,234 ms')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: /^Session statistics/u }))
+  expect(screen.getByText('1.2s')).toBeDefined()
   expect(screen.getByText('210 ms')).toBeDefined()
-  expect(screen.getByText('333 tk/s')).toBeDefined()
+  expect(screen.getByText('333 tok/s')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: /^Token usage/u }))
   expect(screen.getByText('Uncached input tokens')).toBeDefined()
   expect(screen.getByText('Cache write tokens')).toBeDefined()
-  expect(screen.getByText('1,880')).toBeDefined()
+  expect(screen.getByText('1,880 tok')).toBeDefined()
 })
 it('keeps compact mode compact and omits unreported totals from detail', () => {
   const view = render(
@@ -72,7 +52,7 @@ it('keeps compact mode compact and omits unreported totals from detail', () => {
       usage={{ inputTokens: 10, outputTokens: 20 }}
     />,
   )
-  expect(document.querySelector('details')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Token usage/u })).toBeNull()
   view.rerender(
     <StatsLine
       nodes={[]}
@@ -82,26 +62,25 @@ it('keeps compact mode compact and omits unreported totals from detail', () => {
       usage={{ inputTokens: 10, outputTokens: 20 }}
     />,
   )
+  fireEvent.click(screen.getByRole('button', { name: /^Token usage/u }))
   expect(screen.queryByText('Total tokens')).toBeNull()
   expect(screen.queryByText('Cache read tokens')).toBeNull()
 })
 
 it('keeps focused readings stable while exclusive detail panels dismiss and return focus', () => {
   render(
-    <ConversationLayoutProvider>
-      <StatsLine
-        nodes={[]}
-        sessionStats={{ ...stats, llmMs: 3_681_030, toolMs: 1_234 }}
-        cacheHit={0}
-        usage={{
-          inputTokens: 1234,
-          outputTokens: 333,
-          cacheReadTokens: 222,
-          cacheWriteTokens: 0,
-          totalTokens: 1789,
-        }}
-      />
-    </ConversationLayoutProvider>,
+    <StatsLine
+      nodes={[]}
+      sessionStats={{ ...stats, llmMs: 3_681_030, toolMs: 1_234 }}
+      cacheHit={0}
+      usage={{
+        inputTokens: 1234,
+        outputTokens: 333,
+        cacheReadTokens: 222,
+        cacheWriteTokens: 0,
+        totalTokens: 1789,
+      }}
+    />,
   )
   const timeTrigger = screen.getByRole('button', { name: /^Session statistics/ })
   const tokenTrigger = screen.getByRole('button', { name: /^Token usage.*cache hit 15%/ })
@@ -137,15 +116,13 @@ it('keeps focused readings stable while exclusive detail panels dismiss and retu
 
 it('keeps the composer statistics visible through closing and dismisses portaled details immediately', async () => {
   const content = (composerVisible: boolean): ReactElement => (
-    <ConversationLayoutProvider>
-      <StatsLine
-        composerVisible={composerVisible}
-        nodes={[]}
-        sessionStats={stats}
-        cacheHit={0}
-        usage={{ inputTokens: 10, outputTokens: 20 }}
-      />
-    </ConversationLayoutProvider>
+    <StatsLine
+      composerVisible={composerVisible}
+      nodes={[]}
+      sessionStats={stats}
+      cacheHit={0}
+      usage={{ inputTokens: 10, outputTokens: 20 }}
+    />
   )
   const view = render(content(true))
   const row = view.container.querySelector<HTMLElement>('.dsh-conversation-stats')!
@@ -179,16 +156,14 @@ it('dismisses focused details when changing sessions or switching to compact rea
     sessionId: string,
     performanceUsage: 'compact' | 'detailed' = 'detailed',
   ): ReactElement => (
-    <ConversationLayoutProvider>
-      <StatsLine
-        sessionId={sessionId}
-        performanceUsage={performanceUsage}
-        nodes={[]}
-        sessionStats={stats}
-        cacheHit={0}
-        usage={{ inputTokens: 10, outputTokens: 20 }}
-      />
-    </ConversationLayoutProvider>
+    <StatsLine
+      sessionId={sessionId}
+      performanceUsage={performanceUsage}
+      nodes={[]}
+      sessionStats={stats}
+      cacheHit={0}
+      usage={{ inputTokens: 10, outputTokens: 20 }}
+    />
   )
   const view = render(content('first'))
   fireEvent.click(screen.getAllByRole('button')[0]!)

@@ -41,9 +41,9 @@ describe('ToolRow rendering', () => {
       createElement(ToolRow, { tool: { ...tool, preparation: { attemptId: 'preview', updateIndex: 1 } } }),
     )
     expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).not.toBeNull()
-    view.rerender(createElement(ToolRow, { focused: true, tool: { ...tool, status: 'running' } }))
+    view.rerender(createElement(ToolRow, { tool: { ...tool, status: 'running' } }))
     expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).not.toBeNull()
-    view.rerender(createElement(ToolRow, { focused: true, tool: { ...tool, status: 'completed' } }))
+    view.rerender(createElement(ToolRow, { tool: { ...tool, status: 'completed' } }))
     expect(view.container.querySelector('[data-tool-icon="write"].dsh-activity-icon--active')).toBeNull()
   })
 
@@ -378,7 +378,7 @@ describe('ToolRow rendering', () => {
       }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: `Open fetched page ${href}` }))
+    fireEvent.click(screen.getByRole('button', { name: `Open ${href}` }))
     expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(href)
     expect(onToggle).not.toHaveBeenCalled()
     expect(document.querySelector('.dsh-tool-row__details')).toBeNull()
@@ -654,9 +654,9 @@ describe('ToolRow rendering', () => {
 
     render(createElement(ToolRow, { tool, expanded: true, onToggle: vi.fn(), onOpenLink }))
 
-    const target = document.querySelector<HTMLButtonElement>('.dsh-tool-row__target')
-    expect(target?.textContent).toBe(filePath)
-    expect(document.querySelectorAll('.dsh-tool-row__target')).toHaveLength(1)
+    const target = document.querySelector<HTMLButtonElement>('.dsh-tool-row__inline-target')
+    expect(target?.title).toBe(filePath)
+    expect(document.querySelectorAll('.dsh-tool-row__inline-target')).toHaveLength(1)
     fireEvent.click(target!)
     expect(onOpenLink).toHaveBeenCalledWith(filePath)
   })
@@ -680,8 +680,8 @@ describe('ToolRow rendering', () => {
 
     render(createElement(ToolRow, { tool, expanded: true, onToggle: vi.fn(), onOpenLink }))
 
-    const target = document.querySelector<HTMLButtonElement>('.dsh-tool-row__target')
-    expect(target?.textContent).toBe(filePath)
+    const target = document.querySelector<HTMLButtonElement>('.dsh-tool-row__inline-target')
+    expect(target?.title).toBe(filePath)
     expect(target?.querySelector('.dsh-tool-row__target-href')).toBeNull()
     fireEvent.click(target!)
     expect(onOpenLink).toHaveBeenCalledOnce()

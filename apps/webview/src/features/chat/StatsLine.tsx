@@ -1,12 +1,11 @@
 import { memo, useMemo, useState, type ReactElement } from 'react'
 import type { SessionStatsProjection, TokenUsage } from '@dsh-vscode/domain'
-import { billedInputTokens, cacheHitPercent } from '@dsh-vscode/timeline'
+import { cacheHitPercent } from '@dsh-vscode/timeline'
 import type { TimelineNode } from '@dsh-vscode/timeline'
 import { useI18n } from '../../i18n.js'
 import type { PerformanceUsageMode } from '../../app/ui-preferences.js'
-import { StatsDetails, statisticsRows } from './StatsDetails.js'
+import { statisticsRows } from './StatsDetails.js'
 import { StatsLineVisibility, StatsPopover } from './StatsPopover.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
 export interface StatsLineProps {
@@ -60,7 +59,6 @@ const nodeStatsCache = new WeakMap<object, NodeStats>()
  */
 export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
   const presentation = props.performanceUsage ?? 'detailed'
   const statsProjector = useMemo(() => createStatsProjector(), [])
   const stats = useMemo(
@@ -89,13 +87,6 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
       ? '0'
       : (cacheHitPercent(props.usage) ?? String(Math.round(props.cacheHit * 100)))
   const tokenTotal = props.usage?.totalTokens
-  const durations: string[] = []
-  if (stats.llmMs > 0) durations.push(`LLM ${formatDuration(stats.llmMs)}`)
-  if (stats.toolMs > 0) durations.push(`${t('stats.tool')} ${formatDuration(stats.toolMs)}`)
-  const speeds: string[] = []
-  if (stats.ttftSteps > 0) speeds.push(`TTFT ${formatDuration(stats.ttftMs / stats.ttftSteps)}`)
-  if (stats.decodeMs > 0 && stats.decodeTokens > 0)
-    speeds.push(`${formatRate(stats.decodeTokens / (stats.decodeMs / 1_000))} tk/s`)
   if (presentation === 'compact') {
     const outputSpeed =
       stats.decodeMs > 0 && stats.decodeTokens > 0
@@ -120,77 +111,31 @@ export const StatsLine = memo(function StatsLine(props: StatsLineProps): ReactEl
       </div>,
     )
   }
-  if (focused) {
-    const roundsAndSteps = [
-      t(stats.turns === 1 ? 'stats.turns' : 'stats.turns.plural', { count: stats.turns }),
-      t(stats.steps === 1 ? 'stats.steps' : 'stats.steps.plural', { count: stats.steps }),
-    ].join(' ')
-    const counts = [
-      ...(props.sessionStats === undefined ? [t('stats.loadedWindow')] : []),
-      roundsAndSteps,
-      ...(stats.decodeMs > 0 && stats.decodeTokens > 0
-        ? [t('stats.tokenRate', { count: formatRate(stats.decodeTokens / (stats.decodeMs / 1000)) })]
-        : []),
-    ].join(' · ')
-    const usageLabel = [
-      ...(tokenTotal === undefined ? [] : [t('stats.tokenAmount', { count: formatTokens(tokenTotal) })]),
-      t('stats.cacheShort', { percent: cachePercent }),
-    ].join(' · ')
-    return renderLine(
-      <FocusedStatsLine
-        key={props.sessionId}
-        counts={counts}
-        roundsAndSteps={roundsAndSteps}
-        usageLabel={usageLabel}
-        cachePercent={cachePercent}
-        stats={stats}
-        usage={props.usage}
-      />,
-    )
-  }
+  const roundsAndSteps = [
+    t(stats.turns === 1 ? 'stats.turns' : 'stats.turns.plural', { count: stats.turns }),
+    t(stats.steps === 1 ? 'stats.steps' : 'stats.steps.plural', { count: stats.steps }),
+  ].join(' ')
+  const counts = [
+    ...(props.sessionStats === undefined ? [t('stats.loadedWindow')] : []),
+    roundsAndSteps,
+    ...(stats.decodeMs > 0 && stats.decodeTokens > 0
+      ? [t('stats.tokenRate', { count: formatRate(stats.decodeTokens / (stats.decodeMs / 1000)) })]
+      : []),
+  ].join(' · ')
+  const usageLabel = [
+    ...(tokenTotal === undefined ? [] : [t('stats.tokenAmount', { count: formatTokens(tokenTotal) })]),
+    t('stats.cacheShort', { percent: cachePercent }),
+  ].join(' · ')
   return renderLine(
-    <div
-      className="dsh-stats-line"
-      role="group"
-      aria-label={t('stats.aria')}
-      data-performance-usage="detailed"
-    >
-      <StatsDetails stats={stats} usage={props.usage} />
-      {props.sessionStats === undefined ? <span>{t('stats.loadedWindow')}</span> : null}
-      <span>{t(stats.turns === 1 ? 'stats.turns' : 'stats.turns.plural', { count: stats.turns })}</span>
-      <span aria-hidden="true">·</span>
-      <span>{t(stats.steps === 1 ? 'stats.steps' : 'stats.steps.plural', { count: stats.steps })}</span>
-      {durations.length === 0 ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <span title={t('stats.wallTime')}>{durations.join(' · ')}</span>
-        </>
-      )}
-      {speeds.length === 0 ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <span title={t('stats.speed')}>{speeds.join(' · ')}</span>
-        </>
-      )}
-      {props.usage === undefined ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <span title={t('stats.input')}>↑{formatTokens(billedInputTokens(props.usage))}</span>
-          <span aria-hidden="true">·</span>
-          <span title={t('stats.output')}>↓{formatTokens(props.usage.outputTokens)}</span>
-          <span aria-hidden="true">·</span>
-          <span title={t('stats.cache')}>{t('stats.cacheShort', { percent: cachePercent })}</span>
-          {tokenTotal === undefined ? null : (
-            <>
-              <span aria-hidden="true">·</span>
-              <span title={t('stats.totalTokens')}>
-                {t('stats.totalTokensValue', { count: formatTokens(tokenTotal) })}
-              </span>
-            </>
-          )}
-        </>
-      )}
-    </div>,
+    <FocusedStatsLine
+      key={props.sessionId}
+      counts={counts}
+      roundsAndSteps={roundsAndSteps}
+      usageLabel={usageLabel}
+      cachePercent={cachePercent}
+      stats={stats}
+      usage={props.usage}
+    />,
   )
 })
 
@@ -364,13 +309,6 @@ function parseTime(value: string | undefined): number | undefined {
   if (value === undefined) return undefined
   const timestamp = Date.parse(value)
   return Number.isFinite(timestamp) ? timestamp : undefined
-}
-
-function formatDuration(milliseconds: number): string {
-  const seconds = milliseconds / 1_000
-  if (seconds < 60) return `${Math.round(seconds * 10) / 10}s`
-  const whole = Math.round(seconds)
-  return `${Math.floor(whole / 60)}m${whole % 60}s`
 }
 
 function formatRate(tokensPerSecond: number): string {

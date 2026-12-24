@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import { memo, useId, useRef, useState, type ReactElement } from 'react'
 import type { ChangeDetail, ToolPresentationDiff } from '@dsh-vscode/domain'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
@@ -54,7 +55,7 @@ export const TurnChangesCard = memo(function TurnChangesCard(props: TurnChangesC
 
   const openFileDiff = (file: TurnChangeFileEntry): void => {
     setNotice(undefined)
-    if (file.changeId !== undefined && onOpenChangeDiff !== undefined) {
+    if (file.canOpenDiff && file.changeId !== undefined && onOpenChangeDiff !== undefined) {
       void onOpenChangeDiff(file.changeId).catch(() => setNotice(t('changes.turn.diffFailed')))
       return
     }
@@ -194,6 +195,9 @@ export const TurnChangesCard = memo(function TurnChangesCard(props: TurnChangesC
                     ) : null}
                     <span className="dsh-turn-changes__path">
                       <strong aria-hidden="true">{file.fileName}</strong>
+                      {isArtifactReference(file.openPath) ? (
+                        <small>{t('changes.turn.external')}</small>
+                      ) : null}
                       {file.directory !== '' ? <small aria-hidden="true">{file.directory}</small> : null}
                     </span>
                   </button>

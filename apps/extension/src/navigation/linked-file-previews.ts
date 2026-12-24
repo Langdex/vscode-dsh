@@ -20,7 +20,7 @@ function previewHtml(source: string): string {
 </head><body><iframe sandbox="" referrerpolicy="no-referrer" title="HTML" srcdoc="${escaped}"></iframe></body></html>`
 }
 
-/** Only called after workspace link resolution. A line or range always means source. */
+/** Only called after workspace or registered artifact resolution. A line or range always means source. */
 export class LinkedFilePreviews implements vscode.Disposable {
   private readonly panels = new Map<string, vscode.WebviewPanel>()
   private disposed = false
@@ -28,6 +28,10 @@ export class LinkedFilePreviews implements vscode.Disposable {
   public async open(file: FileLink): Promise<boolean> {
     if (this.disposed || file.range !== undefined || file.position !== undefined) return false
     const ext = path.extname(file.path).toLowerCase()
+    if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.avif'].includes(ext)) {
+      await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(file.path), { preview: true })
+      return true
+    }
     if (!['.md', '.markdown', '.mdown', '.mkd', '.html', '.htm'].includes(ext)) return false
     const uri = vscode.Uri.file(file.path)
     try {

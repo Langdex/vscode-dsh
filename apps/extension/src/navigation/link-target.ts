@@ -27,6 +27,8 @@ export interface LinkTargetRequest {
   readonly fileUrlPath?: string
 }
 
+type LinkRejection =
+  'closed' | 'range' | 'outside' | 'target' | 'scheme' | 'workspace' | 'invalid' | 'empty' | 'locations'
 export type LinkTarget =
   | { readonly kind: 'external'; readonly url: string }
   | {
@@ -36,7 +38,7 @@ export type LinkTarget =
       readonly position?: EditorContextPosition
       readonly range?: EditorContextRange
     }
-  | { readonly kind: 'rejected'; readonly message: string }
+  | { readonly kind: 'rejected'; readonly reason: LinkRejection }
 
 const WORKSPACE_SELECTION_SCHEME = 'dsh-workspace-selection:'
 /**
@@ -156,15 +158,14 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
     const scoped = target.slice(WORKSPACE_SELECTION_SCHEME.length)
     const separator = scoped.indexOf('/')
     const root = request.roots.find((entry) => selectionRootId(entry) === scoped.slice(0, separator))
-    if (root === undefined) return rejected('The linked workspace folder is no longer open.')
+    if (root === undefined) return rejected('closed')
     const selection = splitSelectionLink(scoped.slice(separator + 1))
-    if (selection === undefined) return rejected('The selected code range is not valid.')
+    if (selection === undefined) return rejected('range')
     const file = path.resolve(root, selection.relativePath)
-    if (!isPathWithin(root, file)) return rejected('Only files inside the current workspace can be opened.')
+    if (!isPathWithin(root, file)) return rejected('outside')
     return selectionTarget(file, selection.fragment)
   }
-  if (target === '' || target.startsWith('#'))
-    return rejected('This Markdown link does not contain a file target.')
+  if (target === '' || target.startsWith('#')) return rejected('target')
 
   // A Markdown renderer percent-encodes every character a URL must escape, so a
   // Windows separator arrives here as `%5C` and `D:\ws\a.ts` parses as a `d:`
@@ -187,29 +188,27 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
     !(colon && /^[\w.-]+\.[\w-]+$/u.test(colon.path)) &&
     !isAbsoluteFilePath(decodedPath ?? target)
   )
-    return rejected('Only workspace files and http(s) links can be opened.')
+    return rejected('scheme')
 
   const basePath = request.basePath
-  if (basePath === undefined) return rejected('Open a workspace before opening a relative file link.')
+  if (basePath === undefined) return rejected('workspace')
 
   const fileUrlPath = request.fileUrlPath
   let filePath: string | undefined
   const located = fileUrlPath === undefined ? colon : splitColonSelection(fileUrlPath)
-  if (located && /:\d+$/u.test(located.path)) return rejected('The selected code range is not valid.')
+  if (located && /:\d+$/u.test(located.path)) return rejected('range')
   if (fileUrlPath !== undefined) {
     // The editor decoded this fs path already; read the locator from it.
     filePath = path.resolve(located?.path ?? fileUrlPath)
   } else {
-    if (decodedPath === undefined) return rejected('The file link is not valid.')
+    if (decodedPath === undefined) return rejected('invalid')
     filePath = workspaceFilePath(colon?.path ?? decodedPath, basePath, request.roots)
-    if (filePath === undefined) return rejected('The file link is empty.')
+    if (filePath === undefined) return rejected('empty')
   }
-  if (!request.roots.some((root) => isOwnedPath(root, filePath)))
-    return rejected('Only files inside the current workspace can be opened.')
+  if (!request.roots.some((root) => isOwnedPath(root, filePath))) return rejected('outside')
   const colonFragment = located?.fragment
   const hash = target.includes('#') ? target.slice(target.indexOf('#')) : ''
-  if (colonFragment !== undefined && SELECTION_MARKER.test(hash))
-    return rejected('The file link contains two line locations.')
+  if (colonFragment !== undefined && SELECTION_MARKER.test(hash)) return rejected('locations')
   const fragment = colonFragment ?? hash
   if (!SELECTION_MARKER.test(fragment)) return { kind: 'file', path: filePath }
   return selectionTarget(filePath, fragment)
@@ -217,14 +216,14 @@ export function resolveLinkTarget(request: LinkTargetRequest): LinkTarget {
 
 function selectionTarget(filePath: string, fragment: string): LinkTarget {
   const match = SELECTION_FRAGMENT.exec(fragment)
-  if (match === null) return rejected('The selected code range is not valid.')
+  if (match === null) return rejected('range')
   const startLine = Number(match[1]) - 1
   const startColumn = match[2] === undefined ? 0 : Number(match[2]) - 1
   if (match[3] === undefined) {
     // `file.ts#L14` says where to look, not what to select: selecting the whole
     // line would paint text the link never named.
     const position = { line: startLine, column: startColumn }
-    if (!isValidEditorContextPosition(position)) return rejected('The selected code range is not valid.')
+    if (!isValidEditorContextPosition(position)) return rejected('range')
     return { kind: 'file', path: filePath, position }
   }
   const range = {
@@ -234,7 +233,7 @@ function selectionTarget(filePath: string, fragment: string): LinkTarget {
       column: match[4] === undefined ? LINE_END_COLUMN : Number(match[4]) - 1,
     },
   }
-  if (!isValidEditorContextRange(range)) return rejected('The selected code range is not valid.')
+  if (!isValidEditorContextRange(range)) return rejected('range')
   return { kind: 'file', path: filePath, range }
 }
 
@@ -350,6 +349,6 @@ function decodeSpelling(value: string): string | undefined {
   }
 }
 
-function rejected(message: string): LinkTarget {
-  return { kind: 'rejected', message }
+function rejected(reason: LinkRejection): LinkTarget {
+  return { kind: 'rejected', reason }
 }

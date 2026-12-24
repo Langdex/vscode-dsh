@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { ReasoningProvider } from '../../app/ReasoningProvider.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -339,7 +339,7 @@ describe('SettingsDrawer', () => {
   it('opens the repository bug form from the About feedback menu with only public environment fields', async () => {
     const onOpenChange = vi.fn()
     render(
-      <ConversationLayoutProvider>
+      <ReasoningProvider>
         {drawerElement({
           onOpenChange,
           connectionSource: 'desktop',
@@ -352,7 +352,7 @@ describe('SettingsDrawer', () => {
             sessionFilter: 'private-filter',
           }),
         })}
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'About', expanded: false }))
     const aboutRegion = screen.getByRole('region', { name: 'About' })
@@ -467,6 +467,7 @@ describe('SettingsDrawer', () => {
 
   afterEach(() => {
     cleanup()
+    window.sessionStorage.removeItem('dsh-webview-settings-section')
     window.localStorage.clear()
     document.documentElement.lang = 'en'
     vi.unstubAllGlobals()
@@ -556,12 +557,10 @@ describe('SettingsDrawer', () => {
     expect(document.activeElement).toBe(general)
   })
 
-  it('shows only reasoning levels even with a saved classic layout', async () => {
-    localStorage.setItem('dsh-webview-conversation-layout', 'classic')
+  it('shows and persists the selected reasoning level', async () => {
     try {
-      const view = render(<ConversationLayoutProvider>{drawerElement()}</ConversationLayoutProvider>)
+      const view = render(<ReasoningProvider>{drawerElement()}</ReasoningProvider>)
       const levels = within(await screen.findByRole('group', { name: 'Reasoning' }))
-      expect(screen.queryByText('Conversation layout')).toBeNull()
       expect(levels.getAllByRole('button').map((button) => button.textContent)).toEqual([
         'Folded',
         'Summary',
@@ -569,12 +568,11 @@ describe('SettingsDrawer', () => {
       ])
       fireEvent.click(levels.getByRole('button', { name: 'Detailed' }))
       view.unmount()
-      render(<ConversationLayoutProvider>{drawerElement()}</ConversationLayoutProvider>)
+      render(<ReasoningProvider>{drawerElement()}</ReasoningProvider>)
       expect((await screen.findByRole('button', { name: 'Detailed' })).getAttribute('aria-pressed')).toBe(
         'true',
       )
     } finally {
-      localStorage.removeItem('dsh-webview-conversation-layout')
       localStorage.removeItem('dsh-webview-reasoning')
     }
   })

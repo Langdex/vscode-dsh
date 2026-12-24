@@ -171,6 +171,14 @@
   padding-top: var(--dsh-space-1);
 }
 
+.dsh-computer-notice {
+  display: grid;
+  gap: var(--dsh-space-1);
+  padding-inline-start: 1.25em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .dsh-approval__command {
   min-width: 0;
   padding: var(--dsh-space-1) var(--dsh-space-2);

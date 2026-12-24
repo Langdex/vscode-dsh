@@ -31,10 +31,9 @@ import { useScheduleSessionActions } from './app/useScheduleSessionActions.js'
 import { usePendingInteractions } from './app/usePendingInteractions.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
 import { ConversationActionItems } from './features/shell/ConversationActionItems.js'
-import { createAppStore, type AppState, type AppStore } from './app/store.js'
+import { createAppStore, type AppStore } from './app/store.js'
 import { sameShallowSelection, useAppStoreSelector } from './app/useAppStoreSelector.js'
 import { selectAppViewState } from './app/store/view-state.js'
-import { selectSessionModels } from './app/store/model-directory-state.js'
 import type { SubagentLocation } from './app/store/types.js'
 import {
   moveDraftQuotes,
@@ -48,7 +47,6 @@ import { composerErrorMessage } from './app/composer-error.js'
 import { useDshSettings } from './app/useDshSettings.js'
 import { useComposerAttachments } from './app/useComposerAttachments.js'
 import { welcomeWasDismissed, dismissedRuntimeUpdateVersionFromStorage } from './app/dismissed-notices.js'
-import { resolveAssistantModelLabel } from './app/model-label.js'
 import { useStableCallback } from './app/useStableCallback.js'
 import { MOVETO_COMMAND_NAME, isMovetoCommandLine } from './app/client-commands.js'
 import {
@@ -404,14 +402,6 @@ const useAppControllerImpl = () => {
     setError,
     t,
   })
-  const assistantLabel = useAppStoreSelector(
-    store,
-    useCallback(
-      (current: AppState) =>
-        resolveAssistantModelLabel(active, current.configuration, selectSessionModels(current), t),
-      [active, t],
-    ),
-  )
   const activeProjection = useMemo(
     () => (activeSessionId === undefined ? undefined : state.projections[activeSessionId]),
     [activeSessionId, state.projections],
@@ -560,7 +550,7 @@ const useAppControllerImpl = () => {
   const sessionOnOpen = useStableCallback((sessionId: string): void => {
     setError(undefined)
     void store
-      .openSession(sessionId)
+      .openSession(sessionId, 'select')
       .then(() => {
         const latest = store.getState()
         const reading = latest.sessions.find((row) => row.id === sessionId)?.reading
@@ -923,13 +913,14 @@ const useAppControllerImpl = () => {
   )
   const [pluginsRequested, setPluginsRequested] = useState(false)
   if (pluginsRequested && state.drawer !== 'settings') setPluginsRequested(false)
+  const openPlugins = useStableCallback((): void => {
+    setPluginsRequested(true)
+    store.setDrawer('settings')
+  })
   const sessionControl = useMemo(
     () => (
       <SessionDrawer
-        onPlugins={() => {
-          setPluginsRequested(true)
-          store.setDrawer('settings')
-        }}
+        onPlugins={openPlugins}
         onAutomations={() => store.setDrawer('schedules')}
         browseWorkspaces={store.workspaceBrowser}
         permissions={state.permissions}
@@ -990,6 +981,7 @@ const useAppControllerImpl = () => {
     ),
     [
       store,
+      openPlugins,
       timelineOnOpenLink,
       state.accountProfileDetails?.accountScopeRevision,
       deletionCheckKey,
@@ -1124,7 +1116,6 @@ const useAppControllerImpl = () => {
     adoptExplicitLocaleFromDsh,
     applyLocale,
     approvalRespondFor,
-    assistantLabel,
     attachedOpenFileIds,
     attachingOpenFileId,
     attachmentPreviewFailures,
@@ -1175,6 +1166,7 @@ const useAppControllerImpl = () => {
     headerOnNewSession,
     headerOnOpenSchedules,
     pluginsRequested,
+    openPlugins,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx: localConversationFontSizePx,

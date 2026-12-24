@@ -1,3 +1,4 @@
+import type { SessionArtifacts } from '../navigation/session-artifacts.js'
 import type * as vscode from 'vscode'
 import type { SessionSummary } from '@dsh-vscode/domain'
 import type {
@@ -28,6 +29,7 @@ import type { PostHostMessage, PostHostMessageTo, PostSurfaceEvent } from './hos
 import type { TranscriptWindowRegistry } from '../view/transcript-window-registry.js'
 
 export interface RequestGatewayDependencies {
+  readonly artifacts?: SessionArtifacts
   readonly startChatBackgroundWork?: () => void
   readonly prepareEditorSession?: (sessionId: string, signal: AbortSignal) => Promise<void>
   readonly captureTurnBaseline?: (sessionId: string, session: Pick<SessionSummary, 'cwd'>) => Promise<void>

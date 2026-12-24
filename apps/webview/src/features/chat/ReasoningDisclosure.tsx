@@ -3,11 +3,11 @@ import { DisclosureChevron } from '@dsh-vscode/ui'
 import { ContentFlow } from '../../components/common/index.js'
 import { Icon } from '../../ui/Icon.js'
 import type { Translate } from '../../i18n.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { useReasoningPreference } from '../../app/ReasoningProvider.js'
 import { MarkdownContent } from './MarkdownContent.js'
 import { preserveDisclosurePosition, useScrollFollow } from '../../components/common/useScrollFollow.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
-import { focusedReasoningSummary, latestReasoningLines } from './reasoning-preview.js'
+import { focusedReasoningSummary } from './reasoning-preview.js'
 
 export const FinishedTurnContext = createContext(false)
 
@@ -16,8 +16,6 @@ export interface ReasoningDisclosureProps {
   readonly markdown: string
   readonly streaming: boolean
   readonly quoteSource?: boolean
-  /** Compact transcript mode hides settled previews while keeping details inspectable. */
-  readonly hideSettledPreview?: boolean
   readonly collapsed?: boolean
   readonly expanded: boolean
   readonly onExpandedChange: (expanded: boolean) => void
@@ -33,20 +31,15 @@ export interface ReasoningDisclosureProps {
 export const ReasoningDisclosure = memo(function ReasoningDisclosure(
   props: ReasoningDisclosureProps,
 ): ReactElement | null {
-  const preference = useConversationLayout()
-  const focused = preference?.layout === 'focused'
+  const preference = useReasoningPreference()
   const finished = useContext(FinishedTurnContext)
-  const expanded =
-    props.expanded || (!finished && focused && preference.reasoning === 'detailed' && !props.collapsed)
+  const expanded = props.expanded || (!finished && preference?.reasoning === 'detailed' && !props.collapsed)
   const content = props.markdown.trim()
   if (content === '') return null
 
-  const preview = focused
-    ? focusedReasoningSummary(props.markdown, props.streaming)
-    : latestReasoningLines(content)
+  const preview = focusedReasoningSummary(props.markdown, props.streaming)
   const contentId = `${props.id}:content`
-  const showPreview = expanded || (props.streaming && preview !== '')
-  const showCollapsedPreview = preview !== '' && (!props.hideSettledPreview || props.streaming)
+  const showCollapsedPreview = preview !== ''
   const chevron = <DisclosureChevron expanded={expanded} />
 
   return (
@@ -81,29 +74,16 @@ export const ReasoningDisclosure = memo(function ReasoningDisclosure(
         </span>
         <span className="dsh-timeline__reasoning-heading">
           <strong>{props.translate('timeline.thinking')}</strong>
-          {focused ? chevron : null}
+          {chevron}
           {!expanded && showCollapsedPreview ? (
             <ContentFlow as="span" variant="truncate" className="dsh-timeline__reasoning-summary">
               {preview.replace(/\s+/gu, ' ')}
             </ContentFlow>
           ) : null}
         </span>
-        {focused ? null : chevron}
       </button>
       <AnimatedDisclosure id={contentId} open={expanded} keepClosedContent>
-        {focused && expanded ? (
-          <ExpandedReasoning {...props} markdown={content} />
-        ) : (
-          <ContentFlow
-            as="div"
-            variant="preserve-breaks"
-            className="dsh-timeline__reasoning-preview-content"
-            data-quote-source={expanded && !props.streaming && props.quoteSource ? '' : undefined}
-            aria-hidden={!expanded}
-          >
-            {!focused && showPreview ? (expanded ? content : preview) : null}
-          </ContentFlow>
-        )}
+        {expanded ? <ExpandedReasoning {...props} markdown={content} /> : null}
       </AnimatedDisclosure>
     </section>
   )
@@ -118,7 +98,6 @@ function ExpandedReasoning(props: ReasoningDisclosureProps): ReactElement {
     autoFollow: props.streaming,
     viewportOpen: props.streaming,
     smoothTailGrowth: true,
-    bottomThreshold: 1,
   })
   return (
     <ContentFlow

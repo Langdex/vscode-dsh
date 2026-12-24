@@ -172,15 +172,6 @@
   text-overflow: ellipsis;
 }
 
-.dsh-composer__hint {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-2xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dsh-composer__open-files {
   position: relative;
   flex: 0 0 auto;

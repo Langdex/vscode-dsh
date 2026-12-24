@@ -62,6 +62,10 @@ Open **Settings → Connection** in the DSH panel and pick the mode that fits yo
 
 ## Features and demos
 
+Delivered files appear below the final reply for each turn. In trusted local workspaces, you can preview files outside the workspace that DSH delivered or reported as changed, reveal deliveries in their folder, and inspect read-only diffs. HTML previews disable scripts. External changes cannot be accepted or reverted.
+
+The change list below each reply follows the summary DSH publishes for that turn. Individual edits remain available in the tool history. The extension uses tool and local tracking data only when the server lacks turn summaries.
+
 | Feature                        | What you can do                                                                                                                                                               |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Native VS Code UI              | Purpose-built chat, tool, settings, and timeline interface (not an embedded DSH Web page) that adapts to VS Code themes and narrow sidebars in both sidebars and editor tabs. |

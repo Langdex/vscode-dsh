@@ -1,6 +1,14 @@
 <!doctype html>
 <html>
-  <head></head>
+  <head>
+    <!-- Supply the host foreground used by the system-theme pressed state. -->
+    <style>
+      :root {
+        --vscode-foreground: #cccccc;
+        --vscode-descriptionForeground: #999999;
+      }
+    </style>
+  </head>
   <body class="vscode-dark">
     <div id="root"></div>
     <script type="module">
@@ -8,7 +16,7 @@
       import { flushSync } from 'react-dom'
       import { createRoot } from 'react-dom/client'
       import { Timeline } from '/src/features/chat/Timeline.tsx'
-      import { ConversationLayoutProvider } from '/src/app/ConversationLayoutProvider.tsx'
+      import { ReasoningProvider } from '/src/app/ReasoningProvider.tsx'
       import { Icon } from '/src/ui/Icon.tsx'
       import '@dsh-vscode/ui/styles.css'
       import '/src/styles/app.css'
@@ -136,7 +144,6 @@
       )
       const root = createRoot(document.getElementById('root'))
       const params = new URLSearchParams(location.search)
-      const layout = params.get('layout') || 'focused'
       let narrow = false
       let navigation = false
       let navigationIndexOptions = {}
@@ -146,13 +153,12 @@
       const render = (nodes, streaming, running = streaming) =>
         root.render(
           React.createElement(
-            ConversationLayoutProvider,
-            { initialLayout: layout },
+            ReasoningProvider,
+            null,
             React.createElement(
               'div',
               {
                 className: 'dsh-app',
-                'data-conversation-layout': layout,
                 style: {
                   height: '100vh',
                   display: 'flex',
@@ -257,7 +263,191 @@
       }
 
       if (params.has('completion')) {
+        window.checkReplyPrepend = async () => {
+          const frame = () => new Promise(requestAnimationFrame)
+          sessionId = 'split-turn'
+          const answer = {
+            kind: 'assistant-message',
+            id: 'visible-answer',
+            turn: 1,
+            step: 86,
+            turnCompleted: true,
+            streaming: false,
+            markdown: 'Visible answer\n\n' + 'Paragraph in the original reply.\n\n'.repeat(38),
+          }
+          const page = [
+            nodes[1],
+            answer,
+            { kind: 'user-message', id: 'next-question', markdown: 'Next question' },
+          ]
+          const earlier = [
+            nodes[0],
+            {
+              ...answer,
+              id: 'earlier-answer',
+              turnCompleted: false,
+              step: 86,
+              markdown: 'Earlier analysis\n\n'.repeat(8),
+            },
+            ...nodes.slice(2, 10),
+          ]
+          navigationIndexOptions = { pagedHistory: true, hasMoreHistory: true, onLoadOlderHistory() {} }
+          flushSync(() => render(page, false))
+          for (let i = 0; i < 12; i++) await frame()
+          const viewport = document.querySelector('.dsh-timeline')
+          viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -600, bubbles: true }))
+          viewport.scrollTop = 0
+          for (let i = 0; i < 6; i++) await frame()
+          const top = () =>
+            viewport.querySelector('[data-transcript-message-id="visible-answer"]')?.getBoundingClientRect()
+              .top
+          const before = top()
+          viewport.querySelector('.dsh-timeline__history-more-button').click()
+          navigationIndexOptions.loadingOlderHistory = true
+          flushSync(() => render(page, false))
+          await frame()
+          navigationIndexOptions = { hasMoreHistory: false }
+          flushSync(() => render([...earlier, ...page], false))
+          const offsets = []
+          for (let i = 0; i < 30; i++) {
+            await frame()
+            offsets.push(top() - before)
+            if (i === 5) {
+              const image = document.createElement('img')
+              image.style.display = 'block'
+              image.width = 140
+              image.height = 180
+              viewport.querySelector('[data-node-id="old-user"]').prepend(image)
+            }
+          }
+          viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }))
+          viewport.scrollTop += 120
+          await frame()
+          const readerTop = viewport.scrollTop
+          viewport.querySelector('[data-node-id="old-user"] img').height += 60
+          await frame()
+          await frame()
+          navigationIndexOptions = {}
+          return { offsets, readerShift: viewport.scrollTop - readerTop }
+        }
+        window.checkPrepend = async (count) => {
+          const frame = () => new Promise(requestAnimationFrame)
+          sessionId = 'prepend-' + count
+          const messages = Array.from({ length: count + 80 }, (_, index) => ({
+            kind: 'user-message',
+            id: 'history-' + index,
+            markdown: 'Earlier message ' + index + '\n\n' + 'Details\n\n'.repeat(index % 5),
+          }))
+          const page = messages.slice(80)
+          const reply = {
+            kind: 'assistant-message',
+            id: 'reply',
+            turn: 1,
+            turnCompleted: true,
+            messageTime: 1700000000000,
+            markdown: 'Answer',
+          }
+          page.splice(1, 0, reply)
+          let loads = 0
+          navigationIndexOptions = {
+            pagedHistory: true,
+            hasMoreHistory: true,
+            onLoadOlderHistory() {
+              loads++
+            },
+          }
+          flushSync(() => render(page, false, true))
+          for (let i = 0; i < 12; i++) await frame()
+          const viewport = document.querySelector('.dsh-timeline')
+          viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -500, bubbles: true }))
+          viewport.scrollTop = 0
+          for (let i = 0; i < 6; i++) await frame()
+          const top = () => viewport.querySelector('[data-node-id="history-80"]')?.getBoundingClientRect().top
+          const before = top()
+          const stamp = viewport.querySelector('.dsh-message-actions--reserved time')
+          const inset =
+            stamp.getBoundingClientRect().left -
+            stamp.parentElement.parentElement.getBoundingClientRect().left
+          viewport.querySelector('.dsh-timeline__history-more-button').click()
+          await frame()
+          navigationIndexOptions.loadingOlderHistory = true
+          flushSync(() => render(page, false, true))
+          await frame()
+          for (let i = 0; i < 5; i++) {
+            viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }))
+            await frame()
+          }
+          navigationIndexOptions.loadingOlderHistory = false
+          flushSync(() => render([...messages.slice(0, 80), ...page], false, true))
+          const offsets = []
+          for (let i = 0; i < 12; i++) {
+            await frame()
+            offsets.push(top() - before)
+          }
+          navigationIndexOptions = {}
+          return { loads, inset, offsets }
+        }
+        window.showDeliveries = (paths) => {
+          narrow = false
+          navigationIndexOptions = { onShowInFolder() {} }
+          flushSync(() =>
+            render(
+              [
+                {
+                  kind: 'deliverables',
+                  id: 'files',
+                  turn: 1,
+                  callId: 'present',
+                  files: paths.map((path) => ({ path })),
+                },
+              ],
+              false,
+            ),
+          )
+        }
+        window.continueConversation = async () => {
+          sessionId = 'continued'
+          const page = [
+            ...nodes.slice(0, -2),
+            {
+              kind: 'assistant-message',
+              turn: 1,
+              id: 'long',
+              markdown: 'Previous long text\n\n'.repeat(90),
+              streaming: false,
+              turnCompleted: true,
+            },
+            ...Array.from({ length: 3 }, (_, i) => [
+              { kind: 'user-message', id: 'new-' + i, turn: i + 2, markdown: 'ok，只回复 中午好' },
+              {
+                kind: 'assistant-message',
+                id: 'short-' + i,
+                turn: i + 2,
+                markdown: '中午好',
+                streaming: false,
+                turnCompleted: true,
+                turnUsage: { inputTokens: 1, outputTokens: 3, totalTokens: 4 },
+                messageTime: 1700000000000,
+              },
+            ]).flat(),
+          ]
+          navigationIndexOptions = {
+            navigationId: 'continued-nav',
+            hasMoreHistory: true,
+            onLoadOlderHistory() {},
+          }
+          flushSync(() => render(page.slice(0, -2), false))
+          await new Promise(requestAnimationFrame)
+          flushSync(() => render(page.slice(0, -1), true, true))
+          await new Promise(requestAnimationFrame)
+          flushSync(() => render(page, false, false))
+          await new Promise((resolve) => setTimeout(resolve, 650))
+          const view = document.querySelector('.dsh-timeline')
+          const box = view.getBoundingClientRect()
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2, top: view.scrollTop }
+        }
         window.openHistory = async ({ remount, count }) => {
+          navigationIndexOptions = {}
           if (remount) {
             flushSync(() => root.render(null))
             await new Promise(requestAnimationFrame)

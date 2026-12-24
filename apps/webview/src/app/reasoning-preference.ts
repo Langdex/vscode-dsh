@@ -1,5 +1,3 @@
-export type ConversationLayout = 'focused' | 'classic'
-
 function browserStorage(): Storage | undefined {
   try {
     return typeof window === 'undefined' ? undefined : window.localStorage

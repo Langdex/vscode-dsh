@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import type { ChangeSetFile, ToolPresentationDiff } from '@dsh-vscode/domain'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import { producedFileLabel } from './timeline-produced-files.js'
@@ -39,20 +40,24 @@ export interface TurnChangesSummary {
 const MAX_LCS_LINES = 400
 const UPSTREAM_TURN_PATTERN = /^upstream:.*:(\d+):\d+$/u
 
-/**
- * Project one assistant turn's file changes from both:
- * 1. Completed mutation tool calls inside that turn (`tool.presentation.diffs`), and
- * 2. Matching session `ChangeSetFile` entries for that turn (`workspace/changes` or local tracker rows).
- *
- * Returns `undefined` when the turn has no diff or authoritative change evidence
- * (e.g. tools that only declared `locations` without diffs), allowing callers to
- * fall back cleanly to the plain produced-files chip rail.
- */
+/** Only a backend without workspace/changes may derive a turn summary from tool steps.
+ * An empty, pending or failed authoritative read must never promote temporary files. */
 export function projectTurnChanges(
   tools: readonly ToolTimelineNode[],
   sessionChanges: readonly ChangeSetFile[] | undefined,
   turn: number | undefined,
+  legacyChangeFallback = false,
 ): TurnChangesSummary | undefined {
+  const official = sessionChanges?.filter(
+    (change) =>
+      turn !== undefined &&
+      changeTurnNumber(change) === turn &&
+      change.evidence !== 'failed' &&
+      UPSTREAM_TURN_PATTERN.test(change.changeId) &&
+      change.sourceIds.some((id) => /^workspace\/changes:\d+$/u.test(id)),
+  )
+  const useTools = legacyChangeFallback && !official?.length
+  if (!useTools && !official?.length) return undefined
   const toolFiles = new Map<
     string,
     {
@@ -62,7 +67,7 @@ export function projectTurnChanges(
   >()
   const toolIds = new Set<string>()
 
-  for (const node of tools) {
+  for (const node of useTools ? tools : []) {
     const tool = node.tool
     if (tool.status !== 'completed') continue
     toolIds.add(tool.id)
@@ -77,10 +82,10 @@ export function projectTurnChanges(
     }
   }
 
-  const matchedChanges = selectTurnChanges(sessionChanges, turn, toolIds)
+  const matchedChanges = useTools ? selectTurnChanges(sessionChanges, turn, toolIds) : (official ?? [])
   if (toolFiles.size === 0 && matchedChanges.length === 0) return undefined
 
-  // Prefer authoritative `workspace/changes` entries over local tracker duplicates for the same path.
+  // Keep one entry per path, preferring filesystem observations in legacy tracker results.
   const changeByRelative = new Map<string, ChangeSetFile>()
   for (const change of matchedChanges) {
     const key = normalizePathKey(change.relativePath)
@@ -100,7 +105,9 @@ export function projectTurnChanges(
   for (const [toolPathKey, toolFile] of toolFiles) {
     const matched = findMatchingChange(toolPathKey, changeByRelative, consumedChangeKeys)
     if (matched !== undefined) consumedChangeKeys.add(normalizePathKey(matched.relativePath))
-    const displayPath = matched?.relativePath ?? toolFile.openPath
+    const path = matched?.relativePath ?? toolFile.openPath
+    const external = isArtifactReference(path)
+    const displayPath = external ? producedFileLabel(path) : path
     const computed =
       matched?.evidence === 'filesystemObserved' &&
       matched.additions !== undefined &&
@@ -109,7 +116,7 @@ export function projectTurnChanges(
         : computeNetDiffDelta(toolFile.diffs)
     const unsettledPending = matched !== undefined && isLiveUnsettled(matched)
     files.push({
-      key: normalizePathKey(displayPath),
+      key: normalizePathKey(path),
       displayPath,
       openPath: toolFile.openPath,
       fileName: producedFileLabel(displayPath),
@@ -117,8 +124,10 @@ export function projectTurnChanges(
       additions: computed.additions,
       deletions: computed.deletions,
       hasStats: computed.hasStats,
-      toolDiffs: toolFile.diffs,
-      ...(matched === undefined ? {} : { changeId: matched.changeId }),
+      toolDiffs: external && matched?.diffAvailable ? [] : toolFile.diffs,
+      ...(matched === undefined || (external && !matched.diffAvailable)
+        ? {}
+        : { changeId: matched.changeId }),
       canOpenDiff: true,
       canPreviewInline: true,
       unsettledPending,
@@ -130,10 +139,12 @@ export function projectTurnChanges(
     const hasStats = change.additions !== undefined || change.deletions !== undefined
     files.push({
       key: changeKey,
-      displayPath: change.relativePath,
+      displayPath: isArtifactReference(changeKey)
+        ? producedFileLabel(change.relativePath)
+        : change.relativePath,
       openPath: change.relativePath,
       fileName: producedFileLabel(change.relativePath),
-      directory: directoryPrefix(change.relativePath),
+      directory: isArtifactReference(changeKey) ? '' : directoryPrefix(change.relativePath),
       additions: change.additions ?? 0,
       deletions: change.deletions ?? 0,
       hasStats,
@@ -354,6 +365,7 @@ function findMatchingChange(
   changeByRelative: ReadonlyMap<string, ChangeSetFile>,
   consumed: ReadonlySet<string>,
 ): ChangeSetFile | undefined {
+  if (isArtifactReference(toolPathKey)) return changeByRelative.get(toolPathKey)
   const exact = changeByRelative.get(toolPathKey)
   if (exact !== undefined && !consumed.has(toolPathKey)) return exact
   // A tool diff path can be an absolute host path while `ChangeSetFile.relativePath` is workspace-relative.

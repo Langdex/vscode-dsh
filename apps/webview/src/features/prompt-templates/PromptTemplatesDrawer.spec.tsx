@@ -6,7 +6,6 @@ import type { PromptTemplate, PromptTemplateInsertion, PromptTemplateSummary } f
 
 import { I18nProvider } from '../../i18n.js'
 import { PromptTemplatesDrawer } from './PromptTemplatesDrawer.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 
 const summary: PromptTemplateSummary = {
   templateId: 'dsh-template-1',
@@ -45,13 +44,7 @@ function renderDrawer(
   }
   render(
     <I18nProvider>
-      {focused ? (
-        <ConversationLayoutProvider>
-          <PromptTemplatesDrawer {...props} />
-        </ConversationLayoutProvider>
-      ) : (
-        <PromptTemplatesDrawer {...props} />
-      )}
+      {focused ? <PromptTemplatesDrawer {...props} /> : <PromptTemplatesDrawer {...props} />}
     </I18nProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: `${props.templates.length} templates` }))

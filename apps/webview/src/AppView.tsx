@@ -33,7 +33,6 @@ import type { ModelSelection } from '@dsh-vscode/domain'
 import type { OpenFileCandidate } from './app/store.js'
 import type { useAppController } from './AppController.js'
 import { CONVERSATION_VIEW_IDS } from './app/conversation-view-ids.js'
-import { useConversationLayout } from './app/ConversationLayoutProvider.js'
 import { addDraftQuote, sessionDraftKey } from './app/draft-store.js'
 import { readTimelineNavigationOpen, rememberTimelineNavigationOpen } from './app/ui-preferences.js'
 import { subagentComposerDetails } from './app/store/subagent.js'
@@ -41,7 +40,6 @@ import { isSessionBellNotice } from './app/store/transcript-state.js'
 
 const EMPTY_OPEN_FILE_CANDIDATES: readonly OpenFileCandidate[] = []
 export function AppView(props: ReturnType<typeof useAppController>): ReactElement {
-  const layoutPreference = useConversationLayout()
   const {
     active,
     activeRunning,
@@ -50,7 +48,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     adoptExplicitLocaleFromDsh,
     applyLocale,
     approvalRespondFor,
-    assistantLabel,
     attachedOpenFileIds,
     attachingOpenFileId,
     attachmentPreviewFailures,
@@ -97,6 +94,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     goalOnUpdate,
     headerOnNewSession,
     pluginsRequested,
+    openPlugins,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx,
@@ -503,13 +501,12 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
   notices.push(
     ...[...sessionNotices.values()].reverse().filter((notice) => !dismissedTimelineNotices.has(notice.id)),
   )
-  const focusedSidebarDockedOpen = layoutPreference?.layout === 'focused' && sidebarOpen && sidebarDocked
+  const focusedSidebarDockedOpen = sidebarOpen && sidebarDocked
   return (
     <AppErrorBoundary>
       <main
         className="dsh-app"
         data-dsh-theme={themePreference}
-        data-conversation-layout={layoutPreference?.layout ?? 'classic'}
         data-has-compose-area={hasComposeArea ? 'true' : undefined}
       >
         <AppHeader
@@ -774,9 +771,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       >
                         {t('app.trajectory')}
                       </button>
-                      {layoutPreference?.layout === 'focused' && (
-                        <TabUnderline activeTabId={CONVERSATION_VIEW_IDS[conversationView].tab} />
-                      )}
+                      {<TabUnderline activeTabId={CONVERSATION_VIEW_IDS[conversationView].tab} />}
                     </div>
                     <SubagentDrawer
                       key={`${state.connectionEpoch}:${active.id}`}
@@ -820,7 +815,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                     loadOlder={timelineOnLoadOlderHistory}
                     featureRequest={store.featureRequest}
                     showDshEvents={showDshEvents}
-                    transcriptView={transcriptView}
                     showTrigger={false}
                     onRevealNode={(nodeId) => {
                       setConversationView('chat')
@@ -847,6 +841,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   )}
                   {conversationView === 'chat' ? (
                     <Timeline
+                      key={state.timelineResetKey ?? 0}
                       onOpenRetry={timelineOnOpenRetry}
                       sessionId={active.id}
                       navigationSessionKey={`${state.connectionEpoch}:${active.id}`}
@@ -879,7 +874,6 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       {...(state.timeline.activeTurnStartedAt === undefined
                         ? {}
                         : { activeTurnStartedAt: state.timeline.activeTurnStartedAt })}
-                      assistantLabel={assistantLabel}
                       {...(activeSubagent === undefined ? { onBranch: timelineOnBranch } : {})}
                       branching={branching}
                       onOpenLink={timelineOnOpenLink}
@@ -908,6 +902,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       {...(codingToolsEnabled && backend.kind === 'connected'
                         ? {
                             changes: state.changes,
+                            legacyChangeFallback: state.legacyChangeFallback,
                             onOpenChangeDiff: (changeId) => store.openChangeDiff(changeId),
                             onOpenTurnDiff: (input) => store.openTurnDiff(input),
                             onGetChangeDetail: (changeId) => store.getChangeDetail(changeId),
@@ -969,6 +964,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         <UserQuestionCard
                           key={question.id}
                           question={question}
+                          onOpenPlugins={openPlugins}
                           disabled={respondingInteractionId !== undefined}
                           onRespond={questionRespondFor(question)}
                           onCancel={questionCancelFor(question)}

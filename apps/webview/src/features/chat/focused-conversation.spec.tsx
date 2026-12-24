@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BackendEvent } from '@dsh-vscode/domain'
 import { reduceTimelineBatch, type TimelineNode } from '@dsh-vscode/timeline'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
+import { ReasoningProvider } from '../../app/ReasoningProvider.js'
 import { I18nProvider } from '../../i18n.js'
 import { Timeline } from './Timeline.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
@@ -56,7 +56,7 @@ function session(
   turnDurations?: Readonly<Record<string, number>>,
 ): ReactElement {
   return (
-    <ConversationLayoutProvider initialLayout="focused">
+    <ReasoningProvider>
       <Timeline
         sessionId="fixture"
         nodes={source}
@@ -65,7 +65,7 @@ function session(
         transcriptView={mode}
         {...(reveal === undefined ? {} : { revealTarget: { nodeId: reveal, requestId } })}
       />
-    </ConversationLayoutProvider>
+    </ReasoningProvider>
   )
 }
 
@@ -192,13 +192,11 @@ describe('focused conversation interactions', () => {
   })
 
   it.each([
-    ['focused', 'aborted', false],
-    ['classic', 'aborted', false],
-    ['focused', 'interrupted', true],
-    ['classic', 'interrupted', true],
+    ['aborted', false],
+    ['interrupted', true],
   ] as const)(
-    'shows the stop status beside the timer in %s layout for %s, even across team cards',
-    (layout, reason, messageInterrupted) => {
+    'shows the stop status beside the timer for %s, even across team cards',
+    (reason, messageInterrupted) => {
       const sessionId = 'fixture'
       const events: BackendEvent[] = [
         { type: 'message.user', sessionId, messageId: 'prompt', markdown: 'Review the project' },
@@ -252,14 +250,14 @@ describe('focused conversation interactions', () => {
       const running = reduceTimelineBatch(initial, inputs.slice(0, 5))
       const settled = reduceTimelineBatch(running, inputs.slice(5, 6))
       const content = (source: typeof running, streaming: boolean): ReactElement => (
-        <ConversationLayoutProvider initialLayout={layout}>
+        <ReasoningProvider>
           <Timeline
             sessionId={sessionId}
             nodes={source.nodes}
             turnDurations={source.turnDurations}
             streaming={streaming}
           />
-        </ConversationLayoutProvider>
+        </ReasoningProvider>
       )
       const view = render(content(running, true))
       expect(screen.queryByText(/^Took /u)).toBeNull()
@@ -350,9 +348,9 @@ describe('focused conversation interactions', () => {
       return { ...node, turnCompleted: false }
     })
     const content = (source: readonly TimelineNode[], streaming: boolean): ReactElement => (
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={[...history, ...source]} streaming={streaming} />
-      </ConversationLayoutProvider>
+      </ReasoningProvider>
     )
     const view = render(content(active, true))
     const canvas = view.container.querySelector<HTMLElement>('.dsh-timeline__canvas--virtualized-ready')!
@@ -657,7 +655,7 @@ describe('focused conversation interactions', () => {
         vi.stubGlobal('ResizeObserver', undefined)
       }
       const content = (markdown: string): ReactElement => (
-        <ConversationLayoutProvider initialLayout="focused">
+        <ReasoningProvider>
           <Timeline
             sessionId="fixture"
             nodes={[
@@ -674,7 +672,7 @@ describe('focused conversation interactions', () => {
             ]}
             streaming
           />
-        </ConversationLayoutProvider>
+        </ReasoningProvider>
       )
       const view = render(content('Thinking'))
       if (!detailed)
@@ -747,14 +745,14 @@ describe('focused conversation interactions', () => {
         turnCompleted: false,
       }
       const content = (reply: TimelineNode): ReactElement => (
-        <ConversationLayoutProvider initialLayout="focused">
+        <ReasoningProvider>
           <Timeline
             sessionId="fixture"
             nodes={[...source, reply]}
             streaming={reply.kind === 'assistant-message' && reply.streaming}
             transcriptView={mode}
           />
-        </ConversationLayoutProvider>
+        </ReasoningProvider>
       )
       const view = render(content(answer))
       const outside = screen.getByText(body).closest('.dsh-focused-turn__answer')!
@@ -831,9 +829,9 @@ describe('focused conversation interactions', () => {
       turnCompleted: false,
     }))
     const view = render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={source} streaming transcriptView="verbose" />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     fireEvent.click(view.container.querySelector<HTMLButtonElement>('.dsh-focused-turn__summary')!)
     expect(screen.getByText('Running step 199')).toBeTruthy()
@@ -863,7 +861,7 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('Running step 80')).toBeTruthy()
     expect(screen.queryByText('Running step 79')).toBeNull()
     view.rerender(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline
           sessionId="fixture"
           nodes={[
@@ -882,7 +880,7 @@ describe('focused conversation interactions', () => {
           streaming
           transcriptView="verbose"
         />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     expect(screen.getByText('Running step 80')).toBeTruthy()
     expect(first.getBoundingClientRect().top).toBe(-30)
@@ -970,7 +968,7 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('Failed')).toBeDefined()
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
   })
-  it('opens produced files while the original tool process is collapsed', () => {
+  it('does not promote tool paths to files below the reply', () => {
     const open = vi.fn()
     const source = nodes.map((node) =>
       node.kind === 'tool'
@@ -978,16 +976,12 @@ describe('focused conversation interactions', () => {
         : node,
     )
     render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={source} streaming={false} onOpenLink={open} />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
-    // Produced files stay reachable while the process itself is folded.
     expect(screen.getByRole('button', { name: 'Work completed' })).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Open src/result.ts' }))
-    expect(open).toHaveBeenCalledWith('src/result.ts')
-    // The chip already opens the file, so the row must not offer a second
-    // folder action that only repeats it.
+    expect(screen.queryByText('result.ts')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull()
   })
   it('keeps the report readable inside an expanded finished Turn', () => {
@@ -1039,9 +1033,9 @@ describe('focused conversation interactions', () => {
       reasoning: { markdown: 'Earlier reasoning', streaming: false },
     }
     const content = (source: readonly TimelineNode[]): ReactElement => (
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={source} streaming transcriptView="standard" />
-      </ConversationLayoutProvider>
+      </ReasoningProvider>
     )
     const view = render(content([reply]))
     const body = screen.getByText('Progress already shown').closest('.dsh-focused-turn__answer')!
@@ -1139,7 +1133,7 @@ describe('focused conversation interactions', () => {
             }),
       })
       const viewFor = (streaming: boolean): ReactElement => (
-        <ConversationLayoutProvider initialLayout="focused">
+        <ReasoningProvider>
           <Timeline
             sessionId="fixture"
             nodes={[prompt, answer(streaming)]}
@@ -1147,7 +1141,7 @@ describe('focused conversation interactions', () => {
             streaming={streaming}
             performanceUsage={usageMode}
           />
-        </ConversationLayoutProvider>
+        </ReasoningProvider>
       )
       const view = render(viewFor(true))
       const footer = view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!
@@ -1222,13 +1216,13 @@ describe('focused conversation interactions', () => {
       expect(screen.getByText('23:33').closest('[data-tail-message]')).toBeNull()
 
       history.rerender(
-        <ConversationLayoutProvider initialLayout="focused">
+        <ReasoningProvider>
           <Timeline
             sessionId="fixture"
             nodes={[prompt, answer(false), { ...prompt, id: 'next', markdown: 'Continue' }]}
             streaming={false}
           />
-        </ConversationLayoutProvider>,
+        </ReasoningProvider>,
       )
       const lastRow = screen.getByText('Continue').closest<HTMLElement>('[data-tail-message]')!
       expect(within(lastRow).getByRole('button', { name: 'Copy' })).toBeDefined()
@@ -1237,7 +1231,7 @@ describe('focused conversation interactions', () => {
     },
   )
 
-  it('keeps usage in the action row below produced files', () => {
+  it('keeps usage in the action row of the footer after tool edits', () => {
     const source = nodes.map((node) =>
       node.kind === 'tool'
         ? { ...node, tool: { ...node.tool, category: 'edit', locations: [{ path: 'src/result.ts' }] } }
@@ -1248,12 +1242,7 @@ describe('focused conversation interactions', () => {
     const view = render(session('standard', source))
     const turn = view.container.querySelector('.dsh-focused-turn')!
     const footer = turn.lastElementChild as HTMLElement
-    const produced = turn.querySelector('.dsh-timeline__produced-files')!
     expect(footer.classList.contains('dsh-focused-turn__footer')).toBe(true)
-    // The footer closes the Turn: produced files first, controls after them.
-    expect(produced.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
     const usage = within(footer).getByRole('button', { name: 'Turn usage: Usage 15 tok' })
     const copy = within(footer).getByRole('button', { name: 'Copy' })
     expect(usage.closest('.dsh-message-actions')).toBe(copy.closest('.dsh-message-actions'))
@@ -1268,9 +1257,9 @@ describe('focused conversation interactions', () => {
       node.id === 'answer' && node.kind === 'assistant-message' ? { ...node, turnEndSequence: 44 } : node,
     )
     render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={source} streaming={false} onBranch={branch} />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Branch into a new conversation' }))
     expect(branch).toHaveBeenCalledWith(44)
@@ -1325,9 +1314,9 @@ describe('focused conversation interactions', () => {
   it('uses the original final sequence for branching', () => {
     const onBranch = vi.fn()
     render(
-      <ConversationLayoutProvider initialLayout="focused">
+      <ReasoningProvider>
         <Timeline sessionId="fixture" nodes={nodes} streaming={false} onBranch={onBranch} />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: /branch/i }))
     expect(onBranch).toHaveBeenCalledWith(42)
@@ -1413,7 +1402,7 @@ describe('focused conversation interactions', () => {
     const translate = (key: string): string =>
       key === 'tool.sandbox.windowsAccessDenied' ? 'Sandbox permission guidance' : key
     const view = render(
-      <ConversationLayoutProvider>
+      <ReasoningProvider>
         <FocusedToolActivity
           tools={[tool]}
           expanded={new Set(['focused-tools:sandbox', 'sandbox'])}
@@ -1421,7 +1410,7 @@ describe('focused conversation interactions', () => {
           translate={translate}
           transcriptView="standard"
         />
-      </ConversationLayoutProvider>,
+      </ReasoningProvider>,
     )
     expect(within(screen.getByRole('alert')).getByText('Sandbox permission guidance')).toBeDefined()
     expect(view.container.textContent).not.toContain('SetNamedSecurityInfoW')

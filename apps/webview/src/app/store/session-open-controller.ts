@@ -27,6 +27,14 @@ import type { createFeatureActions } from './feature-actions.js'
 import type { createJobActions } from './job-actions.js'
 import type { createFeedbackCache } from './feedback-cache.js'
 
+// A forced reopen can drop older pages without changing session identity.
+// Discard stale scroll offsets only when the beginning of the window changes.
+function timelineResetKey(current: AppState, next: AppState['timeline']): number {
+  const previous = current.timeline
+  const key = current.timelineResetKey ?? 0
+  return previous.sessionId === next.sessionId && previous.nodes[0]?.id !== next.nodes[0]?.id ? key + 1 : key
+}
+
 export type SubagentOpenResolution =
   | { readonly kind: 'subagent'; readonly entry: SubagentView; readonly parentAvailable: boolean }
   | { readonly kind: 'session'; readonly sessionId: string }
@@ -256,6 +264,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             liveNotificationIds: [],
             timeline,
             transcript,
+            timelineResetKey: timelineResetKey(current, timeline),
             historyHasMore: transcript.hasMore,
             historyBeforeSequence: transcript.beforeSequence,
             historyLoading: false,
@@ -292,6 +301,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             subagents: EMPTY_SUBAGENT_CATALOG,
             activeSubagent: undefined,
             changes: [],
+            legacyChangeFallback: false,
             changesRefreshFailed: false,
             changesLoading: false,
             // A refresh superseded by this open can no longer clear its own
@@ -433,6 +443,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             },
             timeline,
             transcript,
+            timelineResetKey: timelineResetKey(current, timeline),
             historyHasMore: transcript.hasMore,
             historyBeforeSequence: transcript.beforeSequence,
             historyLoading: false,
@@ -461,6 +472,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             subagents: EMPTY_SUBAGENT_CATALOG,
             commands: [],
             changes: [],
+            legacyChangeFallback: false,
             changesRefreshFailed: false,
             changesLoading: false,
             editorContextLoading: false,

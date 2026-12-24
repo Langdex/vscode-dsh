@@ -1,21 +1,16 @@
-import { type AssistantTiming, type TimelineNode, type TurnTokenUsage } from '@dsh-vscode/timeline'
-import type { MessageImageReference, TokenUsage } from '@dsh-vscode/domain'
+import type { TimelineNode } from '@dsh-vscode/timeline'
 import {
   DEFAULT_VIRTUALIZATION_PAYLOAD_THRESHOLD,
   DEFAULT_VIRTUALIZATION_THRESHOLD,
 } from '../../components/common/index.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
-import type { TranscriptViewMode } from '../../app/ui-preferences.js'
 import type { Translate } from '../../i18n.js'
 import {
-  assistantBlocksFromAggregates,
   type AssistantContentBlock,
-  type AssistantTurnNode,
   type DisplayTimelineNode,
   type ContextInjectionGroupNode,
   type DshEventGroupNode,
   type DshEventNode,
-  type ReasoningBlock,
 } from './timeline-shared.js'
 import {
   isAutomationTriggerNode,
@@ -278,7 +273,6 @@ export function formatEventPayload(value: unknown, t: Translate = (key) => key):
 interface DisplayNodeProjectionCache {
   readonly sourceNodes: readonly TimelineNode[]
   readonly showDshEvents: boolean
-  readonly transcriptView: TranscriptViewMode
   /** Raw-node prefix that ends at a collapse/event boundary. */
   readonly stableRawLength: number
   /** Display nodes corresponding to the stable raw prefix. */
@@ -292,19 +286,45 @@ interface DisplayNodeProjection {
   readonly cache: DisplayNodeProjectionCache
 }
 
+// Keep the raw event order intact. Only move delivery rows in the conversation,
+// before grouping tools, so a presentation cannot split a turn or enter its fold.
+function afterReplies(nodes: readonly TimelineNode[]): readonly TimelineNode[] {
+  if (!nodes.some((node) => node.kind === 'deliverables')) return nodes
+  const replies = new Map<number, number>()
+  nodes.forEach((node, index) => {
+    if (node.kind === 'assistant-message' && node.turn !== undefined && node.markdown.trim() !== '')
+      replies.set(node.turn, index)
+  })
+  const pending = new Map<number, TimelineNode[]>()
+  const result: TimelineNode[] = []
+  nodes.forEach((node, index) => {
+    if (node.kind === 'deliverables') {
+      const target = replies.get(node.turn)
+      if (target !== undefined && target > index) {
+        const group = pending.get(target) ?? []
+        group.push(node)
+        pending.set(target, group)
+        return
+      }
+    }
+    result.push(node)
+    const group = pending.get(index)
+    if (group !== undefined) result.push(...group)
+  })
+  return result
+}
+
 export function createDisplayNodeProjector(): (
   nodes: readonly TimelineNode[],
   showDshEvents: boolean,
-  transcriptView: TranscriptViewMode,
   nodeChangeStart?: number,
   nodeChangeBase?: readonly TimelineNode[],
 ) => DisplayNodeProjection {
   let previous: DisplayNodeProjectionCache | undefined
-  return (nodes, showDshEvents, transcriptView, nodeChangeStart, nodeChangeBase) => {
+  return (nodes, showDshEvents, nodeChangeStart, nodeChangeBase) => {
     const projection = projectDisplayNodes(
-      nodes,
+      afterReplies(nodes),
       showDshEvents,
-      transcriptView,
       previous,
       nodeChangeStart,
       nodeChangeBase,
@@ -317,14 +337,13 @@ export function createDisplayNodeProjector(): (
 function projectDisplayNodes(
   nodes: readonly TimelineNode[],
   showDshEvents: boolean,
-  transcriptView: TranscriptViewMode,
   previous: DisplayNodeProjectionCache | undefined,
   nodeChangeStart?: number,
   nodeChangeBase?: readonly TimelineNode[],
 ): DisplayNodeProjection {
   let start = 0
   let prefix: readonly DisplayTimelineNode[] = []
-  if (previous?.showDshEvents === showDshEvents && previous.transcriptView === transcriptView) {
+  if (previous?.showDshEvents === showDshEvents) {
     const commonPrefix =
       nodeChangeStart === undefined || nodeChangeBase !== previous.sourceNodes
         ? commonNodePrefixLength(previous.sourceNodes, nodes)
@@ -340,8 +359,7 @@ function projectDisplayNodes(
   const project = (
     visible: readonly DisplayTimelineNode[],
     stable: readonly DisplayTimelineNode[],
-  ): readonly DisplayTimelineNode[] =>
-    transcriptView === 'verbose' ? [...stable, ...visible] : collapseAssistantTurns(visible, stable)
+  ): readonly DisplayTimelineNode[] => [...stable, ...visible]
   const projected = project(display, prefix)
   const stableRawLength = latestDisplayBoundary(nodes, start)
   let stableDisplayNodes = prefix
@@ -359,7 +377,6 @@ function projectDisplayNodes(
     cache: {
       sourceNodes: nodes,
       showDshEvents,
-      transcriptView,
       stableRawLength,
       stableDisplayNodes,
     },
@@ -459,142 +476,6 @@ function prepareVisibleNodes(
   return display
 }
 
-interface PendingAssistantWork {
-  readonly id: string
-  messageTime?: number | undefined
-  modelLabel?: string
-  timing?: AssistantTiming
-  usage?: TokenUsage
-  turnUsage?: TurnTokenUsage | undefined
-  images?: readonly MessageImageReference[]
-  reasoning?: Pick<ReasoningBlock, 'markdown' | 'streaming'> | undefined
-  readonly tools: ToolTimelineNode[]
-  readonly blocks: AssistantContentBlock[]
-  markdown: string
-  streaming: boolean
-  sequence?: number
-  turn?: number
-  step?: number
-  turnCompleted?: boolean
-  turnEndSequence?: number | undefined
-  interrupted?: true
-}
-
-function collapseAssistantTurns(
-  nodes: readonly DisplayTimelineNode[],
-  initial: readonly DisplayTimelineNode[] = [],
-): readonly DisplayTimelineNode[] {
-  const collapsed: DisplayTimelineNode[] = [...initial]
-  let pending: PendingAssistantWork | undefined
-
-  const flush = (): void => {
-    if (pending === undefined) return
-    collapsed.push({
-      kind: 'assistant-turn',
-      id: `assistant-turn:${pending.id}`,
-      ...(pending.messageTime === undefined ? {} : { messageTime: pending.messageTime }),
-      ...(pending.modelLabel === undefined ? {} : { modelLabel: pending.modelLabel }),
-      ...(pending.timing === undefined ? {} : { timing: pending.timing }),
-      ...(pending.usage === undefined ? {} : { usage: pending.usage }),
-      ...(pending.turnUsage === undefined ? {} : { turnUsage: pending.turnUsage }),
-      ...(pending.images === undefined ? {} : { images: pending.images }),
-      ...(pending.reasoning === undefined ? {} : { reasoning: pending.reasoning }),
-      tools: pending.tools,
-      blocks: pending.blocks,
-      markdown: pending.markdown,
-      streaming: pending.streaming || pending.reasoning?.streaming === true,
-      ...(pending.sequence === undefined ? {} : { sequence: pending.sequence }),
-      ...(pending.turn === undefined ? {} : { turn: pending.turn }),
-      ...(pending.step === undefined ? {} : { step: pending.step }),
-      ...(pending.turnCompleted === undefined ? {} : { turnCompleted: pending.turnCompleted }),
-      ...(pending.turnEndSequence === undefined ? {} : { turnEndSequence: pending.turnEndSequence }),
-      ...(pending.interrupted === undefined ? {} : { interrupted: pending.interrupted }),
-    })
-    pending = undefined
-  }
-
-  for (const node of nodes) {
-    if (pending !== undefined && isAssistantWorkNode(node) && !canJoinPending(pending, node)) flush()
-    if (node.kind === 'reasoning') {
-      if (pending === undefined) {
-        const previous = collapsed[collapsed.length - 1]
-        if (previous?.kind === 'assistant-message' && canJoinPrevious(previous, node)) {
-          collapsed.pop()
-          pending = pendingFromAssistantMessage(previous)
-        } else if (previous?.kind === 'assistant-turn' && canJoinPrevious(previous, node)) {
-          collapsed.pop()
-          pending = pendingFromAssistantTurn(previous)
-        } else {
-          pending = { id: node.id, tools: [], blocks: [], markdown: '', streaming: false }
-        }
-      }
-      pending.reasoning = appendReasoning(pending.reasoning, node)
-      appendReasoningContent(pending.blocks, node.id, node)
-      continue
-    }
-    if (node.kind === 'tool') {
-      if (pending === undefined) {
-        const previous = collapsed[collapsed.length - 1]
-        if (previous?.kind === 'assistant-message' && canJoinPrevious(previous, node)) {
-          collapsed.pop()
-          pending = pendingFromAssistantMessage(previous)
-        } else if (previous?.kind === 'assistant-turn' && canJoinPrevious(previous, node)) {
-          collapsed.pop()
-          pending = pendingFromAssistantTurn(previous)
-        } else pending = { id: node.id, tools: [], blocks: [], markdown: '', streaming: false }
-      }
-      pending.tools.push(node)
-      if (pending.turn === undefined && node.tool.turn !== undefined) pending.turn = node.tool.turn
-      pending.blocks.push({ kind: 'tool', node })
-      continue
-    }
-    if (node.kind === 'assistant-message') {
-      const hasVisibleOutput = node.markdown.trim() !== '' || (node.images?.length ?? 0) > 0
-      if (pending !== undefined) {
-        if (node.modelLabel !== undefined) pending.modelLabel = node.modelLabel
-        if (node.timing !== undefined) pending.timing = node.timing
-        if (node.usage !== undefined) pending.usage = node.usage
-        if (node.images !== undefined) pending.images = mergeImages(pending.images, node.images)
-        if (node.sequence !== undefined) pending.sequence = node.sequence
-        if (node.turn !== undefined) pending.turn = node.turn
-        if (node.step !== undefined) pending.step = node.step
-        if (node.turnCompleted !== undefined) pending.turnCompleted = node.turnCompleted
-        pending.turnEndSequence = node.turnEndSequence
-        pending.turnUsage = node.turnUsage
-        if (node.interrupted !== undefined) pending.interrupted = node.interrupted
-        pending.reasoning = appendReasoning(pending.reasoning, node.reasoning)
-        if (node.reasoning !== undefined) appendReasoningContent(pending.blocks, node.id, node.reasoning)
-        if (hasVisibleOutput) {
-          pending.messageTime = node.messageTime
-          appendMessageContent(pending.blocks, node)
-        }
-        pending.markdown = joinAssistantMarkdown(pending.markdown, node.markdown)
-        pending.streaming = node.streaming
-        if (!hasVisibleOutput) continue
-
-        collapsed.push(toAssistantTurn(pending, node.id))
-        pending = undefined
-        continue
-      }
-      if (node.reasoning !== undefined) {
-        if (hasVisibleOutput) {
-          collapsed.push(toAssistantTurn(pendingFromAssistantMessage(node), node.id))
-        } else {
-          pending = pendingFromAssistantMessage(node)
-        }
-        continue
-      }
-      collapsed.push(node)
-      continue
-    }
-
-    flush()
-    collapsed.push(node)
-  }
-  flush()
-  return collapsed
-}
-
 function isAssistantWorkNode(node: DisplayTimelineNode): node is AssistantWorkNode {
   return (
     node.kind === 'assistant-message' ||
@@ -609,203 +490,3 @@ type AssistantWorkNode =
   | Extract<DisplayTimelineNode, { readonly kind: 'assistant-turn' }>
   | Extract<DisplayTimelineNode, { readonly kind: 'reasoning' }>
   | ToolTimelineNode
-
-function canJoinPrevious(
-  previous: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }> | AssistantTurnNode,
-  next: AssistantWorkNode,
-): boolean {
-  return canJoinPending(
-    previous.kind === 'assistant-message'
-      ? pendingFromAssistantMessage(previous)
-      : pendingFromAssistantTurn(previous),
-    next,
-  )
-}
-
-function canJoinPending(pending: PendingAssistantWork, next: AssistantWorkNode): boolean {
-  const nextTurn = assistantWorkTurn(next)
-  if (pending.turn !== undefined && nextTurn !== undefined) return pending.turn === nextTurn
-  // A durable completed turn is a boundary even when a legacy reasoning node
-  // lacks turn metadata. The following assistant message can still adopt this
-  // pending reasoning block as its own turn because pending has no turn yet.
-  if (pending.turnCompleted === true && nextTurn === undefined) return false
-  return true
-}
-
-function assistantWorkTurn(node: AssistantWorkNode): number | undefined {
-  if (node.kind === 'tool') return node.tool.turn
-  if (node.kind === 'reasoning') return undefined
-  return node.turn
-}
-
-function pendingFromAssistantMessage(
-  node: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }>,
-): PendingAssistantWork {
-  return {
-    id: node.id,
-    messageTime: node.messageTime,
-    ...(node.modelLabel === undefined ? {} : { modelLabel: node.modelLabel }),
-    ...(node.timing === undefined ? {} : { timing: node.timing }),
-    ...(node.usage === undefined ? {} : { usage: node.usage }),
-    ...(node.turnUsage === undefined ? {} : { turnUsage: node.turnUsage }),
-    ...(node.images === undefined ? {} : { images: node.images }),
-    ...(node.reasoning === undefined ? {} : { reasoning: node.reasoning }),
-    tools: [],
-    blocks: assistantContentBlocksFromMessage(node),
-    markdown: node.markdown,
-    streaming: node.streaming,
-    ...(node.sequence === undefined ? {} : { sequence: node.sequence }),
-    ...(node.turn === undefined ? {} : { turn: node.turn }),
-    ...(node.step === undefined ? {} : { step: node.step }),
-    ...(node.turnCompleted === undefined ? {} : { turnCompleted: node.turnCompleted }),
-    ...(node.turnEndSequence === undefined ? {} : { turnEndSequence: node.turnEndSequence }),
-    ...(node.interrupted === undefined ? {} : { interrupted: node.interrupted }),
-  }
-}
-
-function pendingFromAssistantTurn(node: AssistantTurnNode): PendingAssistantWork {
-  return {
-    id: node.id,
-    messageTime: node.messageTime,
-    ...(node.modelLabel === undefined ? {} : { modelLabel: node.modelLabel }),
-    ...(node.timing === undefined ? {} : { timing: node.timing }),
-    ...(node.usage === undefined ? {} : { usage: node.usage }),
-    ...(node.turnUsage === undefined ? {} : { turnUsage: node.turnUsage }),
-    ...(node.images === undefined ? {} : { images: node.images }),
-    ...(node.reasoning === undefined ? {} : { reasoning: node.reasoning }),
-    tools: [...node.tools],
-    blocks: [...assistantBlocks(node)],
-    markdown: node.markdown,
-    streaming: node.streaming,
-    ...(node.sequence === undefined ? {} : { sequence: node.sequence }),
-    ...(node.turn === undefined ? {} : { turn: node.turn }),
-    ...(node.step === undefined ? {} : { step: node.step }),
-    ...(node.turnCompleted === undefined ? {} : { turnCompleted: node.turnCompleted }),
-    ...(node.turnEndSequence === undefined ? {} : { turnEndSequence: node.turnEndSequence }),
-    ...(node.interrupted === undefined ? {} : { interrupted: node.interrupted }),
-  }
-}
-
-function assistantBlocks(node: AssistantTurnNode): readonly AssistantContentBlock[] {
-  return node.blocks.length === 0 ? assistantBlocksFromAggregates(node) : node.blocks
-}
-
-function assistantContentBlocksFromMessage(
-  node: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }>,
-): AssistantContentBlock[] {
-  const blocks: AssistantContentBlock[] = []
-  if (node.reasoning !== undefined) appendReasoningContent(blocks, node.id, node.reasoning)
-  if (node.markdown.trim() !== '' || (node.images?.length ?? 0) > 0) appendMessageContent(blocks, node)
-  return blocks
-}
-
-function appendReasoningContent(
-  blocks: AssistantContentBlock[],
-  id: string,
-  reasoning: Pick<ReasoningBlock, 'markdown' | 'streaming'>,
-): void {
-  const current = blocks.at(-1)
-  if (current?.kind !== 'reasoning') {
-    blocks.push({ kind: 'reasoning', id, markdown: reasoning.markdown, streaming: reasoning.streaming })
-    return
-  }
-  const merged = appendReasoning(current, reasoning)
-  if (merged === undefined) return
-  blocks[blocks.length - 1] = { kind: 'reasoning', id: current.id, ...merged }
-}
-
-function appendMessageContent(
-  blocks: AssistantContentBlock[],
-  node: Extract<DisplayTimelineNode, { readonly kind: 'assistant-message' }>,
-): void {
-  const current = blocks[blocks.length - 1]
-  if (current?.kind === 'message' && current.id === node.id) {
-    const images = mergeImages(current.images, node.images ?? [])
-    blocks[blocks.length - 1] = {
-      kind: 'message',
-      id: current.id,
-      markdown: joinAssistantMarkdown(current.markdown, node.markdown),
-      streaming: node.streaming,
-      ...(images.length === 0 ? {} : { images }),
-    }
-    return
-  }
-  blocks.push({
-    kind: 'message',
-    id: node.id,
-    markdown: node.markdown,
-    streaming: node.streaming,
-    ...(node.images === undefined ? {} : { images: node.images }),
-  })
-}
-
-function toAssistantTurn(pending: PendingAssistantWork, id: string): AssistantTurnNode {
-  return {
-    kind: 'assistant-turn',
-    id: `assistant-turn:${id}`,
-    ...(pending.messageTime === undefined ? {} : { messageTime: pending.messageTime }),
-    ...(pending.modelLabel === undefined ? {} : { modelLabel: pending.modelLabel }),
-    ...(pending.timing === undefined ? {} : { timing: pending.timing }),
-    ...(pending.usage === undefined ? {} : { usage: pending.usage }),
-    ...(pending.turnUsage === undefined ? {} : { turnUsage: pending.turnUsage }),
-    ...(pending.images === undefined ? {} : { images: pending.images }),
-    ...(pending.reasoning === undefined ? {} : { reasoning: pending.reasoning }),
-    tools: pending.tools,
-    blocks: pending.blocks,
-    markdown: pending.markdown,
-    streaming: pending.streaming || pending.reasoning?.streaming === true,
-    ...(pending.sequence === undefined ? {} : { sequence: pending.sequence }),
-    ...(pending.turn === undefined ? {} : { turn: pending.turn }),
-    ...(pending.step === undefined ? {} : { step: pending.step }),
-    ...(pending.turnCompleted === undefined ? {} : { turnCompleted: pending.turnCompleted }),
-    ...(pending.turnEndSequence === undefined ? {} : { turnEndSequence: pending.turnEndSequence }),
-    ...(pending.interrupted === undefined ? {} : { interrupted: pending.interrupted }),
-  }
-}
-
-function mergeImages(
-  left: readonly MessageImageReference[] | undefined,
-  right: readonly MessageImageReference[],
-): readonly MessageImageReference[] {
-  if (left === undefined || left.length === 0) return right
-  if (right.length === 0) return left
-  const result = [...left]
-  const seen = new Set(result.map((image) => image.attachmentId))
-  for (const image of right) {
-    if (seen.has(image.attachmentId)) continue
-    seen.add(image.attachmentId)
-    result.push(image)
-    if (result.length >= 32) break
-  }
-  return result
-}
-
-function joinAssistantMarkdown(left: string, right: string): string {
-  if (left.trim() === '') return right
-  if (right.trim() === '') return left
-  if (left === right || left.endsWith(right)) return left
-  if (right.startsWith(left)) return right
-  return `${left}\n\n${right}`
-}
-
-function appendReasoning(
-  left: Pick<ReasoningBlock, 'markdown' | 'streaming'> | undefined,
-  right: Pick<ReasoningBlock, 'markdown' | 'streaming'> | undefined,
-): Pick<ReasoningBlock, 'markdown' | 'streaming'> | undefined {
-  if (left === undefined) return right
-  if (right === undefined) return left
-  return {
-    markdown: joinReasoning(left.markdown, right.markdown),
-    streaming: left.streaming || right.streaming,
-  }
-}
-
-function joinReasoning(left: string, right: string): string {
-  if (left === '') return right
-  if (right === '') return left
-  // A completed assistant message may repeat the reasoning already delivered
-  // by deltas. Keep one copy instead of showing a duplicated chain of thought.
-  if (left === right || left.endsWith(right)) return left
-  if (right.startsWith(left)) return right
-  return `${left}\n\n${right}`
-}

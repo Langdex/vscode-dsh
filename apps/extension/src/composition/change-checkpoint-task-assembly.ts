@@ -1,3 +1,4 @@
+import type { SessionArtifacts } from '../navigation/session-artifacts.js'
 import * as vscode from 'vscode'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
@@ -60,6 +61,7 @@ export interface TaskFocusState {
 }
 
 export interface ChangeCheckpointTaskDependencies {
+  readonly artifacts?: SessionArtifacts
   readonly context: vscode.ExtensionContext
   readonly diagnostics: RedactedDiagnostics
   readonly post: PostHostMessage
@@ -131,6 +133,7 @@ export function createChangeCheckpointTaskAssembly(
     )
   }
   const changeTracker = new ChangeSetTracker({
+    externalArtifact: (source) => deps.artifacts?.register(source),
     onInvalidate: (sessionId) => {
       void postChangeFeatureEvent({ sessionId })
     },

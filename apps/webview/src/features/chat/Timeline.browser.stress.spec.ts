@@ -174,17 +174,16 @@ it.skipIf(browser === undefined)(
           true,
         )
       }
-      for (const layout of ['focused', 'classic']) {
+      {
         await send('Page.navigate', {
-          url: `${origin}/__work_log_${process.pid}.html?tool-heights=1&layout=${layout}`,
+          url: `${origin}/__work_log_${process.pid}.html?tool-heights=1`,
         })
-        const groupSelector =
-          layout === 'focused' ? '.dsh-focused-tools__summary' : '.dsh-timeline__tool-group-summary'
+        const groupSelector = '.dsh-focused-tools__summary'
         await expect
           .poll(
             async () => {
               try {
-                return await evaluate(`location.search.includes('tool-heights=1&layout=${layout}') &&
+                return await evaluate(`location.search.includes('tool-heights=1') &&
               !!document.querySelector('.dsh-timeline')`)
               } catch {
                 return false
@@ -195,7 +194,9 @@ it.skipIf(browser === undefined)(
           .toBe(true)
         const heights = (await evaluate(`(async () => {
           const nextFrame = () => new Promise(requestAnimationFrame);
-          const process = document.querySelector('.dsh-focused-turn__summary');
+          document.querySelector('.dsh-focused-turn__finish-summary[aria-expanded="false"]')?.click();
+          await nextFrame();
+          const process = document.querySelector('.dsh-focused-turn__summary:not(.dsh-focused-turn__finish-summary)');
           if (process?.getAttribute('aria-expanded') === 'false') process.click();
           await nextFrame();
           const group = document.querySelector('${groupSelector}');
@@ -231,20 +232,20 @@ it.skipIf(browser === undefined)(
         expect(Object.keys(heights.collapsed)).toHaveLength(9)
         expect(heights.search).toBeGreaterThan(0)
         for (const [id, height] of Object.entries(heights.collapsed))
-          expect(height, `${layout} ${id} collapsed`).toBeCloseTo(heights.search, 1)
+          expect(height, `${id} collapsed`).toBeCloseTo(heights.search, 1)
         for (const { id, height } of heights.expanded)
-          expect(height, `${layout} ${id} expanded`).toBeCloseTo(heights.search, 1)
+          expect(height, `${id} expanded`).toBeCloseTo(heights.search, 1)
       }
-      for (const layout of ['focused', 'classic']) {
+      {
         await send('Page.navigate', {
-          url: `${origin}/__work_log_${process.pid}.html?navigation=1&layout=${layout}`,
+          url: `${origin}/__work_log_${process.pid}.html?navigation=1`,
         })
         await expect
           .poll(
             async () => {
               try {
                 return await evaluate(
-                  `location.search.includes('layout=${layout}') && !!window.setNavigationOpen`,
+                  `location.search.includes('navigation=1') && !!window.setNavigationOpen`,
                 )
               } catch {
                 return false
@@ -395,10 +396,7 @@ it.skipIf(browser === undefined)(
           await animateNavigation(open)
           const afterToggle = await readPosition(beforeToggle.id)
           expect(afterToggle).toMatchObject({ id: beforeToggle.id, follow: 'free' })
-          expect(
-            Math.abs(afterToggle.offset - beforeToggle.offset),
-            `${layout} open=${open}`,
-          ).toBeLessThanOrEqual(2)
+          expect(Math.abs(afterToggle.offset - beforeToggle.offset), `open=${open}`).toBeLessThanOrEqual(2)
         }
         await evaluate("document.documentElement.style.zoom = '1.5'")
         let scrollHeight: number | undefined
@@ -483,10 +481,17 @@ it.skipIf(browser === undefined)(
           .poll(() => evaluate("document.querySelector('.dsh-conversation-navigation') === null"))
           .toBe(true)
         expect(await transcriptScrollbar()).toMatchObject({ gutter: 'stable', width: 'thin' })
-        if (layout === 'focused') {
+        {
           await evaluate("document.documentElement.style.zoom = '1'; window.openIndexedNavigation()")
           await expect
-            .poll(() => evaluate("document.querySelectorAll('.dsh-conversation-navigation__marker').length"))
+            // Virtualization mounts only a subset of the 56 indexed messages.
+            .poll(() =>
+              evaluate(`(() => {
+              const track = document.querySelector('.dsh-conversation-navigation__track');
+              const marker = track.querySelector('[data-marker-index]');
+              return parseFloat(track.style.getPropertyValue('--dsh-navigation-track-height')) / parseFloat(marker.style.height);
+            })()`),
+            )
             .toBe(56)
           expect(await evaluate('document.querySelector(\'[data-node-id="prompt-40"]\') === null')).toBe(true)
           await expect
@@ -508,6 +513,13 @@ it.skipIf(browser === undefined)(
           await evaluate('window.finishIndexedPage()')
           await expect
             .poll(() =>
+              evaluate(
+                `document.querySelector('.dsh-conversation-navigation [aria-label="Prompt 40"]')?.dataset.markerIndex`,
+              ),
+            )
+            .toBe('40')
+          await expect
+            .poll(() =>
               evaluate("document.querySelector('.dsh-conversation-navigation__scroll').dataset.overflow"),
             )
             .toBe('true')
@@ -519,7 +531,8 @@ it.skipIf(browser === undefined)(
             return { scrollTop: viewport.scrollTop, markerTop: marker.getBoundingClientRect().top };
           })()`)) as { scrollTop: number; markerTop: number }
           expect(afterIndexFinishes.scrollTop).toBeCloseTo(beforeIndexFinishes.scrollTop, 0)
-          expect(afterIndexFinishes.markerTop).toBeGreaterThan(beforeIndexFinishes.markerTop)
+          // Both pages overflow, so prepending markers keeps the pending jump anchored.
+          expect(afterIndexFinishes.markerTop).toBeCloseTo(beforeIndexFinishes.markerTop, 0)
           const landing = (await evaluate(`(async () => {
             window.finishIndexedBody();
             const offsets = [];
@@ -1150,7 +1163,97 @@ it.skipIf(browser === undefined)(
       }
       await showWorkLog('mode=compact&chevrons=1')
       await checkDisclosureChevrons()
-      let completionLayout: string | undefined
+      {
+        await send('Page.navigate', {
+          url: `${origin}/__work_log_${process.pid}.html?completion=1`,
+        })
+        let completionReady = false
+        for (let attempt = 0; attempt < 100 && !completionReady; attempt++) {
+          await delay(50)
+          try {
+            completionReady =
+              (await evaluate(
+                `location.search.includes('completion=1') && typeof window.finishReply === 'function'`,
+              )) === true
+          } catch {
+            /* Wait for the new document. */
+          }
+        }
+        expect(completionReady).toBe(true)
+        const continued = (await evaluate('window.continueConversation()')) as {
+          x: number
+          y: number
+          top: number
+        }
+        const positions = [continued.top]
+        for (let i = 0; i < 4; i++) {
+          await send('Input.dispatchMouseEvent', {
+            type: 'mouseWheel',
+            x: continued.x,
+            y: continued.y,
+            deltaX: 0,
+            deltaY: -48,
+          })
+          await delay(300)
+          await evaluate("document.querySelector('.dsh-timeline').dispatchEvent(new Event('scroll'))")
+          await delay(180)
+          positions.push((await evaluate("document.querySelector('.dsh-timeline').scrollTop")) as number)
+        }
+        for (let i = 1; i < positions.length; i++)
+          expect(positions[i - 1]! - positions[i]!, JSON.stringify(positions)).toBeGreaterThan(40)
+        for (const remount of [false, true]) {
+          for (const count of [5, 80]) {
+            const gaps = (await evaluate(
+              `window.openHistory(${JSON.stringify({ remount, count })})`,
+            )) as number[]
+            expect(Math.max(...gaps), JSON.stringify({ remount, count, gaps })).toBeLessThanOrEqual(2)
+          }
+        }
+        await evaluate('window.beginReply({ work: false })')
+        await delay(500)
+        const burst = (await evaluate(`(() => {
+            const viewport = document.querySelector('.dsh-timeline');
+            const status = viewport.querySelector('.dsh-timeline__tail-footer');
+            const canvas = viewport.querySelector('.dsh-timeline__canvas');
+            const rect = viewport.getBoundingClientRect();
+            const before = status.getBoundingClientRect().bottom;
+            const block = document.createElement('div');
+            block.style.height = '320px';
+            canvas.lastElementChild.append(block);
+            return { before, after: status.getBoundingClientRect().bottom,
+              bottom: rect.top + viewport.clientTop + viewport.clientHeight,
+              gap: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
+              x: rect.left + 20, y: rect.top + rect.height / 2 };
+          })()`)) as { before: number; after: number; bottom: number; gap: number; x: number; y: number }
+        expect(burst.gap).toBeGreaterThan(300)
+        expect(Math.abs(burst.after - burst.before)).toBeLessThanOrEqual(1)
+        expect(Math.abs(burst.after - burst.bottom)).toBeLessThanOrEqual(2)
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseWheel',
+          x: burst.x,
+          y: burst.y,
+          deltaX: 0,
+          deltaY: -360,
+        })
+        await delay(200)
+        expect(
+          await evaluate(`(() => {
+              const viewport = document.querySelector('.dsh-timeline');
+              const status = viewport.querySelector('.dsh-timeline__tail-footer');
+              return viewport.dataset.scrollFollow === 'free' &&
+                status.getBoundingClientRect().top >= viewport.getBoundingClientRect().bottom;
+            })()`),
+        ).toBe(true)
+        const readerBefore = (await evaluate("document.querySelector('.dsh-timeline').scrollTop")) as number
+        await evaluate("window.finishReply({ order: 'late turn end' })")
+        await delay(620)
+        const readerAfter = (await evaluate(`(() => {
+            const viewport = document.querySelector('.dsh-timeline');
+            return { top: viewport.scrollTop, follow: viewport.dataset.scrollFollow };
+          })()`)) as { top: number; follow: string }
+        expect(readerAfter.follow).toBe('free')
+        expect(Math.abs(readerAfter.top - readerBefore)).toBeLessThanOrEqual(1)
+      }
       for (const scenario of [
         { order: 'async content resize', work: false, shortHistory: true },
         { order: 'async content resize', work: false },
@@ -1167,84 +1270,8 @@ it.skipIf(browser === undefined)(
         { order: 'status first', finalBatch: 8 },
         { order: 'text first', finalBatch: 8 },
         { order: 'late turn end', work: false, usageMode: 'compact' },
-        { order: 'together', layout: 'classic', work: false, shortHistory: true },
-        { order: 'late turn end', layout: 'classic', work: false },
-        { order: 'async content resize', layout: 'classic', work: false },
+        { order: 'late turn end', work: false },
       ]) {
-        const layout = scenario.layout ?? 'focused'
-        if (completionLayout !== layout) {
-          completionLayout = layout
-          await send('Page.navigate', {
-            url: `${origin}/__work_log_${process.pid}.html?completion=1&layout=${layout}`,
-          })
-          let completionReady = false
-          for (let attempt = 0; attempt < 100 && !completionReady; attempt++) {
-            await delay(50)
-            try {
-              completionReady =
-                (await evaluate(
-                  `location.search.includes('layout=${layout}') && typeof window.finishReply === 'function'`,
-                )) === true
-            } catch {
-              /* Wait for the new document. */
-            }
-          }
-          expect(completionReady).toBe(true)
-          for (const remount of [false, true]) {
-            for (const count of [5, 80]) {
-              const gaps = (await evaluate(
-                `window.openHistory(${JSON.stringify({ remount, count })})`,
-              )) as number[]
-              expect(Math.max(...gaps), JSON.stringify({ layout, remount, count, gaps })).toBeLessThanOrEqual(
-                2,
-              )
-            }
-          }
-          await evaluate('window.beginReply({ work: false })')
-          await delay(500)
-          const burst = (await evaluate(`(() => {
-            const viewport = document.querySelector('.dsh-timeline');
-            const status = viewport.querySelector('.dsh-timeline__tail-footer');
-            const canvas = viewport.querySelector('.dsh-timeline__canvas');
-            const rect = viewport.getBoundingClientRect();
-            const before = status.getBoundingClientRect().bottom;
-            const block = document.createElement('div');
-            block.style.height = '320px';
-            canvas.lastElementChild.append(block);
-            return { before, after: status.getBoundingClientRect().bottom,
-              bottom: rect.top + viewport.clientTop + viewport.clientHeight,
-              gap: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
-              x: rect.left + 20, y: rect.top + rect.height / 2 };
-          })()`)) as { before: number; after: number; bottom: number; gap: number; x: number; y: number }
-          expect(burst.gap).toBeGreaterThan(300)
-          expect(Math.abs(burst.after - burst.before)).toBeLessThanOrEqual(1)
-          expect(Math.abs(burst.after - burst.bottom)).toBeLessThanOrEqual(2)
-          await send('Input.dispatchMouseEvent', {
-            type: 'mouseWheel',
-            x: burst.x,
-            y: burst.y,
-            deltaX: 0,
-            deltaY: -360,
-          })
-          await delay(200)
-          expect(
-            await evaluate(`(() => {
-              const viewport = document.querySelector('.dsh-timeline');
-              const status = viewport.querySelector('.dsh-timeline__tail-footer');
-              return viewport.dataset.scrollFollow === 'free' &&
-                status.getBoundingClientRect().top >= viewport.getBoundingClientRect().bottom;
-            })()`),
-          ).toBe(true)
-          const readerBefore = (await evaluate("document.querySelector('.dsh-timeline').scrollTop")) as number
-          await evaluate("window.finishReply({ order: 'late turn end' })")
-          await delay(620)
-          const readerAfter = (await evaluate(`(() => {
-            const viewport = document.querySelector('.dsh-timeline');
-            return { top: viewport.scrollTop, follow: viewport.dataset.scrollFollow };
-          })()`)) as { top: number; follow: string }
-          expect(readerAfter.follow).toBe('free')
-          expect(Math.abs(readerAfter.top - readerBefore)).toBeLessThanOrEqual(1)
-        }
         await evaluate(`window.beginReply(${JSON.stringify(scenario)})`)
         await delay(500)
         const samples = (await evaluate(`new Promise((resolve, reject) => {
@@ -1292,14 +1319,39 @@ it.skipIf(browser === undefined)(
           )
         }
         if (scenario.order === 'async content resize') expect(final.max - initial.max).toBeGreaterThan(300)
-        if (scenario.produced) {
-          const files = await evaluate(`(() => {
-            const list = document.querySelector('.dsh-timeline__produced-list');
-            return { chips: list?.children.length, overflows: list?.scrollWidth > list?.clientWidth };
-          })()`)
-          expect(files).toEqual({ chips: 6, overflows: true })
-        }
+        if (scenario.produced)
+          expect(await evaluate("document.querySelector('[data-produced-files-row]') === null")).toBe(true)
       }
+      const split = (await evaluate('window.checkReplyPrepend()')) as {
+        offsets: number[]
+        readerShift: number
+      }
+      expect(Math.max(...split.offsets.map(Math.abs)), JSON.stringify(split)).toBeLessThanOrEqual(2)
+      expect(Math.abs(split.readerShift)).toBeLessThanOrEqual(1)
+      for (const count of [8, 80]) {
+        const result = (await evaluate(`window.checkPrepend(${count})`)) as {
+          offsets: number[]
+          loads: number
+          inset: number
+        }
+        expect(result.loads).toBe(1)
+        expect(Math.max(...result.offsets.map(Math.abs)), JSON.stringify(result)).toBeLessThanOrEqual(2)
+        expect(result.inset).toBeGreaterThanOrEqual(0)
+      }
+      const deliveryLayout = await evaluate(`(() => {
+        window.showDeliveries(['index.html', 'seekview_templates_data.js', 'preview-light.png', 'README.md']);
+        const list = document.querySelector('.dsh-timeline__presented-files');
+        list.style.width = '960px';
+        const rows = () => new Set([...list.children].map(item => item.offsetTop)).size;
+        const wideRows = rows();
+        list.style.width = '280px';
+        const narrowRows = rows();
+        window.showDeliveries(['long-name-'.repeat(15) + '.html']);
+        const folder = list.querySelector('.dsh-timeline__presented-file-reveal');
+        return {wideRows, wrapped: narrowRows > 1, fits: list.scrollWidth <= list.clientWidth,
+          folderVisible: folder.offsetWidth >= 24 && folder.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1};
+      })()`)
+      expect(deliveryLayout).toEqual({ wideRows: 1, wrapped: true, fits: true, folderVisible: true })
       await send('Browser.close')
     } finally {
       socket?.close()

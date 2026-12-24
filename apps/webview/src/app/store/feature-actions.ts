@@ -160,7 +160,9 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
     const workspaceFolderId = sessionWorkspaceFolderId(sessionId)
     if (workspaceFolderId === undefined) {
       setState((current) =>
-        current.activeSessionId === sessionId ? { ...current, changesRefreshFailed: false } : current,
+        current.activeSessionId === sessionId
+          ? { ...current, legacyChangeFallback: false, changesRefreshFailed: false }
+          : current,
       )
       return
     }
@@ -179,6 +181,8 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
             ? {
                 ...current,
                 changes,
+                legacyChangeFallback:
+                  (result as { workspaceChangesSupported?: boolean }).workspaceChangesSupported === false,
                 changesRefreshFailed: (result as { refreshFailed?: boolean }).refreshFailed === true,
               }
             : current,

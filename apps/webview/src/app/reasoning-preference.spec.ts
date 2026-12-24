@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
-import { readReasoningLevel, rememberReasoningLevel } from './conversation-layout.js'
+import { readReasoningLevel, rememberReasoningLevel } from './reasoning-preference.js'
 
 it('defaults to summary when the saved reasoning level is invalid or storage is blocked', () => {
   localStorage.setItem('dsh-webview-reasoning', 'unknown')
