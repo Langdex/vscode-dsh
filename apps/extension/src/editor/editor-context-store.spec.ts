@@ -175,18 +175,40 @@ describe('EditorContextStore', () => {
     expect((await store.list(owner))[0]?.pinned).toBe(false)
   })
 
-  it('preserves an automatic selection while a prompt is resolving it', async () => {
+  it('refuses to send an unpinned automatic draft until it is pinned', async () => {
+    const store = new EditorContextStore()
+    const draft = capture(store, 'draft only', { automaticSelection: true })
+    expect(draft.pinned).toBe(false)
+    await expectAppError(
+      store.resolveForPrompt({ ...binding(), contextRefs: [draft.ref.contextRef] }),
+      'INVALID_CONFIGURATION',
+    )
+    expect(await store.list(owner)).toMatchObject([
+      { ref: { contextRef: draft.ref.contextRef }, pinned: false },
+    ])
+
+    store.setPinned(draft.ref.contextRef, owner, true)
+    const resolved = await store.resolveForPrompt({ ...binding(), contextRefs: [draft.ref.contextRef] })
+    expect(resolved).toHaveLength(1)
+    expect(resolved[0]?.attachment.name).toBe('src/index.ts:1-1')
+  })
+
+  it('preserves a pinned automatic selection while a prompt is resolving it and keeps its replacement draft', async () => {
     const store = new EditorContextStore()
     const reading = deferred<{ bytes: Uint8Array }>()
     const first = capture(store, 'one', {
       automaticSelection: true,
       readCurrent: () => reading.promise,
     })
+    store.setPinned(first.ref.contextRef, owner, true)
     const resolution = store.resolveForPrompt({ ...binding(), contextRefs: [first.ref.contextRef] })
     const latest = capture(store, 'two', { automaticSelection: true })
     reading.resolve({ bytes: Buffer.from('one') })
     await expect(resolution).resolves.toHaveLength(1)
-    expect((await store.list(owner)).map((item) => item.ref.contextRef)).toContain(latest.ref.contextRef)
+    expect((await store.list(owner)).map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+      [first.ref.contextRef, true],
+      [latest.ref.contextRef, false],
+    ])
   })
 
   it('reuses an unchanged file and replaces its stale capture without accumulating handles', async () => {

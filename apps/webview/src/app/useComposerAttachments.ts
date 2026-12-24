@@ -578,7 +578,11 @@ export function useComposerAttachments(deps: ComposerAttachmentDependencies): Co
           attachmentSnapshot.map((attachment) => attachment.uri),
           true,
         )
-        const contextRefs = before.editorContext.map((item) => item.ref.contextRef)
+        // Unpinned automatic selections were never part of the prompt and must
+        // survive its delivery as drafts; release only the sendable handles.
+        const contextRefs = before.editorContext
+          .filter((item) => item.automaticSelection !== true || item.pinned === true)
+          .map((item) => item.ref.contextRef)
         if (contextRefs.length > 0) void store.releaseEditorContext(contextRefs).catch(() => undefined)
         setOpenFilePickerOpen(false)
         return

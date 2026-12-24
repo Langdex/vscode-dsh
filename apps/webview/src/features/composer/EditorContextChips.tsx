@@ -24,7 +24,9 @@ export interface EditorContextChipsProps {
 export function EditorContextChips(props: EditorContextChipsProps): ReactElement {
   const { t } = useI18n()
   const [preview, setPreview] = useState<EditorContextPreview | undefined>()
-  const [previewLoading, setPreviewLoading] = useState(false)
+  // A selection chip reveals its editor range instead of fetching preview text.
+  // Both actions guard against re-entry, but only a real preview shows loading.
+  const [pendingPreviewAction, setPendingPreviewAction] = useState<'preview' | 'reveal' | undefined>()
   const [previewError, setPreviewError] = useState(false)
   const [removeError, setRemoveError] = useState(false)
   const [pinningRef, setPinningRef] = useState<string | undefined>()
@@ -46,8 +48,9 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
     onDismiss: closePreview,
   })
   const previewItem = (item: EditorContextItem): void => {
-    if (props.disabled || item.stale || !item.previewAvailable || previewLoading) return
-    setPreviewLoading(true)
+    if (props.disabled || item.stale || !item.previewAvailable || pendingPreviewAction !== undefined) return
+    const revealsSelection = item.ref.kind === 'selection' && item.ref.range !== undefined
+    setPendingPreviewAction(revealsSelection ? 'reveal' : 'preview')
     setPreviewError(false)
     void Promise.resolve()
       .then(() => props.onPreview(item.ref.contextRef))
@@ -56,7 +59,7 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
         setPreview(undefined)
         setPreviewError(true)
       })
-      .finally(() => setPreviewLoading(false))
+      .finally(() => setPendingPreviewAction(undefined))
   }
 
   const togglePin = (item: EditorContextItem): void => {
@@ -85,12 +88,18 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
             range === undefined
               ? undefined
               : Math.max(range.start.line + 1, range.end.line + (range.end.column === 0 ? 0 : 1))
+          const lineLabel =
+            firstLine === undefined || lastLine === undefined
+              ? undefined
+              : firstLine === lastLine
+                ? `${firstLine}`
+                : `${firstLine}–${lastLine}`
           const label =
-            range === undefined
+            lineLabel === undefined
               ? item.label.trim() === ''
                 ? item.ref.relativePath
                 : item.label
-              : `${item.ref.relativePath.split('/').at(-1)}#${firstLine}–${lastLine}`
+              : `${item.ref.relativePath.split('/').at(-1)}#${lineLabel}`
           const pinned = item.pinned === true
           const pinLabel = t(pinned ? 'composer.contextUnpin' : 'composer.contextPin')
           return (
@@ -100,9 +109,9 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
               title={
                 item.stale
                   ? t('composer.contextStale')
-                  : range === undefined
+                  : lineLabel === undefined
                     ? label
-                    : `${item.ref.relativePath}:${firstLine}–${lastLine}`
+                    : `${item.ref.relativePath}:${lineLabel}`
               }
             >
               {item.automaticSelection === true && props.onPin !== undefined ? (
@@ -121,7 +130,9 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
               <button
                 className="dsh-composer__context-preview"
                 type="button"
-                disabled={props.disabled || item.stale || !item.previewAvailable || previewLoading}
+                disabled={
+                  props.disabled || item.stale || !item.previewAvailable || pendingPreviewAction !== undefined
+                }
                 aria-label={t(
                   range === undefined ? 'composer.contextPreview' : 'timeline.revealCodeSelection',
                   { name: label },
@@ -157,7 +168,7 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
           </span>
         ) : null}
       </div>
-      {previewLoading ? (
+      {pendingPreviewAction === 'preview' ? (
         <div className="dsh-composer__context-preview-loading" role="status">
           {t('composer.contextPreviewLoading')}
         </div>

@@ -8,10 +8,16 @@ export function ComposerQuickTools(props: {
   readonly loading: boolean
   readonly availableKinds: readonly EditorContextKind[]
   readonly onCapture?: (kind: EditorContextKind) => Promise<void> | void
+  readonly onPinSelection?: () => Promise<void> | void
 }): ReactElement | null {
   const { t } = useI18n()
-  const { onCapture } = props
-  const canCapture = onCapture !== undefined && hasEditorContextActions(props.availableKinds)
+  const { onCapture, onPinSelection } = props
+  const canCapture =
+    onCapture !== undefined &&
+    hasEditorContextActions(props.availableKinds, {
+      onCapture,
+      ...(onPinSelection === undefined ? {} : { onPinSelection }),
+    })
   if (!props.loading && !canCapture) return null
   return (
     <div
@@ -25,6 +31,7 @@ export function ComposerQuickTools(props: {
           disabled={props.disabled}
           availableKinds={props.availableKinds}
           onCapture={onCapture}
+          {...(onPinSelection === undefined ? {} : { onPinSelection })}
         />
       ) : null}
       {props.loading ? (

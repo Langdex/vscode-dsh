@@ -62,6 +62,7 @@ class HostClient {
   public readonly releasedContextRefs: (readonly string[])[] = []
   public readonly sentContextRefs: (readonly string[])[] = []
   public readonly pinnedContextRequests: { readonly contextRef: string; readonly pinned: boolean }[] = []
+  public readonly pinSelectionRequests: Record<string, unknown>[] = []
   public readonly executedCommands: string[] = []
   public readonly navigations: unknown[] = []
   private captured = 1
@@ -111,6 +112,32 @@ class HostClient {
           if (refs.includes(this.items[index]?.contextRef as string)) this.items.splice(index, 1)
         return { kind: 'ok' } as T
       })
+    }
+    if (request.type === 'editor.context.pinSelection') {
+      this.pinSelectionRequests.push({ ...request.payload })
+      // Pinning acts on the live automatic draft when one exists; otherwise an
+      // already pinned copy of that selection is reused rather than added again.
+      let item = this.items.findLast(
+        (candidate) => candidate.kind === 'selection' && candidate.pinned === false,
+      )
+      if (item === undefined) {
+        item = this.items.findLast((candidate) => candidate.kind === 'selection' && candidate.pinned === true)
+      }
+      if (item === undefined) {
+        item = contextItem(`context-${this.captured}`, this.captured)
+        item.kind = 'selection'
+        item.range = { start: { line: 13, column: 2 }, end: { line: 21, column: 6 } }
+        item.previewAvailable = true
+        item.automaticSelection = true
+        this.captured += 1
+        this.items.push(item)
+      }
+      item.pinned = true
+      return Promise.resolve({
+        kind: 'editor.context',
+        items: this.items.map((candidate) => ({ ...candidate })),
+        availableKinds: ['open-document', 'selection'],
+      } as T)
     }
     if (request.type === 'editor.context.pin') {
       this.pinnedContextRequests.push({
@@ -295,18 +322,46 @@ describe('AppStore editor-context admission', () => {
     }
   })
 
-  it('includes a draft selection in the first prompt of a new session', async () => {
+  it('sends only pinned selections and keeps an unpinned draft through later prompts', async () => {
     const { client, store } = open()
     try {
       await store.refreshSessions()
       await store.stageSession(WORKSPACE_FOLDER_ID)
       await store.captureEditorContext('selection')
       expect(refs(store)).toEqual(['context-1'])
+      expect(store.editorContext[0]).toMatchObject({ automaticSelection: true, pinned: false })
 
-      await store.sendPendingPrompt('this', [], 'queue')
+      await store.sendPendingPrompt('draft only', [], 'queue')
 
-      expect(client.sentContextRefs).toEqual([['context-1']])
+      expect(client.sentContextRefs).toEqual([[]])
       expect(client.releasedContextRefs).toEqual([])
+      expect(refs(store)).toEqual(['context-1'])
+      expect(store.editorContext[0]?.pinned).toBe(false)
+
+      await store.pinEditorContextSelection()
+      expect(client.pinSelectionRequests).toEqual([{}])
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-1', true],
+      ])
+      // Pinning again while the same text is already pinned never adds a chip.
+      await store.pinEditorContextSelection()
+      expect(client.pinSelectionRequests).toHaveLength(2)
+      expect(client.pinnedContextRequests).toEqual([])
+      expect(refs(store)).toEqual(['context-1'])
+
+      await store.captureEditorContext('selection')
+      expect(store.editorContext.map((item) => [item.ref.contextRef, item.pinned])).toEqual([
+        ['context-1', true],
+        ['context-2', false],
+      ])
+      await store.sendPrompt(store.activeSessionId ?? SESSION_ID, 'send the pinned text only', [], 'queue')
+
+      expect(client.sentContextRefs).toEqual([[], ['context-1']])
+      // The Host releases admitted handles as part of admission; the Webview
+      // drops only those refs and never asks to release the remaining draft.
+      expect(client.releasedContextRefs).toEqual([])
+      expect(refs(store)).toEqual(['context-2'])
+      expect(store.editorContext[0]?.pinned).toBe(false)
     } finally {
       store.dispose()
     }

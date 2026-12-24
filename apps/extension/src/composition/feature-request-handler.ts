@@ -426,6 +426,37 @@ export function createFeatureRequestHandler(deps: FeatureRequestHandlerDependenc
       const items = await editorContextUseCases.list(owner, signal)
       return { kind: 'editor.context', items: items.map(featureContextItem) }
     }
+    if (request.type === 'editor.context.pinSelection') {
+      const owner = featureContextOwner(request.payload.workspaceFolderId)
+      // Pin the live capture in the same request so a debounced automatic
+      // capture cannot replace it with an unpinned draft before the click lands.
+      const item = await editorContextUseCases.capture(
+        {
+          kind: 'selection',
+          automaticSelection: true,
+          ...(request.payload.workspaceFolderId === undefined
+            ? {}
+            : { workspaceFolderId: request.payload.workspaceFolderId }),
+        },
+        owner,
+        signal,
+      )
+      const kept = await editorContextUseCases.setPinned(item.ref.contextRef, true, owner, signal)
+      void postFeatureEvent('editor.context.changed', {
+        contextRef: item.ref.contextRef,
+        action: kept ? 'updated' : 'released',
+      })
+      void postEditorContextAvailabilityEvent()
+      const [items, availability] = await Promise.all([
+        editorContextUseCases.list(owner, signal),
+        editorContextUseCases.availability(owner, signal),
+      ])
+      return {
+        kind: 'editor.context',
+        items: items.map(featureContextItem),
+        availableKinds: featureContextKinds(availability),
+      }
+    }
     if (request.type === 'navigation.open') {
       await navigationUseCases.openFile(
         request.payload.workspaceFolderId,

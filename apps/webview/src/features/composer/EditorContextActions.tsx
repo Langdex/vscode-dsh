@@ -9,6 +9,8 @@ export interface EditorContextActionsProps {
   /** Host-projected capabilities for the active editor. */
   readonly availableKinds: readonly EditorContextKind[]
   readonly onCapture: (kind: EditorContextKind) => Promise<void> | void
+  /** Pin the live automatic selection without attaching a second manual copy. */
+  readonly onPinSelection?: () => Promise<void> | void
 }
 
 interface EditorContextAction {
@@ -16,7 +18,7 @@ interface EditorContextAction {
   readonly icon: IconName
   readonly labelKey: 'composer.contextSelection' | 'composer.contextDiagnostic' | 'composer.contextSymbol'
   readonly descriptionKey:
-    'composer.addSelectionContext' | 'composer.addDiagnosticContext' | 'composer.addSymbolContext'
+    'composer.pinSelectionContext' | 'composer.addDiagnosticContext' | 'composer.addSymbolContext'
 }
 
 const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
@@ -24,7 +26,7 @@ const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
     kind: 'selection',
     icon: 'edit',
     labelKey: 'composer.contextSelection',
-    descriptionKey: 'composer.addSelectionContext',
+    descriptionKey: 'composer.pinSelectionContext',
   },
   {
     kind: 'diagnostic',
@@ -34,34 +36,62 @@ const CONTEXT_ACTIONS: readonly EditorContextAction[] = [
   },
 ]
 
-export function hasEditorContextActions(availableKinds: readonly EditorContextKind[]): boolean {
-  return CONTEXT_ACTIONS.some((action) => availableKinds.includes(action.kind))
+export function hasEditorContextActions(
+  availableKinds: readonly EditorContextKind[],
+  handlers?: {
+    readonly onCapture?: (kind: EditorContextKind) => Promise<void> | void
+    readonly onPinSelection?: () => Promise<void> | void
+  },
+): boolean {
+  return CONTEXT_ACTIONS.some(
+    (action) =>
+      availableKinds.includes(action.kind) &&
+      (action.kind === 'selection'
+        ? handlers?.onPinSelection !== undefined
+        : handlers?.onCapture !== undefined),
+  )
 }
 
 /**
- * Editor-context capture shortcuts. The composer toolbar owns placement; this
- * component owns the action transaction and its local error state.
+ * Editor-context shortcuts. The composer toolbar owns placement; this
+ * component owns the action transaction and its local error state. The pencil
+ * pins the live selection; diagnostics keep their explicit capture action.
  */
 export function EditorContextActions(props: EditorContextActionsProps): ReactElement {
   const { t } = useI18n()
   const [capturing, setCapturing] = useState<EditorContextKind | undefined>()
-  const [captureError, setCaptureError] = useState(false)
+  const [failedKind, setFailedKind] = useState<EditorContextKind | undefined>()
 
-  const capture = (kind: EditorContextKind): void => {
+  const run = (kind: EditorContextKind, action: () => Promise<void> | void): void => {
     if (props.disabled || capturing !== undefined) return
     setCapturing(kind)
-    setCaptureError(false)
+    setFailedKind(undefined)
     void Promise.resolve()
-      .then(() => props.onCapture(kind))
-      .catch(() => setCaptureError(true))
+      .then(action)
+      .catch(() => setFailedKind(kind))
       .finally(() => setCapturing(undefined))
   }
 
+  const actions = CONTEXT_ACTIONS.filter(
+    (action) =>
+      props.availableKinds.includes(action.kind) &&
+      (action.kind !== 'selection' || props.onPinSelection !== undefined),
+  )
+
   return (
     <div className="dsh-composer__context-actions">
-      {CONTEXT_ACTIONS.filter((action) => props.availableKinds.includes(action.kind)).map((action) => {
+      {actions.map((action) => {
         const label = t(action.labelKey)
         const description = t(action.descriptionKey)
+        const onClick = (): void => {
+          if (action.kind === 'selection') {
+            const pin = props.onPinSelection
+            if (pin === undefined) return
+            run(action.kind, () => pin())
+          } else {
+            run(action.kind, () => props.onCapture(action.kind))
+          }
+        }
         return (
           <button
             className="dsh-composer__extra-action"
@@ -71,7 +101,7 @@ export function EditorContextActions(props: EditorContextActionsProps): ReactEle
             title={description}
             disabled={props.disabled || capturing !== undefined}
             aria-busy={capturing === action.kind}
-            onClick={() => capture(action.kind)}
+            onClick={onClick}
           >
             <Icon name={capturing === action.kind ? 'refresh' : action.icon} />
             <span>{label}</span>
@@ -80,14 +110,14 @@ export function EditorContextActions(props: EditorContextActionsProps): ReactEle
       })}
       {capturing === undefined ? null : (
         <span className="dsh-sr-only" role="status">
-          {t('composer.contextCapturing')}
+          {t(capturing === 'selection' ? 'composer.contextPinning' : 'composer.contextCapturing')}
         </span>
       )}
-      {captureError ? (
+      {failedKind === undefined ? null : (
         <span className="dsh-composer__context-status dsh-composer__context-status--error" role="alert">
-          {t('composer.contextCaptureError')}
+          {t(failedKind === 'selection' ? 'composer.contextPinError' : 'composer.contextCaptureError')}
         </span>
-      ) : null}
+      )}
     </div>
   )
 }

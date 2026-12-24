@@ -165,6 +165,8 @@ export interface ComposerProps {
   readonly onSelectOpenFile: (candidateId: string) => void
   readonly onRemoveAttachment: (uri: string) => void
   readonly onCaptureEditorContext?: (kind: EditorContextKind) => Promise<void> | void
+  /** Pin the live automatic selection in one host transaction. */
+  readonly onPinEditorContextSelection?: () => Promise<void> | void
   readonly onRemoveEditorContext?: (contextRef: string) => Promise<void> | void
   readonly onPinEditorContext?: (contextRef: string, pinned: boolean) => Promise<void> | void
   readonly onPreviewEditorContext?: (contextRef: string) => Promise<EditorContextPreview | undefined>
@@ -927,7 +929,13 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           <ComposerExtrasMenu
             open={extrasOpen}
             disabled={props.disabled || inputBlocked}
-            {...(props.editorContext === undefined ? {} : { count: props.editorContext.length })}
+            {...(props.editorContext === undefined
+              ? {}
+              : {
+                  count: props.editorContext.filter(
+                    (item) => item.ref.kind === 'selection' && item.pinned === true,
+                  ).length,
+                })}
             label={t('composer.context')}
             anchorRef={composerRef}
             onOpenChange={changeExtrasOpen}
@@ -1021,6 +1029,9 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             {...(props.onCaptureEditorContext === undefined
               ? {}
               : { onCapture: props.onCaptureEditorContext })}
+            {...(props.onPinEditorContextSelection === undefined
+              ? {}
+              : { onPinSelection: props.onPinEditorContextSelection })}
           />
           {props.readOnlySessionDetails === undefined ? (
             renderSessionControls('permission')

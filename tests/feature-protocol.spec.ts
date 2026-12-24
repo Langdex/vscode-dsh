@@ -78,6 +78,22 @@ describe('staged feature protocol contracts', () => {
         payload: { contextRef: 'context-1', workspaceFolderId: 'workspace-1', pinned: true, bytes: 'raw' },
       }).success,
     ).toBe(false)
+    for (const payload of [{}, { workspaceFolderId: 'workspace-1' }])
+      expect(
+        featureRequestSchema.safeParse({
+          type: 'editor.context.pinSelection',
+          requestId: 'context-pin-selection',
+          payload,
+        }).success,
+      ).toBe(true)
+    for (const payload of [{ contextRef: 'context-1' }, { kind: 'selection' }, { bytes: 'raw' }])
+      expect(
+        featureRequestSchema.safeParse({
+          type: 'editor.context.pinSelection',
+          requestId: 'context-pin-selection-extra',
+          payload,
+        }).success,
+      ).toBe(false)
     expect(
       featureRequestSchema.safeParse({
         type: 'tasks.stop',

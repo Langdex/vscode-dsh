@@ -82,9 +82,14 @@ export function createPromptActions(deps: PromptActionDependencies): {
         ...current,
         directPromptRequestIds: [...(current.directPromptRequestIds ?? []), rpcRequestId].slice(-64),
       }))
-    const contextRefs = state.editorContext.map((item) => item.ref.contextRef)
+    // Automatic selections are drafts until pinned: they stay in the rail so
+    // the user can pin them, but only pinned text is admitted to the model.
+    const sendableContext = state.editorContext.filter(
+      (item) => item.automaticSelection !== true || item.pinned === true,
+    )
+    const contextRefs = sendableContext.map((item) => item.ref.contextRef)
     const contextWorkspaceIds = new Set(
-      state.editorContext
+      sendableContext
         .filter((item) => contextRefs.includes(item.ref.contextRef))
         .map((item) => item.ref.workspaceFolderId),
     )

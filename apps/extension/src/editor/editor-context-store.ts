@@ -297,6 +297,8 @@ export class EditorContextStore {
     try {
       for (const contextRef of input.contextRefs) {
         const entry = this.requireEntry(contextRef, input)
+        if (entry.automaticSelection && !entry.pinned)
+          throw invalidContext('An unpinned selection draft cannot be sent as editor context.')
         this.assertSessionBinding(entry.ref, input)
         this.reserveBinding(entry.ref.contextRef, input, reservations)
         const content = await this.readFresh(entry)

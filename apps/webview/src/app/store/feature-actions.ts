@@ -38,6 +38,7 @@ export type FeatureActionMethods = Pick<
   AppActions,
   | 'captureEditorContext'
   | 'setEditorContextPinned'
+  | 'pinEditorContextSelection'
   | 'refreshEditorContext'
   | 'previewEditorContext'
   | 'releaseEditorContext'
@@ -393,23 +394,36 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
       // Workspace changes dispose the Host handles; stale releases are harmless.
     }
   }
+  const awaitEditorContextRelease = async (): Promise<void> => {
+    if (editorContextRelease === undefined) return
+    const { activeSessionId, pendingSession } = readState()
+    await editorContextRelease
+    if (
+      activeSessionId !== readState().activeSessionId ||
+      pendingSession?.revision !== readState().pendingSession?.revision
+    )
+      throw new AppError({
+        code: 'REQUEST_CANCELLED',
+        message: 'The conversation changed before the editor context action could be completed.',
+        retryable: true,
+      })
+  }
+  const mergeEditorContextResponse = (result: Record<string, unknown> | undefined): void => {
+    const items = result?.kind === 'editor.context' ? parseEditorContextItems(result.items) : undefined
+    if (items === undefined) throw new Error(translate('app.error.dshMode'))
+    const availableKinds =
+      result?.kind === 'editor.context' ? parseEditorContextAvailableKinds(result.availableKinds) : undefined
+    setState((current) => ({
+      ...current,
+      editorContext: mergeEditorContext(current.editorContext, items),
+      ...(availableKinds === undefined ? {} : { editorContextAvailableKinds: availableKinds }),
+    }))
+  }
   const methods: FeatureActionMethods = {
     captureEditorContext: async (kind, workspaceFolderId) => {
       if (isolated()) throw new Error(translate('sessions.target.isolated'))
       if (typeof client.featureRequest !== 'function') throw new Error(translate('app.error.dshMode'))
-      if (editorContextRelease !== undefined) {
-        const { activeSessionId, pendingSession } = readState()
-        await editorContextRelease
-        if (
-          activeSessionId !== readState().activeSessionId ||
-          pendingSession?.revision !== readState().pendingSession?.revision
-        )
-          throw new AppError({
-            code: 'REQUEST_CANCELLED',
-            message: 'The conversation changed before the editor context could be captured.',
-            retryable: true,
-          })
-      }
+      await awaitEditorContextRelease()
       const result = object(
         await client.featureRequest<unknown>({
           type: 'editor.context.capture',
@@ -420,17 +434,20 @@ export function createFeatureActions(host: FeatureActionHost): FeatureActions {
               : { kind: kind === 'file' ? 'open-document' : kind, workspaceFolderId },
         }),
       )
-      const items = result?.kind === 'editor.context' ? parseEditorContextItems(result.items) : undefined
-      if (items === undefined) throw new Error(translate('app.error.dshMode'))
-      const availableKinds =
-        result?.kind === 'editor.context'
-          ? parseEditorContextAvailableKinds(result.availableKinds)
-          : undefined
-      setState((current) => ({
-        ...current,
-        editorContext: mergeEditorContext(current.editorContext, items),
-        ...(availableKinds === undefined ? {} : { editorContextAvailableKinds: availableKinds }),
-      }))
+      mergeEditorContextResponse(result)
+    },
+    pinEditorContextSelection: async () => {
+      if (isolated()) throw new Error(translate('sessions.target.isolated'))
+      if (typeof client.featureRequest !== 'function') throw new Error(translate('app.error.dshMode'))
+      await awaitEditorContextRelease()
+      const result = object(
+        await client.featureRequest<unknown>({
+          type: 'editor.context.pinSelection',
+          requestId: requestId(),
+          payload: {},
+        }),
+      )
+      mergeEditorContextResponse(result)
     },
     setEditorContextPinned: async (contextRef, pinned) => {
       if (isolated()) throw new Error(translate('sessions.target.isolated'))

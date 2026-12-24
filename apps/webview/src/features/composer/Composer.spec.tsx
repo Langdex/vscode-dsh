@@ -3,7 +3,7 @@
 import { useState, type ReactElement } from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentConfiguration, DynamicCommand } from '@dsh-vscode/domain'
+import type { AgentConfiguration, DynamicCommand, EditorContextItem } from '@dsh-vscode/domain'
 import { I18nProvider, LOCALE_EXPLICIT_STORAGE_KEY, LOCALE_STORAGE_KEY, setActiveLocale } from '../../i18n.js'
 import { Composer } from './Composer.js'
 import { PopupSelectRegistry } from '../commands/popupSelectRegistry.js'
@@ -29,6 +29,32 @@ function baseProps(): Parameters<typeof Composer>[0] {
     onCancel: vi.fn(),
     onSteerQueue: vi.fn(),
     queue: [],
+  }
+}
+
+function editorContextItem(
+  contextRef: string,
+  kind: EditorContextItem['ref']['kind'],
+  options: { readonly automaticSelection?: boolean; readonly pinned?: boolean } = {},
+): EditorContextItem {
+  return {
+    ref: {
+      contextRef,
+      workspaceFolderId: 'workspace-1',
+      ownerId: 'owner',
+      ownerViewId: 'view',
+      contextStoreGeneration: 1,
+      kind,
+      relativePath: 'src/index.ts',
+      sizeBytes: 12,
+      capturedAt: 1_000,
+      contentHash: 'hash',
+      expiresAt: 601_000,
+    },
+    label: kind === 'selection' ? 'selection: src/index.ts' : 'file: src/index.ts',
+    stale: false,
+    previewAvailable: true,
+    ...options,
   }
 }
 
@@ -239,12 +265,13 @@ describe('Composer', () => {
     expect(onExtrasOpenChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps selection capture in the toolbar and file attachments in the plus menu', async () => {
+  it('pins the current selection from the pencil while keeping file attachments in the plus menu', async () => {
     const props = {
       ...baseProps(),
       editorContext: [],
       editorContextAvailableKinds: ['file', 'selection', 'symbol'] as const,
       onCaptureEditorContext: vi.fn(),
+      onPinEditorContextSelection: vi.fn().mockResolvedValue(undefined),
       onRemoveEditorContext: vi.fn(),
       onPreviewEditorContext: vi.fn(),
     }
@@ -262,14 +289,49 @@ describe('Composer', () => {
     const tools = screen.getByRole('group', { name: 'Editor context' })
     expect(tools.closest('.dsh-composer__toolbar-start')).toBeTruthy()
     expect(tools.getAttribute('aria-busy')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Add selected text to DSH context' }))
+    const pin = screen.getByRole('button', {
+      name: 'Pin the current selection so it is sent with your prompt',
+    })
+    expect(pin.getAttribute('aria-busy')).toBe('false')
+    fireEvent.click(pin)
     await act(() => Promise.resolve())
-    expect(props.onCaptureEditorContext).toHaveBeenCalledWith('selection')
+    expect(props.onPinEditorContextSelection).toHaveBeenCalledOnce()
+    expect(props.onCaptureEditorContext).not.toHaveBeenCalled()
     rerender(<Composer {...props} />)
     expect(composerForm().querySelector('.dsh-composer__context-rail')).toBeNull()
     expect(tools.getAttribute('aria-busy')).toBe('false')
     rerender(<Composer {...props} editorContextAvailableKinds={['file', 'symbol']} />)
     expect(screen.queryByRole('group', { name: 'Editor context' })).toBeNull()
+  })
+
+  it('counts only pinned text selections in the add button badge', () => {
+    const props = {
+      ...baseProps(),
+      editorContext: [
+        editorContextItem('pinned-one', 'selection', { automaticSelection: true, pinned: true }),
+        editorContextItem('pinned-two', 'selection', { automaticSelection: true, pinned: true }),
+        editorContextItem('draft', 'selection', { automaticSelection: true, pinned: false }),
+        editorContextItem('file', 'file'),
+      ],
+      editorContextAvailableKinds: ['file', 'selection'] as const,
+      onPinEditorContextSelection: vi.fn(),
+      onRemoveEditorContext: vi.fn(),
+      onPreviewEditorContext: vi.fn(),
+    }
+    const { rerender } = render(<Composer {...props} />)
+    const badge = (): Element | null => composerForm().querySelector('.dsh-composer__extras-count')
+    expect(badge()?.textContent).toBe('2')
+
+    rerender(
+      <Composer
+        {...props}
+        editorContext={[
+          editorContextItem('draft-too', 'selection', { automaticSelection: true, pinned: false }),
+          editorContextItem('attached', 'file'),
+        ]}
+      />,
+    )
+    expect(badge()).toBeNull()
   })
 
   it('returns focus without a frame wait and keeps the open-file picker collapsed after command insertion', async () => {
