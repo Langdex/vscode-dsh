@@ -373,6 +373,10 @@
           navigationIndexOptions.loadingOlderHistory = true
           flushSync(() => render(page, false, true))
           await frame()
+          for (let i = 0; i < 5; i++) {
+            viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }))
+            await frame()
+          }
           navigationIndexOptions.loadingOlderHistory = false
           flushSync(() => render([...messages.slice(0, 80), ...page], false, true))
           const offsets = []

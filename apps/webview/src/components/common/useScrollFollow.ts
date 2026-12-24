@@ -629,16 +629,16 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
   )
 
   const armUserScrollLock = useCallback(
-    (awaitingScroll: boolean): void => {
+    (awaitingScroll: boolean, atUpperBoundary = false): void => {
       positionedSessionRef.current = true
       cancelScheduledFollow()
       cancelInitialPlacement()
       cancelTailMotion()
       clearLayoutProtection()
       internalScrollTopRef.current = undefined
-      // A page can arrive between two events in the same wheel or scrollbar
-      // gesture. New input supersedes its original reading anchor immediately.
-      interactionGenerationRef.current += 1
+      // An upward wheel at the top cannot move the reader. No scroll event
+      // will follow to replace a pending history anchor in this case.
+      if (!atUpperBoundary) interactionGenerationRef.current += 1
       clearUserScrollLock()
       readerGestureRef.current = {
         awaitingScroll,
@@ -796,7 +796,8 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       if (nestedScrollConsumes(event.target, deltaY)) return
       // Leave wheel movement and chaining to the browser. The scroll event
       // determines whether this viewport should keep following its own tail.
-      if (element.scrollHeight - element.clientHeight > 1) armUserScrollLock(true)
+      if (element.scrollHeight - element.clientHeight > 1)
+        armUserScrollLock(true, deltaY < 0 && element.scrollTop <= 0)
     }
     const onPointerDown = (event: PointerEvent): void => {
       // Scrollbar dragging and native middle-button autoscroll both begin

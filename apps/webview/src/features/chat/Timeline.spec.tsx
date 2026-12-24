@@ -1561,6 +1561,42 @@ describe('Timeline', () => {
     expect(loadOlder).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the top anchor when wheel input continues at the boundary during an automatic page load', () => {
+    const current = { kind: 'user-message', id: 'current', markdown: 'Current' } as const
+    const earlier = { kind: 'user-message', id: 'earlier', markdown: 'Earlier' } as const
+    const loadOlder = vi.fn()
+    const props = {
+      sessionId: 'session-1',
+      streaming: false,
+      hasMoreHistory: true,
+      onLoadOlderHistory: loadOlder,
+    }
+    const view = render(<Timeline {...props} nodes={[current]} />)
+    const timeline = screen.getByRole('region', { name: 'Conversation timeline' })
+    let height = 1000
+    Object.defineProperty(timeline, 'scrollHeight', { configurable: true, get: () => height })
+    Object.defineProperty(timeline, 'clientHeight', { configurable: true, value: 300 })
+    timeline.scrollTop = 80
+    fireEvent.wheel(timeline, { deltaY: -60 })
+    timeline.scrollTop = 20
+    fireEvent.scroll(timeline)
+    expect(loadOlder).toHaveBeenCalledOnce()
+    view.rerender(<Timeline {...props} nodes={[current]} loadingOlderHistory />)
+    fireEvent.wheel(timeline, { deltaY: -60 })
+    timeline.scrollTop = 0
+    fireEvent.scroll(timeline)
+    // At the boundary Chromium delivers wheels without any further scroll event.
+    for (let i = 0; i < 6; i++) fireEvent.wheel(timeline, { deltaY: -80 })
+    height += 600
+    view.rerender(<Timeline {...props} nodes={[earlier, current]} loadingOlderHistory={false} />)
+    expect(timeline.scrollTop).toBe(600)
+    expect(loadOlder).toHaveBeenCalledOnce()
+    fireEvent.wheel(timeline, { deltaY: -600 })
+    timeline.scrollTop = 0
+    fireEvent.scroll(timeline)
+    expect(loadOlder).toHaveBeenCalledTimes(2)
+  })
+
   it('does not load older history when layout temporarily clamps a pinned reader to the top', () => {
     vi.useFakeTimers()
     const loadOlder = vi.fn(() => Promise.resolve())
