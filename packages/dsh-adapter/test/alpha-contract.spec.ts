@@ -11,6 +11,7 @@ import { Rc301VersionAdapter } from '../src/versions/rc301/adapter.js'
 import { Rc302VersionAdapter } from '../src/versions/rc302/adapter.js'
 import { Rc303VersionAdapter } from '../src/versions/rc303/adapter.js'
 import { Rc304VersionAdapter } from '../src/versions/rc304/adapter.js'
+import { Rc305VersionAdapter } from '../src/versions/rc305/adapter.js'
 import { Alpha234VersionAdapter } from '../src/versions/alpha234/adapter.js'
 import { Alpha233VersionAdapter } from '../src/versions/alpha233/adapter.js'
 import { Rc171VersionAdapter } from '../src/versions/rc171/adapter.js'
@@ -855,6 +856,7 @@ describe('DSH 0.1.2-alpha.1 Connection/Gateway contract', () => {
     ['0.3.0-rc.2', Rc302VersionAdapter],
     ['0.3.0-rc.3', Rc303VersionAdapter],
     ['0.3.0-rc.4', Rc304VersionAdapter],
+    ['0.3.0-rc.5', Rc305VersionAdapter],
     ['0.2.3-alpha.4', Alpha234VersionAdapter],
   ] as const)(
     'enables model selection, image-only prompts and Stop after connecting to %s',

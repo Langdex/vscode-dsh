@@ -41,6 +41,7 @@ import {
   Rc303VersionAdapter,
   Alpha401VersionAdapter,
   Rc304VersionAdapter,
+  Rc305VersionAdapter,
   Rc02VersionAdapter,
   Rc03VersionAdapter,
   Rc6VersionAdapter,
@@ -117,6 +118,7 @@ describe('version adapter family chains', () => {
       new Rc302VersionAdapter(options),
       new Rc303VersionAdapter(options),
       new Rc304VersionAdapter(options),
+      new Rc305VersionAdapter(options),
       new Alpha401VersionAdapter(options),
     ]
 
