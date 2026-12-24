@@ -346,6 +346,29 @@ describe('reduceTimeline settled shell cards', () => {
     eventTool: Extract<BackendEvent, { readonly type: 'tool.updated' }>['tool'],
   ): ToolCallView | undefined => rowOf(withTool(withTool(initial, 1, shellCall()), 2, eventTool))
 
+  it.each(['pwsh', 'bash'])('only settles command-only %s with a recorded working directory', (name) => {
+    const running = withTool(
+      initial,
+      1,
+      shellCall({
+        name,
+        inputSummary: JSON.stringify({ command: 'pwd' }),
+        presentation: { phase: 'call', card: 'terminal', title: 'pwd' },
+      }),
+    )
+    expect(rowOf(withTool(running, 2, shellResult()))?.presentation).toBeUndefined()
+    expect(rowOf(withTool(running, 2, shellResult({ hasRecordedCwd: true })))?.presentation).toEqual({
+      phase: 'result',
+      card: 'terminal',
+      output: 'boom',
+      exitCode: 2,
+    })
+    const outputSummary = 'partial\n[still running after 1000ms; moved to background job job-1]'
+    const promoted = rowOf(withTool(running, 2, shellResult({ hasRecordedCwd: true, outputSummary })))
+    expect(promoted?.presentation).toBeUndefined()
+    expect(promoted?.outputSummary).toBe(outputSummary)
+  })
+
   it('settles a running shell row with the exit status its own output states', () => {
     const row = settledRow(shellResult())
     expect(row?.presentation).toEqual({ phase: 'result', card: 'terminal', output: 'boom', exitCode: 2 })

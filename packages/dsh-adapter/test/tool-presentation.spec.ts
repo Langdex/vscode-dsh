@@ -803,12 +803,35 @@ describe('DSH running shell calls carry their own command', () => {
     })
     expect(persistent.presentation).toEqual({ phase: 'call', card: 'terminal', title: 'pnpm test' })
 
+    expect(
+      mapped(rc6Mapper, 'tool/call', {
+        callId: 'pwsh',
+        name: 'pwsh',
+        arguments: JSON.stringify({ command: 'Get-Date' }),
+      }).presentation,
+    ).toEqual({ phase: 'call', card: 'terminal', title: 'Get-Date' })
     const pwsh = mapped(rc6Mapper, 'tool/call', {
       callId: 'call-pwsh',
       name: 'pwsh',
       arguments: JSON.stringify({ command: 'Get-ChildItem -Force', description: 'List the directory' }),
     })
     expect(pwsh.presentation).toMatchObject({ card: 'terminal', title: 'Get-ChildItem -Force' })
+  })
+
+  it.each([
+    ['C:/private', true],
+    ['/private', true],
+    ['\\\\server\\private', true],
+    ['relative/private', false],
+    [42, false],
+  ] as const)('recognizes recorded cwd without exposing it (%s)', (cwd, recorded) => {
+    const result = mapped(rc6Mapper, 'tool/result', {
+      callId: 'pwsh',
+      meta: { cwd },
+      outputSummary: 'PWSH_OK',
+    })
+    expect(result.hasRecordedCwd).toBe(recorded ? true : undefined)
+    expect(JSON.stringify(result)).not.toContain('private')
   })
 
   it('states the text a running terminal_send types into its session', () => {

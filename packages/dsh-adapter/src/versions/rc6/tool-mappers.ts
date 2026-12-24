@@ -109,9 +109,14 @@ export function tool(
     : undefined
   const images =
     phase === 'result' ? toolResultImages(message, isPtcDispatch ? value.content : undefined, callId) : []
+  const cwd = phase === 'result' ? objectOrUndefined(value.meta)?.cwd : undefined
   const submittedPlan = readSubmittedPlan(name, value.arguments)
   return {
     id: callId,
+    ...(typeof cwd === 'string' &&
+    (cwd.startsWith('/') || /^[A-Za-z]:[/\\]/u.test(cwd) || cwd.startsWith('\\\\'))
+      ? { hasRecordedCwd: true }
+      : {}),
     ...(submittedPlan === undefined ? {} : { submittedPlan }),
     ...(images.length === 0 ? {} : { images }),
     ...(parentCallId === undefined ? {} : { parentCallId }),

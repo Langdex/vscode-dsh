@@ -172,6 +172,7 @@ const tool = z
     outputSummary: opt,
     error: opt,
     errorIdentity: z.string().max(202).optional(),
+    hasRecordedCwd: z.literal(true).optional(),
     failureKind: z.literal('windows-sandbox-access-denied').optional(),
     images,
     submittedPlan: z.object({ title: text, markdown: text }).strict().optional(),

@@ -177,6 +177,8 @@ export interface ToolCallView {
   readonly outputSummary?: string
   readonly error?: string
   readonly errorIdentity?: string
+  /** The result recorded an absolute working directory. The path stays on the host. */
+  readonly hasRecordedCwd?: true
   /** Classified sandbox setup failure; never contains the original diagnostic. */
   readonly failureKind?: 'windows-sandbox-access-denied'
   /** Structured Auto Review denial; absent for every ordinary tool failure. */

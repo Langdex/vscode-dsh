@@ -29,6 +29,7 @@ export function mergeTool(
   const presentation = settledToolPresentation(merged.presentation, {
     name: merged.name,
     rawArguments: merged.inputSummary,
+    hasRecordedCwd: merged.hasRecordedCwd === true,
     output: merged.outputSummary,
     failed: merged.status === 'failed' || merged.error !== undefined,
     settled: merged.status === 'completed' || merged.status === 'failed' || merged.status === 'cancelled',

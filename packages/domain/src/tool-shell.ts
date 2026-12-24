@@ -11,6 +11,7 @@ export interface SettledToolFacts {
   readonly rawArguments: string | undefined
   /** The settled result text this row recorded. */
   readonly output: string | undefined
+  readonly hasRecordedCwd?: boolean
   readonly failed: boolean
   readonly settled: boolean
 }
@@ -47,7 +48,9 @@ export function settledToolPresentation(
   if (!tool.settled) return previous
   const args = callArguments(tool.rawArguments)
   if (args === undefined) return previous
-  const call = shellCall(tool.name.trim().toLocaleLowerCase(), args) ?? terminalSendCall(tool.name, args)
+  const call =
+    shellCall(tool.name.trim().toLocaleLowerCase(), args, tool.hasRecordedCwd === true) ??
+    terminalSendCall(tool.name, args)
   if (call === undefined) return previous
   const output = tool.output
   if (output === undefined) return previous
@@ -62,7 +65,12 @@ export function settledToolPresentation(
   // A shell result with no text is not a rendered result: the renderer states
   // `(no output)` rather than nothing, so there is no marker to read and
   // claiming a clean exit would invent the status.
-  if (output === '') return undefined
+  // A timeout can move the process to a job before there is an exit status.
+  if (
+    output === '' ||
+    /(?:^|\n)\[still running after [^;\n]+ms; moved to background job [^\]\n]+\]$/u.test(output)
+  )
+    return undefined
   const status = parseShellExitStatus(output)
   return {
     phase: 'result',
@@ -157,7 +165,11 @@ interface TerminalSendCall {
   readonly background: boolean
 }
 
-function shellCall(name: string, args: Record<string, unknown>): ShellCall | undefined {
+function shellCall(
+  name: string,
+  args: Record<string, unknown>,
+  hasRecordedCwd: boolean,
+): ShellCall | undefined {
   if (name !== 'bash' && name !== 'pwsh') return undefined
   const { command, description, timeoutMs, workdir, run_in_background: background } = args
   if (typeof command !== 'string' || command.trim() === '') return undefined
@@ -169,9 +181,14 @@ function shellCall(name: string, args: Record<string, unknown>): ShellCall | und
   if (workdir !== undefined && typeof workdir !== 'string') return undefined
   if (background !== undefined && typeof background !== 'boolean') return undefined
   if (!validEscalationFields(args)) return undefined
-  if (description === undefined) return { kind: 'shell', persistent: true, background: false }
-  if (typeof description !== 'string' || description.trim() === '') return undefined
-  return { kind: 'shell', persistent: false, background: background === true }
+  if (description !== undefined && (typeof description !== 'string' || description.trim() === ''))
+    return undefined
+  // Only one-shot Bash and PowerShell results record cwd.
+  return {
+    kind: 'shell',
+    persistent: description === undefined && !hasRecordedCwd,
+    background: background === true,
+  }
 }
 
 function terminalSendCall(name: string, args: Record<string, unknown>): TerminalSendCall | undefined {

@@ -145,6 +145,38 @@ describe('Host transcript windows', () => {
     client.service.dispose()
   })
 
+  it('replays a command-only PowerShell result without publishing the recorded directory', () => {
+    const call = rc6Mapper.event('tool/call', {
+      sessionId,
+      data: {
+        callId: 'pwsh-1',
+        name: 'pwsh',
+        arguments: JSON.stringify({ command: 'Write-Output PWSH_OK' }),
+      },
+    })
+    const result = rc6Mapper.event('tool/result', {
+      sessionId,
+      data: {
+        meta: { cwd: 'C:/private-directory' },
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId: 'pwsh-1' },
+          toolCallId: 'pwsh-1',
+          content: [{ type: 'text', text: 'PWSH_OK' }],
+          isError: false,
+          id: 'message-1',
+        },
+      },
+    })
+    const client = fixture()
+    const window = transcriptWindowSchema.parse(client.open([row(1, call), row(2, result)]))
+    expect(window.nodes.find((node) => node.kind === 'tool')).toMatchObject({
+      tool: { presentation: { phase: 'result', card: 'terminal', output: 'PWSH_OK', exitCode: 0 } },
+    })
+    expect(JSON.stringify(window)).not.toContain('private-directory')
+    client.service.dispose()
+  })
+
   it('retains sandbox guidance and hides its diagnostic when tool history is clipped', () => {
     const privatePath = 'C:\\Users\\private-user\\project'
     const diagnostic = `SetNamedSecurityInfoW failed (Win32 5): grantWrite(${privatePath})\n${'stack '.repeat(3000)}`
