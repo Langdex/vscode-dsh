@@ -220,6 +220,11 @@
   height: 12px;
 }
 
+.dsh-app[data-conversation-layout='focused'] .dsh-composer__context-chip .dsh-file-icon {
+  width: 12px;
+  height: 12px;
+}
+
 .dsh-app[data-conversation-layout='focused'] .dsh-composer__send-label {
   display: none;
 }

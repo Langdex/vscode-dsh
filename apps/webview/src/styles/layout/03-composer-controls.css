@@ -671,6 +671,37 @@
   white-space: nowrap;
 }
 
+/* Bundled Modern Color artwork stays decorative and never shrinks before the filename. */
+.dsh-composer__context-preview .dsh-file-icon {
+  display: inline-flex;
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--dsh-icon-size);
+  height: var(--dsh-icon-size);
+}
+
+.dsh-file-icon__layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The upstream foreground mask tints neutral details with the button's current text color. */
+.dsh-file-icon__foreground {
+  background-color: currentColor;
+  -webkit-mask-image: var(--dsh-file-icon-mask);
+  mask-image: var(--dsh-file-icon-mask);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
 .dsh-unified-composer .dsh-composer__context-remove {
   flex: 0 0 auto;
   width: var(--dsh-control-height);

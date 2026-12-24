@@ -5,6 +5,7 @@ import { useDismissibleLayer } from '../../components/common/useDismissibleLayer
 import { formatByteSize } from '../../app/attachment-reader.js'
 import { useI18n } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
+import { FileIcon, fileIconForPath } from '../../ui/file-icons.js'
 import { MarkdownDocumentPreview } from '../documents/MarkdownDocumentPreview.js'
 
 export interface EditorContextChipsProps {
@@ -100,6 +101,8 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
                 ? item.ref.relativePath
                 : item.label
               : `${item.ref.relativePath.split('/').at(-1)}#${lineLabel}`
+          const typedSelection =
+            item.stale || item.ref.kind !== 'selection' ? undefined : fileIconForPath(item.ref.relativePath)
           const pinned = item.pinned === true
           const pinLabel = t(pinned ? 'composer.contextUnpin' : 'composer.contextPin')
           return (
@@ -139,7 +142,11 @@ export function EditorContextChips(props: EditorContextChipsProps): ReactElement
                 )}
                 onClick={() => previewItem(item)}
               >
-                <Icon name={item.stale ? 'alert' : editorContextIcon(item.ref.kind)} />
+                {typedSelection === undefined ? (
+                  <Icon name={item.stale ? 'alert' : editorContextIcon(item.ref.kind)} />
+                ) : (
+                  <FileIcon filePath={item.ref.relativePath} />
+                )}
                 <span>{label}</span>
                 {range === undefined ? (
                   <small>{t('composer.contextBytes', { size: formatByteSize(item.ref.sizeBytes) })}</small>

@@ -10,7 +10,7 @@ import type {
 import { ModalDialog } from '../../components/common/ModalDialog.js'
 import { MarkdownContent } from './MarkdownContent.js'
 import { MessageImages } from './MessageImages.js'
-import { CodeContextAttachment } from './CodeContextAttachment.js'
+import { CodeContextAttachment, ContextAttachmentIcon } from './CodeContextAttachment.js'
 import { MessageActions, MessageTimestamp } from './MessageActions.js'
 import { containsUserTextReferences, projectUserText } from './UserText.js'
 import { splitMessageQuotes } from './message-quotes.js'
@@ -281,7 +281,11 @@ export function renderTimelineNode(
                   key={`${attachment.name}:${index}`}
                   title={attachment.name}
                 >
-                  <Icon name={attachment.mimeType?.startsWith('image/') === true ? 'image' : 'file'} />
+                  {attachment.mimeType?.startsWith('image/') === true ? (
+                    <Icon name="image" />
+                  ) : (
+                    <ContextAttachmentIcon name={attachment.name} fallback="file" />
+                  )}
                   <span>{attachment.name}</span>
                 </span>
               ) : (
@@ -290,7 +294,7 @@ export function renderTimelineNode(
                   key={`${attachment.name}:${index}`}
                 >
                   <summary title={attachment.name}>
-                    <Icon name="file" />
+                    <ContextAttachmentIcon name={attachment.name} fallback="file" />
                     <span>{attachment.name}</span>
                     <DisclosureChevron />
                   </summary>

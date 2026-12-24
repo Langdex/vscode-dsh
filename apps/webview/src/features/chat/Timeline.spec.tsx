@@ -704,6 +704,7 @@ describe('Timeline', () => {
     )
     const details = container.querySelector<HTMLDetailsElement>('.dsh-message-context')!
     expect(details.open).toBe(false)
+    expect(details.querySelector('summary [data-file-icon="info"]')).not.toBeNull()
     fireEvent.click(within(details).getByText('README.md:41-41'))
     expect(details.open).toBe(true)
     expect(details.querySelector('pre')?.textContent).toBe('<script>captured text</script>')
@@ -3175,7 +3176,7 @@ describe('Timeline', () => {
   })
 
   it('renders text attachments as compact file items instead of Markdown bodies', () => {
-    render(
+    const { container } = render(
       <Timeline
         sessionId="session-1"
         nodes={[
@@ -3192,7 +3193,51 @@ describe('Timeline', () => {
 
     expect(screen.getByText('概括文件内容')).toBeDefined()
     expect(screen.getByText('思路4.md')).toBeDefined()
+    expect(container.querySelector('[data-file-icon="markdown"]')).not.toBeNull()
     expect(screen.queryByText('Attached file: 思路4.md')).toBeNull()
+  })
+
+  it('uses file type icons for sent file and captured contexts, keeping generic icons for images and unknown files', () => {
+    const { container } = render(
+      <Timeline
+        sessionId="session-1"
+        nodes={[
+          {
+            kind: 'user-message',
+            id: 'user-1',
+            markdown: 'Use these files',
+            attachments: [
+              { name: 'src/AutomationEditor.tsx' },
+              { name: 'notes.unknown' },
+              { name: 'photo.png', mimeType: 'image/png' },
+              { name: 'src/main.ts:14-22', previewText: 'const captured = true' },
+              { name: 'captured.unknown:1-2', previewText: 'unknown captured text' },
+            ],
+          },
+        ]}
+        streaming={false}
+      />,
+    )
+
+    const staticItems = [...container.querySelectorAll<HTMLElement>('.dsh-timeline__attachment--static')]
+    expect(staticItems).toHaveLength(3)
+    expect(staticItems[0]?.querySelector('[data-file-icon="react"]')).not.toBeNull()
+    expect(staticItems[0]?.textContent).toBe('src/AutomationEditor.tsx')
+    expect(staticItems[0]?.title).toBe('src/AutomationEditor.tsx')
+    for (const fallback of [staticItems[1], staticItems[2]]) {
+      expect(fallback?.querySelector('[data-file-icon]')).toBeNull()
+      expect(fallback?.querySelector('.dsh-icon')).not.toBeNull()
+    }
+
+    const legacyItems = [...container.querySelectorAll<HTMLElement>('.dsh-message-context')]
+    expect(legacyItems).toHaveLength(2)
+    expect(legacyItems[0]?.querySelector('summary [data-file-icon="typescript"]')).not.toBeNull()
+    expect(legacyItems[0]?.querySelector('summary .dsh-code-context__name')).toBeNull()
+    expect(legacyItems[0]?.querySelector('summary > span:not(.dsh-file-icon)')?.textContent).toBe(
+      'src/main.ts:14-22',
+    )
+    expect(legacyItems[1]?.querySelector('summary [data-file-icon]')).toBeNull()
+    expect(legacyItems[1]?.querySelector('summary .dsh-icon')).not.toBeNull()
   })
 
   it('renders subagent tool details as labeled content instead of raw protocol JSON', () => {

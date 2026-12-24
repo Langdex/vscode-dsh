@@ -254,6 +254,59 @@ describe('EditorContextChips', () => {
     expect(screen.getByText('export const a = 1')).toBeDefined()
   })
 
+  it('shows the matching file-type icon before each selection name', () => {
+    const selections: readonly EditorContextItem[] = [
+      'src/main.ts',
+      'src/AutomationEditor.tsx',
+      'CHANGELOG.md',
+      'build.cmd',
+    ].map((relativePath, index) => ({
+      ...selectionItem,
+      ref: { ...selectionItem.ref, contextRef: `dsh-context:typed-${index}`, relativePath },
+      label: `selection: ${relativePath}`,
+      automaticSelection: false,
+      pinned: true,
+    }))
+    const { container } = renderChips({ items: selections })
+
+    for (const [iconName, relativePath] of [
+      ['typescript', 'main.ts#63'],
+      ['react', 'AutomationEditor.tsx#63'],
+      ['time_cop', 'CHANGELOG.md#63'],
+      ['windows', 'build.cmd#63'],
+    ] as const) {
+      const previewButton = screen.getByRole('button', { name: `Reveal selected code: ${relativePath}` })
+      const icon = previewButton.querySelector<HTMLElement>(`[data-file-icon="${iconName}"]`)
+      expect(icon?.getAttribute('aria-hidden')).toBe('true')
+      expect(icon?.nextElementSibling?.textContent).toBe(relativePath)
+      expect(icon?.querySelector('img')?.getAttribute('alt')).toBe('')
+    }
+    expect(container.querySelectorAll('[data-file-icon]').length).toBe(4)
+  })
+
+  it('keeps the existing icons for stale selections, non-selection context, and unknown types', () => {
+    const stale: EditorContextItem = { ...selectionItem, stale: true }
+    const typedFile: EditorContextItem = {
+      ...item,
+      ref: { ...item.ref, relativePath: 'CHANGELOG.md' },
+      label: 'CHANGELOG.md',
+    }
+    const unknownSelection: EditorContextItem = {
+      ...multiLineSelectionItem,
+      ref: {
+        ...multiLineSelectionItem.ref,
+        contextRef: 'dsh-context:unknown',
+        relativePath: 'src/notes.unknown',
+      },
+    }
+    const { container } = renderChips({ items: [stale, typedFile, unknownSelection] })
+
+    expect(container.querySelectorAll('[data-file-icon]').length).toBe(0)
+    expect(container.querySelectorAll('.dsh-composer__context-chip').length).toBe(3)
+    expect(container.querySelectorAll('.dsh-composer__context-preview .dsh-icon').length).toBe(3)
+    expect(container.querySelectorAll('.dsh-composer__context-preview > .dsh-icon + span').length).toBe(3)
+  })
+
   it('reports a pin request that the Host could not complete', async () => {
     renderChips({
       items: [selectionItem],

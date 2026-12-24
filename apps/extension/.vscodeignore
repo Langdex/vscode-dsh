@@ -21,5 +21,9 @@
 !media/*.woff
 !media/*.woff2
 !media/*.ttf
+# Vite externalizes SVG imports above the inline limit next to webview.js.
+# File-type icons need those emitted SVGs at runtime (and masks in the same set).
+!media/*.svg
 !media/**/*.js
 !media/**/*.css
+!media/**/*.svg

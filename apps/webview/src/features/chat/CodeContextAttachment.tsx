@@ -2,7 +2,25 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { MessageAttachment } from '@dsh-vscode/domain'
 import { DisclosureChevron } from '@dsh-vscode/ui'
 import type { Translate } from '../../i18n.js'
+import { FileIcon, fileIconForPath } from '../../ui/file-icons.js'
 import { Icon } from '../../ui/Icon.js'
+
+/** Strip the captured line suffix so a sent context is decorated by its file type. */
+export function contextAttachmentFileName(name: string): string {
+  const lineRange = /:(\d+)-(\d+)$/u.exec(name)
+  return lineRange === null ? name : name.slice(0, lineRange.index)
+}
+
+export function ContextAttachmentIcon({
+  name,
+  fallback,
+}: {
+  readonly name: string
+  readonly fallback: 'code' | 'file'
+}): ReactElement {
+  const filePath = contextAttachmentFileName(name)
+  return fileIconForPath(filePath) === undefined ? <Icon name={fallback} /> : <FileIcon filePath={filePath} />
+}
 
 /** Prefer the editor; a missing source can still show the captured code inline. */
 export function CodeContextAttachment({
@@ -23,12 +41,12 @@ export function CodeContextAttachment({
   const lineRange = /:(\d+)-(\d+)$/u.exec(attachment.name)
   const startLine = lineRange?.[1]
   const endLine = lineRange?.[2]
-  const fileName = lineRange === null ? attachment.name : attachment.name.slice(0, lineRange.index)
+  const fileName = contextAttachmentFileName(attachment.name)
   const label =
     startLine === undefined || endLine === undefined ? fileName : `${fileName}#${startLine}–${endLine}`
   const reference = (
     <>
-      <Icon name="code" />
+      <ContextAttachmentIcon name={attachment.name} fallback="code" />
       <span className="dsh-code-context__name">{fileName}</span>
       {startLine === undefined || endLine === undefined ? null : (
         <span className="dsh-code-context__lines">
