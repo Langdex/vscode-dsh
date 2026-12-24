@@ -405,7 +405,49 @@
             ),
           )
         }
+        window.continueConversation = async () => {
+          sessionId = 'continued'
+          const page = [
+            ...nodes.slice(0, -2),
+            {
+              kind: 'assistant-message',
+              turn: 1,
+              id: 'long',
+              markdown: 'Previous long text\n\n'.repeat(90),
+              streaming: false,
+              turnCompleted: true,
+            },
+            ...Array.from({ length: 3 }, (_, i) => [
+              { kind: 'user-message', id: 'new-' + i, turn: i + 2, markdown: 'ok，只回复 中午好' },
+              {
+                kind: 'assistant-message',
+                id: 'short-' + i,
+                turn: i + 2,
+                markdown: '中午好',
+                streaming: false,
+                turnCompleted: true,
+                turnUsage: { inputTokens: 1, outputTokens: 3, totalTokens: 4 },
+                messageTime: 1700000000000,
+              },
+            ]).flat(),
+          ]
+          navigationIndexOptions = {
+            navigationId: 'continued-nav',
+            hasMoreHistory: true,
+            onLoadOlderHistory() {},
+          }
+          flushSync(() => render(page.slice(0, -2), false))
+          await new Promise(requestAnimationFrame)
+          flushSync(() => render(page.slice(0, -1), true, true))
+          await new Promise(requestAnimationFrame)
+          flushSync(() => render(page, false, false))
+          await new Promise((resolve) => setTimeout(resolve, 650))
+          const view = document.querySelector('.dsh-timeline')
+          const box = view.getBoundingClientRect()
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2, top: view.scrollTop }
+        }
         window.openHistory = async ({ remount, count }) => {
+          navigationIndexOptions = {}
           if (remount) {
             flushSync(() => root.render(null))
             await new Promise(requestAnimationFrame)

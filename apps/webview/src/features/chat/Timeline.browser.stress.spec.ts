@@ -1182,6 +1182,27 @@ it.skipIf(browser === undefined)(
           }
         }
         expect(completionReady).toBe(true)
+        const continued = (await evaluate('window.continueConversation()')) as {
+          x: number
+          y: number
+          top: number
+        }
+        const positions = [continued.top]
+        for (let i = 0; i < 4; i++) {
+          await send('Input.dispatchMouseEvent', {
+            type: 'mouseWheel',
+            x: continued.x,
+            y: continued.y,
+            deltaX: 0,
+            deltaY: -48,
+          })
+          await delay(300)
+          await evaluate("document.querySelector('.dsh-timeline').dispatchEvent(new Event('scroll'))")
+          await delay(180)
+          positions.push((await evaluate("document.querySelector('.dsh-timeline').scrollTop")) as number)
+        }
+        for (let i = 1; i < positions.length; i++)
+          expect(positions[i - 1]! - positions[i]!, JSON.stringify(positions)).toBeGreaterThan(40)
         for (const remount of [false, true]) {
           for (const count of [5, 80]) {
             const gaps = (await evaluate(

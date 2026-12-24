@@ -98,7 +98,6 @@ function ExpandedReasoning(props: ReasoningDisclosureProps): ReactElement {
     autoFollow: props.streaming,
     viewportOpen: props.streaming,
     smoothTailGrowth: true,
-    bottomThreshold: 1,
   })
   return (
     <ContentFlow

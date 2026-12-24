@@ -266,7 +266,6 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     autoFollow: followLiveWork,
     viewportOpen: open,
     smoothTailGrowth: true,
-    bottomThreshold: 1,
   })
   // Keep the start fixed while reading. A new tool result must not evict a row
   // above the reader or change the identity of the first grouped tool row.

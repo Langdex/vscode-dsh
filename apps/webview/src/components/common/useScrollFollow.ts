@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { motionScale } from '../../app/motion.js'
 
-const DEFAULT_BOTTOM_THRESHOLD = 64
 const USER_SCROLL_IDLE_MS = 220
 const LAYOUT_SETTLE_MS = 220
 const STREAM_FOLLOW_DAMPING_MS = 36
@@ -39,8 +38,6 @@ export interface ScrollFollowOptions {
   readonly itemCount: number
   /** Reset the reader to the tail when the displayed session changes. */
   readonly sessionId?: string | undefined
-  /** Distance from the tail at which the reader is still considered pinned. */
-  readonly bottomThreshold?: number
   /**
    * Observe consumer content size changes for late layout growth. Long
    * virtualized collections opt out because their measurement pass changes
@@ -171,7 +168,6 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     pinnedVisibilityRef.current = isPinnedToBottom
     jumpVisibilityRef.current = showJumpToLatest
   }, [isPinnedToBottom, showJumpToLatest])
-  const bottomThreshold = options.bottomThreshold ?? DEFAULT_BOTTOM_THRESHOLD
 
   const updateJumpVisibility = useCallback((): void => {
     const element = scrollRef.current
@@ -723,14 +719,9 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
       armUserScrollLock(false)
       lastReaderScrollTopRef.current = element.scrollTop
     }
-    // During a native gesture, only an actual arrival at the tail can
-    // re-enable append-follow. Using the relaxed reader threshold here would
-    // turn a small intentional scroll-away into a delayed snap-back when the
-    // gesture lock expires.
-    const pinThreshold = isUserScrollActive() ? 1 : bottomThreshold
-    const atLatest = isInternalScroll
-      ? stickToBottomRef.current
-      : isLayoutScroll || distanceFromBottom <= pinThreshold
+    // A repeated offset after scrollend must not re-enable follow. Allow
+    // only rounding between fractional scrollTop and integer layout metrics.
+    const atLatest = isInternalScroll ? stickToBottomRef.current : isLayoutScroll || distanceFromBottom <= 1
     stickToBottomRef.current = atLatest
     setIsPinnedToBottom((current) => (current === atLatest ? current : atLatest))
     if (!atLatest) cancelScheduledFollow()
@@ -751,7 +742,6 @@ export function useScrollFollow(options: ScrollFollowOptions): ScrollFollowResul
     updateJumpVisibility()
   }, [
     armUserScrollLock,
-    bottomThreshold,
     cancelScheduledFollow,
     cancelTailMotion,
     isUserScrollActive,

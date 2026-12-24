@@ -347,6 +347,30 @@ describe('useScrollFollow user jump', () => {
     },
   )
 
+  it.each(['wheel', 'middle button'])(
+    'keeps a short upward %s scroll free after a late offset notification',
+    async (input) => {
+      const { viewport } = renderHarness()
+      setScrollMetrics(viewport, 600, 1000, 400)
+      fireEvent.scroll(viewport)
+      if (input === 'wheel') fireEvent.wheel(viewport, { deltaY: -48 })
+      else fireEvent.pointerDown(viewport, { button: 1, pointerType: 'mouse' })
+      viewport.scrollTop = 552
+      fireEvent.scroll(viewport)
+      fireEvent(viewport, new Event('scrollend'))
+      expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('false')
+      fireEvent.scroll(viewport)
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(viewport.scrollTop).toBe(552)
+      expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('false')
+      viewport.scrollTop = 600
+      fireEvent.scroll(viewport)
+      expect(screen.getByTestId('jump-state').getAttribute('data-pinned')).toBe('true')
+    },
+  )
+
   it('waits for native motion before resuming follow on a downward wheel near the tail', () => {
     const { viewport } = renderHarness()
     setScrollMetrics(viewport, 440, 1_000, 400)
