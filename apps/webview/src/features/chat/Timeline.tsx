@@ -600,7 +600,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   ])
   const handleCanvasResize = useCallback((): void => {
     if (!props.streaming && !running && isPinnedToBottom && !isUserScrollActive()) {
-      scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+      scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: !keepsTail })
       syncEdgeFades()
     } else {
       reconcileDisclosureTail()
@@ -609,6 +609,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   }, [
     isPinnedToBottom,
     isUserScrollActive,
+    keepsTail,
     props.streaming,
     reconcileDisclosureTail,
     running,
@@ -819,11 +820,12 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     scheduleScrollToLatest({
       preserveBottom: true,
       immediate: true,
-      snap: firstMeasurement || (!props.streaming && !running),
+      snap: firstMeasurement || (!props.streaming && !running && !keepsTail),
     })
     syncEdgeFades()
   }, [
     displayNodes.length,
+    keepsTail,
     navigationIndex,
     props.sessionId,
     props.streaming,
@@ -834,14 +836,23 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     virtualizedReady,
     virtualized.totalSize,
   ])
-  // The footer sits outside the canvas in both layouts. Its final height can
+  // The footer sits outside the canvas. Its final height can
   // settle after the last smooth follow step or virtual row measurement.
   useLayoutEffect(() => {
     const footer = tailFooterRef.current
     if (running || !keepsTail || footer === null || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
-      if (navigationIndex < 0 && isPinnedToBottom && !isUserScrollActive())
-        scheduleScrollToLatest({ preserveBottom: true, immediate: true, snap: true })
+    const observer = new ResizeObserver(([entry]) => {
+      const viewport = scrollRef.current
+      if (viewport && navigationIndex < 0 && isPinnedToBottom && !isUserScrollActive()) {
+        // Align the footer immediately without snapping past a pending batch of reply text.
+        const gap = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+        if (gap > 1)
+          scheduleScrollToLatest({
+            preserveBottom: true,
+            immediate: true,
+            snap: gap <= (entry?.contentRect.height ?? 0) + 1,
+          })
+      }
       syncEdgeFades()
     })
     observer.observe(footer)
@@ -849,6 +860,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   }, [
     running,
     keepsTail,
+    scrollRef,
     props.sessionId,
     navigationIndex,
     isPinnedToBottom,
@@ -899,13 +911,14 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     scheduleScrollToLatest({
       preserveBottom: true,
       immediate: true,
-      snap: initialFillPending || (!props.streaming && !running),
+      snap: initialFillPending || (!props.streaming && !running && !keepsTail),
     })
     syncEdgeFades()
   }, [
     displayNodes.length,
     isPinnedToBottom,
     isUserScrollActive,
+    keepsTail,
     navigationIndex,
     props.loadingOlderHistory,
     props.sessionId,
