@@ -314,6 +314,7 @@ export function AutomationPanel({
                   className={`dsh-automation${task.status === 'paused' ? ' dsh-automation--paused' : ''}`}
                   key={id}
                 >
+                  <Icon name="automation-clock" className="dsh-automation__clock" />
                   <header>
                     <strong>{record.title}</strong>
                     {task.workspaceId !== undefined && (

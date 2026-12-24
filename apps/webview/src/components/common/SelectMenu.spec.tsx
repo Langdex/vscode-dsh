@@ -158,6 +158,67 @@ describe('SelectMenu keyboard navigation', () => {
   })
 })
 
+describe('SelectMenu option descriptions', () => {
+  afterEach(() => cleanup())
+
+  it('renders an optional description below the label without adding it to the option name', () => {
+    const onChange = vi.fn()
+    render(
+      <SelectMenu
+        label="Current linked session"
+        ariaLabel="Run in"
+        title="Run in"
+        value="session"
+        options={[
+          { value: 'session', label: 'Current linked session' },
+          {
+            value: 'new_once',
+            label: 'Create a session and reuse it',
+            description: 'Create it on the first run and keep using it',
+          },
+          {
+            value: 'new',
+            label: 'New session for every run',
+            description: 'Create a separate session for each run',
+          },
+        ]}
+        onChange={onChange}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run in: Current linked session' }))
+
+    const [linked, reusable, independent] = screen.getAllByRole('option')
+    expect(linked).toBeDefined()
+    expect(reusable).toBeDefined()
+    expect(independent).toBeDefined()
+    if (linked === undefined || reusable === undefined || independent === undefined) return
+
+    expect(linked.textContent).toBe('Current linked session')
+    expect(linked.className).not.toContain('dsh-select-menu__option--described')
+    expect(linked.querySelector('.dsh-select-menu__option-copy')).toBeNull()
+    expect(linked.hasAttribute('aria-describedby')).toBe(false)
+
+    expect(reusable.className).toContain('dsh-select-menu__option--described')
+    expect(reusable.getAttribute('aria-label')).toBe('Create a session and reuse it')
+    const label = reusable.querySelector<HTMLElement>('.dsh-select-menu__option-label')
+    const description = reusable.querySelector<HTMLElement>('.dsh-select-menu__option-description')
+    expect(label?.textContent).toBe('Create a session and reuse it')
+    expect(description?.textContent).toBe('Create it on the first run and keep using it')
+    expect(label?.nextElementSibling).toBe(description)
+    expect(reusable.getAttribute('aria-describedby')).toBe(description?.id)
+    expect(
+      screen.getByRole('option', {
+        name: 'Create a session and reuse it',
+        description: 'Create it on the first run and keep using it',
+      }),
+    ).toBe(reusable)
+
+    fireEvent.click(independent)
+    expect(onChange).toHaveBeenCalledWith('new')
+  })
+})
+
 describe('SelectMenu open requests', () => {
   afterEach(() => cleanup())
 

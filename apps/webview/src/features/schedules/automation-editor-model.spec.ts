@@ -71,6 +71,10 @@ describe('automation editor model', () => {
       [{ repeat: 'minutely', interval: '5' }, `${anchor}\nRRULE:FREQ=MINUTELY;INTERVAL=5`],
       [{ repeat: 'hourly', interval: '2' }, `${anchor}\nRRULE:FREQ=HOURLY;INTERVAL=2`],
       [
+        { repeat: 'daily', interval: '2', time: '09:30:00' },
+        'DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=9;BYMINUTE=30',
+      ],
+      [
         { repeat: 'daily', interval: '2', time: '09:30:15' },
         'DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=9;BYMINUTE=30',
       ],
@@ -172,6 +176,44 @@ describe('automation editor model', () => {
       kind: 'rrule',
       rrule: linked.record.kind === 'rrule' ? linked.record.rrule : '',
     })
+  })
+
+  it('keeps daily tasks on minute precision and leaves second-level rules as custom', () => {
+    const daily = (rrule: string): Automation =>
+      task({
+        id: 's',
+        kind: 'rrule',
+        title: 'Task',
+        prompt: 'Prompt',
+        scheduledAt: '2026-12-23T09:30:00.000Z',
+        rrule,
+      })
+    const implicit = draftFromTask(
+      daily('DTSTART;TZID=Asia/Shanghai:20261222T100000\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=0'),
+      NOW,
+    )
+    expect(implicit).toMatchObject({ repeat: 'daily', time: '10:00:00', interval: '1' })
+    expect(editorDraftChanged(implicit, implicit)).toBe(false)
+    const edited = { ...implicit, time: '10:15:30' }
+    expect(editorDraftChanged(edited, implicit)).toBe(true)
+    expect(automationDraftTiming(edited)).toEqual({
+      kind: 'rrule',
+      rrule: 'DTSTART;TZID=Asia/Shanghai:20261222T101500\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=15',
+    })
+    expect(editorDraftChanged({ ...edited, time: '10:00:00' }, implicit)).toBe(false)
+
+    for (const rrule of [
+      'DTSTART;TZID=Asia/Shanghai:20261222T100000\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=0;BYSECOND=15',
+      'DTSTART;TZID=Asia/Shanghai:20261222T100000\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=0;BYSECOND=0',
+      'DTSTART;TZID=Asia/Shanghai:20261222T100030\nRRULE:FREQ=DAILY;INTERVAL=1',
+    ]) {
+      expect(draftFromTask(daily(rrule), NOW)).toMatchObject({ repeat: 'cron', cronExpression: rrule })
+    }
+
+    for (const bysecond of ['60', '15,30', '*']) {
+      const rrule = `DTSTART;TZID=Asia/Shanghai:20261222T100000\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=0;BYSECOND=${bysecond}`
+      expect(draftFromTask(daily(rrule), NOW)).toMatchObject({ repeat: 'cron', cronExpression: rrule })
+    }
   })
 
   it('round-trips guided rules and raw records', () => {
@@ -320,6 +362,7 @@ describe('automation editor model', () => {
     expect(editorValidation({ ...valid, repeat: 'daily', time: '25:00:00' }, { now: NOW })).toBe(
       'schedules.create.validation.time',
     )
+    expect(editorValidation({ ...valid, repeat: 'daily', time: '09:30:15' }, { now: NOW })).toBeUndefined()
     expect(editorValidation({ ...valid, repeat: 'weekly', time: '09:00', weekdays: [] }, { now: NOW })).toBe(
       'schedules.create.validation.weekdays',
     )

@@ -185,6 +185,8 @@ function fromRule(rrule: string): Partial<EditorDraft> & { readonly repeat: Repe
     const hasMinute = fields.has('BYMINUTE')
     const position = fields.get('BYSETPOS')
     if (hasHour !== hasMinute || (position !== undefined && position !== '1')) return custom
+    // DSH's guided daily schedule only names hours and minutes; keep other anchors as custom rules.
+    if (time.slice(6, 8) !== '00') return custom
     const hour = fields.get('BYHOUR') ?? time.slice(0, 2)
     const minute = fields.get('BYMINUTE') ?? time.slice(3, 5)
     const clock = paddedClock(hour, minute)

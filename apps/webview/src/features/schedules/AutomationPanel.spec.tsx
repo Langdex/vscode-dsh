@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '@dsh-vscode/domain'
 import type { FeatureRequest } from '@dsh-vscode/webview-protocol'
 
+import { I18nProvider, setActiveLocale } from '../../i18n.js'
 import { AutomationPanel, type AutomationCatalog } from './AutomationPanel.js'
 
 vi.mock(import('./schedule-model.js'), async (original) => ({
@@ -41,6 +42,7 @@ interface MountOptions {
   readonly getLinkedSession?: PanelProps['getLinkedSession']
   readonly prepareLinkedSession?: PanelProps['prepareLinkedSession']
   readonly holdAutomation?: boolean
+  readonly locale?: 'zh'
 }
 
 function automationPayloads(requests: readonly FeatureRequest[]): AutomationPayload[] {
@@ -79,23 +81,26 @@ function mount(
     return Promise.resolve(response)
   }
   const linkedTitle = options.linkedTitle
-  const element = (): React.ReactElement => (
-    <AutomationPanel
-      catalog={catalog}
-      status="ready"
-      refresh={vi.fn()}
-      request={request}
-      getLinkedSession={
-        options.getLinkedSession ??
-        (() =>
-          linkedTitle === undefined ? { status: 'missing' } : { status: 'available', title: linkedTitle })
-      }
-      {...(options.prepareLinkedSession === undefined
-        ? {}
-        : { prepareLinkedSession: options.prepareLinkedSession })}
-      onOpenLinkedSession={(sessionId) => opened.push(sessionId)}
-    />
-  )
+  const element = (): React.ReactElement => {
+    const panel = (
+      <AutomationPanel
+        catalog={catalog}
+        status="ready"
+        refresh={vi.fn()}
+        request={request}
+        getLinkedSession={
+          options.getLinkedSession ??
+          (() =>
+            linkedTitle === undefined ? { status: 'missing' } : { status: 'available', title: linkedTitle })
+        }
+        {...(options.prepareLinkedSession === undefined
+          ? {}
+          : { prepareLinkedSession: options.prepareLinkedSession })}
+        onOpenLinkedSession={(sessionId) => opened.push(sessionId)}
+      />
+    )
+    return options.locale === 'zh' ? <I18nProvider>{panel}</I18nProvider> : panel
+  }
   const view = render(element())
   return {
     requests,
@@ -113,26 +118,93 @@ async function openWeeklyTemplate(): Promise<void> {
   await screen.findByLabelText('Task name')
 }
 
-function openTaskEditor(title: string): void {
+function openTaskEditor(title: string, action = 'Edit'): void {
   const heading = screen.getByText(title)
   const article = heading.closest('article')
   if (article === null) throw new Error('Task article missing')
-  fireEvent.click(within(article).getByRole('button', { name: 'Edit' }))
+  fireEvent.click(within(article).getByRole('button', { name: action }))
 }
 
 function inputValue(label: string): string {
   return screen.getByLabelText<HTMLInputElement>(label).value
 }
 
+function clockTrigger(): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>('button', {
+    name: /^Time: [0-9]{2}:[0-9]{2}:[0-9]{2}$/u,
+  })
+}
+
+function clockDisplay(): string {
+  return clockTrigger().querySelector('.dsh-automation-clock__value')?.textContent?.trim() ?? ''
+}
+
+function chooseClock(parts: {
+  readonly hour?: string
+  readonly minute?: string
+  readonly second?: string
+}): void {
+  const trigger = clockTrigger()
+  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
+  const dialog = screen.getByRole('dialog', { name: 'Time' })
+  for (const [column, value] of [
+    ['Hour', parts.hour],
+    ['Minute', parts.minute],
+    ['Second', parts.second],
+  ] as const) {
+    if (value === undefined) continue
+    fireEvent.click(
+      within(within(dialog).getByRole('listbox', { name: column })).getByRole('option', { name: value }),
+    )
+  }
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+}
+
+function readDestinationOptions(): readonly {
+  readonly label: string | undefined
+  readonly description: string | null
+}[] {
+  return screen.getAllByRole('option').map((option) => ({
+    label:
+      option.querySelector('.dsh-select-menu__option-label')?.textContent ??
+      option.textContent?.trim() ??
+      undefined,
+    description: option.querySelector('.dsh-select-menu__option-description')?.textContent?.trim() ?? null,
+  }))
+}
+
+function readEditorRows(): readonly HTMLElement[] {
+  const rows = document.querySelector<HTMLElement>(
+    'form.dsh-automation-editor > .dsh-automation-editor__rows',
+  )
+  if (rows === null) throw new Error('Automation editor destination rows are missing.')
+  return [...rows.children].filter((child): child is HTMLElement => child instanceof HTMLElement)
+}
+
+function readEditorRowLabels(): readonly (string | undefined)[] {
+  return readEditorRows().map(
+    (row) => row.querySelector('.dsh-automation-editor__label')?.textContent ?? undefined,
+  )
+}
+
 afterEach(() => cleanup())
 
 describe('AutomationPanel', () => {
-  it('shows only the task name, parsed trigger time and action buttons', async () => {
+  it('shows a leading clock marker, the task name, parsed trigger time and action buttons', async () => {
     mount([task])
     const title = await screen.findByText('推荐家常菜做法')
     const article = title.closest('article')
     expect(article).not.toBeNull()
     if (article === null) return
+
+    const clock = article.querySelector('.dsh-automation__clock')
+    expect(clock?.tagName.toLowerCase()).toBe('svg')
+    expect(clock?.getAttribute('aria-hidden')).toBe('true')
+    expect(clock?.classList.contains('dsh-icon')).toBe(true)
+    expect(article.firstElementChild).toBe(clock)
+    expect(clock?.nextElementSibling?.tagName).toBe('HEADER')
+    expect(article.querySelectorAll('.dsh-automation__clock')).toHaveLength(1)
 
     const trigger = within(article).getByText(/Weekly on Wed, Fri at 17:30/u)
     expect(trigger.className).toContain('dsh-automation__trigger')
@@ -174,6 +246,11 @@ describe('AutomationPanel', () => {
     const article = title.closest('article')
     expect(article?.className).toContain('dsh-automation--paused')
     if (article === null) return
+    const clock = article.querySelector('.dsh-automation__clock')
+    expect(clock?.tagName.toLowerCase()).toBe('svg')
+    expect(clock?.getAttribute('aria-hidden')).toBe('true')
+    expect(article.firstElementChild).toBe(clock)
+    expect(clock?.nextElementSibling?.tagName).toBe('HEADER')
     const trigger = within(article).getByText(/Paused/u)
     expect(trigger.className).toContain('dsh-automation__trigger')
     expect(trigger.textContent).toMatch(/^Paused · Weekly on Mon, Tue, Wed, Thu, Fri at 09:00/u)
@@ -194,14 +271,17 @@ describe('AutomationPanel', () => {
     expect(screen.getByRole('button', { name: 'Workspace: Project' })).toBeDefined()
     expect(screen.getByRole('combobox', { name: 'Repeat: Once' })).toBeDefined()
     expect(inputValue('Date')).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
-    expect(inputValue('Time')).toMatch(/^\d{2}:\d{2}:00$/u)
+    expect(clockDisplay()).toMatch(/^\d{2}:\d{2}:00$/u)
     expect(screen.getByRole('combobox', { name: /^Time zone: UTC\+08:00/u })).toBeDefined()
     expect(screen.queryByText('Linked session')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Run in: Create a session and reuse it' }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent?.trim())).toEqual([
-      'Create a session and reuse it',
-      'New session for every run',
+    expect(readDestinationOptions()).toEqual([
+      {
+        label: 'Create a session and reuse it',
+        description: 'Create it on the first run and keep using it',
+      },
+      { label: 'New session for every run', description: 'Create a separate session for each run' },
     ])
     expect(requests).toHaveLength(0)
   })
@@ -255,24 +335,25 @@ describe('AutomationPanel', () => {
     expect(screen.getByRole('button', { name: 'Workspace: Project' })).toBeDefined()
     expect(screen.getByRole('combobox', { name: 'Repeat: Weekly' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed')).toBe('true')
-    expect(inputValue('Time')).toBe('16:00:00')
+    expect(clockDisplay()).toBe('16:00:00')
     expect(screen.queryByText('Unsaved changes')).toBeNull()
     const discard = screen.getByRole<HTMLButtonElement>('button', { name: 'Discard' })
     const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Create' })
     expect(discard.disabled).toBe(false)
     expect(create.disabled).toBe(true)
 
-    const time = screen.getByLabelText('Time')
-    fireEvent.change(time, { target: { value: '17:15:00' } })
+    chooseClock({ hour: '17', minute: '15' })
+    expect(clockDisplay()).toBe('17:15:00')
     expect(screen.getByText('Unsaved changes')).toBeDefined()
     expect(discard.disabled).toBe(false)
     expect(create.disabled).toBe(false)
-    fireEvent.change(time, { target: { value: '16:00:00' } })
+    chooseClock({ hour: '16', minute: '00' })
+    expect(clockDisplay()).toBe('16:00:00')
     expect(screen.queryByText('Unsaved changes')).toBeNull()
     expect(discard.disabled).toBe(false)
     expect(create.disabled).toBe(true)
 
-    fireEvent.change(time, { target: { value: '17:15:00' } })
+    chooseClock({ hour: '17', minute: '15' })
     expect(screen.getByText('Unsaved changes')).toBeDefined()
     fireEvent.click(create)
     await waitFor(() => expect(automationPayloads(requests)).toHaveLength(1))
@@ -414,7 +495,7 @@ describe('AutomationPanel', () => {
     expect(requests).toHaveLength(0)
 
     await openWeeklyTemplate()
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:15:00' } })
+    chooseClock({ hour: '17', minute: '15' })
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(automationPayloads(requests)).toHaveLength(1))
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create' }).disabled).toBe(true)
@@ -500,6 +581,8 @@ describe('AutomationPanel', () => {
     expect(screen.queryByRole('option', { name: 'Fixed interval' })).toBeNull()
     for (const option of choices) expect(option.getAttribute('aria-selected')).toBe('false')
     expect(screen.getByRole('group', { name: 'Fixed interval unit' })).toBeDefined()
+    expect(screen.queryByLabelText('Time')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /^Time zone:/u })).toBeNull()
     expect(screen.queryByText('Unsaved changes')).toBeNull()
 
     fireEvent.change(screen.getByLabelText('Task name'), { target: { value: '检查每小时构建状态' } })
@@ -516,6 +599,80 @@ describe('AutomationPanel', () => {
     })
   })
 
+  it('shows a DSH-style daily clock with only hour and minute columns and saves minute edits', async () => {
+    const daily: Automation = {
+      ...task,
+      record: {
+        id: 'schedule-daily-clock',
+        kind: 'rrule',
+        title: task.record.title,
+        prompt: task.record.prompt,
+        scheduledAt: '2026-12-23T10:00:00.000Z',
+        rrule: 'DTSTART;TZID=Asia/Shanghai:20261222T100000\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=10;BYMINUTE=0',
+      },
+      workspaceId: 'workspace-1',
+    }
+    const { requests } = mount([daily])
+    openTaskEditor('推荐家常菜做法')
+    await screen.findByRole('heading', { name: '推荐家常菜做法', level: 2 })
+    const discard = screen.getByRole<HTMLButtonElement>('button', { name: 'Discard' })
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' })
+    const trigger = clockTrigger()
+    expect(clockDisplay()).toBe('10:00:00')
+    expect(trigger.querySelector('.dsh-automation-clock__icon')).not.toBeNull()
+    expect(document.querySelector('input[type="time"]')).toBeNull()
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    expect(save.disabled).toBe(true)
+
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const dialog = screen.getByRole('dialog', { name: 'Time' })
+    const columns = within(dialog).getAllByRole('listbox')
+    expect(columns.map((column) => column.getAttribute('aria-label'))).toEqual(['Hour', 'Minute'])
+    expect(within(dialog).queryByRole('listbox', { name: 'Second' })).toBeNull()
+    expect(within(columns[0] as HTMLElement).getAllByRole('option')).toHaveLength(24)
+    expect(within(columns[1] as HTMLElement).getAllByRole('option')).toHaveLength(60)
+    expect(
+      within(columns[0] as HTMLElement)
+        .getByRole('option', { name: '10' })
+        .getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(
+      within(columns[1] as HTMLElement)
+        .getByRole('option', { name: '00' })
+        .getAttribute('aria-selected'),
+    ).toBe('true')
+
+    // Daily tasks keep seconds fixed at 00: only the hour and minute choices are exposed.
+    chooseClock({ minute: '15' })
+    expect(clockDisplay()).toBe('10:15:00')
+    expect(screen.getByText('Unsaved changes')).toBeDefined()
+    expect(discard.disabled).toBe(false)
+    expect(save.disabled).toBe(false)
+    fireEvent.click(trigger)
+    expect(within(screen.getByRole('dialog', { name: 'Time' })).getAllByRole('listbox')).toHaveLength(2)
+    chooseClock({ minute: '00' })
+    expect(clockDisplay()).toBe('10:00:00')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    expect(save.disabled).toBe(true)
+
+    chooseClock({ hour: '09', minute: '15' })
+    expect(clockDisplay()).toBe('09:15:00')
+    fireEvent.click(save)
+    await waitFor(() => expect(automationPayloads(requests)).toHaveLength(1))
+    expect(automationPayloads(requests)[0]).toEqual({
+      action: 'update',
+      id: daily.record.id,
+      revision: daily.revision,
+      title: daily.record.title,
+      prompt: daily.record.prompt,
+      timing: {
+        kind: 'rrule',
+        rrule: 'DTSTART;TZID=Asia/Shanghai:20261222T091500\nRRULE:FREQ=DAILY;INTERVAL=1;BYHOUR=9;BYMINUTE=15',
+      },
+    })
+  })
+
   it('edits a linked task with three destinations and omits unchanged timing', async () => {
     const { requests, opened } = mount([{ ...task, workspaceId: 'workspace-1' }], {
       linkedTitle: '自动化任务-推荐家常菜',
@@ -529,12 +686,16 @@ describe('AutomationPanel', () => {
     expect(inputValue('Task content')).toBe(task.record.prompt)
     expect(screen.getByRole('button', { name: 'Run in: Current linked session' })).toBeDefined()
     expect(screen.queryByRole('button', { name: /^Workspace:/u })).toBeNull()
+    expect(readEditorRowLabels()).toEqual(['Run in', 'Linked session'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Run in: Current linked session' }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent?.trim())).toEqual([
-      'Current linked session',
-      'Create a session and reuse it',
-      'New session for every run',
+    expect(readDestinationOptions()).toEqual([
+      { label: 'Current linked session', description: null },
+      {
+        label: 'Create a session and reuse it',
+        description: 'Create it on the first run and keep using it',
+      },
+      { label: 'New session for every run', description: 'Create a separate session for each run' },
     ])
     fireEvent.click(screen.getByRole('option', { name: 'Current linked session' }))
 
@@ -544,10 +705,14 @@ describe('AutomationPanel', () => {
       expect(screen.getByRole('button', { name: day }).getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByRole('button', { name: 'Wednesday' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed')).toBe('true')
-    expect(inputValue('Time')).toBe('17:30:00')
+    expect(clockDisplay()).toBe('17:30:00')
     expect(screen.getByRole('combobox', { name: /^Time zone: UTC\+08:00/u })).toBeDefined()
 
     expect(screen.getByText('Linked session')).toBeDefined()
+    const linkedRow = readEditorRows()[1]
+    expect([...document.querySelectorAll('.dsh-automation-editor__linked')]).toEqual([linkedRow])
+    expect(linkedRow?.className).toContain('dsh-automation-editor__row')
+    expect(linkedRow?.contains(screen.getByRole('button', { name: '自动化任务-推荐家常菜' }))).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: '自动化任务-推荐家常菜' }))
     expect(opened).toEqual([task.sessionId])
 
@@ -562,6 +727,49 @@ describe('AutomationPanel', () => {
       title: '新标题',
       prompt: task.record.prompt,
     })
+  })
+
+  it('shows localized two-line destination options when creating and editing tasks', async () => {
+    const previousLanguage = document.documentElement.lang
+    document.documentElement.lang = 'zh-CN'
+    try {
+      const { requests } = mount([{ ...task, workspaceId: 'workspace-1' }], {
+        linkedTitle: '自动化任务-推荐家常菜',
+        locale: 'zh',
+      })
+      openTaskEditor('推荐家常菜做法', '编辑')
+      expect(await screen.findByRole('heading', { name: '推荐家常菜做法', level: 2 })).toBeDefined()
+      fireEvent.click(screen.getByRole('button', { name: '执行位置: 当前关联会话' }))
+      expect(readDestinationOptions()).toEqual([
+        { label: '当前关联会话', description: null },
+        { label: '新建会话并复用', description: '首次运行时创建，之后沿用这个会话' },
+        { label: '每次新建会话', description: '每次运行都创建独立会话' },
+      ])
+      expect(screen.getByRole('option', { name: '当前关联会话' }).hasAttribute('aria-describedby')).toBe(
+        false,
+      )
+      fireEvent.click(screen.getByRole('button', { name: '放弃' }))
+      expect(screen.queryByRole('heading', { name: '推荐家常菜做法', level: 2 })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: '新建' }))
+      expect(await screen.findByRole('heading', { name: '新建自动化任务', level: 2 })).toBeDefined()
+      fireEvent.click(screen.getByRole('button', { name: '执行位置: 新建会话并复用' }))
+      expect(readDestinationOptions()).toEqual([
+        { label: '新建会话并复用', description: '首次运行时创建，之后沿用这个会话' },
+        { label: '每次新建会话', description: '每次运行都创建独立会话' },
+      ])
+      expect(
+        screen.getByRole('option', {
+          name: '新建会话并复用',
+          description: '首次运行时创建，之后沿用这个会话',
+        }),
+      ).toBeDefined()
+      expect(requests).toHaveLength(0)
+    } finally {
+      cleanup()
+      document.documentElement.lang = previousLanguage
+      setActiveLocale('en')
+    }
   })
 
   it('shows unsaved changes for an edit only after modifying and hides them after restoring', async () => {
@@ -596,10 +804,9 @@ describe('AutomationPanel', () => {
     fireEvent.change(name, { target: { value: '推荐家常菜做法' } })
     expectPristine()
 
-    const time = screen.getByLabelText('Time')
-    fireEvent.change(time, { target: { value: '18:00:00' } })
+    chooseClock({ hour: '18', minute: '00' })
     expectModified()
-    fireEvent.change(time, { target: { value: '17:30:00' } })
+    chooseClock({ hour: '17', minute: '30' })
     expectPristine()
 
     fireEvent.click(screen.getByRole('button', { name: 'Run in: Current linked session' }))
@@ -677,7 +884,10 @@ describe('AutomationPanel', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Create a session and reuse it' }))
     expect(screen.getByRole('button', { name: 'Run in: Create a session and reuse it' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Workspace: Project' })).toBeDefined()
-    expect(screen.getByRole('button', { name: '自动化任务-推荐家常菜' })).toBeDefined()
+    const linkedSession = screen.getByRole('button', { name: '自动化任务-推荐家常菜' })
+    expect(readEditorRowLabels()).toEqual(['Run in', 'Workspace', 'Linked session'])
+    expect(readEditorRows()[2]).toBe(linkedSession.closest('.dsh-automation-editor__row'))
+    expect([...document.querySelectorAll('.dsh-automation-editor__linked')]).toEqual([readEditorRows()[2]])
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace: Project' }))
     fireEvent.click(screen.getByRole('option', { name: 'DeepSeek' }))
@@ -690,7 +900,7 @@ describe('AutomationPanel', () => {
     expect(screen.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Repeat interval' }), { target: { value: '2' } })
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:45:00' } })
+    chooseClock({ hour: '18', minute: '45' })
     fireEvent.change(screen.getByLabelText('Task name'), { target: { value: '新标题' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(automationPayloads(requests)).toHaveLength(1))
@@ -723,7 +933,10 @@ describe('AutomationPanel', () => {
     })
     openTaskEditor('推荐家常菜做法')
     expect(prepareLinkedSession).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    expect([...document.querySelectorAll('.dsh-automation-editor__linked')]).toEqual([readEditorRows()[1]])
+    expect(readEditorRows()[1]?.contains(retry)).toBe(true)
+    fireEvent.click(retry)
     expect(prepareLinkedSession).toHaveBeenCalledExactlyOnceWith(task.sessionId)
     expect(requests).toHaveLength(0)
   })
@@ -749,6 +962,8 @@ describe('AutomationPanel', () => {
     }
     rerender()
     const linked = screen.getByRole<HTMLButtonElement>('button', { name: 'Remote task conversation' })
+    expect(readEditorRowLabels()).toEqual(['Run in', 'Linked session'])
+    expect(readEditorRows()[1]?.contains(linked)).toBe(true)
     expect(linked.disabled).toBe(false)
     fireEvent.click(linked)
     expect(opened).toEqual([task.sessionId])
@@ -778,16 +993,21 @@ describe('AutomationPanel', () => {
     expect(screen.getByRole('button', { name: 'Workspace: DeepSeek' })).toBeDefined()
     expect(screen.getByRole('combobox', { name: 'Repeat: Daily' })).toBeDefined()
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Repeat interval' }).value).toBe('1')
-    expect(inputValue('Time')).toBe('10:00:00')
+    expect(clockDisplay()).toBe('10:00:00')
     expect(screen.getByRole('combobox', { name: /^Time zone: UTC\+08:00/u })).toBeDefined()
     expect(screen.getByText('Linked session')).toBeDefined()
     expect(screen.getByText('Not created yet')).toBeDefined()
+    expect(readEditorRowLabels()).toEqual(['Run in', 'Workspace', 'Linked session'])
+    expect(readEditorRows()[2]?.textContent).toContain('Not created yet')
     expect(screen.queryByRole('button', { name: /自动化任务/u })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Run in: New session for every run' }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent?.trim())).toEqual([
-      'Create a session and reuse it',
-      'New session for every run',
+    expect(readDestinationOptions()).toEqual([
+      {
+        label: 'Create a session and reuse it',
+        description: 'Create it on the first run and keep using it',
+      },
+      { label: 'New session for every run', description: 'Create a separate session for each run' },
     ])
     fireEvent.click(screen.getByRole('option', { name: 'New session for every run' }))
     fireEvent.click(screen.getByRole('button', { name: 'Workspace: DeepSeek' }))
