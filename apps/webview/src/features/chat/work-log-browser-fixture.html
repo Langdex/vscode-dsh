@@ -263,6 +263,24 @@
       }
 
       if (params.has('completion')) {
+        window.showDeliveries = (paths) => {
+          narrow = false
+          navigationIndexOptions = { onShowInFolder() {} }
+          flushSync(() =>
+            render(
+              [
+                {
+                  kind: 'deliverables',
+                  id: 'files',
+                  turn: 1,
+                  callId: 'present',
+                  files: paths.map((path) => ({ path })),
+                },
+              ],
+              false,
+            ),
+          )
+        }
         window.openHistory = async ({ remount, count }) => {
           if (remount) {
             flushSync(() => root.render(null))

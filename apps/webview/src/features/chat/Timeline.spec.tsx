@@ -2747,7 +2747,9 @@ describe('Timeline', () => {
 
     expect(screen.getByRole('region', { name: 'Files ready to open' })).toBeDefined()
     expect(screen.getByText('Generated report')).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Open delivered file report.txt' }))
+    const open = screen.getByRole('button', { name: 'Open delivered file report.txt' })
+    expect(open.title).toBe('artifacts/report.txt\nGenerated report')
+    fireEvent.click(open.querySelector('svg')!)
     fireEvent.click(screen.getByRole('button', { name: 'Show delivered file report.txt in folder' }))
     expect(openLink).toHaveBeenCalledWith('artifacts/report.txt')
     expect(showInFolder).toHaveBeenCalledWith('artifacts/report.txt')

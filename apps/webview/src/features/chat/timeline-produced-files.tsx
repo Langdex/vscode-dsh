@@ -1,9 +1,17 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import { useEffect, type ReactElement } from 'react'
 import type { Translate } from '../../i18n.js'
 import { ContentFlow, useOverflowRail } from '../../components/common/index.js'
-import { Icon } from '../../ui/Icon.js'
+import { Icon, type IconName } from '../../ui/Icon.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import type { DisplayTimelineNode } from './timeline-shared.js'
+
+function deliveryIcon(name: string): IconName {
+  if (/\.(png|jpe?g|gif|svg|webp|avif|bmp|ico)$/i.test(name)) return 'image'
+  if (/\.html?$/i.test(name)) return 'monitor'
+  if (/\.([cm]?[jt]sx?|css|json|py|rs|go|java|cpp|sh|yaml|yml)$/i.test(name)) return 'code'
+  return 'file'
+}
 
 export function renderDeliverables(
   node: Extract<DisplayTimelineNode, { readonly kind: 'deliverables' }>,
@@ -16,31 +24,27 @@ export function renderDeliverables(
       <ul className="dsh-timeline__presented-files" data-presented-files-row="true">
         {node.files.map((file, index) => {
           const label = producedFileLabel(file.path)
+          const pathTitle = isArtifactReference(file.path)
+            ? label + ' · ' + t('changes.turn.external')
+            : file.path
+          const title = file.description?.trim() ? pathTitle + '\n' + file.description : pathTitle
+          const icon = deliveryIcon(label)
+          const FileName = onOpenLink ? 'button' : 'span'
           return (
             <li className="dsh-timeline__presented-file" key={`${file.path}:${index}`}>
-              <span className="dsh-timeline__presented-file-badge" aria-hidden="true">
-                <Icon name="file" />
-              </span>
-              <div className="dsh-timeline__presented-file-body">
-                {onOpenLink === undefined ? (
-                  <span className="dsh-timeline__presented-file-name" title={file.path}>
-                    {label}
-                  </span>
-                ) : (
-                  <button
-                    className="dsh-timeline__presented-file-name"
-                    type="button"
-                    title={file.path}
-                    aria-label={t('timeline.openPresented', { name: label })}
-                    onClick={() => onOpenLink(file.path)}
-                  >
-                    {label}
-                  </button>
-                )}
-                {file.description === undefined || file.description.trim() === '' ? null : (
-                  <span className="dsh-timeline__presented-file-description">{file.description}</span>
-                )}
-              </div>
+              <FileName
+                className="dsh-timeline__presented-file-name"
+                title={title}
+                {...(onOpenLink && {
+                  type: 'button' as const,
+                  'aria-label': t('timeline.openPresented', { name: label }),
+                  onClick: () => onOpenLink(file.path),
+                })}
+              >
+                <Icon name={icon} className={`dsh-delivery-icon--${icon}`} />
+                <span>{label}</span>
+              </FileName>
+              {file.description?.trim() && <span className="dsh-sr-only">{file.description}</span>}
               {onShowInFolder === undefined ? null : (
                 <button
                   className="dsh-timeline__presented-file-reveal"

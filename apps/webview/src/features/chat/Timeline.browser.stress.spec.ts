@@ -1308,6 +1308,20 @@ it.skipIf(browser === undefined)(
           expect(files).toEqual({ chips: 6, overflows: true })
         }
       }
+      const deliveryLayout = await evaluate(`(() => {
+        window.showDeliveries(['index.html', 'seekview_templates_data.js', 'preview-light.png', 'README.md']);
+        const list = document.querySelector('.dsh-timeline__presented-files');
+        list.style.width = '960px';
+        const rows = () => new Set([...list.children].map(item => item.offsetTop)).size;
+        const wideRows = rows();
+        list.style.width = '280px';
+        const narrowRows = rows();
+        window.showDeliveries(['long-name-'.repeat(15) + '.html']);
+        const folder = list.querySelector('.dsh-timeline__presented-file-reveal');
+        return {wideRows, wrapped: narrowRows > 1, fits: list.scrollWidth <= list.clientWidth,
+          folderVisible: folder.offsetWidth >= 24 && folder.getBoundingClientRect().right <= list.getBoundingClientRect().right + 1};
+      })()`)
+      expect(deliveryLayout).toEqual({ wideRows: 1, wrapped: true, fits: true, folderVisible: true })
       await send('Browser.close')
     } finally {
       socket?.close()
