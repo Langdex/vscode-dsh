@@ -534,8 +534,8 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   white-space: nowrap;
 }
 
-.dsh-message-actions--reserved {
-  min-block-size: 24px;
+.dsh-message-actions.dsh-message-actions--reserved > .dsh-message-actions__time {
+  margin-inline-start: 0;
 }
 
 /* Pin the live status strip while running; once settled, keep usage and actions
