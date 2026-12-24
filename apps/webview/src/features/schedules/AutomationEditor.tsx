@@ -2,19 +2,19 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import type { Automation } from '@dsh-vscode/domain'
 
 import { useI18n } from '../../i18n.js'
-import { SelectMenu } from '../../components/common/SelectMenu.js'
+import { SelectMenu, type SelectMenuOption } from '../../components/common/SelectMenu.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
 import { formatAutomationNextRun } from './automation-format.js'
 import {
   REPEAT_CHOICES,
-  editorClock,
   type EditorDraft,
   type EditorTarget,
   type RepeatChoice,
 } from './automation-editor-model.js'
 import { linkedSessionMessageKey, systemTimeZone } from './schedule-model.js'
 import type { ScheduleSessionLink } from './session-link.js'
+import { ClockPicker } from './ClockPicker.js'
 import { TimeZonePicker } from './TimeZonePicker.js'
 
 type IntervalUnit = 'second' | 'minute' | 'hour'
@@ -250,6 +250,14 @@ export function AutomationEditor({
       : target === 'new'
         ? t('automation.targetNew')
         : t('automation.targetNewOnce')
+  const targetOption = (target: EditorTarget): SelectMenuOption =>
+    target === 'session'
+      ? { value: target, label: targetLabel(target) }
+      : {
+          value: target,
+          label: targetLabel(target),
+          description: t(target === 'new' ? 'automation.targetNewHelp' : 'automation.targetNewOnceHelp'),
+        }
   const nextRun =
     editing !== 'new' && editing.status === 'active'
       ? formatAutomationNextRun(editing.record.scheduledAt, locale, t)
@@ -272,13 +280,12 @@ export function AutomationEditor({
     update({ repeat: 'every', everySeconds: String(count * UNIT_SECONDS[unit]) })
   }
   const changeTime = (value: string): void => {
-    update({ time: value === '' ? value : value.length === 5 ? `${value}:00` : value })
+    update({ time: value })
   }
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (!busy && canSave) onSubmit()
   }
-  const timeValue = draft.time.length >= 8 ? draft.time.slice(0, 8) : editorClock(draft.time)
   return (
     <form className="dsh-automation-editor" onSubmit={submit} noValidate>
       <header className="dsh-automation-editor__heading">
@@ -324,7 +331,7 @@ export function AutomationEditor({
             ariaLabel={t('automation.target')}
             title={t('automation.target')}
             value={draft.target}
-            options={targetOptions.map((target) => ({ value: target, label: targetLabel(target) }))}
+            options={targetOptions.map(targetOption)}
             disabled={busy}
             onChange={(value) => update({ target: value as EditorTarget })}
           />
@@ -348,6 +355,36 @@ export function AutomationEditor({
               disabled={busy || workspaces.length === 0}
               onChange={onWorkspaceChange}
             />
+          </div>
+        )}
+        {editing !== 'new' && (
+          <div className="dsh-automation-editor__row dsh-automation-editor__linked">
+            <span className="dsh-automation-editor__label">{t('automation.editor.linkedSession')}</span>
+            {boundSessionId === undefined || linkedSession === undefined ? (
+              <span className="dsh-automation-editor__linked-state">
+                {t('automation.editor.pendingSession')}
+              </span>
+            ) : linkedSession.status === 'available' ? (
+              <button
+                type="button"
+                className="dsh-automation-editor__session"
+                title={t('schedules.linkedSession.label', { title: linkedSession.title })}
+                disabled={busy}
+                onClick={() => onOpenLinkedSession(boundSessionId)}
+              >
+                <Icon name="session" />
+                <span>{linkedSession.title}</span>
+              </button>
+            ) : (
+              <span className="dsh-automation-editor__linked-state">
+                {t(linkedSessionMessageKey(linkedSession))}
+                {linkedSession.status === 'error' && linkedSession.retryable && prepareLinkedSession && (
+                  <button type="button" disabled={busy} onClick={() => prepareLinkedSession(boundSessionId)}>
+                    {t('schedules.retry')}
+                  </button>
+                )}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -488,18 +525,16 @@ export function AutomationEditor({
             draft.repeat === 'monthly') && (
             <div className="dsh-automation-editor__row">
               <span className="dsh-automation-editor__label">{t('automation.editor.time')}</span>
-              <input
-                className="dsh-automation-editor__native dsh-automation-editor__native--time"
-                type="time"
-                step={1}
-                aria-label={t('automation.editor.time')}
-                value={timeValue}
+              <ClockPicker
+                label={t('automation.editor.time')}
+                value={draft.time}
+                showSeconds={draft.repeat !== 'daily'}
                 disabled={busy}
-                onChange={(event) => changeTime(event.target.value)}
+                onChange={changeTime}
               />
             </div>
           )}
-          {draft.repeat !== 'after' && (
+          {draft.repeat !== 'after' && draft.repeat !== 'every' && (
             <div className="dsh-automation-editor__row">
               <span className="dsh-automation-editor__label">{t('automation.editor.timeZone')}</span>
               <TimeZonePicker
@@ -512,36 +547,6 @@ export function AutomationEditor({
           )}
         </div>
       </section>
-      {editing !== 'new' && (
-        <div className="dsh-automation-editor__linked">
-          <span className="dsh-automation-editor__linked-label">{t('automation.editor.linkedSession')}</span>
-          {boundSessionId === undefined || linkedSession === undefined ? (
-            <span className="dsh-automation-editor__linked-state">
-              {t('automation.editor.pendingSession')}
-            </span>
-          ) : linkedSession.status === 'available' ? (
-            <button
-              type="button"
-              className="dsh-automation-editor__session"
-              title={t('schedules.linkedSession.label', { title: linkedSession.title })}
-              disabled={busy}
-              onClick={() => onOpenLinkedSession(boundSessionId)}
-            >
-              <Icon name="session" />
-              <span>{linkedSession.title}</span>
-            </button>
-          ) : (
-            <span className="dsh-automation-editor__linked-state">
-              {t(linkedSessionMessageKey(linkedSession))}
-              {linkedSession.status === 'error' && linkedSession.retryable && prepareLinkedSession && (
-                <button type="button" disabled={busy} onClick={() => prepareLinkedSession(boundSessionId)}>
-                  {t('schedules.retry')}
-                </button>
-              )}
-            </span>
-          )}
-        </div>
-      )}
       <footer className="dsh-automation-editor__footer">
         {dirty && (
           <span className="dsh-automation-editor__unsaved" role="status">

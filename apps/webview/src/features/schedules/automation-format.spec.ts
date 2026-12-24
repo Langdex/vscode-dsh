@@ -72,6 +72,44 @@ describe('automation schedule formatting', () => {
     )
   })
 
+  it('keeps guided daily schedules on minutes and formats second-level rules as custom', () => {
+    setActiveLocale('zh')
+    expect(
+      formatAutomationFrequency(
+        rrule('DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=9;BYMINUTE=30'),
+        translate,
+        'Asia/Shanghai',
+      ),
+    ).toBe('每 2 天 09:30')
+    setActiveLocale('en')
+    for (const rule of [
+      'DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=9;BYMINUTE=30;BYSECOND=15',
+      'DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=30;BYSECOND=0',
+      'DTSTART;TZID=Asia/Shanghai:20261222T093015\nRRULE:FREQ=DAILY',
+      'DTSTART;TZID=Asia/Shanghai:20261222T093015\nRRULE:FREQ=DAILY;BYSECOND=0',
+    ]) {
+      expect(formatAutomationFrequency(rrule(rule), translate, 'Asia/Shanghai')).toBe('Custom')
+    }
+    for (const bysecond of ['60', '15,30', '*']) {
+      expect(
+        formatAutomationFrequency(
+          rrule(
+            `DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=30;BYSECOND=${bysecond}`,
+          ),
+          translate,
+          'Asia/Shanghai',
+        ),
+      ).toBe('Custom')
+    }
+    expect(
+      formatAutomationFrequency(
+        rrule('DTSTART;TZID=Asia/Shanghai:20261222T093000\nRRULE:FREQ=WEEKLY;BYDAY=MO;BYSECOND=15'),
+        translate,
+        'Asia/Shanghai',
+      ),
+    ).toBe('Custom')
+  })
+
   it('names the rule zone only when it differs from the device zone and localizes English intervals', () => {
     const monday = rrule('DTSTART;TZID=UTC:20261221T080000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE')
     setActiveLocale('zh')

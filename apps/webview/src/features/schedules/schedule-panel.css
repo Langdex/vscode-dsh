@@ -23,8 +23,20 @@
   overflow-wrap: anywhere;
 }
 .dsh-automation {
+  grid-template-columns: var(--dsh-icon-size) minmax(0, 1fr);
+  column-gap: var(--dsh-space-3);
   border-top: var(--dsh-border);
   padding-block: var(--dsh-space-3);
+}
+.dsh-automation > :not(.dsh-automation__clock) {
+  grid-column: 2;
+}
+.dsh-automation__clock {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 1px;
+  color: var(--dsh-muted);
 }
 .dsh-automation header {
   display: flex;
@@ -931,8 +943,10 @@
 }
 
 /* Inline selects and pickers live on the row surface instead of drawing a second card. */
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__trigger,
 .dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger,
 .dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger,
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__session,
 .dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger {
   display: inline-flex;
   align-items: center;
@@ -957,12 +971,17 @@
     border-color 120ms ease;
 }
 
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__trigger:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__trigger[aria-expanded='true'],
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__trigger:focus-visible,
 .dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger:hover:not(:disabled),
 .dsh-automations .dsh-automation-editor .dsh-automation-repeat__trigger[aria-expanded='true'],
 .dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger:hover:not(:disabled),
 .dsh-automations .dsh-automation-editor .dsh-automation-zone__trigger[aria-expanded='true'],
 .dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger:hover:not(:disabled),
-.dsh-automations .dsh-automation-editor__select.dsh-select-menu--open .dsh-select-menu__trigger {
+.dsh-automations .dsh-automation-editor__select.dsh-select-menu--open .dsh-select-menu__trigger,
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__session:hover:not(:disabled),
+.dsh-automations .dsh-automation-editor .dsh-automation-editor__session:focus-visible {
   border-color: var(--dsh-border);
   color: var(--dsh-text);
   background: var(--dsh-surface-hover);
@@ -1042,7 +1061,7 @@
 .dsh-automations .dsh-automation-editor__select .dsh-select-menu__menu {
   width: max-content;
   min-width: min(15rem, calc(100vw - 2rem));
-  max-width: min(20rem, calc(100vw - 2rem));
+  max-width: min(22rem, calc(100vw - 2rem));
   max-height: min(17rem, calc(100vh - 3rem));
   overflow: auto;
   overscroll-behavior: contain;
@@ -1076,6 +1095,14 @@
   line-height: 1.4;
   text-align: start;
   cursor: pointer;
+}
+
+/* Destination choices pair a title with a short description. Keep the check
+ * beside the first line and let the supporting copy wrap in narrow editors. */
+.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option--described {
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 10px;
 }
 
 .dsh-automations .dsh-automation-editor .dsh-automation-repeat__option:hover,
@@ -1289,7 +1316,7 @@
   font-size: var(--dsh-font-size-xs);
 }
 
-/* Native date/time controls blend into the row until hovered or focused. */
+/* Native date controls blend into the row until hovered or focused. */
 .dsh-automations .dsh-automation-editor .dsh-automation-editor__native {
   box-sizing: border-box;
   width: auto;
@@ -1309,10 +1336,6 @@
     border-color 120ms ease;
 }
 
-.dsh-automations .dsh-automation-editor .dsh-automation-editor__native--time {
-  min-width: 7.5rem;
-}
-
 .dsh-automations .dsh-automation-editor .dsh-automation-editor__native:hover:not(:disabled) {
   border-color: var(--dsh-border);
   background: var(--dsh-surface-hover);
@@ -1322,6 +1345,107 @@
   border-color: var(--dsh-focus);
   background: var(--dsh-surface-hover);
   outline-offset: 0;
+}
+
+/* DSH-style clock: an inline readout that opens scrollable columns. Daily tasks omit the seconds column. */
+.dsh-automation-clock {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dsh-automation-clock__value {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.dsh-automation-clock__icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--dsh-muted);
+}
+
+.dsh-automation-clock__popup {
+  position: fixed;
+  visibility: hidden;
+  z-index: 45;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 6px;
+  border: var(--dsh-border);
+  border-radius: 14px;
+  color: var(--dsh-text);
+  background: var(--dsh-widget-bg);
+  box-shadow: var(--dsh-shadow);
+  font: inherit;
+  font-size: var(--dsh-font-size-sm);
+}
+
+.dsh-automation-clock__columns {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  max-height: min(15rem, max(0px, var(--dsh-menu-available-height, 100vh) - 14px));
+}
+
+.dsh-automation-clock__column {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 3.25rem;
+  max-height: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.dsh-automation-clock__column::-webkit-scrollbar {
+  display: none;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--dsh-muted);
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option:hover,
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option:focus-visible {
+  color: var(--dsh-text);
+  background: var(--dsh-surface-hover);
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option--selected {
+  color: var(--dsh-primary);
+  background: color-mix(in srgb, var(--dsh-primary) 12%, transparent);
+  font-weight: 600;
+}
+
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option--selected:hover,
+.dsh-automations .dsh-automation-editor .dsh-automation-clock__option--selected:focus-visible {
+  color: var(--dsh-primary);
+  background: color-mix(in srgb, var(--dsh-primary) 18%, transparent);
 }
 
 .dsh-automations .dsh-automation-editor .dsh-automation-editor__cron {
@@ -1392,56 +1516,28 @@
   font-weight: 600;
 }
 
-/* Bound session row and bottom action bar. */
-.dsh-automation-editor__linked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  min-width: 0;
-  padding: 2px 2px 0;
-}
-
-.dsh-automation-editor__linked-label {
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-sm);
-}
-
+/* Bound session row: inline with the destination rows, plus bottom action bar. */
 .dsh-automation-editor__linked-state {
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-sm);
-  margin-inline-start: auto;
-}
-
-.dsh-automations .dsh-automation-editor .dsh-automation-editor__session {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  max-width: min(100%, 24rem);
-  min-height: 34px;
-  margin: 0;
-  padding: 6px 12px;
-  border: var(--dsh-border);
-  border-radius: 9px;
-  color: var(--dsh-text);
-  background: var(--dsh-surface-raised);
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  color: var(--dsh-muted);
   font: inherit;
   font-size: var(--dsh-font-size-sm);
   line-height: 1.4;
-  cursor: pointer;
-}
-
-.dsh-automations .dsh-automation-editor .dsh-automation-editor__session:hover:not(:disabled) {
-  background: var(--dsh-surface-hover);
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .dsh-automation-editor__session .dsh-icon {
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
-  color: var(--dsh-primary);
+  color: var(--dsh-muted);
 }
 
 .dsh-automation-editor__session > span {

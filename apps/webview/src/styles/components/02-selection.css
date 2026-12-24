@@ -136,6 +136,40 @@
   margin-inline-start: auto;
 }
 
+/* Described choices keep their title and supporting copy on separate lines.
+ * The check stays beside the title instead of sitting between the two lines. */
+.dsh-select-menu .dsh-select-menu__option--described {
+  align-items: flex-start;
+  gap: var(--dsh-space-3);
+  padding-block: var(--dsh-space-3);
+}
+
+.dsh-select-menu .dsh-select-menu__option--described > .dsh-select-menu__option-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.dsh-select-menu__option--described .dsh-select-menu__option-label {
+  font-weight: 500;
+}
+
+.dsh-select-menu__option--described .dsh-select-menu__option-description {
+  color: var(--dsh-muted);
+  font-size: var(--dsh-font-size-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dsh-select-menu .dsh-select-menu__option--described > svg {
+  align-self: flex-start;
+  flex: 0 0 auto;
+}
+
 .dsh-select-menu__option:hover:not(:disabled),
 .dsh-select-menu__option--selected {
   background: var(--dsh-surface-hover);

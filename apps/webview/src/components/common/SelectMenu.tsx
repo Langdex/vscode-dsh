@@ -7,6 +7,8 @@ import { useViewportMenuPosition } from './useViewportMenuPosition.js'
 export interface SelectMenuOption {
   readonly value: string
   readonly label: string
+  /** Optional supporting line shown below the label inside the popup menu. */
+  readonly description?: string
   readonly disabled?: boolean
 }
 
@@ -197,32 +199,48 @@ export const SelectMenu = memo(function SelectMenu(props: SelectMenuProps): Reac
           style={menuMode === 'overlay' ? menuPosition : undefined}
           onKeyDown={onMenuKeyDown}
         >
-          {props.options.map((option, index) => (
-            <button
-              ref={(element) => {
-                optionRefs.current[index] = element
-              }}
-              className={`dsh-select-menu__option${
-                option.value === props.value ? ' dsh-select-menu__option--selected' : ''
-              }`}
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={option.value === props.value}
-              disabled={option.disabled}
-              tabIndex={index === activeOptionIndex ? 0 : -1}
-              onFocus={() => setActiveIndex(index)}
-              onClick={() => {
-                if (option.disabled) return
-                props.onChange(option.value)
-                close()
-                triggerRef.current?.focus()
-              }}
-            >
-              <span>{option.label}</span>
-              {option.value === props.value ? <Icon name="check" /> : null}
-            </button>
-          ))}
+          {props.options.map((option, index) => {
+            const description = option.description?.trim() ?? ''
+            const descriptionId = `${listboxId}-option-${index}-description`
+            const selected = option.value === props.value
+            return (
+              <button
+                ref={(element) => {
+                  optionRefs.current[index] = element
+                }}
+                className={`dsh-select-menu__option${
+                  selected ? ' dsh-select-menu__option--selected' : ''
+                }${description === '' ? '' : ' dsh-select-menu__option--described'}`}
+                key={option.value}
+                type="button"
+                role="option"
+                aria-label={option.label}
+                aria-selected={selected}
+                aria-describedby={description === '' ? undefined : descriptionId}
+                disabled={option.disabled}
+                tabIndex={index === activeOptionIndex ? 0 : -1}
+                onFocus={() => setActiveIndex(index)}
+                onClick={() => {
+                  if (option.disabled) return
+                  props.onChange(option.value)
+                  close()
+                  triggerRef.current?.focus()
+                }}
+              >
+                {description === '' ? (
+                  <span>{option.label}</span>
+                ) : (
+                  <span className="dsh-select-menu__option-copy">
+                    <span className="dsh-select-menu__option-label">{option.label}</span>
+                    <span id={descriptionId} className="dsh-select-menu__option-description">
+                      {description}
+                    </span>
+                  </span>
+                )}
+                {selected ? <Icon name="check" /> : null}
+              </button>
+            )
+          })}
         </div>
       ) : null}
     </div>

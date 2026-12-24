@@ -324,6 +324,68 @@ describe('Automation editor actions', () => {
   })
 })
 
+describe('Automation linked-session row', () => {
+  it('shares the inline trigger styling and muted status text of the destination rows', () => {
+    const trigger = '.dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger'
+    const session = '.dsh-automations .dsh-automation-editor .dsh-automation-editor__session'
+    for (const property of [
+      'display',
+      'align-items',
+      'justify-content',
+      'gap',
+      'min-height',
+      'padding',
+      'border',
+      'border-radius',
+      'color',
+      'background',
+      'font',
+      'line-height',
+      'text-align',
+    ])
+      expect(effective(scheduleStyles, session, property), property).toBe(
+        effective(scheduleStyles, trigger, property),
+      )
+    expect(effective(scheduleStyles, `${session}:hover:not(:disabled)`, 'background')).toBe(
+      'var(--dsh-surface-hover)',
+    )
+    expect(effective(scheduleStyles, `${session}:hover:not(:disabled)`, 'border-color')).toBe(
+      'var(--dsh-border)',
+    )
+    expect(effective(scheduleStyles, `${session}:focus-visible`, 'background')).toBe(
+      'var(--dsh-surface-hover)',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation-editor__linked-state', 'color')).toBe(
+      'var(--dsh-muted)',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation-editor__linked-state', 'min-height')).toBe('36px')
+    expect(effective(scheduleStyles, '.dsh-automation-editor__linked-state', 'text-align')).toBe('end')
+  })
+})
+
+describe('Select menu option descriptions', () => {
+  it('stacks a title and supporting description while keeping the check beside the title', () => {
+    const copy = '.dsh-select-menu .dsh-select-menu__option--described > .dsh-select-menu__option-copy'
+    expect(effective(selectionStyles, copy, 'display')).toBe('grid')
+    expect(effective(selectionStyles, copy, 'white-space')).toBe('normal')
+    expect(effective(selectionStyles, copy, 'overflow')).toBe('visible')
+    expect(
+      effective(
+        selectionStyles,
+        '.dsh-select-menu__option--described .dsh-select-menu__option-label',
+        'font-weight',
+      ),
+    ).toBe('500')
+    const description = '.dsh-select-menu__option--described .dsh-select-menu__option-description'
+    expect(effective(selectionStyles, description, 'color')).toBe('var(--dsh-muted)')
+    expect(effective(selectionStyles, description, 'font-size')).toBe('var(--dsh-font-size-xs)')
+    const automationChoice =
+      '.dsh-automations .dsh-automation-editor__select .dsh-select-menu__option--described'
+    expect(effective(scheduleStyles, automationChoice, 'align-items')).toBe('flex-start')
+    expect(effective(scheduleStyles, automationChoice, 'gap')).toBe('12px')
+  })
+})
+
 describe('Automation timezone picker', () => {
   it('keeps its popup right-aligned with the trigger in narrow task editors', () => {
     expect(effective(scheduleStyles, '.dsh-automation-zone', 'position')).toBe('relative')
@@ -336,6 +398,79 @@ describe('Automation timezone picker', () => {
     expect(popupBodies).toHaveLength(1)
     expect(popupBodies[0]).toContain('right: 0;')
     expect(popupBodies[0]).toContain('left: auto;')
+  })
+})
+
+describe('Automation clock picker', () => {
+  it('shares the row trigger styling and opens a scrollable column popup', () => {
+    const trigger = '.dsh-automations .dsh-automation-editor .dsh-automation-clock__trigger'
+    const destination = '.dsh-automations .dsh-automation-editor__select .dsh-select-menu__trigger'
+    for (const property of [
+      'display',
+      'align-items',
+      'justify-content',
+      'gap',
+      'min-height',
+      'padding',
+      'border',
+      'border-radius',
+      'color',
+      'background',
+      'font',
+      'line-height',
+      'text-align',
+    ])
+      expect(effective(scheduleStyles, trigger, property), property).toBe(
+        effective(scheduleStyles, destination, property),
+      )
+    expect(effective(scheduleStyles, `${trigger}:hover:not(:disabled)`, 'background')).toBe(
+      'var(--dsh-surface-hover)',
+    )
+    expect(effective(scheduleStyles, `${trigger}[aria-expanded='true']`, 'background')).toBe(
+      'var(--dsh-surface-hover)',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation-clock', 'position')).toBe('relative')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__value', 'font-variant-numeric')).toBe(
+      'tabular-nums',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation-clock__icon', 'color')).toBe('var(--dsh-muted)')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'position')).toBe('fixed')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'border-radius')).toBe('14px')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__popup', 'background')).toBe(
+      'var(--dsh-widget-bg)',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation-clock__columns', 'max-height')).toContain(
+      '--dsh-menu-available-height',
+    )
+    // The column is each option's offset parent so opening aligns the chosen value at its top.
+    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'position')).toBe('relative')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'max-height')).toBe('inherit')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'overflow-y')).toBe('auto')
+    expect(effective(scheduleStyles, '.dsh-automation-clock__column', 'scrollbar-width')).toBe('none')
+    const option = '.dsh-automations .dsh-automation-editor .dsh-automation-clock__option'
+    expect(effective(scheduleStyles, `${option}--selected`, 'color')).toBe('var(--dsh-primary)')
+    expect(effective(scheduleStyles, `${option}--selected`, 'font-weight')).toBe('600')
+    expect(effective(scheduleStyles, `${option}:hover`, 'background')).toBe('var(--dsh-surface-hover)')
+    // The daily clock no longer renders a native time input or a read-only suffix wrapper.
+    expect(scheduleStyles).not.toMatch(/\.dsh-automation-editor__(?:native--time|time)\b/u)
+  })
+})
+
+describe('Automation task list clock marker', () => {
+  it('keeps each task in a content column beside a muted leading clock', () => {
+    expect(effective(scheduleStyles, '.dsh-automation', 'grid-template-columns')).toBe(
+      'var(--dsh-icon-size) minmax(0, 1fr)',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation', 'column-gap')).toBe('var(--dsh-space-3)')
+    // Every direct child except the marker joins the content column, including actions and history.
+    expect(effective(scheduleStyles, '.dsh-automation > :not(.dsh-automation__clock)', 'grid-column')).toBe(
+      '2',
+    )
+    expect(effective(scheduleStyles, '.dsh-automation__clock', 'grid-column')).toBe('1')
+    expect(effective(scheduleStyles, '.dsh-automation__clock', 'grid-row')).toBe('1')
+    expect(effective(scheduleStyles, '.dsh-automation__clock', 'align-self')).toBe('start')
+    expect(effective(scheduleStyles, '.dsh-automation__clock', 'margin-top')).toBe('1px')
+    expect(effective(scheduleStyles, '.dsh-automation__clock', 'color')).toBe('var(--dsh-muted)')
   })
 })
 
