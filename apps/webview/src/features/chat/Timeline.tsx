@@ -141,7 +141,15 @@ function useStableOptionalCallback<Args extends unknown[], Result>(
 export const Timeline = memo(function Timeline(props: TimelineProps): ReactElement {
   const { t } = useI18n()
   const focusedProjector = useMemo(() => createFocusedTimelineProjector(), [])
-  const prependAnchorRef = useRef<ScrollAnchor | undefined>(undefined)
+  const prependAnchorRef = useRef<
+    | (ScrollAnchor & {
+        firstId: string | undefined
+        loading: boolean
+        reply?: { id: string; offset: number }
+      })
+    | undefined
+  >(undefined)
+  const historyResize = useRef<ResizeObserver | undefined>(undefined)
   const [historyAnchor, setHistoryAnchor] = useState<{ sessionId: string; sourceId: string }>()
   if (historyAnchor !== undefined && historyAnchor.sessionId !== props.sessionId) setHistoryAnchor(undefined)
   const historyAnchorSourceId =
@@ -161,6 +169,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   useLayoutEffect(() => {
     prependAnchorRef.current = undefined
     olderHistoryRequestRef.current = undefined
+    return () => historyResize.current?.disconnect()
   }, [props.sessionId])
   const [expandedDetails, setExpandedDetails] = useState<ReadonlySet<string>>(new Set())
   const showDshEvents = props.showDshEvents ?? false
@@ -569,6 +578,8 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     setNavigationTarget(undefined)
   const revealConversationMessage = useCallback(
     (nodeId: string): void => {
+      historyResize.current?.disconnect()
+      historyResize.current = undefined
       prependAnchorRef.current = undefined
       setHistoryAnchorSourceId(undefined)
       setNavigationTarget({ key: navigationSessionKey, nodeId })
@@ -931,13 +942,43 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const captureHistoryAnchor = useCallback((): boolean => {
     const anchor = captureScrollAnchor()
     if (anchor === undefined) return false
-    prependAnchorRef.current = anchor
+    historyResize.current?.disconnect()
+    historyResize.current = undefined
+    // Prepending earlier steps can rebuild a focused turn around the same reply.
+    // Preserve the text the reader sees, not the top of its tool group.
+    const viewport = scrollRef.current
+    const bounds = viewport?.getBoundingClientRect()
+    const row = Array.from(
+      viewport?.querySelectorAll<HTMLElement>('.dsh-timeline__row[data-node-id]') ?? [],
+    ).find((el) => el.dataset.nodeId === anchor.nodeId)
+    const answer =
+      bounds &&
+      Array.from(row?.querySelectorAll<HTMLElement>('[data-transcript-message-id]') ?? []).find((el) => {
+        const rect = el.getBoundingClientRect()
+        return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom
+      })
+    const replyId = answer?.dataset.transcriptMessageId
+    prependAnchorRef.current = {
+      ...anchor,
+      ...(replyId && answer && bounds
+        ? { reply: { id: replyId, offset: answer.getBoundingClientRect().top - bounds.top } }
+        : {}),
+      firstId: props.nodes[0]?.id,
+      loading: loadingOlderHistory === true,
+    }
     const node = displayNodes.find((candidate) => candidate.id === anchor.nodeId)
     setHistoryAnchorSourceId(
-      node === undefined ? anchor.nodeId : (presentedSourceNodeIds(node)[0] ?? node.id),
+      replyId ?? (node === undefined ? anchor.nodeId : (presentedSourceNodeIds(node)[0] ?? node.id)),
     )
     return true
-  }, [captureScrollAnchor, displayNodes, setHistoryAnchorSourceId])
+  }, [
+    captureScrollAnchor,
+    displayNodes,
+    props.nodes,
+    loadingOlderHistory,
+    scrollRef,
+    setHistoryAnchorSourceId,
+  ])
   const loadTranscriptThrough = props.loadTranscriptThrough
   const jumpToConversationMessage = useCallback(
     (nodeId: string, sequence?: number): void => {
@@ -1129,10 +1170,23 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   useLayoutEffect(() => {
     const anchor = prependAnchorRef.current
     const element = scrollRef.current
-    if (anchor === undefined || element === null || props.loadingOlderHistory === true) return
+    if (anchor === undefined || element === null) return
+    if (props.loadingOlderHistory) {
+      anchor.loading = true
+      return
+    }
     if (!isScrollAnchorCurrent(anchor)) {
       prependAnchorRef.current = undefined
       setHistoryAnchorSourceId(undefined)
+      return
+    }
+    // Pinning the row can itself render before the host publishes its loading state.
+    // Only a real prepend can consume the saved position, never a streaming tail update.
+    if (anchor.firstId === props.nodes[0]?.id) {
+      if (anchor.loading) {
+        prependAnchorRef.current = undefined
+        setHistoryAnchorSourceId(undefined)
+      }
       return
     }
     if (virtualized.enabled && !virtualized.ready) return
@@ -1145,13 +1199,59 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
             (candidate) => Number(candidate.dataset.index) === historyAnchorIndex,
           )
     if (virtualized.enabled && historyAnchorIndex >= 0 && row === undefined) return
-    restoreScrollAnchor(anchor, row)
-    prependAnchorRef.current = undefined
-    setHistoryAnchorSourceId(undefined)
+    const release = (): void => {
+      if (prependAnchorRef.current !== anchor) return
+      prependAnchorRef.current = undefined
+      setHistoryAnchorSourceId(undefined)
+    }
+    const reply =
+      anchor.reply &&
+      Array.from(row?.querySelectorAll<HTMLElement>('[data-transcript-message-id]') ?? []).find(
+        (el) => el.dataset.transcriptMessageId === anchor.reply?.id && el.getBoundingClientRect().height > 0,
+      )
+    const target = reply ?? row
+    const position = reply && anchor.reply ? { ...anchor, nodeOffset: anchor.reply.offset } : anchor
+    restoreScrollAnchor(position, target)
+    // Late thumbnail and disclosure measurements can arrive after the initial
+    // render. A fresh reader gesture or navigation invalidates this anchor.
+    historyResize.current?.disconnect()
+    if (target && typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => {
+        if (!target.isConnected || !isScrollAnchorCurrent(anchor) || historyResize.current !== observer) {
+          observer.disconnect()
+          if (historyResize.current === observer) historyResize.current = undefined
+          return
+        }
+        restoreScrollAnchor(position, target)
+      })
+      historyResize.current = observer
+      if (contentRef.current) observer.observe(contentRef.current)
+      if (row) observer.observe(row)
+    }
+    if (!virtualized.enabled || !row) {
+      release()
+      return
+    }
+    // The first scroll mounts the new range. Keep the source row pinned while
+    // its neighbours replace estimates with measured heights.
+    let frame = 0
+    const align = (): void => {
+      if (prependAnchorRef.current === anchor && target?.isConnected && isScrollAnchorCurrent(anchor))
+        restoreScrollAnchor(position, target)
+    }
+    frame = window.requestAnimationFrame(() => {
+      align()
+      frame = window.requestAnimationFrame(() => {
+        align()
+        release()
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [
     props.loadingOlderHistory,
     props.nodes,
     historyAnchorIndex,
+    contentRef,
     isScrollAnchorCurrent,
     setHistoryAnchorSourceId,
     restoreScrollAnchor,

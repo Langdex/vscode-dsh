@@ -1308,6 +1308,22 @@ it.skipIf(browser === undefined)(
           expect(files).toEqual({ chips: 6, overflows: true })
         }
       }
+      const split = (await evaluate('window.checkReplyPrepend()')) as {
+        offsets: number[]
+        readerShift: number
+      }
+      expect(Math.max(...split.offsets.map(Math.abs)), JSON.stringify(split)).toBeLessThanOrEqual(2)
+      expect(Math.abs(split.readerShift)).toBeLessThanOrEqual(1)
+      for (const count of [8, 80]) {
+        const result = (await evaluate(`window.checkPrepend(${count})`)) as {
+          offsets: number[]
+          loads: number
+          inset: number
+        }
+        expect(result.loads).toBe(1)
+        expect(Math.max(...result.offsets.map(Math.abs)), JSON.stringify(result)).toBeLessThanOrEqual(2)
+        expect(result.inset).toBeGreaterThanOrEqual(0)
+      }
       const deliveryLayout = await evaluate(`(() => {
         window.showDeliveries(['index.html', 'seekview_templates_data.js', 'preview-light.png', 'README.md']);
         const list = document.querySelector('.dsh-timeline__presented-files');
