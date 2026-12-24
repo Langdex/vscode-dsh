@@ -7,6 +7,25 @@
   white-space: nowrap;
 }
 
+/* A goal objective is user-facing content, not a preview: keep its status pill
+ * beside it and let the full title wrap within the row instead of clipping it. */
+.dsh-timeline__goal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--dsh-space-2);
+  min-width: 0;
+}
+
+.dsh-timeline__goal-title {
+  display: block;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--dsh-line-height-body);
+}
+
 .dsh-timeline__event-body,
 .dsh-timeline__event-error {
   white-space: pre-wrap;

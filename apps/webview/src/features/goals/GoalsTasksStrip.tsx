@@ -36,6 +36,7 @@ export const GoalsTasksStrip = memo(function GoalsTasksStrip(
     menuRef: panelRef,
     placement: 'below',
     align: 'end',
+    fitHeight: true,
   })
   useDismissibleLayer({
     open,

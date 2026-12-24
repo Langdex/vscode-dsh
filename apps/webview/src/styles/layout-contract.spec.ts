@@ -94,6 +94,44 @@ describe('Conversation interaction dock', () => {
   })
 })
 
+describe('Goal and task text', () => {
+  it('wraps long timeline goal titles in full beside their status pill', () => {
+    const rowRule = cssRule(appStyles, '.dsh-timeline__goal-row')
+    expect(rowRule).toContain('display: grid;')
+    expect(rowRule).toContain('grid-template-columns: minmax(0, 1fr) auto;')
+    expect(rowRule).toContain('align-items: start;')
+    expect(rowRule).toContain('min-width: 0;')
+    const titleRule = cssRule(appStyles, '.dsh-timeline__goal-title')
+    expect(titleRule).not.toContain('-webkit-line-clamp')
+    expect(titleRule).not.toContain('text-overflow: ellipsis;')
+    expect(effective(appStyles, '.dsh-timeline__goal-title', 'overflow')).toBe('visible')
+    expect(effective(appStyles, '.dsh-timeline__goal-title', 'white-space')).toBe('normal')
+    expect(effective(appStyles, '.dsh-timeline__goal-title', 'overflow-wrap')).toBe('anywhere')
+  })
+
+  it('shows complete goal titles in the top goal popup instead of clamping them', () => {
+    for (const selector of ['.dsh-goal-bar__title', '.dsh-goal-strip__title']) {
+      expect(declared(appStyles, selector, '-webkit-line-clamp'), selector).toEqual([])
+      expect(declared(appStyles, selector, 'display'), selector).not.toContain('-webkit-box')
+      expect(effective(appStyles, selector, 'overflow'), selector).not.toBe('hidden')
+      expect(effective(appStyles, selector, 'white-space'), selector).toBe('normal')
+      expect(effective(appStyles, selector, 'overflow-wrap'), selector).toBe('anywhere')
+    }
+  })
+
+  it('allows the top goal popup a taller viewport-bounded single scrolling area', () => {
+    const inner = '.dsh-goals-tasks__disclosure > .dsh-disclosure__inner'
+    const maxHeight = effective(appStyles, inner, 'max-height')
+    expect(maxHeight).toContain('70dvh')
+    expect(maxHeight).toContain('32rem')
+    expect(maxHeight).toContain('var(--dsh-menu-available-height, 70dvh)')
+    expect(effective(appStyles, inner, 'overflow-y')).toBe('auto')
+    const nestedList = '.dsh-goals-tasks__disclosure .dsh-goal-strip__list'
+    expect(effective(appStyles, nestedList, 'max-height')).toBe('none')
+    expect(effective(appStyles, nestedList, 'overflow-y')).toBe('visible')
+  })
+})
+
 describe('Session switcher accent rail', () => {
   it('draws one shared rail hung off the row boxes', () => {
     const workspaceRail = '.dsh-session-switcher__workspace--active::before,'

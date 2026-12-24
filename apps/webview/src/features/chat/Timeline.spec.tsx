@@ -53,6 +53,28 @@ describe('Timeline', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps a long goal objective fully readable beside its status in the timeline', () => {
+    const title =
+      '为会话中的目标事件与顶部目标浮层完整显示长标题：自动换行、提高浮层最大高度并保持单一滚动区域，同时保留状态、操作与键盘访问。'
+    const { container } = render(
+      <Timeline
+        sessionId="goal-session"
+        nodes={[
+          {
+            kind: 'goal',
+            id: 'goal:goal-session',
+            goals: [{ id: 'g1', title, status: 'in-progress' }],
+          },
+        ]}
+        streaming={false}
+      />,
+    )
+    const titleNode = container.querySelector<HTMLElement>('.dsh-timeline__goal-title')
+    expect(titleNode?.textContent).toBe(title)
+    expect(titleNode?.closest('li')?.classList.contains('dsh-timeline__goal-row')).toBe(true)
+    expect(titleNode?.nextElementSibling?.classList.contains('dsh-status-pill')).toBe(true)
+  })
+
   it('shows the child task before its reply, live and after reopening', () => {
     const initial: TimelineState = { sessionId: 'child', nodes: [], lastSequence: -1 }
     const events = [

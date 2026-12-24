@@ -123,8 +123,8 @@ export function renderTimelineNode(
           </header>
           <ul className="dsh-timeline__event-list">
             {node.goals.map((goal) => (
-              <li key={goal.id}>
-                <span className="dsh-timeline__event-title">{goal.title}</span>
+              <li key={goal.id} className="dsh-timeline__goal-row">
+                <span className="dsh-timeline__event-title dsh-timeline__goal-title">{goal.title}</span>
                 <span className={`dsh-status-pill dsh-status-pill--${goal.status}`}>
                   {t(`goal.status.${goal.status}`)}
                 </span>
