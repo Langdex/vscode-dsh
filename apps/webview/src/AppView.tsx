@@ -93,6 +93,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
     goalOnUpdate,
     headerOnNewSession,
     pluginsRequested,
+    openPlugins,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx,
@@ -959,6 +960,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                         <UserQuestionCard
                           key={question.id}
                           question={question}
+                          onOpenPlugins={openPlugins}
                           disabled={respondingInteractionId !== undefined}
                           onRespond={questionRespondFor(question)}
                           onCancel={questionCancelFor(question)}

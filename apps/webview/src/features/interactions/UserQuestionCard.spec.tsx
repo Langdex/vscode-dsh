@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ReactElement } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserQuestion } from '@dsh-vscode/domain'
@@ -49,6 +50,89 @@ describe('UserQuestionCard', () => {
   afterEach(() => {
     cleanup()
     window.localStorage.clear()
+  })
+
+  it.each([false, true])(
+    'localizes the host computer-use notice without answering when opening settings (macOS=%s)',
+    (macos) => {
+      window.localStorage.setItem('dsh-webview-locale', 'zh')
+      const onRespond = vi.fn()
+      const onOpenPlugins = vi.fn()
+      const detail =
+        'DeepSeek Harness can now operate desktop apps for you. ' +
+        (macos
+          ? 'Computer use needs the Accessibility and Screen Recording permissions. Open Plugin settings and grant them before you start. '
+          : '') +
+        'You will be asked to approve any app before the agent accesses it, actions run in the background whenever possible without taking over your mouse or keyboard unless you allow it, and pressing Stop in the conversation stops all operations. In Plugins → Computer use, you can turn this feature on or off and configure app permissions and preferences.'
+      const question = {
+        sessionId: 's1',
+        id: 'cua-first-use',
+        prompt: 'New feature: computer use',
+        detail,
+        allowFreeText: true,
+        choices: [{ id: 'Got it', label: 'Got it' }],
+      }
+      const card = (item: UserQuestion): ReactElement => (
+        <I18nProvider>
+          <UserQuestionCard
+            question={item}
+            disabled={false}
+            onOpenPlugins={onOpenPlugins}
+            onRespond={onRespond}
+            onCancel={vi.fn()}
+          />
+        </I18nProvider>
+      )
+      const view = render(card(question))
+      expect(screen.getByRole('heading', { name: '新功能：自动电脑操作' })).toBeDefined()
+      expect(Boolean(screen.queryByText(/屏幕录制/))).toBe(macos)
+      expect(screen.queryByRole('radio')).toBeNull()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '插件设置' }))
+      expect(onOpenPlugins).toHaveBeenCalledOnce()
+      expect(onRespond).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '知道了' }))
+      expect(onRespond).toHaveBeenCalledWith([{ id: 'cua-first-use', response: ['Got it'] }])
+      view.rerender(card({ ...question, detail: 'A different question' }))
+      expect(screen.getByRole('radio', { name: 'Got it' })).toBeDefined()
+      expect(screen.getByText('A different question')).toBeDefined()
+    },
+  )
+
+  it('keeps the original plan body and sends the host choice behind the localized button', () => {
+    window.localStorage.setItem('dsh-webview-locale', 'zh')
+    const onRespond = vi.fn()
+    const question: UserQuestion = {
+      sessionId: 's',
+      id: 'plan-review',
+      header: 'Plan review',
+      prompt: 'Approve this plan and leave plan mode?',
+      detail: 'Original plan',
+      allowFreeText: true,
+      intent: { kind: 'plan-review', approve: 'Approve' },
+      choices: [
+        {
+          id: 'Approve',
+          label: 'Approve',
+          description: 'Leave plan mode; the plan is carried out from the next step.',
+        },
+        {
+          id: 'Keep planning',
+          label: 'Keep planning',
+          description: 'Stay in plan mode; feedback goes back to the model.',
+        },
+      ],
+    }
+    render(
+      <I18nProvider>
+        <UserQuestionCard question={question} disabled={false} onRespond={onRespond} onCancel={vi.fn()} />
+      </I18nProvider>,
+    )
+    expect(screen.getByText('Original plan')).toBeDefined()
+    expect(screen.queryByText('Plan review')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '继续规划' }))
+    expect(onRespond).toHaveBeenCalledWith([{ id: 'plan-review', response: ['Keep planning'] }])
   })
 
   it('renders application scope and only remembers a decision after explicit selection', () => {

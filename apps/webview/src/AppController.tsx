@@ -910,13 +910,14 @@ const useAppControllerImpl = () => {
   )
   const [pluginsRequested, setPluginsRequested] = useState(false)
   if (pluginsRequested && state.drawer !== 'settings') setPluginsRequested(false)
+  const openPlugins = useStableCallback((): void => {
+    setPluginsRequested(true)
+    store.setDrawer('settings')
+  })
   const sessionControl = useMemo(
     () => (
       <SessionDrawer
-        onPlugins={() => {
-          setPluginsRequested(true)
-          store.setDrawer('settings')
-        }}
+        onPlugins={openPlugins}
         onAutomations={() => store.setDrawer('schedules')}
         browseWorkspaces={store.workspaceBrowser}
         permissions={state.permissions}
@@ -977,6 +978,7 @@ const useAppControllerImpl = () => {
     ),
     [
       store,
+      openPlugins,
       timelineOnOpenLink,
       state.accountProfileDetails?.accountScopeRevision,
       deletionCheckKey,
@@ -1160,6 +1162,7 @@ const useAppControllerImpl = () => {
     headerOnNewSession,
     headerOnOpenSchedules,
     pluginsRequested,
+    openPlugins,
     headerOnOpenSettings,
     headerOnToggleSidebar,
     conversationFontSizePx: localConversationFontSizePx,

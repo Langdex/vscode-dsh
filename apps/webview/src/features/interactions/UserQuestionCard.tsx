@@ -10,6 +10,7 @@ export interface UserQuestionCardProps {
   readonly onRespond: (
     response: string | readonly string[] | readonly QuestionAnswer[],
   ) => void | Promise<void>
+  readonly onOpenPlugins?: () => void
   readonly onCancel: () => void
   readonly onAttachWait?: () => Promise<number | undefined>
   readonly onReleaseWait?: () => Promise<void>
@@ -39,7 +40,9 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
   const { locale, t } = useI18n()
   const [remember, setRemember] = useState(false)
   const items = questionItems(props.question)
+  const notice = computerUseNotice(items)
   const planReview = isPlanReview(items)
+  const builtinPlan = planReview && isBuiltinPlanReview(items[0]!)
   const timedForeground = props.question.state === 'open' && props.question.timed === true
   const [drafts, setDrafts] = useState<readonly ItemDraft[]>(() =>
     items.map(() => ({ selected: [], custom: '', skipped: false })),
@@ -215,11 +218,17 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
     >
       <header className="dsh-interaction__header">
         <span className="dsh-interaction__icon" aria-hidden="true">
-          ?
+          {notice ? <Icon name="monitor" /> : '?'}
         </span>
         <div>
           <h2 id={`question-${props.question.id}`}>
-            {t(planReview ? 'question.planReview' : 'question.inputNeeded')}
+            {t(
+              notice
+                ? 'question.computerUse.title'
+                : planReview
+                  ? 'question.planReview'
+                  : 'question.inputNeeded',
+            )}
           </h2>
         </div>
       </header>
@@ -253,122 +262,144 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
         </div>
       ) : null}
       <div className="dsh-interaction__body" tabIndex={0}>
-        {items.map((item, index) => (
-          <div className="dsh-question__item" key={item.id}>
-            {items.length > 1 || item.header === undefined ? null : (
-              <ContentFlow as="p" className="dsh-question__header">
-                {item.header}
-              </ContentFlow>
+        {notice ? (
+          <>
+            <p className="dsh-interaction__description">{t('question.computerUse.lead')}</p>
+            {notice.macos && (
+              <p className="dsh-interaction__description">{t('question.computerUse.macos')}</p>
             )}
-            {items.length > 1 ? (
-              <h3 className="dsh-question__item-title">
-                {item.header === undefined ? item.prompt : item.header}
-              </h3>
-            ) : null}
-            {items.length > 1 && (item.header === undefined || item.header === item.prompt) ? null : (
-              <ContentFlow as="p" className="dsh-question__prompt">
-                {item.prompt}
-              </ContentFlow>
-            )}
-            {item.detail === undefined ? null : (
-              <ContentFlow as="p" className="dsh-question__detail">
-                {item.detail}
-              </ContentFlow>
-            )}
-            {item.choices === undefined || item.choices.length === 0 ? null : (
-              <div className="dsh-question__choices" role="group" aria-label={item.prompt}>
-                {item.choices.map((choice) => {
-                  const checked = drafts[index]?.selected.includes(choice.id) === true
-                  return (
-                    <label
-                      className={`dsh-question__choice${
-                        planReview && isApproveChoice(item, choice) ? ' dsh-question__choice--approve' : ''
-                      }`}
-                      key={choice.id}
-                    >
-                      <input
-                        type={item.multiSelect === true ? 'checkbox' : 'radio'}
-                        name={`${props.question.id}:${item.id}`}
-                        disabled={inputsFrozen}
-                        checked={checked}
-                        onChange={() => {
-                          setDrafts((current) =>
-                            current.map((draft, position) =>
-                              position === index
-                                ? {
-                                    selected:
-                                      item.multiSelect === true
-                                        ? toggle(draft.selected, choice.id)
-                                        : [choice.id],
-                                    custom: item.multiSelect === true ? draft.custom : '',
-                                    skipped: false,
-                                  }
-                                : draft,
-                            ),
-                          )
-                        }}
-                      />
-                      <span>
-                        <ContentFlow as="span" className="dsh-question__choice-label">
-                          {planReview && isApproveChoice(item, choice) && item.multiSelect !== true
-                            ? t('question.approveHint', { label: choice.label })
-                            : choice.label}
-                        </ContentFlow>
-                        {choice.description === undefined ? null : (
-                          <ContentFlow as="span" className="dsh-question__choice-description">
-                            {choice.description}
+            <ul className="dsh-computer-notice">
+              <li>
+                <strong>{t('question.computerUse.approval')}</strong> {t('question.computerUse.access')}
+              </li>
+              <li>
+                <strong>{t('question.computerUse.background')}</strong> {t('question.computerUse.input')}
+              </li>
+              <li>
+                <strong>{t('question.computerUse.stop')}</strong> {t('question.computerUse.halt')}
+              </li>
+            </ul>
+            <p className="dsh-interaction__description">{t('question.computerUse.settingsHint')}</p>
+          </>
+        ) : (
+          items.map((item, index) => (
+            <div className="dsh-question__item" key={item.id}>
+              {builtinPlan || items.length > 1 || item.header === undefined ? null : (
+                <ContentFlow as="p" className="dsh-question__header">
+                  {item.header}
+                </ContentFlow>
+              )}
+              {items.length > 1 ? (
+                <h3 className="dsh-question__item-title">
+                  {item.header === undefined ? item.prompt : item.header}
+                </h3>
+              ) : null}
+              {items.length > 1 && (item.header === undefined || item.header === item.prompt) ? null : (
+                <ContentFlow as="p" className="dsh-question__prompt">
+                  {builtinPlan ? t('question.planPrompt') : item.prompt}
+                </ContentFlow>
+              )}
+              {item.detail === undefined ? null : (
+                <ContentFlow as="p" className="dsh-question__detail">
+                  {item.detail}
+                </ContentFlow>
+              )}
+              {builtinPlan || item.choices === undefined || item.choices.length === 0 ? null : (
+                <div className="dsh-question__choices" role="group" aria-label={item.prompt}>
+                  {item.choices.map((choice) => {
+                    const checked = drafts[index]?.selected.includes(choice.id) === true
+                    return (
+                      <label
+                        className={`dsh-question__choice${
+                          planReview && isApproveChoice(item, choice) ? ' dsh-question__choice--approve' : ''
+                        }`}
+                        key={choice.id}
+                      >
+                        <input
+                          type={item.multiSelect === true ? 'checkbox' : 'radio'}
+                          name={`${props.question.id}:${item.id}`}
+                          disabled={inputsFrozen}
+                          checked={checked}
+                          onChange={() => {
+                            setDrafts((current) =>
+                              current.map((draft, position) =>
+                                position === index
+                                  ? {
+                                      selected:
+                                        item.multiSelect === true
+                                          ? toggle(draft.selected, choice.id)
+                                          : [choice.id],
+                                      custom: item.multiSelect === true ? draft.custom : '',
+                                      skipped: false,
+                                    }
+                                  : draft,
+                              ),
+                            )
+                          }}
+                        />
+                        <span>
+                          <ContentFlow as="span" className="dsh-question__choice-label">
+                            {planReview && isApproveChoice(item, choice) && item.multiSelect !== true
+                              ? t('question.approveHint', { label: choice.label })
+                              : choice.label}
                           </ContentFlow>
-                        )}
-                      </span>
-                    </label>
-                  )
-                })}
-              </div>
-            )}
-            {!planReview && item.allowFreeText ? (
-              <QuestionAnswerField
-                value={drafts[index]?.custom ?? ''}
-                disabled={inputsFrozen}
-                ariaLabel={t('question.answer', { prompt: item.prompt })}
-                placeholder={t('question.custom')}
-                onChange={(value) => {
-                  setDrafts((current) =>
-                    current.map((draft, position) =>
-                      position === index
-                        ? {
-                            selected: item.multiSelect === true ? draft.selected : [],
-                            custom: value,
-                            skipped: false,
-                          }
-                        : draft,
-                    ),
-                  )
-                }}
-              />
-            ) : null}
-            {!planReview ? (
-              <button
-                className="dsh-button dsh-button--secondary dsh-button--compact"
-                type="button"
-                disabled={inputsFrozen}
-                onClick={() =>
-                  setDrafts((current) =>
-                    current.map((draft, position) =>
-                      position === index ? { selected: [], custom: '', skipped: true } : draft,
-                    ),
-                  )
-                }
-              >
-                {t(drafts[index]?.skipped === true ? 'question.skipped' : 'question.skip')}
-              </button>
-            ) : null}
-          </div>
-        ))}
+                          {choice.description === undefined ? null : (
+                            <ContentFlow as="span" className="dsh-question__choice-description">
+                              {choice.description}
+                            </ContentFlow>
+                          )}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+              {!planReview && item.allowFreeText ? (
+                <QuestionAnswerField
+                  value={drafts[index]?.custom ?? ''}
+                  disabled={inputsFrozen}
+                  ariaLabel={t('question.answer', { prompt: item.prompt })}
+                  placeholder={t('question.custom')}
+                  onChange={(value) => {
+                    setDrafts((current) =>
+                      current.map((draft, position) =>
+                        position === index
+                          ? {
+                              selected: item.multiSelect === true ? draft.selected : [],
+                              custom: value,
+                              skipped: false,
+                            }
+                          : draft,
+                      ),
+                    )
+                  }}
+                />
+              ) : null}
+              {!planReview ? (
+                <button
+                  className="dsh-button dsh-button--secondary dsh-button--compact"
+                  type="button"
+                  disabled={inputsFrozen}
+                  onClick={() =>
+                    setDrafts((current) =>
+                      current.map((draft, position) =>
+                        position === index ? { selected: [], custom: '', skipped: true } : draft,
+                      ),
+                    )
+                  }
+                >
+                  {t(drafts[index]?.skipped === true ? 'question.skipped' : 'question.skip')}
+                </button>
+              ) : null}
+            </div>
+          ))
+        )}
       </div>
       {planReview ? (
         <PlanDecisionRow
           item={items[0]!}
           disabled={submitDisabled}
+          builtin={builtinPlan}
           {...(props.question.state === 'continued' ? {} : { onChat: props.onCancel })}
           onRespond={(choice) => {
             // Upstream settles an intent against option LABELS: the asker
@@ -382,7 +413,16 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
         />
       ) : (
         <div className="dsh-interaction__actions">
-          {props.question.state !== 'continued' ? (
+          {notice && props.onOpenPlugins && (
+            <button
+              type="button"
+              className="dsh-button dsh-button--secondary dsh-button--compact"
+              onClick={props.onOpenPlugins}
+            >
+              {t('question.computerUse.settings')}
+            </button>
+          )}
+          {!notice && props.question.state !== 'continued' ? (
             <button
               className="dsh-button dsh-button--secondary dsh-button--compact"
               type="button"
@@ -400,12 +440,14 @@ export const UserQuestionCard = memo(function UserQuestionCard(props: UserQuesti
             <button
               className="dsh-button dsh-button--primary dsh-button--compact"
               type="button"
-              disabled={submitDisabled}
+              disabled={notice ? inputsFrozen : submitDisabled}
               onClick={() => {
-                void submit(encodeAnswers(items, drafts))
+                void submit(
+                  notice ? [{ id: notice.id, response: [notice.label] }] : encodeAnswers(items, drafts),
+                )
               }}
             >
-              {t('question.submit')}
+              {t(notice ? 'question.computerUse.ack' : 'question.submit')}
             </button>
           )}
         </div>
@@ -468,6 +510,7 @@ function encodeAnswers(
 }
 
 function PlanDecisionRow(props: {
+  readonly builtin: boolean
   readonly item: UserQuestionItem
   readonly disabled: boolean
   readonly onChat?: () => void
@@ -500,7 +543,7 @@ function PlanDecisionRow(props: {
           if (refuse !== undefined) props.onRespond(refuse)
         }}
       >
-        {t('question.refuse')}
+        {t(props.builtin ? 'question.keepPlanning' : 'question.refuse')}
       </button>
       <button
         className="dsh-button dsh-button--primary dsh-button--compact"
@@ -543,6 +586,48 @@ function hasAnswer(draft: ItemDraft, allowFreeText: boolean): boolean {
   // would enable Submit for a batch that can never be recorded. Like the gate
   // above, this reads a flag no shipped adapter sets to false today.
   return draft.selected.length > 0 || (allowFreeText && draft.custom.trim() !== '')
+}
+
+// Mirror dsh-cua's host-only discriminator. A model question may reuse the ID.
+const lead = 'DeepSeek Harness can now operate desktop apps for you.'
+const macPermissions =
+  'Computer use needs the Accessibility and Screen Recording permissions. Open Plugin settings and grant them before you start.'
+const explanation =
+  'You will be asked to approve any app before the agent accesses it, actions run in the background whenever possible without taking over your mouse or keyboard unless you allow it, and pressing Stop in the conversation stops all operations. In Plugins → Computer use, you can turn this feature on or off and configure app permissions and preferences.'
+
+function computerUseNotice(
+  items: readonly UserQuestionItem[],
+): { id: string; label: string; macos: boolean } | undefined {
+  const item = items[0]
+  if (
+    items.length !== 1 ||
+    item?.id !== 'cua-first-use' ||
+    item.intent ||
+    item.multiSelect ||
+    item.prompt !== 'New feature: computer use' ||
+    item.choices?.length !== 1 ||
+    item.choices[0]?.label !== 'Got it'
+  )
+    return
+  const macos = item.detail === [lead, macPermissions, explanation].join(' ')
+  if (!macos && item.detail !== [lead, explanation].join(' ')) return
+  return { id: item.id, label: item.choices[0].label, macos }
+}
+
+// The fixed decision buttons already carry these labels. Keep custom prompts
+// and descriptions intact if a provider changes the review contract.
+function isBuiltinPlanReview(item: UserQuestionItem): boolean {
+  const [approve, keep] = item.choices ?? []
+  return (
+    item.id === 'plan-review' &&
+    item.header === 'Plan review' &&
+    item.prompt === 'Approve this plan and leave plan mode?' &&
+    item.intent?.approve === 'Approve' &&
+    approve?.label === 'Approve' &&
+    approve.description === 'Leave plan mode; the plan is carried out from the next step.' &&
+    keep?.label === 'Keep planning' &&
+    keep.description === 'Stay in plan mode; feedback goes back to the model.'
+  )
 }
 
 function isPlanReview(items: readonly UserQuestionItem[]): boolean {
