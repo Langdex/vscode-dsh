@@ -4,6 +4,7 @@ import * as vscode from 'vscode'
 import { AppError, type EditorContextKind, type EditorContextOwner } from '@dsh-vscode/domain'
 import type { BackendService, DshConnectionCoordinator, EditorContextUseCases } from '@dsh-vscode/application'
 import { registerCommands } from '../commands/register-commands.js'
+import { createTranscriptLinkCopyCommands } from '../commands/transcript-link-copy.js'
 import { runCleanupSequence } from '../backend/cleanup-sequence.js'
 import type { RedactedDiagnostics } from '../backend/diagnostics.js'
 import type { DshProcessSupervisor } from '../backend/process-supervisor.js'
@@ -366,6 +367,7 @@ export function createCommandsAssembly(deps: CommandsAssemblyDependencies): Comm
         'dsh.manageEditorCompanion': () => editorBridge.manage(),
         'dsh.installEditorCompanion': () => editorBridge.install(),
         'dsh.undoEditorEdit': () => editorBridge.undoLastEdit(),
+        ...createTranscriptLinkCopyCommands(vscode.env.clipboard),
       },
     })
     void postEditorContextAvailabilityEvent()

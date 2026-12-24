@@ -58,6 +58,8 @@ describe('registerCommands', () => {
       'dsh.manageEditorCompanion',
       'dsh.installEditorCompanion',
       'dsh.undoEditorEdit',
+      'dsh.copyLinkName',
+      'dsh.copyLinkHref',
     ])
     expect(subscriptions).toHaveLength(registrations.length)
 

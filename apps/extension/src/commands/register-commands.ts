@@ -44,4 +44,6 @@ export const COMMANDS = [
   'dsh.manageEditorCompanion',
   'dsh.installEditorCompanion',
   'dsh.undoEditorEdit',
+  'dsh.copyLinkName',
+  'dsh.copyLinkHref',
 ] as const

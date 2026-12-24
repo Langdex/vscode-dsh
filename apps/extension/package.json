@@ -247,6 +247,14 @@
         "icon": "$(discard)"
       },
       {
+        "command": "dsh.copyLinkName",
+        "title": "%commands.copyLinkName.title%"
+      },
+      {
+        "command": "dsh.copyLinkHref",
+        "title": "%commands.copyLinkHref.title%"
+      },
+      {
         "command": "dsh.authorizeExternalConnection",
         "title": "Authorize External Connection",
         "category": "DSH"
@@ -311,6 +319,18 @@
           "command": "dsh.addDiagnosticContext",
           "when": "editorLangId != '' && dsh.editorContext.diagnosticAvailable",
           "group": "dsh@4"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "dsh.copyLinkName",
+          "when": "(webviewId == 'dsh.chatView' || webviewId == 'dsh.chatPanel') && webviewSection == 'dshTranscriptLink'",
+          "group": "5_cutcopypaste@4"
+        },
+        {
+          "command": "dsh.copyLinkHref",
+          "when": "(webviewId == 'dsh.chatView' || webviewId == 'dsh.chatPanel') && webviewSection == 'dshTranscriptLink'",
+          "group": "5_cutcopypaste@5"
         }
       ],
       "view/item/context": [],
@@ -405,6 +425,14 @@
         },
         {
           "command": "dsh.undoEditorEdit"
+        },
+        {
+          "command": "dsh.copyLinkName",
+          "when": "false"
+        },
+        {
+          "command": "dsh.copyLinkHref",
+          "when": "false"
         },
         {
           "command": "dsh.authorizeExternalConnection",

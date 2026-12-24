@@ -57,6 +57,7 @@ import {
   type PresentedTimelineNode,
 } from './focused-timeline-projection.js'
 import { useTranscriptCopyFallback } from './useTranscriptCopyFallback.js'
+import { useTranscriptLinkContextMenu } from './useTranscriptLinkContextMenu.js'
 import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { useInitialHistoryFill } from './useInitialHistoryFill.js'
 import { SelectionQuoteAction } from './SelectionQuoteAction.js'
@@ -224,6 +225,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   // The Webview's own "Copy" copies nothing without a selection; this fills it
   // with the addressed row's Markdown instead of an empty clipboard.
   const copyFallbackAnnounced = useTranscriptCopyFallback(displayNodes)
+  useTranscriptLinkContextMenu()
   const running = props.running ?? props.streaming
   const hasMoreHistory = props.hasMoreHistory
   const loadingOlderHistory = props.loadingOlderHistory

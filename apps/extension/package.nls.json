@@ -1,4 +1,6 @@
 {
+  "commands.copyLinkName.title": "Copy Name",
+  "commands.copyLinkHref.title": "Copy Link",
   "editor.allowEdits.description": "Allow undoable edits through VS Code. Each edit saves the entire file, including your existing unsaved changes. Turn off for read-only editor tools.",
   "extension.description": "DeepSeek Harness 原生 VS Code 集成，实时同步桌面会话。Native VS Code integration for DeepSeek Harness with live Desktop sync. (Community-maintained)",
   "extension.workspaceTrust.description": "Workspace trust is required because DSH can access workspace files and run tools."
