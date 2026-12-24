@@ -450,6 +450,48 @@ it('does not reopen a deleted editor binding when the same tab is assigned again
   expect(client.requests.filter((request) => request.type === 'session.open')).toHaveLength(1)
 })
 
+it.each(['success', 'failure'] as const)(
+  'keeps the early restore visible when the directory finishes first (%s)',
+  async (outcome) => {
+    const catalog = deferred<unknown>()
+    const opening = deferred<unknown>()
+    const client = new Client((request) => {
+      if (request.type === 'workspace.list') return { items: [project], resumeHandoffPending: false }
+      if (request.type === 'session.list') return catalog.promise
+      if (request.type === 'session.open') return opening.promise
+      return response(request)
+    })
+    const store = storeFor(client)
+    const emptyFrames: string[] = []
+    store.subscribe(() => {
+      const state = store.getState()
+      if (!state.activeSessionId && state.sessionStartup?.kind === 'ready') emptyFrames.push('empty')
+    })
+    render(<Screen store={store} />)
+    const initialized = store.initialize().catch(() => undefined)
+    await screen.findByRole('heading', { name: 'Restoring your last conversation' })
+    await act(async () => {
+      catalog.resolve({ items: [summary] })
+      await catalog.promise
+    })
+    expect(store.getState().sessionDirectoryStatus).toBe('ready')
+    expect(screen.queryByRole('button', { name: 'Open folder' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Restoring your last conversation' })).toBeDefined()
+    await act(async () => {
+      if (outcome === 'success') opening.resolve(detail)
+      else opening.reject(new Error('Read unavailable'))
+      await initialized
+    })
+    expect(
+      screen.getByRole('heading', {
+        name: outcome === 'success' ? 'Conversation: remembered' : 'Could not prepare the conversation',
+      }),
+    ).toBeDefined()
+    expect(emptyFrames).toEqual([])
+    expect(client.requests.filter((request) => request.type === 'session.open')).toHaveLength(1)
+  },
+)
+
 it('publishes workspaces early, skips resume IPC when idle, restores remembered session in parallel, and coalesces drawer toggle refresh', async () => {
   const sessionListDeferred = deferred<unknown>()
   const currentProject = {
