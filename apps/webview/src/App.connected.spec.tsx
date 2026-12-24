@@ -1222,6 +1222,32 @@ describe('App connected rendering', () => {
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined()
   })
 
+  it('spins beside the active session title while it is running and stops when the turn finishes', () => {
+    const idle = connectedState(true)
+    const { updateState } = renderWithMutableState(idle)
+    const header = screen.getByRole('toolbar', { name: 'DSH toolbar' })
+    const rename = within(header).getByRole('button', { name: 'Rename session Session' })
+    expect(header.querySelector('.dsh-session-running')).toBeNull()
+
+    updateState({
+      ...idle,
+      sessions: [{ ...idle.sessions[0]!, status: 'running' }],
+    })
+    const indicator = header.querySelector('.dsh-session-running')
+    expect(indicator).not.toBeNull()
+    expect(indicator?.getAttribute('aria-hidden')).toBe('true')
+    expect(indicator?.parentElement).toBe(header)
+    expect(indicator?.nextElementSibling).toBe(rename)
+    expect(rename.textContent).toBe('Session')
+
+    updateState({
+      ...idle,
+      sessions: [{ ...idle.sessions[0]!, status: 'completed' }],
+    })
+    expect(header.querySelector('.dsh-session-running')).toBeNull()
+    expect(within(header).getByRole('button', { name: 'Rename session Session' })).toBe(rename)
+  })
+
   it('updates the archived delete action when the connected plugin inventory changes', async () => {
     const initial = connectedState(true)
     const archived = { ...initial.sessions[0]!, id: 'old', title: 'Archived chat' }

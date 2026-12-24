@@ -21,6 +21,7 @@ export interface SessionLineageProps {
     | undefined
   readonly ancestors?: readonly SubagentLocation[] | undefined
   readonly sessions: readonly SessionSummary[]
+  readonly running?: boolean | undefined
   readonly onRename?: ((sessionId: string, title: string) => Promise<void>) | undefined
   readonly onOpenSession: (sessionId: string) => void
 }
@@ -37,12 +38,17 @@ export const SessionLineage = memo(function SessionLineage(props: SessionLineage
   const editable = activeSubagent === undefined && active.origin !== 'subagent' && onRename !== undefined
   if (activeSubagent === undefined && active.parentSessionId === undefined) {
     const title = active.title || t('sessions.new')
-    return editable ? (
-      <SessionTitleEditor title={title} id={active.id} onRename={onRename} />
-    ) : (
-      <span className="dsh-app-toolbar__title" title={title}>
-        {title}
-      </span>
+    return (
+      <>
+        <SessionRunningIndicator running={props.running} />
+        {editable ? (
+          <SessionTitleEditor title={title} id={active.id} onRename={onRename} />
+        ) : (
+          <span className="dsh-app-toolbar__title" title={title}>
+            {title}
+          </span>
+        )}
+      </>
     )
   }
   const entries = deriveLineage(props, t)
@@ -56,13 +62,16 @@ export const SessionLineage = memo(function SessionLineage(props: SessionLineage
             </span>
           )}
           {index === entries.length - 1 ? (
-            editable ? (
-              <SessionTitleEditor breadcrumb title={entry.title} id={entry.id} onRename={onRename} />
-            ) : (
-              <span className="dsh-session-lineage__current" aria-current="page" title={entry.title}>
-                {entry.title}
-              </span>
-            )
+            <>
+              <SessionRunningIndicator running={props.running} />
+              {editable ? (
+                <SessionTitleEditor breadcrumb title={entry.title} id={entry.id} onRename={onRename} />
+              ) : (
+                <span className="dsh-session-lineage__current" aria-current="page" title={entry.title}>
+                  {entry.title}
+                </span>
+              )}
+            </>
           ) : (
             <button
               className={`dsh-session-lineage__parent${entry.subagent ? ' dsh-session-lineage__parent--subagent' : ''}`}
@@ -79,6 +88,38 @@ export const SessionLineage = memo(function SessionLineage(props: SessionLineage
     </nav>
   )
 })
+
+/** Visual progress cue beside the current name; the transcript already announces streaming. */
+function SessionRunningIndicator({
+  running,
+}: {
+  readonly running?: boolean | undefined
+}): ReactElement | null {
+  if (running !== true) return null
+  return (
+    <span className="dsh-session-running" aria-hidden="true">
+      <svg className="dsh-session-running__spinner" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <circle
+          className="dsh-session-running__track"
+          cx="8"
+          cy="8"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+        />
+        <path
+          className="dsh-session-running__arc"
+          d="M8 2a6 6 0 1 1-6 6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  )
+}
 
 function SessionTitleEditor({
   title,

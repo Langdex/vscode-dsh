@@ -132,6 +132,29 @@ describe('Goal and task text', () => {
   })
 })
 
+describe('Running session title indicator', () => {
+  it('pins a non-shrinking spinner beside the current title and drives it with shared loop timing', () => {
+    expect(effective(layoutStyles, '.dsh-session-running', 'display')).toBe('inline-flex')
+    expect(effective(layoutStyles, '.dsh-session-running', 'flex')).toBe('0 0 auto')
+    expect(effective(layoutStyles, '.dsh-session-running', 'align-items')).toBe('center')
+    expect(effective(layoutStyles, '.dsh-session-running', 'width')).toBe('var(--dsh-icon-size-sm)')
+    expect(effective(layoutStyles, '.dsh-session-running', 'height')).toBe('var(--dsh-icon-size-sm)')
+    expect(effective(layoutStyles, '.dsh-session-running', 'color')).toBe('var(--dsh-accent-line)')
+    expect(
+      effective(layoutStyles, '.dsh-session-lineage__segment > .dsh-session-running', 'margin-inline-end'),
+    ).toBe('var(--dsh-space-1)')
+    expect(effective(layoutStyles, '.dsh-session-running__spinner', 'width')).toBe('100%')
+    expect(effective(layoutStyles, '.dsh-session-running__spinner', 'height')).toBe('100%')
+    expect(effective(layoutStyles, '.dsh-session-running__spinner', 'transform-origin')).toBe('center')
+    const animation = (effective(layoutStyles, '.dsh-session-running__spinner', 'animation') ?? '')
+      .replace(/\s+/gu, ' ')
+      .trim()
+    expect(animation).toBe(
+      'dsh-spin var(--dsh-motion-duration-loop-shimmer) linear var(--dsh-motion-loop-iterations, infinite)',
+    )
+  })
+})
+
 describe('Session switcher accent rail', () => {
   it('draws one shared rail hung off the row boxes', () => {
     const workspaceRail = '.dsh-session-switcher__workspace--active::before,'

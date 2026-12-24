@@ -520,6 +520,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                 key={`${state.connectionEpoch}:${active.id}`}
                 onRename={backend.kind === 'connected' ? renameHeaderSession : undefined}
                 active={active}
+                running={activeRunning}
                 activeSubagent={activeSubagent}
                 ancestors={activeSubagentState?.ancestors}
                 sessions={state.sessions}

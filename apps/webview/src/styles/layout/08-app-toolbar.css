@@ -23,6 +23,32 @@
   color: var(--dsh-text);
 }
 
+.dsh-session-running {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--dsh-icon-size-sm);
+  height: var(--dsh-icon-size-sm);
+  color: var(--dsh-accent-line);
+}
+
+.dsh-session-lineage__segment > .dsh-session-running {
+  margin-inline-end: var(--dsh-space-1);
+}
+
+.dsh-session-running__spinner {
+  width: 100%;
+  height: 100%;
+  transform-origin: center;
+  animation: dsh-spin var(--dsh-motion-duration-loop-shimmer) linear
+    var(--dsh-motion-loop-iterations, infinite);
+}
+
+.dsh-session-running__track {
+  opacity: 0.2;
+}
+
 .dsh-app-toolbar .dsh-session-title-trigger,
 .dsh-app-toolbar .dsh-session-title-input {
   box-sizing: border-box;
