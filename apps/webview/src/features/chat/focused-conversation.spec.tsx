@@ -968,7 +968,7 @@ describe('focused conversation interactions', () => {
     expect(screen.getByText('Failed')).toBeDefined()
     expect(screen.getByText('I am examining the implementation')).toBeDefined()
   })
-  it('opens produced files while the original tool process is collapsed', () => {
+  it('does not promote tool paths to files below the reply', () => {
     const open = vi.fn()
     const source = nodes.map((node) =>
       node.kind === 'tool'
@@ -980,12 +980,8 @@ describe('focused conversation interactions', () => {
         <Timeline sessionId="fixture" nodes={source} streaming={false} onOpenLink={open} />
       </ReasoningProvider>,
     )
-    // Produced files stay reachable while the process itself is folded.
     expect(screen.getByRole('button', { name: 'Work completed' })).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Open src/result.ts' }))
-    expect(open).toHaveBeenCalledWith('src/result.ts')
-    // The chip already opens the file, so the row must not offer a second
-    // folder action that only repeats it.
+    expect(screen.queryByText('result.ts')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show in folder' })).toBeNull()
   })
   it('keeps the report readable inside an expanded finished Turn', () => {
@@ -1223,7 +1219,7 @@ describe('focused conversation interactions', () => {
     },
   )
 
-  it('keeps usage and actions below produced files', () => {
+  it('keeps usage before actions in the footer after tool edits', () => {
     const source = nodes.map((node) =>
       node.kind === 'tool'
         ? { ...node, tool: { ...node.tool, category: 'edit', locations: [{ path: 'src/result.ts' }] } }
@@ -1234,12 +1230,7 @@ describe('focused conversation interactions', () => {
     const view = render(session('standard', source))
     const turn = view.container.querySelector('.dsh-focused-turn')!
     const footer = turn.lastElementChild as HTMLElement
-    const produced = turn.querySelector('.dsh-timeline__produced-files')!
     expect(footer.classList.contains('dsh-focused-turn__footer')).toBe(true)
-    // The footer closes the Turn: produced files first, controls after them.
-    expect(produced.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
     const usage = within(footer).getByText('Token usage')
     const copy = within(footer).getByRole('button', { name: 'Copy' })
     expect(usage.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(

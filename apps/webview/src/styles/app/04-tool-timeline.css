@@ -19,8 +19,7 @@
 }
 
 .dsh-timeline__card-meta,
-.dsh-timeline__event-group-meta,
-.dsh-timeline__produced-label {
+.dsh-timeline__event-group-meta {
   min-width: 0;
   overflow: hidden;
   color: var(--dsh-muted);
@@ -446,15 +445,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   margin-block-start: calc(var(--dsh-timeline-usage-gap) - 2 * var(--dsh-space-1));
 }
 
-.dsh-timeline[data-transcript-view]
-  .dsh-timeline__canvas:has(
-    > .dsh-timeline__row:last-child > .dsh-focused-turn > .dsh-timeline__produced-files
-  )
-  + .dsh-timeline__tail-footer
-  .dsh-timeline__tail-usage[data-open='true'] {
-  margin-block-start: calc(var(--dsh-timeline-usage-gap) - var(--dsh-space-1));
-}
-
 /* The live status and completed actions share one row. The usage disclosure
  * adds its own row only once the turn has statistics to show. */
 .dsh-timeline__tail-activity,
@@ -795,83 +785,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   color: var(--dsh-muted);
 }
 
-.dsh-timeline__produced-files {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: var(--dsh-space-2);
-  margin-top: var(--dsh-space-1);
-  overflow: hidden;
-}
-
-.dsh-timeline__produced-label {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* The chips are one row tall; a row wider than the card scrolls sideways
-   rather than clipping, and the paging buttons only render when it does. */
-.dsh-timeline__produced-rail {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  min-width: 0;
-  gap: var(--dsh-space-1);
-}
-
-.dsh-timeline__produced-list {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
-  gap: var(--dsh-space-2);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.dsh-timeline__produced-list::-webkit-scrollbar {
-  display: none;
-}
-
-/* Borderless paging arrows: quiet by default, they pick up a hover surface so
-   the row keeps reading as one line of chips instead of three widgets. */
-.dsh-timeline__produced-page {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 1.375rem;
-  height: 1.375rem;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsh-radius-sm);
-  color: var(--dsh-muted);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    color var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard),
-    background var(--dsh-motion-duration-feedback) var(--dsh-motion-ease-standard);
-}
-
-.dsh-timeline__produced-page .dsh-icon {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-button.dsh-timeline__produced-page:hover {
-  color: var(--dsh-text);
-  background: var(--dsh-surface-hover);
-}
-
-.dsh-timeline__produced-page:focus-visible {
-  outline: 2px solid var(--dsh-focus-ring);
-  outline-offset: 1px;
-}
-
-.dsh-timeline__produced-chip,
 .dsh-timeline__attachment {
   display: inline-flex;
   align-items: center;
@@ -891,21 +804,9 @@ button.dsh-timeline__produced-page:hover {
   text-overflow: ellipsis;
 }
 
-.dsh-timeline__produced-chip > .dsh-icon,
 .dsh-timeline__attachment > .dsh-icon {
   width: 0.875rem;
   height: 0.875rem;
-}
-
-button.dsh-timeline__produced-chip:hover {
-  background: var(--dsh-surface-hover);
-}
-
-.dsh-timeline__produced-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dsh-timeline__history-more {

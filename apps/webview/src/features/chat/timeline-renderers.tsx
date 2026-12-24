@@ -43,7 +43,7 @@ import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.j
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
-import { producedFilePaths, renderDeliverables, renderProducedFiles } from './timeline-produced-files.js'
+import { producedFilePaths, renderDeliverables } from './timeline-produced-files.js'
 import { TurnChangesCard } from './TurnChangesCard.js'
 import { projectTurnChanges } from './turn-changes.js'
 import {
@@ -618,8 +618,6 @@ function renderAssistantTurn(
             onGetChangeDetail={context.onGetChangeDetail}
             t={t}
           />
-        ) : row !== undefined && delivery === null ? (
-          renderProducedFiles(producedFiles, onOpenLink, t)
         ) : null}
       </article>
       {delivery}
@@ -630,7 +628,7 @@ function renderAssistantTurn(
 
 /**
  * Focused turns own the answer's controls: they sit at the very bottom of the
- * Turn, after the produced-files row, and stay visible instead of appearing
+ * Turn, after changes and deliverables, and stay visible instead of appearing
  * between the answer card and those files on hover.
  */
 export function renderAnswerActions(

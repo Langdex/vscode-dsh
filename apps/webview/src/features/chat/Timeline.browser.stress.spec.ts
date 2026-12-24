@@ -1321,13 +1321,8 @@ it.skipIf(browser === undefined)(
           )
         }
         if (scenario.order === 'async content resize') expect(final.max - initial.max).toBeGreaterThan(300)
-        if (scenario.produced) {
-          const files = await evaluate(`(() => {
-            const list = document.querySelector('.dsh-timeline__produced-list');
-            return { chips: list?.children.length, overflows: list?.scrollWidth > list?.clientWidth };
-          })()`)
-          expect(files).toEqual({ chips: 6, overflows: true })
-        }
+        if (scenario.produced)
+          expect(await evaluate("document.querySelector('[data-produced-files-row]') === null")).toBe(true)
       }
       const split = (await evaluate('window.checkReplyPrepend()')) as {
         offsets: number[]

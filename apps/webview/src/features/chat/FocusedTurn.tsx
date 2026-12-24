@@ -25,7 +25,6 @@ import { timelineSourceNodeIds } from './timeline-inspector-target.js'
 import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { createNodeSignatureProjector } from './timeline-projection.js'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
-import { producedFilePaths, renderProducedFiles } from './timeline-produced-files.js'
 import { TurnChangesCard } from './TurnChangesCard.js'
 import { projectTurnChanges } from './turn-changes.js'
 import { formatElapsedDuration } from './timeline-labels.js'
@@ -73,18 +72,13 @@ export function FocusedTurn(props: {
       {answerActions}
     </AnimatedDisclosure>
   )
-  const producedFilesProjector = useMemo(() => createProducedFilesProjector(), [])
   const turnToolsProjector = useMemo(() => createTurnToolsProjector(), [])
   const turnTools = useMemo(() => turnToolsProjector(node.nodes), [turnToolsProjector, node.nodes])
   const turnChanges = useMemo(
     () => projectTurnChanges(turnTools, context.changes, node.turn, context.legacyChangeFallback),
     [turnTools, context.changes, node.turn, context.legacyChangeFallback],
   )
-  const producedPaths = useMemo(
-    () => (turnChanges !== undefined || props.delivery != null ? [] : producedFilesProjector(node.nodes)),
-    [producedFilesProjector, node.nodes, turnChanges, props.delivery],
-  )
-  const produced =
+  const changesCard =
     turnChanges !== undefined ? (
       <TurnChangesCard
         summary={turnChanges}
@@ -94,13 +88,7 @@ export function FocusedTurn(props: {
         onGetChangeDetail={context.onGetChangeDetail}
         t={context.t}
       />
-    ) : (
-      renderProducedFiles(
-        producedPaths,
-        context.onOpenLink === undefined ? undefined : context.requestOpenLink,
-        context.t,
-      )
-    )
+    ) : null
   const tail = content.findLast((part) => part.kind === 'reply')
   const tailIndex = tail === undefined ? -1 : content.lastIndexOf(tail)
   // Only the closing reply sits outside the fold; a step recorded after it stays
@@ -147,7 +135,7 @@ export function FocusedTurn(props: {
     <section className="dsh-focused-turn" data-turn={node.turn} data-process-live={live}>
       {/* Stopped and failed turns can end without a closing reply or a finish header. */}
       <FinishedTurnContext.Provider value={!live}>{children}</FinishedTurnContext.Provider>
-      {produced}
+      {changesCard}
       {props.delivery}
       {footer}
     </section>
@@ -518,23 +506,6 @@ function createTurnToolsProjector(): (nodes: readonly FocusedWorkNode[]) => read
     )
     previous = { nodes, tools }
     return tools
-  }
-}
-
-function createProducedFilesProjector(): (nodes: readonly FocusedWorkNode[]) => readonly string[] {
-  let previous: { readonly nodes: readonly FocusedWorkNode[]; readonly paths: readonly string[] } | undefined
-  return (nodes) => {
-    if (previous !== undefined && isStreamingTailMarkdownGrowth(previous.nodes, nodes)) {
-      previous = { nodes, paths: previous.paths }
-      return previous.paths
-    }
-    const paths = producedFilePaths(
-      nodes.flatMap((member) =>
-        member.kind === 'tool' ? [member] : member.kind === 'assistant-turn' ? member.tools : [],
-      ),
-    )
-    previous = { nodes, paths }
-    return paths
   }
 }
 
