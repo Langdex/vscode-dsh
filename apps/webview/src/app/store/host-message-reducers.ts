@@ -588,6 +588,7 @@ export function withoutConnectionScopedSurfaces(state: AppState): AppState {
     editorContextAvailableKinds: [],
     editorContextLoading: false,
     changes: [],
+    legacyChangeFallback: false,
     changesRefreshFailed: false,
     changesLoading: false,
     tasks: [],

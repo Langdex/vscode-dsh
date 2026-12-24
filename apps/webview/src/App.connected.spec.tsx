@@ -132,6 +132,7 @@ function connectedState(activeSession: boolean): AppState {
     editorContextLoading: false,
     changes: [],
     changesLoading: false,
+    legacyChangeFallback: false,
     changesRefreshFailed: false,
     tasks: [],
     tasksLoading: false,

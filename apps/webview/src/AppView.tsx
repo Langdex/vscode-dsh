@@ -899,6 +899,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                       {...(codingToolsEnabled && backend.kind === 'connected'
                         ? {
                             changes: state.changes,
+                            legacyChangeFallback: state.legacyChangeFallback,
                             onOpenChangeDiff: (changeId) => store.openChangeDiff(changeId),
                             onOpenTurnDiff: (input) => store.openTurnDiff(input),
                             onGetChangeDetail: (changeId) => store.getChangeDetail(changeId),

@@ -58,12 +58,17 @@ import {
   turnTerminalLabel,
 } from './timeline-labels.js'
 
+interface TimelineRowTail {
+  readonly footerInTail: boolean
+  readonly delivery: ReactElement | null
+}
+
 export function renderTimelineNode(
   node: DisplayTimelineNode,
   context: TimelineNodeRenderContext,
-  footerInTail = false,
-  delivery: ReactElement | null = null,
+  row?: TimelineRowTail,
 ): ReactElement {
+  const { footerInTail = false, delivery = null } = row ?? {}
   const {
     expandedDetails: expanded,
     setExpandedDetails: setExpanded,
@@ -101,7 +106,7 @@ export function renderTimelineNode(
     case 'deliverables':
       return renderDeliverables(node, onOpenLink, onShowInFolder, t)
     case 'assistant-turn':
-      return renderAssistantTurn(node, context, footerInTail, delivery)
+      return renderAssistantTurn(node, context, row)
     case 'goal':
       return (
         <section className="dsh-timeline__card dsh-timeline__card--event">
@@ -572,13 +577,16 @@ function UserQuoteDisclosure({
 function renderAssistantTurn(
   node: AssistantTurnNode,
   context: TimelineNodeRenderContext,
-  footerInTail = false,
-  delivery: ReactElement | null = null,
+  row?: TimelineRowTail,
 ): ReactElement {
+  const { footerInTail = false, delivery = null } = row ?? {}
   const { transcriptView, performanceUsage, t } = context
   const onOpenLink = context.onOpenLink === undefined ? undefined : context.requestOpenLink
   const producedFiles = producedFilePaths(node.tools)
-  const turnChanges = projectTurnChanges(node.tools, context.changes, node.turn)
+  const turnChanges =
+    row === undefined
+      ? undefined
+      : projectTurnChanges(node.tools, context.changes, node.turn, context.legacyChangeFallback)
   const metricsLabel =
     performanceUsage === 'detailed' ? assistantMetricsLabel(node.timing, node.usage, t) : undefined
   const detailLabel =
@@ -610,9 +618,9 @@ function renderAssistantTurn(
             onGetChangeDetail={context.onGetChangeDetail}
             t={t}
           />
-        ) : (
+        ) : row !== undefined && delivery === null ? (
           renderProducedFiles(producedFiles, onOpenLink, t)
-        )}
+        ) : null}
       </article>
       {delivery}
       {footerInTail ? null : renderAnswerUsage(node, context)}

@@ -135,6 +135,7 @@ export interface TimelineNodeRenderContext {
   readonly onFeedback: ((messageId: string, rating: MessageFeedbackRating) => void) | undefined
   readonly onFeedbackSubmit: FeedbackSubmit | undefined
   readonly onFeedbackPrepare: FeedbackPrepare | undefined
+  readonly legacyChangeFallback?: boolean | undefined
   readonly changes?: readonly ChangeSetFile[] | undefined
   readonly onOpenChangeDiff?: ((changeId: string) => Promise<void>) | undefined
   readonly onOpenTurnDiff?: ((input: OpenTurnDiffInput) => Promise<void>) | undefined

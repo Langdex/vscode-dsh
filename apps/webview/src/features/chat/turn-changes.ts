@@ -40,20 +40,24 @@ export interface TurnChangesSummary {
 const MAX_LCS_LINES = 400
 const UPSTREAM_TURN_PATTERN = /^upstream:.*:(\d+):\d+$/u
 
-/**
- * Project one assistant turn's file changes from both:
- * 1. Completed mutation tool calls inside that turn (`tool.presentation.diffs`), and
- * 2. Matching session `ChangeSetFile` entries for that turn (`workspace/changes` or local tracker rows).
- *
- * Returns `undefined` when the turn has no diff or authoritative change evidence
- * (e.g. tools that only declared `locations` without diffs), allowing callers to
- * fall back cleanly to the plain produced-files chip rail.
- */
+/** Only a backend without workspace/changes may derive a turn summary from tool steps.
+ * An empty, pending or failed authoritative read must never promote temporary files. */
 export function projectTurnChanges(
   tools: readonly ToolTimelineNode[],
   sessionChanges: readonly ChangeSetFile[] | undefined,
   turn: number | undefined,
+  legacyChangeFallback = false,
 ): TurnChangesSummary | undefined {
+  const official = sessionChanges?.filter(
+    (change) =>
+      turn !== undefined &&
+      changeTurnNumber(change) === turn &&
+      change.evidence !== 'failed' &&
+      UPSTREAM_TURN_PATTERN.test(change.changeId) &&
+      change.sourceIds.some((id) => /^workspace\/changes:\d+$/u.test(id)),
+  )
+  const useTools = legacyChangeFallback && !official?.length
+  if (!useTools && !official?.length) return undefined
   const toolFiles = new Map<
     string,
     {
@@ -63,7 +67,7 @@ export function projectTurnChanges(
   >()
   const toolIds = new Set<string>()
 
-  for (const node of tools) {
+  for (const node of useTools ? tools : []) {
     const tool = node.tool
     if (tool.status !== 'completed') continue
     toolIds.add(tool.id)
@@ -78,10 +82,10 @@ export function projectTurnChanges(
     }
   }
 
-  const matchedChanges = selectTurnChanges(sessionChanges, turn, toolIds)
+  const matchedChanges = useTools ? selectTurnChanges(sessionChanges, turn, toolIds) : (official ?? [])
   if (toolFiles.size === 0 && matchedChanges.length === 0) return undefined
 
-  // Prefer authoritative `workspace/changes` entries over local tracker duplicates for the same path.
+  // Keep one entry per path, preferring filesystem observations in legacy tracker results.
   const changeByRelative = new Map<string, ChangeSetFile>()
   for (const change of matchedChanges) {
     const key = normalizePathKey(change.relativePath)

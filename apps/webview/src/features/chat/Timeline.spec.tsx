@@ -2723,6 +2723,110 @@ describe('Timeline', () => {
     },
   )
 
+  it.each([false, true])(
+    'offers only a unique same-turn delivery for a missing diff file (ambiguous: %s)',
+    async (ambiguous) => {
+      const oldPath = '.dsh-artifacts/11111111-1111-4111-8111-111111111111/extract.py'
+      const delivered = '.dsh-artifacts/22222222-2222-4222-8222-222222222222/extract.py'
+      const openLink = vi.fn().mockRejectedValueOnce(new Error('Missing', { cause: 'fileMissing' }))
+      const view = (published: boolean): ReactElement => (
+        <ReasoningProvider>
+          <Timeline
+            changes={
+              published
+                ? [
+                    {
+                      changeId: 'upstream:session-1:1:0',
+                      sessionId: 'session-1',
+                      workspaceFolderId: 'ws',
+                      relativePath: oldPath,
+                      status: 'modified',
+                      additions: 3,
+                      deletions: 2,
+                      locations: [],
+                      evidence: 'filesystemObserved',
+                      applicationState: 'appliedObserved',
+                      reviewState: 'unreviewed',
+                      sourceIds: ['workspace/changes:77'],
+                      sourceInteractionIds: [],
+                      sourceToolCallIds: [],
+                      firstSeenAt: 1,
+                      lastSeenAt: 2,
+                      identity: {
+                        stream: 'mux',
+                        sessionId: 'session-1',
+                        serverSeq: 77,
+                        backendInstanceId: 'host',
+                        connectionGeneration: 1,
+                      },
+                      diffAvailable: true,
+                      turn: 1,
+                    },
+                  ]
+                : []
+            }
+            nodes={[
+              {
+                kind: 'tool',
+                id: 'tool:edit',
+                tool: {
+                  id: 'edit',
+                  name: 'edit',
+                  title: 'edit',
+                  category: 'edit',
+                  status: 'completed',
+                  turn: 1,
+                  metadata: { card: 'diff' },
+                  locations: [{ path: 'tmp.py' }],
+                  presentation: {
+                    phase: 'result',
+                    card: 'diff',
+                    title: 'edit',
+                    diffs: [{ path: oldPath, oldText: 'a', newText: 'b' }],
+                  },
+                },
+              },
+              {
+                kind: 'deliverables',
+                id: 'delivery',
+                callId: 'present',
+                turn: 1,
+                files: [{ path: delivered }, ...(ambiguous ? [{ path: 'other/extract.py' }] : [])],
+              },
+              {
+                kind: 'assistant-message',
+                id: 'reply',
+                turn: 1,
+                markdown: 'Done',
+                streaming: false,
+                turnCompleted: true,
+              },
+            ]}
+            streaming={false}
+            sessionId="session-1"
+            onOpenLink={openLink}
+          />
+        </ReasoningProvider>
+      )
+      const { rerender } = render(view(false))
+      expect(screen.queryByRole('button', { name: /file.*changed/i })).toBeNull()
+      expect(screen.queryByText('tmp.py')).toBeNull()
+      expect(screen.getAllByText('extract.py')).toHaveLength(ambiguous ? 2 : 1)
+      rerender(view(true))
+      fireEvent.click(screen.getByRole('button', { name: /1 file.*changed/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Open current file extract.py' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog.textContent).not.toContain('.dsh-artifacts')
+      expect(openLink.mock.calls).toEqual([[oldPath]])
+      const action = within(dialog).queryByRole('button', { name: /Open matching delivery/ })
+      if (ambiguous) expect(action).toBeNull()
+      else {
+        fireEvent.click(action!)
+        expect(openLink.mock.calls).toEqual([[oldPath], [delivered]])
+      }
+    },
+  )
+
   it('renders explicitly delivered files with open and reveal actions', () => {
     const openLink = vi.fn()
     const showInFolder = vi.fn()

@@ -83,6 +83,7 @@ export function createInitialState(composerPreferences: ComposerPreferences): Ap
     editorContextAvailableKinds: [],
     editorContextLoading: false,
     changes: [],
+    legacyChangeFallback: false,
     changesRefreshFailed: false,
     changesLoading: false,
     tasks: [],

@@ -120,6 +120,7 @@ export interface TimelineProps {
   /** Pulse emitted on local composer send so the newly appended user bubble animates even while running. */
   readonly localSendPulse?: { readonly seq: number; readonly fromDraft: boolean } | undefined
   readonly onConsumeLocalSendPulse?: ((seq: number) => void) | undefined
+  readonly legacyChangeFallback?: boolean | undefined
   readonly changes?: readonly ChangeSetFile[] | undefined
   readonly onOpenChangeDiff?: ((changeId: string) => Promise<void>) | undefined
   readonly onOpenTurnDiff?: ((input: OpenTurnDiffInput) => Promise<void>) | undefined
@@ -1125,6 +1126,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       onFeedbackSubmit: props.onFeedbackSubmit === undefined ? undefined : stableOnFeedbackSubmit,
       onFeedbackPrepare: props.onFeedbackPrepare === undefined ? undefined : stableOnFeedbackPrepare,
       changes: props.changes,
+      legacyChangeFallback: props.legacyChangeFallback,
       onOpenChangeDiff: hasOpenChangeDiff ? stableOnOpenChangeDiff : undefined,
       onOpenTurnDiff: hasOpenTurnDiff ? stableOnOpenTurnDiff : undefined,
       onGetChangeDetail: hasGetChangeDetail ? stableOnGetChangeDetail : undefined,
@@ -1146,6 +1148,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       hasShowInFolder,
       props.branching,
       props.changes,
+      props.legacyChangeFallback,
       props.feedback,
       props.feedbackUnavailable,
       performanceUsage,

@@ -77,12 +77,12 @@ export function FocusedTurn(props: {
   const turnToolsProjector = useMemo(() => createTurnToolsProjector(), [])
   const turnTools = useMemo(() => turnToolsProjector(node.nodes), [turnToolsProjector, node.nodes])
   const turnChanges = useMemo(
-    () => projectTurnChanges(turnTools, context.changes, node.turn),
-    [turnTools, context.changes, node.turn],
+    () => projectTurnChanges(turnTools, context.changes, node.turn, context.legacyChangeFallback),
+    [turnTools, context.changes, node.turn, context.legacyChangeFallback],
   )
   const producedPaths = useMemo(
-    () => (turnChanges !== undefined ? [] : producedFilesProjector(node.nodes)),
-    [producedFilesProjector, node.nodes, turnChanges],
+    () => (turnChanges !== undefined || props.delivery != null ? [] : producedFilesProjector(node.nodes)),
+    [producedFilesProjector, node.nodes, turnChanges, props.delivery],
   )
   const produced =
     turnChanges !== undefined ? (

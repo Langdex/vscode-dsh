@@ -161,6 +161,7 @@ export const featureResponsePayloadSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('changes'),
+      workspaceChangesSupported: z.boolean().optional(),
       refreshFailed: z.boolean().optional(),
       items: z.array(changeSummarySchema).max(200),
       nextCursor: z.string().max(2_048).optional(),

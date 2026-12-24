@@ -265,6 +265,7 @@ export interface AppState extends SessionModelDirectoryState {
   readonly editorContextAvailableKinds: readonly EditorContextKind[]
   readonly editorContextLoading: boolean
   readonly changes: readonly ChangeSetFile[]
+  readonly legacyChangeFallback: boolean
   readonly changesRefreshFailed: boolean
   readonly changesLoading: boolean
   readonly tasks: readonly TaskSummary[]

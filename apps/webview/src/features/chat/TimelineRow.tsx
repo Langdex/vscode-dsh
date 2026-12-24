@@ -44,7 +44,7 @@ export const TimelineRow = memo(
           interrupted={interrupted}
         />
       )
-    const body = renderTimelineNode(node, context, footerInTail, delivery)
+    const body = renderTimelineNode(node, context, { footerInTail, delivery })
     // History without a turn number has no enclosing FocusedTurn to own the actions.
     const content =
       !footerInTail && (node.kind === 'assistant-message' || node.kind === 'assistant-turn') ? (
@@ -85,6 +85,8 @@ function timelineRowContextEqual(
     return false
   if (node.kind === 'focused-turn') return previous === next
   if (
+    (node.kind === 'assistant-turn' &&
+      (previous.changes !== next.changes || previous.legacyChangeFallback !== next.legacyChangeFallback)) ||
     previous.setExpandedDetails !== next.setExpandedDetails ||
     previous.onOpenLink !== next.onOpenLink ||
     previous.requestOpenLink !== next.requestOpenLink ||

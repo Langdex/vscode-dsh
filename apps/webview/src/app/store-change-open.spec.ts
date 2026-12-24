@@ -23,6 +23,7 @@ interface RecordedFeatureRequest {
 class RecordingClient {
   public emptyChanges = false
   public refreshFailed = false
+  public workspaceChangesSupported = true
   public requestFails = false
   public firstChangeLocations:
     readonly { readonly relativePath: string; readonly line?: number }[] | undefined
@@ -100,6 +101,7 @@ class RecordingClient {
     return {
       kind: 'changes',
       refreshFailed: this.refreshFailed,
+      workspaceChangesSupported: this.workspaceChangesSupported,
       items: this.emptyChanges
         ? []
         : [
@@ -273,5 +275,21 @@ it('localizes missing files and other open failures using the active UI language
     await expect(actions.openLink('file.py')).rejects.toThrow('无法打开链接的文件。')
   } finally {
     setActiveLocale('en')
+  }
+})
+
+it('enables legacy diffs only for an explicit lack of workspace changes support', async () => {
+  const { client, store } = await openFixture()
+  try {
+    expect(store.legacyChangeFallback).toBe(false)
+    client.workspaceChangesSupported = false
+    await store.refreshChanges(SESSION_ID)
+    expect(store.legacyChangeFallback).toBe(true)
+    client.workspaceChangesSupported = true
+    client.refreshFailed = true
+    await store.refreshChanges(SESSION_ID)
+    expect(store.legacyChangeFallback).toBe(false)
+  } finally {
+    store.dispose()
   }
 })

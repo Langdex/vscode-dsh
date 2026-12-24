@@ -348,6 +348,7 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
       editorContext: [],
       editorContextLoading: false,
       changes: [],
+      legacyChangeFallback: false,
       changesLoading: false,
       tasks: [],
       tasksLoading: false,

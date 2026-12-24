@@ -292,6 +292,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             subagents: EMPTY_SUBAGENT_CATALOG,
             activeSubagent: undefined,
             changes: [],
+            legacyChangeFallback: false,
             changesRefreshFailed: false,
             changesLoading: false,
             // A refresh superseded by this open can no longer clear its own
@@ -461,6 +462,7 @@ export function createSessionOpenController(host: SessionOpenHost): {
             subagents: EMPTY_SUBAGENT_CATALOG,
             commands: [],
             changes: [],
+            legacyChangeFallback: false,
             changesRefreshFailed: false,
             changesLoading: false,
             editorContextLoading: false,

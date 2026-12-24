@@ -78,9 +78,11 @@ export async function handleChangeFeatureRequest(
         ? undefined
         : await requireCurrentWorkspaceSession(request.payload.sessionId, signal)
     const currentWorkspaceId = featureWorkspaceFolderId(request.payload.workspaceFolderId, session)
+    const backend = session === undefined ? undefined : requireBackend()
     const refreshed =
       session === undefined ||
-      (await changeTracker.refreshAuthoritative(requireBackend(), session.id, currentWorkspaceId, signal))
+      backend?.workspaceChanges === undefined ||
+      (await changeTracker.refreshAuthoritative(backend, session.id, currentWorkspaceId, signal))
     const changes = await changeUseCases.list(
       {
         workspaceFolderId: currentWorkspaceId,
@@ -93,7 +95,12 @@ export async function handleChangeFeatureRequest(
       },
       signal,
     )
-    return { kind: 'changes', items: changes.map(featureChangeSummary), refreshFailed: !refreshed }
+    return {
+      kind: 'changes',
+      items: changes.map(featureChangeSummary),
+      ...(backend === undefined ? {} : { workspaceChangesSupported: backend.workspaceChanges !== undefined }),
+      refreshFailed: !refreshed,
+    }
   }
   if (request.type === 'changes.detail') {
     const detail = await changeUseCases.get(request.payload.changeId, signal)
