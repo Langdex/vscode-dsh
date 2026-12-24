@@ -71,14 +71,9 @@
   overflow-wrap: anywhere;
 }
 
-.dsh-timeline__tool-group,
 .dsh-timeline__event-group {
   width: 100%;
   overflow: hidden;
-}
-
-.dsh-timeline__tool-group {
-  overflow: clip;
 }
 
 .dsh-timeline__event-group-summary,
@@ -97,7 +92,6 @@
   gap: var(--dsh-space-1);
 }
 
-.dsh-timeline__tool-group-list,
 .dsh-timeline__event-group-list,
 .dsh-timeline__event-list {
   display: grid;
@@ -474,16 +468,16 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   background: var(--dsh-bg);
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__tail-footer {
+.dsh-timeline[data-transcript-view] .dsh-timeline__tail-footer {
   padding-inline: 0;
 }
 
 /* The last focused row and its reply card already add a bottom inset. */
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__tail-usage[data-open='true'] {
+.dsh-timeline[data-transcript-view] .dsh-timeline__tail-usage[data-open='true'] {
   margin-block-start: calc(var(--dsh-timeline-usage-gap) - 2 * var(--dsh-space-1));
 }
 
-.dsh-timeline[data-conversation-layout='focused']
+.dsh-timeline[data-transcript-view]
   .dsh-timeline__canvas:has(
     > .dsh-timeline__row:last-child > .dsh-focused-turn > .dsh-timeline__produced-files
   )
@@ -781,19 +775,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   border-left: var(--dsh-border);
 }
 
-/* A single call and a collapsed batch share one compact collection contract.
- * Only the expanded body differs; the closed footprint never depends on the
- * number of calls returned by DSH. */
-.dsh-timeline__tool-group.dsh-timeline__tool-collection {
-  border: var(--dsh-border);
-  border-radius: var(--dsh-radius-md);
-  background: var(--dsh-surface-raised);
-  padding: 0;
-}
-
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary {
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: max-content max-content minmax(0, max-content) max-content;
   align-items: center;
   width: 100%;
   min-width: 0;
@@ -808,10 +792,6 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   text-align: start;
   list-style: none;
   cursor: pointer;
-}
-
-.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary {
-  grid-template-columns: max-content max-content minmax(0, max-content) max-content;
   justify-content: start;
   overflow: clip;
 }
@@ -836,8 +816,8 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   text-align: center;
 }
 
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary:hover,
-:is(.dsh-timeline__tool-group, .dsh-timeline__tool-call) > .dsh-timeline__tool-group-summary:focus-visible {
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary:hover,
+.dsh-timeline__tool-call > .dsh-timeline__tool-group-summary:focus-visible {
   color: var(--dsh-text);
   background: var(--dsh-surface-hover);
 }

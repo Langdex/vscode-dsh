@@ -27,7 +27,6 @@ import type {
 import { PopoverCard } from '../../components/common/PopoverCard.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 import { SelectMenu } from '../../components/common/SelectMenu.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { motionScale } from '../../app/motion.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
 import { Icon } from '../../ui/Icon.js'
@@ -124,8 +123,7 @@ export interface SessionDrawerProps {
 
 export const SessionDrawer = memo(function SessionDrawer(props: SessionDrawerProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
-  const sidebarPresentation = focused && props.presentation === 'sidebar'
+  const sidebarPresentation = props.presentation === 'sidebar'
   const sidebarDocked = sidebarPresentation && props.sidebarDocked === true
   const displayWorkspaceName = (name: string): string => workspaceDisplayName(name, t)
   const { onLoadArchived, onSearch } = props

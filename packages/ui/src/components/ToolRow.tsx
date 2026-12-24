@@ -16,12 +16,10 @@ import {
   type ToolTerminalRenderProps,
   type ToolWebRenderProps,
 } from '../tool-row-cards.js'
-import { ToolIcon } from '../tool-row-icons.js'
 import { toolRowModel } from '../tool-row-model.js'
 import { removeDuplicateErrorPresentation } from '../tool-row-sections.js'
 import { label } from '../tool-row-text.js'
 import { AnimatedDisclosure } from './AnimatedDisclosure.js'
-import { DisclosureChevron } from './DisclosureChevron.js'
 import { FocusedToolSummary } from './FocusedToolSummary.js'
 
 export type { ToolRowVariant, ToolRowState, ToolRowModel } from '../tool-row-model.js'
@@ -36,8 +34,6 @@ export type {
 
 export interface ToolRowProps {
   readonly tool: ToolCallView
-  /** Compact source-style header with independent file/link actions. */
-  readonly focused?: boolean
   /** Controlled when supplied; registry consumers may omit both for local disclosure state. */
   readonly expanded?: boolean
   readonly onToggle?: () => void
@@ -95,7 +91,7 @@ export function ToolRow(props: ToolRowProps): ReactElement {
     props.translate,
   )
   const inlineTarget =
-    props.focused && model.state === 'ok'
+    model.state === 'ok'
       ? targets.length === 1
         ? targets[0]
         : props.tool.presentation?.card === 'web' && props.tool.presentation.kind === 'fetch'
@@ -104,85 +100,33 @@ export function ToolRow(props: ToolRowProps): ReactElement {
       : undefined
   const detailTargets =
     inlineTarget === undefined ? targets : targets.filter((target) => target.href !== inlineTarget.href)
-  const collapsedFetchUrl =
-    !expanded &&
-    props.onOpenLink !== undefined &&
-    props.tool.presentation?.phase === 'result' &&
-    props.tool.presentation.card === 'web' &&
-    props.tool.presentation.kind === 'fetch'
-      ? props.tool.presentation.url
-      : undefined
   return (
     <article
       className={`dsh-tool-row dsh-tool-row--${model.state}`}
       data-tool={props.tool.name}
       data-variant={model.variant}
       data-state={model.state}
-      data-presentation={props.focused ? 'focused' : undefined}
     >
-      {props.focused ? (
-        <FocusedToolSummary
-          title={model.title}
-          summary={summary}
-          tool={props.tool}
-          status={status}
-          expanded={expanded}
-          hasDetails={hasDetails}
-          detailsAria={detailsAria}
-          contentId={contentId}
-          onToggle={onToggle}
-          target={
-            props.onOpenLink === undefined || inlineTarget === undefined
-              ? undefined
-              : {
-                  href: inlineTarget.href,
-                  ariaLabel: `${label(props.translate, 'toolrow.presentation.open', 'Open')} ${inlineTarget.label}`,
-                }
-          }
-          onOpenLink={props.onOpenLink}
-        />
-      ) : (
-        <button
-          type="button"
-          className="dsh-tool-row__summary"
-          aria-expanded={expanded && hasDetails}
-          aria-controls={contentId}
-          aria-label={model.state === 'preparing' ? `${model.title} · ${summary} · ${status}` : detailsAria}
-          title={detailsAria}
-          onClick={onToggle}
-          disabled={!hasDetails}
-        >
-          <span className="dsh-tool-row__icon" aria-hidden="true">
-            <ToolIcon tool={props.tool} />
-          </span>
-          <span className="dsh-tool-row__title">{model.title}</span>
-          <span className="dsh-tool-row__separator" aria-hidden="true">
-            ·
-          </span>
-          <span
-            className={`dsh-tool-row__summary-text${model.errorSummary === undefined ? '' : ' dsh-tool-row__summary-text--error'}`}
-          >
-            {summary}
-          </span>
-          <span className="dsh-tool-row__status">{status}</span>
-          {hasDetails ? (
-            <span className="dsh-tool-row__chevron" aria-hidden="true">
-              <DisclosureChevron expanded={expanded} />
-            </span>
-          ) : null}
-        </button>
-      )}
-      {!props.focused && collapsedFetchUrl !== undefined ? (
-        <button
-          className="dsh-tool-row__collapsed-link"
-          type="button"
-          title={collapsedFetchUrl}
-          aria-label={`${label(props.translate, 'toolrow.fetch.open', 'Open fetched page')} ${collapsedFetchUrl}`}
-          onClick={() => props.onOpenLink?.(collapsedFetchUrl)}
-        >
-          {collapsedFetchUrl}
-        </button>
-      ) : null}
+      <FocusedToolSummary
+        title={model.title}
+        summary={summary}
+        tool={props.tool}
+        status={status}
+        expanded={expanded}
+        hasDetails={hasDetails}
+        detailsAria={detailsAria}
+        contentId={contentId}
+        onToggle={onToggle}
+        target={
+          props.onOpenLink === undefined || inlineTarget === undefined
+            ? undefined
+            : {
+                href: inlineTarget.href,
+                ariaLabel: `${label(props.translate, 'toolrow.presentation.open', 'Open')} ${inlineTarget.label}`,
+              }
+        }
+        onOpenLink={props.onOpenLink}
+      />
       <AnimatedDisclosure
         id={contentId}
         open={expanded && hasDetails}

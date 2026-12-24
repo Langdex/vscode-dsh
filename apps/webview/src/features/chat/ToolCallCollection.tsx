@@ -1,4 +1,3 @@
-import { SubmittedPlanCard } from './SubmittedPlanCard.js'
 import { memo, useCallback, useId, useState, type ReactElement } from 'react'
 import { terminalPresentationFailed, type MessageImageReference } from '@dsh-vscode/domain'
 import { projectToolCallTree, type TimelineNode, type ToolCallTreeNode } from '@dsh-vscode/timeline'
@@ -7,7 +6,6 @@ import {
   ToolGroupIcon,
   ToolRendererRegistry,
   toolNameLabel,
-  toolStatusLabel,
   type ToolCodeRenderProps,
   type ToolDiffRenderProps,
   type ToolSearchRenderProps,
@@ -22,7 +20,6 @@ import { ToolDiffPreview } from './ToolDiffPreview.js'
 import { ToolSearchPreview } from './ToolSearchPreview.js'
 import { ToolTerminalPreview } from './ToolTerminalPreview.js'
 import { ToolWebPreview } from './ToolWebPreview.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { preserveDisclosurePosition } from '../../components/common/useScrollFollow.js'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
 
@@ -33,41 +30,24 @@ export interface ToolCallCollectionProps {
   readonly expanded: ReadonlySet<string>
   readonly onExpandedChange: (expanded: ReadonlySet<string>) => void
   readonly translate: Translate
-  /** A parent presentation can own the disclosure; classic collections group by default. */
-  readonly grouped?: boolean
   readonly onOpenLink?: (href: string) => void
   readonly onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>
 }
 
 const toolRendererRegistry = new ToolRendererRegistry()
 
-/**
- * Keeps one tool and a contiguous batch on the same timeline contract. The
- * collection itself is intentionally small; details remain delegated to the
- * shared UI registry so specialized tool presentations stay reusable.
- */
 export const ToolCallCollection = memo(function ToolCallCollection(
   props: ToolCallCollectionProps,
-): ReactElement {
-  return (
-    <>
-      {props.tools
-        .filter((node) => node.tool.submittedPlan !== undefined)
-        .map((node) => (
-          <SubmittedPlanCard key={node.id} tool={node.tool} onOpenLink={props.onOpenLink} />
-        ))}
-      <ToolCallRows {...props} />
-    </>
-  )
-}, toolCollectionEqual)
-
-const ToolCallRows = memo(function ToolCallRows(props: ToolCallCollectionProps): ReactElement | null {
+): ReactElement | null {
   if (props.tools.length === 0) return null
   const preparing = props.tools.filter((node) => node.tool.preparation !== undefined)
   if (preparing.length > 0)
     return (
       <>
-        <ToolCallRows {...props} tools={props.tools.filter((node) => node.tool.preparation === undefined)} />
+        <ToolCallCollection
+          {...props}
+          tools={props.tools.filter((node) => node.tool.preparation === undefined)}
+        />
         {projectToolCallTree(preparing).map((root) => (
           <div className="dsh-timeline__tool-collection" key={root.node.id}>
             {renderToolCard(root, props)}
@@ -77,89 +57,16 @@ const ToolCallRows = memo(function ToolCallRows(props: ToolCallCollectionProps):
     )
   const roots = projectToolCallTree(props.tools)
 
-  if (props.grouped === false)
-    return (
-      <>
-        {roots.map((root) => (
-          <div className="dsh-timeline__tool-collection" key={root.node.id}>
-            {renderToolCard(root, props)}
-          </div>
-        ))}
-      </>
-    )
-
-  if (roots.length === 1) {
-    const root = roots[0]
-    return root === undefined ? null : (
-      <div className="dsh-timeline__tool-collection">{renderToolCard(root, props)}</div>
-    )
-  }
-
-  const latest = props.tools[props.tools.length - 1]
-  if (latest === undefined) return null
-  // The collapsed summary is the only surface a reader sees before expanding;
-  // a failed call inside the batch must stay visible there, not only on rows.
-  const hasFailure = roots.some(treeHasFailure)
-  return <ToolCallGroup roots={roots} tools={props.tools} hasFailure={hasFailure} props={props} />
-}, toolCollectionEqual)
-
-function ToolCallGroup(input: {
-  readonly roots: readonly ToolCallTreeNode[]
-  readonly tools: readonly ToolTimelineNode[]
-  readonly hasFailure: boolean
-  readonly props: ToolCallCollectionProps
-}): ReactElement {
-  const { roots, tools, hasFailure, props } = input
-  const [open, setOpen] = useState(false)
-  const contentId = useId()
-  const latest = tools[tools.length - 1]
-  if (latest === undefined) return <></>
-
   return (
-    <div className="dsh-timeline__tool-group dsh-timeline__tool-collection">
-      <button
-        type="button"
-        className="dsh-timeline__tool-group-summary"
-        aria-label={props.translate('timeline.showToolCalls', { count: tools.length })}
-        aria-describedby={hasFailure ? `${contentId}:status` : undefined}
-        aria-controls={contentId}
-        aria-expanded={open}
-        onClick={(event) => {
-          preserveDisclosurePosition(event.currentTarget)
-          setOpen((current) => !current)
-        }}
-      >
-        <span className="dsh-timeline__tool-group-icon" aria-hidden="true">
-          <ToolGroupIcon tools={tools.map((node) => node.tool)} failed={hasFailure} />
-        </span>
-        <span className="dsh-timeline__tool-group-count" aria-hidden="true">
-          {tools.length}
-        </span>
-        <ContentFlow
-          as="span"
-          variant="truncate"
-          className="dsh-timeline__tool-group-latest"
-          title={toolSummary(latest.tool, props.translate)}
-        >
-          {toolSummary(latest.tool, props.translate)}
-        </ContentFlow>
-        <DisclosureChevron expanded={open} />
-      </button>
-      {hasFailure ? (
-        <span id={`${contentId}:status`} className="dsh-sr-only">
-          {toolStatusLabel('failed', props.translate)}
-        </span>
-      ) : null}
-      <AnimatedDisclosure id={contentId} open={open}>
-        <div className="dsh-timeline__tool-group-list">
-          {roots.map((root) => (
-            <div key={root.node.id}>{renderToolCard(root, props)}</div>
-          ))}
+    <>
+      {roots.map((root) => (
+        <div className="dsh-timeline__tool-collection" key={root.node.id}>
+          {renderToolCard(root, props)}
         </div>
-      </AnimatedDisclosure>
-    </div>
+      ))}
+    </>
   )
-}
+}, toolCollectionEqual)
 
 function renderToolCard(tree: ToolCallTreeNode, props: ToolCallCollectionProps): ReactElement {
   return (
@@ -196,7 +103,6 @@ interface ToolCardViewProps {
 }
 
 const ToolCardView = memo(function ToolCardView(props: ToolCardViewProps): ReactElement {
-  const focused = useConversationLayout()?.layout === 'focused'
   const { expanded: expandedKeys, tree, onExpandedChange } = props
   const node = tree.node
   const expanded = expandedKeys.has(node.id)
@@ -229,7 +135,7 @@ const ToolCardView = memo(function ToolCardView(props: ToolCardViewProps): React
       onClickCapture={(event) => {
         if (!(event.target instanceof Element)) return
         const trigger = event.target.closest<HTMLElement>(
-          '.dsh-tool-row__toggle, .dsh-tool-row__summary[aria-expanded], .dsh-tool-card__summary[aria-expanded]',
+          '.dsh-tool-row__toggle, .dsh-tool-card__summary[aria-expanded]',
         )
         if (
           trigger !== null &&
@@ -240,7 +146,6 @@ const ToolCardView = memo(function ToolCardView(props: ToolCardViewProps): React
       }}
     >
       {toolRendererRegistry.render(node.tool, {
-        focused,
         expanded,
         translate: props.translate,
         onToggle,
@@ -333,7 +238,6 @@ function toolCollectionEqual(previous: ToolCallCollectionProps, next: ToolCallCo
     previous.onOpenLink !== next.onOpenLink ||
     previous.onLoadImage !== next.onLoadImage ||
     previous.translate !== next.translate ||
-    previous.grouped !== next.grouped ||
     previous.tools.length !== next.tools.length
   )
     return false
@@ -372,20 +276,4 @@ function expandedTreeEqual(
 ): boolean {
   if (previous.has(tree.node.id) !== next.has(tree.node.id)) return false
   return tree.children.every((child) => expandedTreeEqual(child, previous, next))
-}
-
-function toolSummary(tool: ToolTimelineNode['tool'], translate: Translate): string {
-  const title = tool.title.trim()
-  const name = tool.name.trim()
-  const normalizedTitle = title.toLowerCase()
-  const normalizedName = name.toLowerCase()
-  const label =
-    title !== '' && normalizedTitle !== 'tool' && normalizedTitle !== normalizedName
-      ? title
-      : (toolNameLabel(name, translate) ?? (name || title || translate('timeline.toolFallback')))
-  const status = toolStatusLabel(
-    terminalPresentationFailed(tool.presentation) ? 'failed' : tool.status,
-    translate,
-  )
-  return label === '' ? status : `${label} · ${status}`
 }

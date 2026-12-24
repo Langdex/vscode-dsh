@@ -108,12 +108,10 @@ export type ExpandedDetailsSetter = (
 ) => void
 
 export interface TimelineNodeRenderContext {
-  readonly conversationLayout?: 'focused' | 'classic'
   readonly revealSourceNodeId?: string | undefined
   readonly revealRequestId?: string | undefined
   readonly expandedDetails: ReadonlySet<string>
   readonly setExpandedDetails: ExpandedDetailsSetter
-  readonly assistantLabel: string | undefined
   readonly onOpenLink: ((href: string) => void) | undefined
   readonly onLoadImage: ((image: MessageImageReference) => Promise<string | undefined>) | undefined
   readonly onShowInFolder: ((href: string) => void) | undefined

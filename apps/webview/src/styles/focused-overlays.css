@@ -1,6 +1,5 @@
 /* Portalled confirmations and feedback share one refined modal surface language. */
-:root[data-dsh-conversation-layout='focused']
-  :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal) {
+:root :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal) {
   gap: 12px;
   padding: 16px;
   border: 1px solid color-mix(in srgb, var(--dsh-text) 14%, transparent);
@@ -9,34 +8,32 @@
   box-shadow: var(--dsh-shadow);
 }
 
-:root[data-dsh-conversation-layout='focused']
-  :is(.dsh-session-dialog__title, .dsh-presets__dialog h3, .dsh-tool-error-modal__header h2) {
+:root :is(.dsh-session-dialog__title, .dsh-presets__dialog h3, .dsh-tool-error-modal__header h2) {
   font-size: var(--dsh-font-size-md);
   font-weight: 500;
   line-height: 1.4;
 }
 
-:root[data-dsh-conversation-layout='focused']
-  :is(.dsh-session-dialog__description, .dsh-presets__dialog > p, .dsh-tool-error-modal__message) {
+:root :is(.dsh-session-dialog__description, .dsh-presets__dialog > p, .dsh-tool-error-modal__message) {
   margin: 0;
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   line-height: 1.55;
 }
 
-:root[data-dsh-conversation-layout='focused'] .dsh-tool-error-modal__header {
+:root .dsh-tool-error-modal__header {
   padding: 0 0 10px;
   border-bottom: 1px solid color-mix(in srgb, var(--dsh-text) 10%, transparent);
 }
 
-:root[data-dsh-conversation-layout='focused'] :is(.dsh-session-dialog__input, .dsh-presets__field input) {
+:root :is(.dsh-session-dialog__input, .dsh-presets__field input) {
   min-height: 30px;
   padding: 6px 9px;
   border-radius: 7px;
   font-size: var(--dsh-font-size-xs);
 }
 
-:root[data-dsh-conversation-layout='focused']
+:root
   :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal)
   .dsh-button {
   min-height: 28px;
@@ -46,7 +43,7 @@
   font-weight: 500;
 }
 
-:root[data-dsh-conversation-layout='focused']
+:root
   :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal)
   .dsh-button--secondary {
   border-color: color-mix(in srgb, var(--dsh-text) 14%, transparent);
@@ -55,14 +52,14 @@
   font-weight: 400;
 }
 
-:root[data-dsh-conversation-layout='focused']
+:root
   :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal)
   .dsh-button--secondary:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--dsh-text) 24%, transparent);
   background: var(--dsh-surface-hover);
 }
 
-:root[data-dsh-conversation-layout='focused']
+:root
   :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal)
   .dsh-button--danger {
   border-color: color-mix(in srgb, var(--dsh-danger) 48%, transparent);
@@ -70,21 +67,20 @@
   color: var(--dsh-danger);
 }
 
-:root[data-dsh-conversation-layout='focused']
+:root
   :is(.dsh-session-dialog, .dsh-feedback-dialog, .dsh-presets__dialog, .dsh-tool-error-modal)
   .dsh-button--danger:hover:not(:disabled) {
   border-color: var(--dsh-danger);
   background: color-mix(in srgb, var(--dsh-danger) 18%, var(--dsh-widget-bg));
 }
 
-:root[data-dsh-conversation-layout='focused'] .dsh-feedback-dialog .dsh-feedback-dialog__chip {
+:root .dsh-feedback-dialog .dsh-feedback-dialog__chip {
   min-height: 28px;
   border-radius: 6px;
   font-weight: 400;
 }
 
-:root[data-dsh-conversation-layout='focused']
-  :is(.dsh-session-dialog__actions, .dsh-presets__dialog-actions, .dsh-tool-error-modal__actions) {
+:root :is(.dsh-session-dialog__actions, .dsh-presets__dialog-actions, .dsh-tool-error-modal__actions) {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -94,6 +90,6 @@
   border-top: 1px solid color-mix(in srgb, var(--dsh-text) 10%, transparent);
 }
 
-:root[data-dsh-conversation-layout='focused'] .dsh-lightbox {
+:root .dsh-lightbox {
   border-radius: 12px;
 }

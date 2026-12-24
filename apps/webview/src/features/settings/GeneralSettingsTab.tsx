@@ -1,5 +1,5 @@
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
-import { reasoningLevels } from '../../app/conversation-layout.js'
+import { useReasoningPreference } from '../../app/ReasoningProvider.js'
+import { reasoningLevels } from '../../app/reasoning-preference.js'
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
 import type { ExtensionSettingsSummary } from '@dsh-vscode/domain'
 import { SettingCard, SettingRow } from '../../components/common/SettingCard.js'
@@ -104,7 +104,7 @@ export function GeneralSettingsTab(input: GeneralSettingsTabProps): ReactElement
     onRequestRestartDsh,
     generalRestartRequired,
   } = input
-  const preference = useConversationLayout()
+  const preference = useReasoningPreference()
   return (
     <div
       className="dsh-settings__body"

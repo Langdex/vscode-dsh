@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
 import { ToolCard } from '@dsh-vscode/ui'
 
+import { FocusedToolActivity } from './FocusedToolActivity.js'
 import { ToolCallCollection } from './ToolCallCollection.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 
 const translate = (key: string, params?: Readonly<Record<string, string | number>>): string => {
   if (key === 'timeline.toolSubcalls') return 'Nested tool calls'
-  if (key === 'timeline.showToolCalls') return `Show ${params?.count ?? 0} tool calls`
+  if (key === 'timeline.focused.preparing') return 'Preparing tools'
+  if (key === 'timeline.focused.tools') return `Show ${params?.count ?? 0} tool calls`
   if (key === 'toolcard.status.running') return 'Running'
   if (key === 'toolcard.status.completed') return 'Done'
   if (key === 'toolcard.status.failed') return 'Failed'
@@ -76,16 +77,13 @@ describe('ToolCallCollection', () => {
       truncated: false,
     })
     const view = render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <ToolCallCollection
-          tools={[source]}
-          grouped={false}
-          expanded={new Set()}
-          onExpandedChange={expand}
-          translate={translate}
-          onOpenLink={open}
-        />
-      </ConversationLayoutProvider>,
+      <ToolCallCollection
+        tools={[source]}
+        expanded={new Set()}
+        onExpandedChange={expand}
+        translate={translate}
+        onOpenLink={open}
+      />,
     )
     const target = view.container.querySelector<HTMLButtonElement>('.dsh-tool-row__inline-target')!
     target.focus()
@@ -99,7 +97,7 @@ describe('ToolCallCollection', () => {
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).not.toBeNull()
   })
 
-  it('keeps preparations visible outside the executed-call count and gives generic tools a preparation label', () => {
+  it('labels preparing tools and keeps their private arguments hidden', () => {
     const preview = toolNode('preview')
     const tools = [
       toolNode('first'),
@@ -115,7 +113,8 @@ describe('ToolCallCollection', () => {
       },
     ]
     const view = render(
-      <ToolCallCollection
+      <FocusedToolActivity
+        transcriptView="compact"
         tools={tools}
         expanded={new Set()}
         onExpandedChange={() => undefined}
@@ -124,28 +123,25 @@ describe('ToolCallCollection', () => {
         }
       />,
     )
-    expect(screen.getByLabelText('Show 2 tool calls')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Preparing tools' }))
     expect(view.container.querySelector('[data-state="preparing"]')?.textContent).toContain(
       'Preparing arguments',
     )
     expect(view.container.textContent).not.toContain('PRIVATE_INPUT')
-    expect(
-      view.container
-        .querySelector('.dsh-timeline__tool-group')
-        ?.contains(view.container.querySelector('[data-state="preparing"]')),
-    ).toBe(false)
+    expect(view.container.querySelectorAll('[data-state=preparing]')).toHaveLength(1)
   })
 
   it('keeps grouped calls inert during the closing height transition', () => {
     const view = render(
-      <ToolCallCollection
+      <FocusedToolActivity
+        transcriptView="compact"
         tools={[toolNode('first'), toolNode('second')]}
         expanded={new Set()}
         onExpandedChange={() => undefined}
         translate={translate}
       />,
     )
-    const summary = screen.getByLabelText('Show 2 tool calls')
+    const summary = screen.getByRole('button', { name: 'Show 2 tool calls' })
     const panel = document.getElementById(summary.getAttribute('aria-controls') ?? '')!
     // Hold every transition open so the closing frame can be inspected.
     Object.defineProperty(panel, 'getAnimations', {
@@ -155,19 +151,19 @@ describe('ToolCallCollection', () => {
 
     fireEvent.click(summary)
     expect(summary.getAttribute('aria-expanded')).toBe('true')
-    const list = view.container.querySelector<HTMLElement>('.dsh-timeline__tool-group-list')!
+    const list = view.container.querySelector<HTMLElement>('.dsh-focused-tools__body')!
     expect(list.textContent).toContain('first')
 
     fireEvent.click(summary)
     expect(summary.getAttribute('aria-expanded')).toBe('false')
     expect(panel.hasAttribute('inert')).toBe(true)
-    // The old list stays mounted (and inert) until the height transition ends.
-    expect(panel.querySelector('.dsh-timeline__tool-group-list')?.textContent).toContain('first')
+    expect(panel.querySelector('.dsh-focused-tools__body')?.textContent).toContain('first')
   })
 
   it('labels a collapsed group by the failure its latest shell row states', () => {
     render(
-      <ToolCallCollection
+      <FocusedToolActivity
+        transcriptView="compact"
         tools={[
           toolNode('first', undefined, 'completed'),
           toolNode('bash', undefined, 'completed', {
@@ -183,14 +179,15 @@ describe('ToolCallCollection', () => {
       />,
     )
 
-    expect(screen.getByText('Bash · Failed')).toBeDefined()
-    const summary = screen.getByRole('button', { name: 'Show 2 tool calls', description: 'Failed' })
+    expect(screen.getByText('Failed')).toBeDefined()
+    const summary = screen.getByRole('button', { name: /Show 2 tool calls.*Failed/u })
     expect(summary.querySelector('[data-tool-icon="warning"]')).not.toBeNull()
   })
 
   it('shows the action icon for matching calls and a stacked icon for mixed calls', () => {
     const view = (tools: readonly ReturnType<typeof toolNode>[]): ReactElement => (
-      <ToolCallCollection
+      <FocusedToolActivity
+        transcriptView="compact"
         tools={tools}
         expanded={new Set()}
         onExpandedChange={vi.fn()}

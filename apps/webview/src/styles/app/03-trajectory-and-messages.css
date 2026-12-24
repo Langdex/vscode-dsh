@@ -812,8 +812,7 @@ button.dsh-user-reference {
 .dsh-timeline__event-group-summary,
 .dsh-timeline__event-group-heading,
 .dsh-timeline__event-group-meta,
-.dsh-timeline__card-heading,
-.dsh-timeline__assistant-metrics {
+.dsh-timeline__card-heading {
   display: flex;
   align-items: center;
   min-width: 0;

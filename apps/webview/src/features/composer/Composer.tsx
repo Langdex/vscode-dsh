@@ -63,7 +63,6 @@ import { useComposerHeightMotion } from './useComposerHeightMotion.js'
 import { ComposerCommandActions } from './ComposerCommandActions.js'
 import { ComposerExtrasMenu } from './ComposerExtrasMenu.js'
 import { ComposerAttachmentActions } from './ComposerAttachmentActions.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 
 const EMPTY_ATTACHMENT_PREVIEWS: Readonly<Record<string, string>> = {}
 const EMPTY_MODELS: readonly ModelDescriptor[] = []
@@ -189,7 +188,6 @@ export interface ComposerProps {
 
 export const Composer = memo(function Composer(props: ComposerProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
   const composerRef = useRef<HTMLFormElement>(null)
   useComposerHeightMotion(composerRef)
   const composing = useRef(false)
@@ -260,14 +258,14 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       }
     }
     if (textareaRef.current !== null) {
-      fitComposerTextarea(textareaRef.current, focused ? { minimum: 42, maximum: 240 } : undefined)
+      fitComposerTextarea(textareaRef.current, { minimum: 42, maximum: 240 })
       if (pendingCursorRef.current !== undefined) {
         const cursor = Math.max(0, Math.min(pendingCursorRef.current, props.draft.length))
         textareaRef.current.setSelectionRange(cursor, cursor)
         pendingCursorRef.current = undefined
       }
     }
-  }, [props.draft, focused])
+  }, [props.draft])
   useEffect(() => {
     if (sendGhost === undefined) return
     const timer = window.setTimeout(() => {
@@ -702,7 +700,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       onMouseDown={(event) => {
-        if (!focused || event.button !== 0 || props.disabled || inputBlocked || event.defaultPrevented) return
+        if (event.button !== 0 || props.disabled || inputBlocked || event.defaultPrevented) return
         const target = event.target
         if (
           !(target instanceof Element) ||
@@ -812,7 +810,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             ref={textareaRef}
             className="dsh-composer__textarea"
             aria-label={t('composer.prompt')}
-            aria-describedby={shortcutHint === undefined ? (focused ? hintId : undefined) : commandHintId}
+            aria-describedby={shortcutHint === undefined ? hintId : commandHintId}
             value={props.draft}
             disabled={inputBlocked}
             {...(menuOpen || referenceMenuOpen ? { 'aria-autocomplete': 'list' } : {})}
@@ -829,7 +827,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             onChange={(event) => {
               promptRecall.current = undefined
               const value = event.target.value
-              fitComposerTextarea(event.currentTarget, focused ? { minimum: 42, maximum: 240 } : undefined)
+              fitComposerTextarea(event.currentTarget, { minimum: 42, maximum: 240 })
               const cursor =
                 event.currentTarget.selectionStart === 0 && props.draft.length === 0
                   ? value.length
@@ -859,7 +857,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
                 composing.current = false
               }, 10)
             }}
-            placeholder={t(focused ? 'composer.focusedPlaceholder' : 'composer.placeholder')}
+            placeholder={t('composer.placeholder')}
             rows={1}
           />
           {sendGhost === undefined ? null : (
@@ -1029,7 +1027,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
           )}
           <span
             id={hintId}
-            className={focused ? 'dsh-sr-only' : 'dsh-composer__hint'}
+            className="dsh-sr-only"
             title={
               props.running
                 ? t('composer.runningHint', { enter: enterModeLabel, accelerated: acceleratedModeLabel })
@@ -1092,7 +1090,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             title={primaryLabel}
             aria-busy={sending || resuming}
             onMouseDown={(event) => {
-              if (!focused || event.button !== 0 || props.disabled) return
+              if (event.button !== 0 || props.disabled) return
               event.preventDefault()
               textareaRef.current?.focus({ preventScroll: true })
             }}
@@ -1106,7 +1104,7 @@ export const Composer = memo(function Composer(props: ComposerProps): ReactEleme
             ) : (
               <Icon
                 key={stoppable ? 'stop' : 'send'}
-                name={stoppable ? 'stop' : focused ? 'arrow-up' : 'send'}
+                name={stoppable ? 'stop' : 'arrow-up'}
                 className="dsh-composer__submit-icon"
               />
             )}

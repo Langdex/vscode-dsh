@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { SessionPage, SessionSummary, WorkspaceSummary } from '@dsh-vscode/domain'
 import { SessionDrawer, type SessionDrawerProps } from './SessionDrawer.js'
 import { formatCompactSessionActivity } from './session-drawer-model.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { SESSION_EDITOR_DRAG_MIME, sessionEditorDragPayload } from '@dsh-vscode/webview-protocol'
 
 const workspaces: readonly WorkspaceSummary[] = [
@@ -46,7 +45,6 @@ const sessions: readonly SessionSummary[] = [
 
 function renderDrawer(
   overrides: Partial<Parameters<typeof SessionDrawer>[0]> = {},
-  layout?: 'focused',
 ): ReturnType<typeof render> {
   const onSearch = vi.fn().mockResolvedValue({ items: [] })
   const props = {
@@ -71,15 +69,7 @@ function renderDrawer(
     onSearch,
     ...overrides,
   }
-  return render(
-    layout === undefined ? (
-      <SessionDrawer {...props} />
-    ) : (
-      <ConversationLayoutProvider initialLayout={layout}>
-        <SessionDrawer {...props} />
-      </ConversationLayoutProvider>
-    ),
-  )
+  return render(<SessionDrawer {...props} />)
 }
 
 function moreButton(title = 'Fix login bug'): HTMLElement {
@@ -235,7 +225,7 @@ describe('DSH workspace navigation posture', () => {
   it('renders the left overlay sidebar when presentation is sidebar and closes on outside click, selection, or explicit close', () => {
     const onOpen = vi.fn()
     const onOpenChange = vi.fn()
-    renderDrawer({ open: true, presentation: 'sidebar', onOpen, onOpenChange }, 'focused')
+    renderDrawer({ open: true, presentation: 'sidebar', onOpen, onOpenChange })
     const nav = screen.getByRole('navigation', { name: 'Sessions' })
     expect(nav.dataset.sidebarMode).toBe('overlay')
 
@@ -253,10 +243,7 @@ describe('DSH workspace navigation posture', () => {
   it('opens plugins and automations from the focused sidebar', () => {
     const onPlugins = vi.fn(),
       onAutomations = vi.fn()
-    renderDrawer(
-      { open: true, presentation: 'sidebar', sidebarDocked: true, onPlugins, onAutomations },
-      'focused',
-    )
+    renderDrawer({ open: true, presentation: 'sidebar', sidebarDocked: true, onPlugins, onAutomations })
     fireEvent.click(screen.getByRole('button', { name: 'Plugins' }))
     fireEvent.click(screen.getByRole('button', { name: 'Automations' }))
     expect(onPlugins).toHaveBeenCalledOnce()
@@ -265,10 +252,7 @@ describe('DSH workspace navigation posture', () => {
   it('docks the sidebar side-by-side on wide viewports and keeps it open until collapsed', () => {
     const onOpen = vi.fn()
     const onOpenChange = vi.fn()
-    renderDrawer(
-      { open: true, presentation: 'sidebar', sidebarDocked: true, onOpen, onOpenChange },
-      'focused',
-    )
+    renderDrawer({ open: true, presentation: 'sidebar', sidebarDocked: true, onOpen, onOpenChange })
     const nav = screen.getByRole('navigation', { name: 'Sessions' })
     expect(nav.dataset.sidebarMode).toBe('docked')
 
@@ -283,8 +267,8 @@ describe('DSH workspace navigation posture', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
   })
 
-  it('keeps the anchored popover dialog for the toolbar history trigger in focused and classic layouts', () => {
-    renderDrawer({ presentation: 'popover' }, 'focused')
+  it('keeps the anchored popover dialog for the toolbar history trigger', () => {
+    renderDrawer({ presentation: 'popover' })
     expect(screen.getByRole('dialog', { name: 'Sessions' })).toBeDefined()
     expect(screen.queryByRole('navigation')).toBeNull()
 
@@ -324,7 +308,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
   it('does not interpret an unaccepted external drop as an editor-open request', () => {
     const onOpenInEditor = vi.fn()
     stubWidePanel()
-    renderDrawer({ onOpenInEditor }, 'focused')
+    renderDrawer({ onOpenInEditor })
     const row = sessionRow()
     const dataTransfer = createDataTransfer()
 
@@ -343,7 +327,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
   it('does not interpret dragleave and cancellation as an editor-open request', () => {
     const onOpenInEditor = vi.fn()
     stubWidePanel()
-    renderDrawer({ onOpenInEditor }, 'focused')
+    renderDrawer({ onOpenInEditor })
     const row = sessionRow()
     const dataTransfer = createDataTransfer()
 
@@ -362,7 +346,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
   ])('opens nothing when %s', (_name, leftPanel: boolean, dropEffect: string) => {
     const onOpenInEditor = vi.fn()
     stubWidePanel()
-    renderDrawer({ onOpenInEditor }, 'focused')
+    renderDrawer({ onOpenInEditor })
     const row = sessionRow()
     const dataTransfer = createDataTransfer()
 
@@ -381,7 +365,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
   it('exports a native editor resource even when recency order prevents reordering', () => {
     const onOpenInEditor = vi.fn()
     stubWidePanel()
-    renderDrawer({ onOpenInEditor }, 'focused')
+    renderDrawer({ onOpenInEditor })
 
     // Recency order disables reordering, while opening by native drop stays available.
     const row = moreButton().closest('li')
@@ -404,7 +388,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
     const onOpenInEditor = vi.fn()
     const onMoveSession = vi.fn().mockResolvedValue(undefined)
     stubWidePanel()
-    renderDrawer({ onOpenInEditor, onMoveSession }, 'focused')
+    renderDrawer({ onOpenInEditor, onMoveSession })
     fireEvent.click(screen.getByRole('button', { name: 'Sort sessions by manual order' }))
 
     const rows = screen.getAllByTitle(/Drag to reorder session/u)
@@ -425,7 +409,7 @@ describe('session dragging respects cancellation and explicit opening', () => {
 
   it('does not export an editor resource while a row mutation locks the list', () => {
     stubWidePanel()
-    renderDrawer({ onOpenInEditor: vi.fn(), onArchive: () => new Promise<void>(() => undefined) }, 'focused')
+    renderDrawer({ onOpenInEditor: vi.fn(), onArchive: () => new Promise<void>(() => undefined) })
     fireEvent.click(screen.getByRole('button', { name: 'Archive session Fix login bug' }))
     const row = sessionRow()
     expect(row.getAttribute('draggable')).toBe('false')
@@ -440,7 +424,7 @@ describe('session action menus', () => {
 
   it('opens the same session menu by right click and restores focus on Escape', () => {
     const onOpen = vi.fn()
-    renderDrawer({ onOpen, canDeleteSessions: true, onOpenInEditor: vi.fn() }, 'focused')
+    renderDrawer({ onOpen, canDeleteSessions: true, onOpenInEditor: vi.fn() })
     const trigger = moreButton()
     expect(trigger.parentElement?.querySelectorAll('button')).toHaveLength(2)
     expect(fireEvent.contextMenu(screen.getByText('Fix login bug'), { clientX: 120, clientY: 150 })).toBe(
@@ -480,7 +464,7 @@ describe('session action menus', () => {
             : { items: [] },
       ),
     )
-    renderDrawer({ onFork, browseWorkspaces, canDeleteSessions: true, onOpenInEditor: vi.fn() }, 'focused')
+    renderDrawer({ onFork, browseWorkspaces, canDeleteSessions: true, onOpenInEditor: vi.fn() })
     await screen.findByTitle('Favorite')
     expect(
       screen.getByText('Fix login bug').compareDocumentPosition(screen.getByText('Write docs')) &
@@ -521,7 +505,7 @@ describe('session action menus', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }))
-    renderDrawer({}, 'focused')
+    renderDrawer({})
 
     openActions()
     expect(screen.queryByTitle('Open in Editor Area')).toBeNull()

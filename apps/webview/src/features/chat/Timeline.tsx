@@ -57,7 +57,6 @@ import {
   type PresentedTimelineNode,
 } from './focused-timeline-projection.js'
 import { useTranscriptCopyFallback } from './useTranscriptCopyFallback.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { useInitialHistoryFill } from './useInitialHistoryFill.js'
 import { SelectionQuoteAction } from './SelectionQuoteAction.js'
 import { ConversationTimelineNavigation } from './ConversationTimelineNavigation.js'
@@ -92,7 +91,6 @@ export interface TimelineProps {
   readonly codingToolsEnabled?: boolean
   /** Authoritative session-level running bit from the host status stream. */
   readonly running?: boolean
-  readonly assistantLabel?: string
   readonly onOpenLink?: (href: string) => void | Promise<void>
   readonly onLoadImage?: (image: MessageImageReference) => Promise<string | undefined>
   readonly onShowInFolder?: (href: string) => void
@@ -142,8 +140,6 @@ function useStableOptionalCallback<Args extends unknown[], Result>(
 
 export const Timeline = memo(function Timeline(props: TimelineProps): ReactElement {
   const { t } = useI18n()
-  const layoutPreference = useConversationLayout()
-  const conversationLayout = layoutPreference?.layout ?? 'classic'
   const focusedProjector = useMemo(() => createFocusedTimelineProjector(), [])
   const prependAnchorRef = useRef<ScrollAnchor | undefined>(undefined)
   const [historyAnchor, setHistoryAnchor] = useState<{ sessionId: string; sourceId: string }>()
@@ -178,43 +174,29 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const displayProjector = useMemo(() => createDisplayNodeProjector(), [])
   const nodeSignatureProjector = useMemo(() => createNodeSignatureProjector(), [])
   const displayProjection = useMemo(
-    () =>
-      displayProjector(
-        props.nodes,
-        showDshEvents,
-        conversationLayout === 'focused' ? 'verbose' : transcriptView,
-        props.nodeChangeStart,
-        props.nodeChangeBase,
-      ),
-    [
-      displayProjector,
-      props.nodeChangeBase,
-      props.nodeChangeStart,
-      props.nodes,
-      showDshEvents,
-      transcriptView,
-      conversationLayout,
-    ],
+    () => displayProjector(props.nodes, showDshEvents, props.nodeChangeStart, props.nodeChangeBase),
+    [displayProjector, props.nodeChangeBase, props.nodeChangeStart, props.nodes, showDshEvents],
   )
   const transcriptRows = useMemo(
     () =>
-      (conversationLayout === 'focused'
-        ? focusedProjector(displayProjection.nodes, displayProjection.reusedPrefix)
-        : displayProjection.nodes
-      ).filter((node) => !isHiddenTranscriptNode(node)),
-    [conversationLayout, displayProjection.nodes, displayProjection.reusedPrefix, focusedProjector],
+      focusedProjector(displayProjection.nodes, displayProjection.reusedPrefix).filter(
+        (node) => !isHiddenTranscriptNode(node),
+      ),
+    [displayProjection.nodes, displayProjection.reusedPrefix, focusedProjector],
   )
+  // Share the answer row (and its measured height) so usage and actions stay last.
+  const { rows: answerRows, deliveries } = useMemo(() => attachDeliveries(transcriptRows), [transcriptRows])
   const turnLabelsProjector = useMemo(() => createTurnLabelsProjector(), [])
   const turnLabels = useMemo(
-    () => turnLabelsProjector(transcriptRows, props.turnDurations),
-    [turnLabelsProjector, transcriptRows, props.turnDurations],
+    () => turnLabelsProjector(answerRows, props.turnDurations),
+    [turnLabelsProjector, answerRows, props.turnDurations],
   )
   const displayNodes = useMemo(
     () =>
       turnLabels.inlineStopTerminals.size === 0
-        ? transcriptRows
-        : transcriptRows.filter((node) => !turnLabels.inlineStopTerminals.has(node.id)),
-    [transcriptRows, turnLabels.inlineStopTerminals],
+        ? answerRows
+        : answerRows.filter((node) => !turnLabels.inlineStopTerminals.has(node.id)),
+    [answerRows, turnLabels.inlineStopTerminals],
   )
   const stableRowKeys = useMemo(() => buildStableRowKeys(displayNodes), [displayNodes])
   const getTimelineItemKey = useCallback(
@@ -443,7 +425,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const canObserveTail = typeof ResizeObserver !== 'undefined'
   const observeStreamingTail = props.streaming && canObserveTail
   const latestSignature = observeStreamingTail
-    ? `stream:${conversationLayout}:${transcriptView}:${latestNode?.id ?? ''}`
+    ? `stream:${transcriptView}:${latestNode?.id ?? ''}`
     : latestNode?.kind === 'focused-turn'
       ? `${latestNode.id}:${latestNode.foldable}:${latestNode.nodes.map(nodeSignatureProjector).join('|')}`
       : nodeSignatureProjector(latestNode)
@@ -649,7 +631,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   })
   const virtualizedReady = virtualized.enabled && virtualized.ready
   useLayoutEffect(syncEdgeFades, [
-    conversationLayout,
     displayNodes.length,
     isPinnedToBottom,
     props.hasMoreHistory,
@@ -1061,12 +1042,10 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const hasGetChangeDetail = props.onGetChangeDetail !== undefined
   const nodeRenderContext = useMemo<TimelineNodeRenderContext>(
     () => ({
-      conversationLayout,
       revealSourceNodeId: props.revealTarget?.nodeId,
       revealRequestId: props.revealTarget?.requestId,
       expandedDetails,
       setExpandedDetails,
-      assistantLabel: props.assistantLabel,
       onOpenLink: hasOpenLink ? requestOpenLink : undefined,
       onLoadImage: hasLoadImage ? stableOnLoadImage : undefined,
       onShowInFolder: hasShowInFolder ? stableOnShowInFolder : undefined,
@@ -1092,7 +1071,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       t,
     }),
     [
-      conversationLayout,
       props.revealTarget?.nodeId,
       props.revealTarget?.requestId,
       expandedDetails,
@@ -1105,7 +1083,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       hasOpenSession,
       hasOpenTurnDiff,
       hasShowInFolder,
-      props.assistantLabel,
       props.branching,
       props.changes,
       props.feedback,
@@ -1270,7 +1247,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
         className="dsh-timeline"
         data-scroll-follow={isPinnedToBottom ? 'pinned' : 'free'}
         data-transcript-view={transcriptView}
-        data-conversation-layout={conversationLayout}
         data-performance-usage={performanceUsage}
         data-coding-tools-enabled={codingToolsEnabled}
         role="region"
@@ -1339,6 +1315,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       <TimelineRow
                         node={node}
                         context={nodeRenderContext}
+                        delivery={deliveries.get(node.id)}
                         footerInTail={node.id === footerRowId}
                         interrupted={turnLabels.interrupted.has(node.id)}
                         durationMs={turnLabels.durations.get(node.id)}
@@ -1366,6 +1343,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                       <TimelineRow
                         node={node}
                         context={nodeRenderContext}
+                        delivery={deliveries.get(node.id)}
                         footerInTail={node.id === footerRowId}
                         interrupted={turnLabels.interrupted.has(node.id)}
                         durationMs={turnLabels.durations.get(node.id)}
@@ -1455,6 +1433,37 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
     </div>
   )
 })
+
+type Delivery = Extract<PresentedTimelineNode, { kind: 'deliverables' }>
+function attachDeliveries(nodes: readonly PresentedTimelineNode[]): {
+  rows: readonly PresentedTimelineNode[]
+  deliveries: ReadonlyMap<string, Delivery>
+} {
+  const deliveries = new Map<string, Delivery>()
+  if (!nodes.some((node) => node.kind === 'deliverables')) return { rows: nodes, deliveries }
+  const answers = new Map<number, string>()
+  for (const node of nodes) {
+    if (node.kind === 'focused-turn' && node.answer !== undefined) answers.set(node.turn, node.id)
+    else if (
+      (node.kind === 'assistant-message' || node.kind === 'assistant-turn') &&
+      node.turn !== undefined &&
+      node.markdown.trim() !== ''
+    )
+      answers.set(node.turn, node.id)
+  }
+  const rows = nodes.filter((node) => {
+    if (node.kind !== 'deliverables') return true
+    const id = answers.get(node.turn)
+    if (id === undefined) return true
+    const existing = deliveries.get(id)
+    deliveries.set(
+      id,
+      existing === undefined ? node : { ...existing, files: [...existing.files, ...node.files] },
+    )
+    return false
+  })
+  return { rows, deliveries }
+}
 
 /**
  * Keep React mount keys and virtualizer cache keys stable when a streaming

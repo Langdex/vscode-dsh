@@ -7,7 +7,6 @@ import type { ModelCatalogFailure, ModelDescriptor, ModelSelection } from '@dsh-
 
 import { I18nProvider } from '../../i18n.js'
 import { ModelPicker, type ModelPickerProps } from './ModelPicker.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { ProtocolClient } from '../../app/protocol-client.js'
 
 afterEach(() => vi.useRealTimers())
@@ -146,18 +145,16 @@ describe('DSH model selection behavior', () => {
 
   function focusedPicker(onChange = vi.fn()): ReturnType<typeof render> {
     return render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <ModelPicker
-          models={[
-            ...MODELS,
-            { id: 'swift-small', providerId: 'local', label: 'Swift Small', supportsReasoning: false },
-            { id: 'swift-large', providerId: 'local', label: 'Swift Large', supportsReasoning: false },
-          ]}
-          value={REASONER}
-          onChange={onChange}
-          showIcon={false}
-        />
-      </ConversationLayoutProvider>,
+      <ModelPicker
+        models={[
+          ...MODELS,
+          { id: 'swift-small', providerId: 'local', label: 'Swift Small', supportsReasoning: false },
+          { id: 'swift-large', providerId: 'local', label: 'Swift Large', supportsReasoning: false },
+        ]}
+        value={REASONER}
+        onChange={onChange}
+        showIcon={false}
+      />,
     )
   }
   it('keeps search focused while arrows highlight and Enter chooses a filtered model', () => {
@@ -289,7 +286,9 @@ describe('ModelPicker keyboard and focus contract', () => {
     activate(screen.getByRole('menuitemradio', { name: /DeepSeek Reasoner/u }))
 
     expect(screen.getByText('Switching model…')).toBeDefined()
-    expect(screen.getByRole('menu').getAttribute('aria-busy')).toBe('true')
+    expect(
+      screen.getByRole('group', { name: 'Select model and reasoning level' }).getAttribute('aria-busy'),
+    ).toBe('true')
     expect(trigger().getAttribute('aria-disabled')).toBe('true')
     expect(screen.getByRole('menu')).toBeDefined()
 
@@ -469,7 +468,6 @@ describe('ModelPicker failure rows', () => {
 
     expect((trigger() as HTMLButtonElement).disabled).toBe(false)
     openRoot()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
 
     // The failure rows are all a failed enumeration licenses: "no models are
     // available" would claim knowledge about the providers that never answered.
@@ -566,7 +564,6 @@ describe('ModelPicker directory read states', () => {
 
     expect((trigger() as HTMLButtonElement).disabled).toBe(false)
     openRoot()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
 
     expect(screen.getAllByRole('status').map((node) => node.textContent)).toEqual([
       'Reading the session model directory…',
@@ -579,7 +576,6 @@ describe('ModelPicker directory read states', () => {
     renderPicker({ models: [], error: message, onRetry })
 
     openRoot()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
 
     expect(screen.getAllByRole('status').map((node) => node.textContent)).toEqual([
       `Could not read the session model directory: ${message}`,
@@ -589,14 +585,13 @@ describe('ModelPicker directory read states', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
     // The read is only requested here: the result arrives through the props, so
     // the menu has to stay where the user is.
-    expect(screen.getByRole('menu')).toBeDefined()
+    expect(screen.getByRole('group')).toBeDefined()
   })
 
   it('offers no retry where the surface cannot re-read the directory', () => {
     renderPicker({ models: [], error: 'host refused the read' })
 
     openRoot()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
 
     expect(screen.queryByRole('button', { name: 'Read again' })).toBeNull()
   })
@@ -620,7 +615,6 @@ describe('ModelPicker directory read states', () => {
     renderPicker({ models: [] })
 
     openRoot()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
 
     expect(screen.getAllByRole('status').map((node) => node.textContent)).toEqual([
       'No models are available for this session.',
@@ -677,8 +671,7 @@ describe('ModelPicker open requests', () => {
     await act(async () => {
       await Promise.resolve()
     })
-    expect(screen.getByRole('menu')).toBeDefined()
-    activate(screen.getByRole('menuitem', { name: /^Model/u }))
+    expect(screen.getByRole('group')).toBeDefined()
 
     // The request is spent as soon as the control is usable: the menu can
     // always say where the read stands, so waiting for rows is no longer what

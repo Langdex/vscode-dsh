@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UserQuestion } from '@dsh-vscode/domain'
 import { UserQuestionCard } from './UserQuestionCard.js'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { parseUserQuestion } from '../../app/store/event-values.js'
 import { I18nProvider } from '../../i18n.js'
 
@@ -127,20 +126,18 @@ describe('UserQuestionCard', () => {
     const prompt = 'Choose a scope after reviewing these requirements. '.repeat(50)
     const onRespond = vi.fn()
     const { container } = render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <UserQuestionCard
-          question={{
-            id: 'long-question',
-            sessionId: 's1',
-            prompt,
-            choices: [{ id: 'all', label: 'All pages' }],
-            allowFreeText: true,
-          }}
-          disabled={false}
-          onRespond={onRespond}
-          onCancel={vi.fn()}
-        />
-      </ConversationLayoutProvider>,
+      <UserQuestionCard
+        question={{
+          id: 'long-question',
+          sessionId: 's1',
+          prompt,
+          choices: [{ id: 'all', label: 'All pages' }],
+          allowFreeText: true,
+        }}
+        disabled={false}
+        onRespond={onRespond}
+        onCancel={vi.fn()}
+      />,
     )
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).not.toContain(prompt)

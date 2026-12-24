@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { AppHeader } from './AppHeader.js'
 
 afterEach(() => {
@@ -53,18 +52,16 @@ describe('in-page DSH toolbar', () => {
   it('shows the left sidebar toggle before the title while preserving the right session history button', () => {
     const toggleSidebar = vi.fn()
     render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <AppHeader
-          title="Current conversation"
-          runtime={{ kind: 'connected' }}
-          sessionControl={<button>Session history</button>}
-          sidebarOpen={false}
-          onToggleSidebar={toggleSidebar}
-          onNewSession={vi.fn()}
-          onOpenSettings={vi.fn()}
-          onRetryConnection={vi.fn()}
-        />
-      </ConversationLayoutProvider>,
+      <AppHeader
+        title="Current conversation"
+        runtime={{ kind: 'connected' }}
+        sessionControl={<button>Session history</button>}
+        sidebarOpen={false}
+        onToggleSidebar={toggleSidebar}
+        onNewSession={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onRetryConnection={vi.fn()}
+      />,
     )
     const toolbar = screen.getByRole('toolbar', { name: 'DSH toolbar' })
     const sidebarTrigger = within(toolbar).getByRole('button', { name: 'Open sessions' })
@@ -77,18 +74,16 @@ describe('in-page DSH toolbar', () => {
 
     cleanup()
     render(
-      <ConversationLayoutProvider initialLayout="focused">
-        <AppHeader
-          title="Current conversation"
-          runtime={{ kind: 'connected' }}
-          sessionControl={<button>Session history</button>}
-          sidebarOpen={true}
-          onToggleSidebar={toggleSidebar}
-          onNewSession={vi.fn()}
-          onOpenSettings={vi.fn()}
-          onRetryConnection={vi.fn()}
-        />
-      </ConversationLayoutProvider>,
+      <AppHeader
+        title="Current conversation"
+        runtime={{ kind: 'connected' }}
+        sessionControl={<button>Session history</button>}
+        sidebarOpen={true}
+        onToggleSidebar={toggleSidebar}
+        onNewSession={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onRetryConnection={vi.fn()}
+      />,
     )
     const openToolbar = screen.getByRole('toolbar', { name: 'DSH toolbar' })
     const closeTrigger = within(openToolbar).getByRole('button', { name: 'Close workspace navigation' })

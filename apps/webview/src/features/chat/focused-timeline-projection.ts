@@ -133,11 +133,8 @@ export function turnLabelsForRows(
       stopTerminals.set(node.turn, node.id)
       continue
     }
-    let turn =
+    const turn =
       node.kind === 'focused-turn' || node.kind === 'context-injection-group' ? node.turn : workTurn(node)
-    // Classic layout can group tools before a reply gives the group a turn number.
-    if (turn === undefined && node.kind === 'assistant-turn')
-      turn = node.tools.find((tool) => tool.tool.turn !== undefined)?.tool.turn
     if (turn !== undefined && !firstWorkRows.has(turn)) {
       const members = node.kind === 'focused-turn' ? node.nodes : [node]
       if (members.some(hasTimedWork)) {

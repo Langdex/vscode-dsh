@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { TimelineNode } from '@dsh-vscode/timeline'
 import { StatsLine } from './StatsLine.js'
@@ -39,11 +39,10 @@ describe('StatsLine', () => {
       />,
     )
 
-    expect(screen.getByText('2 turns')).toBeDefined()
-    expect(screen.getByText('1 step')).toBeDefined()
-    expect(screen.getByText('↑2.0K')).toBeDefined()
-    expect(screen.getByText('↓2.4K')).toBeDefined()
-    expect(screen.getByText('cache hit 25%')).toBeDefined()
+    expect(screen.getAllByText(/2 turns\b/u)[0]).toBeDefined()
+    expect(screen.getAllByText(/1 step\b/u)[0]).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Token usage.*25%/u }))
+    for (const count of ['1,500 tok', '500 tok', '2,400 tok']) expect(screen.getByText(count)).toBeDefined()
   })
 
   it('uses the exact reported total and hides it when the total is unavailable', () => {
@@ -55,10 +54,10 @@ describe('StatsLine', () => {
       />,
     )
 
-    expect(screen.getByText('Σ 125 tokens').getAttribute('title')).toBe('Total billed and cache tokens')
+    expect(screen.getByText(/125 tok ·/u)).toBeDefined()
 
     rerender(<StatsLine nodes={nodes} usage={{ inputTokens: 100, outputTokens: 10 }} cacheHit={0} />)
-    expect(screen.queryByText(/Σ/u)).toBeNull()
+    expect(screen.queryByText(/125 tok/u)).toBeNull()
   })
 
   it('keeps compact performance usage to output speed and cache hit', () => {
@@ -113,8 +112,11 @@ describe('StatsLine', () => {
         }}
       />,
     )
-    expect(screen.getByText('LLM 3.8s · Tool 0.6s')).toBeDefined()
-    expect(screen.getByText('TTFT 0.8s · 40 tk/s')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Session statistics/u }))
+    expect(screen.getByText('3.8s')).toBeDefined()
+    expect(screen.getByText('600 ms')).toBeDefined()
+    expect(screen.getByText('800 ms')).toBeDefined()
+    expect(screen.getByText('40 tok/s')).toBeDefined()
   })
 
   it('shows the first completed step before the turn count advances', () => {
@@ -129,9 +131,9 @@ describe('StatsLine', () => {
       decodeTokens: 20,
     }
     const view = render(<StatsLine nodes={[]} cacheHit={0} usage={undefined} sessionStats={firstStep} />)
-    expect(screen.getByText('0 turns')).toBeDefined()
-    expect(screen.getByText('1 step')).toBeDefined()
-    expect(screen.getByText('20 tk/s', { selector: 'span' })).toBeDefined()
+    expect(screen.getAllByText(/0 turns\b/u)[0]).toBeDefined()
+    expect(screen.getAllByText(/1 step\b/u)[0]).toBeDefined()
+    expect(screen.getByText(/20 tok\/s/u)).toBeDefined()
 
     view.rerender(
       <StatsLine
@@ -163,9 +165,11 @@ describe('StatsLine', () => {
       />,
     )
 
-    expect(screen.getByText('1 step')).toBeDefined()
-    expect(screen.getByText('LLM 3.8s')).toBeDefined()
-    expect(screen.getByText('TTFT 0.8s · 40 tk/s')).toBeDefined()
+    expect(screen.getAllByText(/1 step\b/u)[0]).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Session statistics/u }))
+    expect(screen.getByText('3.8s')).toBeDefined()
+    expect(screen.getByText('800 ms')).toBeDefined()
+    expect(screen.getByText('40 tok/s')).toBeDefined()
   })
 
   it('refreshes fallback metrics from the hinted changed suffix', () => {
@@ -188,7 +192,8 @@ describe('StatsLine', () => {
     }
     const changedNodes: readonly TimelineNode[] = [initialNodes[0]!, changedAssistant]
     const { rerender } = render(<StatsLine nodes={initialNodes} usage={undefined} cacheHit={0} />)
-    expect(screen.getByText('LLM 3.8s')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Session statistics/u }))
+    expect(screen.getByText('3.8s')).toBeDefined()
 
     rerender(
       <StatsLine
@@ -200,8 +205,9 @@ describe('StatsLine', () => {
       />,
     )
 
-    expect(screen.getByText('LLM 5s')).toBeDefined()
-    expect(screen.getByText('TTFT 1s · 30 tk/s')).toBeDefined()
+    expect(screen.getByText('5s')).toBeDefined()
+    expect(screen.getByText('1s')).toBeDefined()
+    expect(screen.getByText('30 tok/s')).toBeDefined()
 
     const appendedNodes: readonly TimelineNode[] = [
       ...changedNodes,
@@ -216,8 +222,8 @@ describe('StatsLine', () => {
         cacheHit={0}
       />,
     )
-    expect(screen.getByText('2 turns')).toBeDefined()
-    expect(screen.getByText('1 step')).toBeDefined()
+    expect(screen.getAllByText(/2 turns\b/u)[0]).toBeDefined()
+    expect(screen.getAllByText(/1 step\b/u)[0]).toBeDefined()
 
     const shortenedNodes: readonly TimelineNode[] = [initialNodes[0]!]
     rerender(
@@ -229,9 +235,9 @@ describe('StatsLine', () => {
         cacheHit={0}
       />,
     )
-    expect(screen.getByText('1 turn')).toBeDefined()
-    expect(screen.getByText('0 steps')).toBeDefined()
-    expect(screen.queryByText('LLM 5s')).toBeNull()
+    expect(screen.getAllByText(/1 turn\b/u)[0]).toBeDefined()
+    expect(screen.getAllByText(/0 steps\b/u)[0]).toBeDefined()
+    expect(screen.queryByText('5s')).toBeNull()
   })
 
   it('keeps near-full cache hits below 100 percent and includes cache writes', () => {
@@ -244,6 +250,8 @@ describe('StatsLine', () => {
     )
 
     expect(screen.getByText('cache hit 99.9%')).toBeDefined()
-    expect(screen.getByText('↑1.0K')).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: /^Token usage/u }))
+    expect(screen.getByText('999 tok')).toBeDefined()
+    expect(screen.getByText('1 tok')).toBeDefined()
   })
 })

@@ -103,14 +103,7 @@ export function FocusedToolActivity(
       <AnimatedDisclosure id={bodyId} open={visible} className="dsh-focused-tools__disclosure">
         <div className="dsh-focused-tools__body">
           {visible ? (
-            <ToolCallCollection
-              {...props}
-              grouped={false}
-              tools={props.tools.slice(start, start + TOOL_PAGE_SIZE).map((node) => {
-                const { submittedPlan: _plan, ...tool } = node.tool
-                return _plan === undefined ? node : { ...node, tool }
-              })}
-            />
+            <ToolCallCollection {...props} tools={props.tools.slice(start, start + TOOL_PAGE_SIZE)} />
           ) : null}
           {visible && props.tools.length > TOOL_PAGE_SIZE ? (
             <nav

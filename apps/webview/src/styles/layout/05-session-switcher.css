@@ -1,5 +1,4 @@
-/* Textual session choices share one sizing contract in both conversation layouts.
- * Menus remain free to escape the rail; labels own their ellipsis. */
+/* Menus remain free to escape the rail; labels own their ellipsis. */
 .dsh-app .dsh-unified-composer .dsh-composer__toolbar-controls > .dsh-session-controls {
   display: flex;
   flex: 1 1 auto;
@@ -125,10 +124,6 @@
   }
 
   .dsh-unified-composer .dsh-composer__send-label {
-    display: none;
-  }
-
-  .dsh-unified-composer .dsh-composer__hint:not(.dsh-sr-only) {
     display: none;
   }
 

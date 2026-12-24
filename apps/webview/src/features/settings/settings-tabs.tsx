@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { useI18n } from '../../i18n.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 import { TabUnderline } from '../../components/common/TabUnderline.js'
 
 export type SettingsTab = 'connection' | 'general' | 'models' | 'presets' | 'plugins'
@@ -34,10 +33,7 @@ export interface SettingsTabsProps {
 
 export function SettingsTabs(props: SettingsTabsProps): ReactElement {
   const { t } = useI18n()
-  const focused = useConversationLayout()?.layout === 'focused'
-  const [tab, setTab] = useState<SettingsTab>(
-    () => props.initialTab ?? (focused ? previousSection() : 'general'),
-  )
+  const [tab, setTab] = useState<SettingsTab>(() => props.initialTab ?? previousSection())
   const [pluginsVisited, setPluginsVisited] = useState(tab === 'plugins')
   const [consumedTabRequestNonce, setConsumedTabRequestNonce] = useState(props.activeTabRequest?.nonce ?? 0)
   const request = props.activeTabRequest
@@ -51,13 +47,12 @@ export function SettingsTabs(props: SettingsTabsProps): ReactElement {
     if (next === 'plugins') setPluginsVisited(true)
   }
   useEffect(() => {
-    if (!focused) return
     try {
       window.sessionStorage.setItem(SECTION_STORAGE_KEY, tab)
     } catch {
       /* Restricted storage keeps this opening usable. */
     }
-  }, [focused, tab])
+  }, [tab])
   const [tabOrientation, setTabOrientation] = useState<SettingsTabOrientation>(settingsTabOrientation)
 
   useEffect(() => {

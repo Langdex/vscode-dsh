@@ -134,7 +134,7 @@ describe('Form control base styles', () => {
 })
 
 describe('Readable session choices', () => {
-  it('gives enabled and disabled selectors distinct text in both layouts', () => {
+  it('gives enabled and disabled selectors distinct text colors', () => {
     expect(effective(selectionStyles, '.dsh-select-menu__trigger', 'color')).toBe('var(--dsh-text)')
     expect(effective(selectionStyles, '.dsh-select-menu__trigger:disabled', 'color')).toBe('var(--dsh-muted)')
   })

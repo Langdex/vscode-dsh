@@ -486,8 +486,4 @@
     width: auto;
     flex: 1 1 auto;
   }
-
-  .dsh-unified-composer .dsh-composer__hint {
-    display: none;
-  }
 }

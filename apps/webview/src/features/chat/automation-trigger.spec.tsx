@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reduceTimeline, type TimelineNode, type TimelineState } from '@dsh-vscode/timeline'
-import { ConversationLayoutProvider } from '../../app/ConversationLayoutProvider.js'
 import { I18nProvider, setActiveLocale } from '../../i18n.js'
 import { Timeline } from './Timeline.js'
 
@@ -74,18 +73,16 @@ function automatedSession(): TimelineState {
   )
 }
 
-function timeline(layout: 'classic' | 'focused', state: TimelineState): ReactElement {
+function timeline(state: TimelineState): ReactElement {
   return (
-    <ConversationLayoutProvider initialLayout={layout}>
-      <I18nProvider>
-        <Timeline
-          sessionId="automation"
-          nodes={state.nodes}
-          streaming={false}
-          turnDurations={state.turnDurations}
-        />
-      </I18nProvider>
-    </ConversationLayoutProvider>
+    <I18nProvider>
+      <Timeline
+        sessionId="automation"
+        nodes={state.nodes}
+        streaming={false}
+        turnDurations={state.turnDurations}
+      />
+    </I18nProvider>
   )
 }
 
@@ -99,65 +96,60 @@ afterEach(() => {
 })
 
 describe('automation trigger cards', () => {
-  it.each(['classic', 'focused'] as const)(
-    'shows each automation trigger with its calendar clock before its reply in %s layout',
-    (layout) => {
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date(2026, 11, 23, 18, 0).getTime())
-      document.documentElement.lang = 'en'
-      const state = automatedSession()
-      expect(state.nodes.filter((node) => node.kind === 'user-message')).toMatchObject([
-        { id: 'trigger-1', source: 'schedule', messageTime: firstTime },
-        { id: 'trigger-2', source: 'schedule', messageTime: secondTime },
-      ])
-      render(timeline(layout, state))
+  it('shows each automation trigger with its calendar clock before its reply', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 23, 18, 0).getTime())
+    document.documentElement.lang = 'en'
+    const state = automatedSession()
+    expect(state.nodes.filter((node) => node.kind === 'user-message')).toMatchObject([
+      { id: 'trigger-1', source: 'schedule', messageTime: firstTime },
+      { id: 'trigger-2', source: 'schedule', messageTime: secondTime },
+    ])
+    render(timeline(state))
 
-      const triggers = screen.getAllByRole('button', { name: /Automation task/u })
-      expect(triggers).toHaveLength(2)
-      const [first, second] = triggers
-      if (first === undefined || second === undefined) throw new Error('Expected two triggers')
-      const firstReply = screen.getByText('First report.')
-      const secondReply = screen.getByText('Second report.')
-      expect(first.getAttribute('aria-expanded')).toBe('false')
-      expect(second.getAttribute('aria-expanded')).toBe('false')
-      expect(within(first).getByText('Automation task')).toBeDefined()
-      expect(within(second).getByText('Automation task')).toBeDefined()
-      expect(first.querySelector('svg')).not.toBeNull()
-      expect(first.querySelector('time')?.textContent).toBe('12/21 17:30')
-      expect(first.querySelector('time')?.getAttribute('dateTime')).toBe(new Date(firstTime).toISOString())
-      expect(second.querySelector('time')?.textContent).toBe('12/22 09:05')
-      expect(first.closest('section')?.classList.contains('dsh-timeline__task-message--automation')).toBe(
-        true,
-      )
-      expect(first.compareDocumentPosition(firstReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(firstReply.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(second.compareDocumentPosition(secondReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const triggers = screen.getAllByRole('button', { name: /Automation task/u })
+    expect(triggers).toHaveLength(2)
+    const [first, second] = triggers
+    if (first === undefined || second === undefined) throw new Error('Expected two triggers')
+    const firstReply = screen.getByText('First report.')
+    const secondReply = screen.getByText('Second report.')
+    expect(first.getAttribute('aria-expanded')).toBe('false')
+    expect(second.getAttribute('aria-expanded')).toBe('false')
+    expect(within(first).getByText('Automation task')).toBeDefined()
+    expect(within(second).getByText('Automation task')).toBeDefined()
+    expect(first.querySelector('svg')).not.toBeNull()
+    expect(first.querySelector('time')?.textContent).toBe('12/21 17:30')
+    expect(first.querySelector('time')?.getAttribute('dateTime')).toBe(new Date(firstTime).toISOString())
+    expect(second.querySelector('time')?.textContent).toBe('12/22 09:05')
+    expect(first.closest('section')?.classList.contains('dsh-timeline__task-message--automation')).toBe(true)
+    expect(first.compareDocumentPosition(firstReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(firstReply.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(second.compareDocumentPosition(secondReply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-      // The trigger content is disclosed on demand rather than injected as plain conversation text.
-      expect(screen.queryByText('Check the inbox')).toBeNull()
-      expect(screen.queryByText('Run the evening summary.')).toBeNull()
-      fireEvent.click(first)
-      expect(first.getAttribute('aria-expanded')).toBe('true')
-      const panel = screen.getByRole('region', { name: 'Automation task' })
-      expect(within(panel).getByText('This notification triggered this response.')).toBeDefined()
-      expect(within(panel).getByText('Check the inbox').tagName).toBe('STRONG')
-      const disclosure = document.getElementById(first.getAttribute('aria-controls') ?? '')
-      expect(disclosure?.getAttribute('data-open')).toBe('true')
-      expect(disclosure?.hasAttribute('inert')).toBe(false)
-      expect(screen.queryByText('Run the evening summary.')).toBeNull()
-      fireEvent.click(first)
-      expect(first.getAttribute('aria-expanded')).toBe('false')
-      expect(disclosure?.getAttribute('data-open')).toBe('false')
-      expect(disclosure?.hasAttribute('inert')).toBe(true)
-      expect(screen.queryByText('Check the inbox')).toBeNull()
-    },
-  )
+    // The trigger content is disclosed on demand rather than injected as plain conversation text.
+    expect(screen.queryByText('Check the inbox')).toBeNull()
+    expect(screen.queryByText('Run the evening summary.')).toBeNull()
+    fireEvent.click(first)
+    expect(first.getAttribute('aria-expanded')).toBe('true')
+    const panel = screen.getByRole('region', { name: 'Automation task' })
+    expect(within(panel).getByText('This notification triggered this response.')).toBeDefined()
+    expect(within(panel).getByText('Check the inbox').tagName).toBe('STRONG')
+    const disclosure = document.getElementById(first.getAttribute('aria-controls') ?? '')
+    expect(disclosure?.getAttribute('data-open')).toBe('true')
+    expect(disclosure?.hasAttribute('inert')).toBe(false)
+    expect(screen.queryByText('Run the evening summary.')).toBeNull()
+    fireEvent.click(first)
+    expect(first.getAttribute('aria-expanded')).toBe('false')
+    expect(disclosure?.getAttribute('data-open')).toBe('false')
+    expect(disclosure?.hasAttribute('inert')).toBe(true)
+    expect(screen.queryByText('Check the inbox')).toBeNull()
+  })
 
   it('localizes the trigger title, explanation, and date in the Chinese transcript', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 11, 23, 18, 0).getTime())
     document.documentElement.lang = 'zh-CN'
-    render(timeline('focused', automatedSession()))
+    render(timeline(automatedSession()))
     const matches = screen.getAllByRole('button', { name: /自动化任务/u })
     expect(matches).toHaveLength(2)
     const first = matches[0]

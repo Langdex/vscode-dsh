@@ -43,7 +43,7 @@
   min-width: 24px;
   height: 24px;
 }
-.dsh-app[data-conversation-layout] .dsh-conversation__actions-panel {
+:root .dsh-app .dsh-conversation__actions-panel {
   width: min(224px, calc(100vw - 24px));
   padding: 6px;
   border-radius: 10px;
@@ -52,7 +52,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
-.dsh-app[data-conversation-layout] .dsh-conversation__actions-grid > .dsh-conversation__navigation-trigger {
+:root .dsh-app .dsh-conversation__actions-grid > .dsh-conversation__navigation-trigger {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -67,7 +67,7 @@
   border-radius: 6px;
   background: transparent;
 }
-.dsh-app[data-conversation-layout] .dsh-conversation__actions-grid > button:disabled {
+:root .dsh-app .dsh-conversation__actions-grid > button:disabled {
   opacity: 0.4;
 }
 .dsh-app .dsh-conversation__navigation-trigger > .dsh-icon {
@@ -314,48 +314,49 @@
 }
 
 /* Keep the complete composer border and focus ring inside the Webview frame. */
-.dsh-app[data-conversation-layout] {
+:root .dsh-app {
   box-sizing: border-box;
   max-height: 100dvh;
   padding-block-end: max(10px, env(safe-area-inset-bottom));
 }
-.dsh-app[data-conversation-layout][data-has-compose-area='true'] {
+:root .dsh-app[data-has-compose-area='true'] {
   padding-block-end: max(4px, env(safe-area-inset-bottom));
 }
-.dsh-app[data-conversation-layout] .dsh-app__body {
+:root .dsh-app .dsh-app__body {
   min-height: 0;
   flex: 1 1 0%;
 }
-.dsh-app[data-conversation-layout] .dsh-compose-area {
+:root .dsh-app .dsh-compose-area {
   flex: 0 0 auto;
   padding-block-end: 2px;
 }
-.dsh-app[data-conversation-layout] .dsh-unified-composer {
+:root .dsh-app .dsh-unified-composer {
   flex-shrink: 0;
 }
 
 /* Consistent content rails and compact message actions. */
-.dsh-app[data-conversation-layout] .dsh-timeline__message-stack {
+:root .dsh-app .dsh-timeline__message-stack {
   gap: 4px;
 }
-.dsh-app[data-conversation-layout] .dsh-message-actions {
+:root .dsh-app .dsh-message-actions {
   gap: 3px;
   margin-top: 0;
   min-height: 26px;
 }
-.dsh-app[data-conversation-layout] .dsh-message-actions__button {
+:root .dsh-app .dsh-message-actions__button {
   width: 26px;
   min-width: 26px;
   height: 26px;
   padding: 5px;
   border-radius: 6px;
 }
-.dsh-app[data-conversation-layout] .dsh-message-actions__button .dsh-icon {
+:root .dsh-app .dsh-message-actions__button .dsh-icon {
   width: 14px;
   height: 14px;
 }
 
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   :is(
     .dsh-focused-turn__footer,
     .dsh-timeline__tail-actions,
@@ -367,7 +368,7 @@
 }
 
 /* Connection details need a real footer inset, even with only one fact row. */
-.dsh-app[data-conversation-layout] .dsh-runtime-status__panel {
+:root .dsh-app .dsh-runtime-status__panel {
   gap: 0;
   border-radius: 12px;
 }
@@ -394,7 +395,7 @@
 }
 
 /* Session browser: a search rail and quiet rows, with active work highlighted. */
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel:not(.dsh-session-switcher__panel--docked) {
+:root .dsh-app .dsh-session-switcher__panel:not(.dsh-session-switcher__panel--docked) {
   border-radius: 12px;
   --dsh-session-panel-max-height: min(
     600px,
@@ -402,41 +403,39 @@
   );
   max-height: var(--dsh-session-panel-max-height);
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel-header {
+:root .dsh-app .dsh-session-switcher__panel-header {
   padding: 10px 12px;
   gap: 8px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel-title {
+:root .dsh-app .dsh-session-switcher__panel-title {
   font-size: var(--dsh-font-size-xs);
   font-weight: 500;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__search {
+:root .dsh-app .dsh-session-switcher__search {
   padding: 8px 10px;
   gap: 8px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__search :is(input, .dsh-select-menu__trigger) {
+:root .dsh-app .dsh-session-switcher__search :is(input, .dsh-select-menu__trigger) {
   min-height: 28px;
   padding: 4px 8px;
   border-radius: 6px;
   font-size: var(--dsh-font-size-xs);
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__results {
+:root .dsh-app .dsh-session-switcher__results {
   padding: 6px 2px 6px 6px;
   scroll-padding-block-start: calc(var(--dsh-control-height) + 12px);
 }
 /* Keep the top spacing in the scrolling content so sticky headers meet the search bar. */
-.dsh-app[data-conversation-layout]
-  .dsh-session-switcher__panel
-  .dsh-session-switcher__results:has(> .dsh-workspace-browser) {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-switcher__results:has(> .dsh-workspace-browser) {
   padding-block-start: 0;
 }
 .dsh-session-switcher__results > .dsh-workspace-browser {
   padding-block-start: 6px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__list {
+:root .dsh-app .dsh-session-switcher__list {
   gap: 2px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__results .dsh-session-switcher__list > li {
+:root .dsh-app .dsh-session-switcher__results .dsh-session-switcher__list > li {
   margin-inline-start: 4px;
   padding-inline-start: 0;
   border-radius: 6px;
@@ -544,35 +543,38 @@
 .dsh-session-actions-menu > .dsh-session-actions-menu__delete:is(:hover, :focus-visible) {
   background: var(--dsh-danger-bg);
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-item__button {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-item__button {
   min-height: 32px;
   padding: 5px 8px 5px 6px;
   gap: 4px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-item__icon {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-item__icon {
   width: 14px;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-item__copy strong {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-item__copy strong {
   font-size: var(--dsh-font-size-xs);
   line-height: 1.5;
   font-weight: 400;
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   :is(.dsh-session-item__icon .dsh-icon, .dsh-session-switcher__workspace-icon .dsh-icon) {
   width: 14px;
   height: 14px;
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   .dsh-session-item__button[data-session-status='idle']
   .dsh-session-item__status {
   display: none;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-item__status {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-item__status {
   font-size: var(--dsh-font-size-2xs);
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   .dsh-session-switcher__list
   > li:has(> .dsh-session-item__button[aria-current='page']) {
@@ -580,16 +582,14 @@
   background: color-mix(in srgb, var(--dsh-accent-line) 10%, var(--dsh-widget-bg));
   box-shadow: inset 2px 0 var(--dsh-accent-line);
 }
-.dsh-app[data-conversation-layout]
-  .dsh-session-switcher__panel
-  .dsh-session-item__button[aria-current='page'] {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-item__button[aria-current='page'] {
   color: var(--dsh-text);
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-switcher__workspace-name {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-switcher__workspace-name {
   font-size: var(--dsh-font-size-xs);
   font-weight: 500;
 }
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel .dsh-session-switcher__workspace-count {
+:root .dsh-app .dsh-session-switcher__panel .dsh-session-switcher__workspace-count {
   font-size: var(--dsh-font-size-2xs);
 }
 
@@ -603,7 +603,7 @@
   min-width: 0;
   overflow: hidden;
 }
-.dsh-app[data-conversation-layout] .dsh-trajectory-inspector {
+:root .dsh-app .dsh-trajectory-inspector {
   display: flex;
   flex-direction: column;
   flex: 0 1 auto;
@@ -679,7 +679,8 @@
 
 /* Plugin hierarchy: the skin lives in settings-surface.css; this layer only
  * fixes the structure of the section headers and lists. */
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(.dsh-plugin-inventory__heading, .dsh-plugin-configuration__heading) {
   display: flex;
@@ -687,7 +688,8 @@
   justify-content: space-between;
   gap: 8px;
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   #dsh-settings-panel-plugins
   :is(
     .dsh-plugin-configuration__section-count,
@@ -698,7 +700,7 @@
   font-size: var(--dsh-font-size-2xs);
   font-variant-numeric: tabular-nums;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -707,12 +709,10 @@
   padding: 0;
   gap: 8px;
 }
-.dsh-app[data-conversation-layout]
-  #dsh-settings-panel-plugins
-  .dsh-optional-bundles__heading-actions[hidden] {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions[hidden] {
   display: none;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-plugin-inventory__cards {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-plugin-inventory__cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-left: 0;
@@ -727,17 +727,16 @@
 }
 
 /* Keep the session browser neutral, with one quiet surface and clear selection. */
-.dsh-app[data-conversation-layout] .dsh-session-switcher__panel {
+:root .dsh-app .dsh-session-switcher__panel {
   --dsh-session-surface: var(--dsh-widget-bg);
   background: var(--dsh-session-surface);
 }
-html[data-dsh-theme='dark'] .dsh-app[data-conversation-layout] .dsh-session-switcher__panel,
-html[data-dsh-theme='system']:has(body.vscode-dark)
-  .dsh-app[data-conversation-layout]
-  .dsh-session-switcher__panel {
+html[data-dsh-theme='dark']:root .dsh-app .dsh-session-switcher__panel,
+html[data-dsh-theme='system']:has(body.vscode-dark) :root .dsh-app .dsh-session-switcher__panel {
   --dsh-session-surface: #202020;
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   :is(
     .dsh-session-switcher__panel-header,
@@ -749,18 +748,21 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   ) {
   background: transparent;
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   :is(.dsh-session-switcher__search input, .dsh-session-switcher__archive-filter .dsh-select-menu__trigger) {
   background: color-mix(in srgb, var(--dsh-text) 4%, var(--dsh-session-surface));
   border: 1px solid color-mix(in srgb, var(--dsh-text) 9%, transparent);
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   :is(.dsh-session-switcher__workspace:hover, .dsh-session-switcher__list > li:hover) {
   background: color-mix(in srgb, var(--dsh-text) 5%, var(--dsh-session-surface));
 }
-.dsh-app[data-conversation-layout]
+:root
+  .dsh-app
   .dsh-session-switcher__panel
   .dsh-session-switcher__list
   > li:has(> .dsh-session-item__button[aria-current='page']) {
@@ -768,19 +770,16 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
 }
 
 /* Wide overlay sidebar: quiet flat selection pill, compact rows, and ambient timestamps. */
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__panel-header {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__panel-header {
   padding: 5px 12px 8px;
   gap: 10px 8px;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__search {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__search {
   padding: 0 12px 8px;
   gap: 6px;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__archive-filter
   .dsh-select-menu__trigger {
@@ -788,19 +787,19 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   border-color: transparent;
   padding: 0;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__archive-filter--active
   .dsh-select-menu__trigger {
   color: var(--dsh-accent-line);
   background: color-mix(in srgb, var(--dsh-accent-line) 12%, transparent);
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__results {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__results {
   padding: 2px 2px 12px 8px;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__results
   .dsh-session-switcher__list
@@ -808,7 +807,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   margin-inline-start: 14px;
   border-radius: 6px;
 }
-.dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__panel--docked .dsh-session-item__button {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__button {
   display: flex;
   align-items: center;
   width: 100%;
@@ -819,26 +818,24 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   border: 0;
   border-radius: 6px;
 }
-.dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__panel--docked .dsh-session-item__copy {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__copy {
   flex: 1 1 auto;
   min-width: 0;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-item__button[data-session-status='idle']
   > .dsh-session-item__icon {
   display: none;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-item__button:hover:not(:disabled),
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-item__button--active {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__button:hover:not(:disabled),
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__button--active {
   border-color: transparent;
   background: transparent;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   :is(
     .dsh-session-switcher__workspace--active,
@@ -846,7 +843,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   )::before {
   display: none;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__list
   > li:has(> .dsh-session-item__button[aria-current='page']) {
@@ -854,7 +852,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   background: color-mix(in srgb, var(--dsh-text) 10%, var(--dsh-session-surface));
   box-shadow: none;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__list
   > li:has(> .dsh-session-item__button[aria-current='page'])
@@ -862,7 +861,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   strong {
   font-weight: 500;
 }
-.dsh-app[data-conversation-layout='focused'] .dsh-session-switcher__panel--docked .dsh-session-item__heading {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__heading {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -870,21 +869,14 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   min-width: 0;
   gap: 8px;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-item__heading
-  strong {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-item__heading strong {
   flex: 1 1 0%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__list
-  > li
-  .dsh-session-activity {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__list > li .dsh-session-activity {
   display: inline-block;
   flex: 0 0 auto;
   margin-inline-start: auto;
@@ -895,7 +887,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__list
   > li
@@ -903,45 +896,38 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   > .dsh-icon {
   display: none;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-session-switcher__list
   > li:is(:hover, :focus-within)
   .dsh-session-activity {
   display: none;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-workspace-browser__label {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-workspace-browser__label {
   margin: 10px 8px 2px;
   padding-top: 0;
   border-top: 0;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-workspace-browser__heading {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-workspace-browser__heading {
   padding: 5px 8px;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__workspace {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__workspace {
   min-height: 28px;
   border: 0;
   border-radius: 6px;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-session-switcher__workspace-button {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-session-switcher__workspace-button {
   min-height: 28px;
 }
 
 /* Keep optional bundle header layout flexible across narrow sidebars. */
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading {
   flex-wrap: wrap;
   justify-content: space-between;
   text-align: start;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading h2 {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading h2 {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
@@ -949,16 +935,16 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   justify-content: flex-start;
   text-align: start;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__heading-actions {
   flex: 0 1 auto;
   flex-wrap: wrap;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__section-toggle {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__section-toggle {
   width: 100%;
   justify-content: flex-start;
   text-align: start;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__state {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__state {
   min-height: 0;
   padding: 1px 5px;
   border: 0;
@@ -968,11 +954,11 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-size: var(--dsh-font-size-2xs);
   line-height: 1.5;
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__state--enabled {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__state--enabled {
   background: color-mix(in srgb, var(--dsh-success) 12%, transparent);
   color: var(--dsh-success);
 }
-.dsh-app[data-conversation-layout] #dsh-settings-panel-plugins .dsh-optional-bundles__readonly {
+:root .dsh-app #dsh-settings-panel-plugins .dsh-optional-bundles__readonly {
   margin: 3px 0 0;
   padding: 0;
   color: var(--dsh-muted);
@@ -1264,9 +1250,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   line-height: 1.4;
   white-space: nowrap;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-workspace-browser__status {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-workspace-browser__status {
   margin-inline-start: auto;
   padding: 0;
   border-radius: 0;
@@ -1279,7 +1263,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
     :has(> .dsh-workspace-browser__action[aria-expanded='true'])
   )
   .dsh-workspace-browser__status,
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-workspace-browser__other-header:is(
     :hover,
@@ -1326,7 +1311,8 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   font-size: var(--dsh-font-size-2xs);
   padding-inline: 5px;
 }
-.dsh-app[data-conversation-layout='focused']
+:root
+  .dsh-app
   .dsh-session-switcher__panel--docked
   .dsh-workspace-browser__current-header:is(
     :hover,
@@ -1343,10 +1329,7 @@ html[data-dsh-theme='system']:has(body.vscode-dark)
   height: 28px;
   min-height: 28px;
 }
-.dsh-app[data-conversation-layout='focused']
-  .dsh-session-switcher__panel--docked
-  .dsh-workspace-browser
-  .dsh-workspace-browser__action {
+:root .dsh-app .dsh-session-switcher__panel--docked .dsh-workspace-browser .dsh-workspace-browser__action {
   flex: 0 0 24px;
   width: 24px;
   min-width: 24px;

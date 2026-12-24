@@ -7,7 +7,6 @@ import { MarkdownContent } from '../chat/MarkdownContent.js'
 import { TaskMessageDisclosure } from '../chat/timeline-renderers.js'
 import { formatTriggerClock } from '../chat/timeline-labels.js'
 import { useDismissibleLayer } from '../../components/common/useDismissibleLayer.js'
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
 
 type Request = AppStore['workspaceBrowser']
 type Message =
@@ -85,7 +84,6 @@ export function SessionPreviewDialog({
   readonly allowOpen?: boolean
 }): ReactElement {
   const { t } = useI18n()
-  const conversationLayout = useConversationLayout()?.layout ?? 'focused'
   const noticeId = useId()
   const panel = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -183,12 +181,7 @@ export function SessionPreviewDialog({
             </div>
           ) : null}
         </div>
-        <div
-          ref={scroll}
-          className="dsh-project-preview__messages dsh-timeline"
-          data-conversation-layout={conversationLayout}
-          aria-busy={busy}
-        >
+        <div ref={scroll} className="dsh-project-preview__messages dsh-timeline" aria-busy={busy}>
           {more ? (
             <button
               type="button"

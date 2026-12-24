@@ -370,16 +370,6 @@
   display: none;
 }
 
-.dsh-unified-composer .dsh-composer__hint {
-  min-width: 0;
-  max-width: 10rem;
-  overflow: hidden;
-  color: var(--dsh-muted);
-  font-size: var(--dsh-font-size-2xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dsh-unified-composer .dsh-composer__toolbar-actions {
   display: flex;
   grid-area: submit;
@@ -444,7 +434,7 @@
   margin-block-start: var(--dsh-space-2);
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-conversation-stats {
+:root .dsh-app .dsh-conversation-stats {
   padding-inline: var(--dsh-space-2);
 }
 

@@ -1,6 +1,14 @@
 <!doctype html>
 <html>
-  <head></head>
+  <head>
+    <!-- Supply the host foreground used by the system-theme pressed state. -->
+    <style>
+      :root {
+        --vscode-foreground: #cccccc;
+        --vscode-descriptionForeground: #999999;
+      }
+    </style>
+  </head>
   <body class="vscode-dark">
     <div id="root"></div>
     <script type="module">
@@ -8,7 +16,7 @@
       import { flushSync } from 'react-dom'
       import { createRoot } from 'react-dom/client'
       import { Timeline } from '/src/features/chat/Timeline.tsx'
-      import { ConversationLayoutProvider } from '/src/app/ConversationLayoutProvider.tsx'
+      import { ReasoningProvider } from '/src/app/ReasoningProvider.tsx'
       import { Icon } from '/src/ui/Icon.tsx'
       import '@dsh-vscode/ui/styles.css'
       import '/src/styles/app.css'
@@ -136,7 +144,6 @@
       )
       const root = createRoot(document.getElementById('root'))
       const params = new URLSearchParams(location.search)
-      const layout = params.get('layout') || 'focused'
       let narrow = false
       let navigation = false
       let navigationIndexOptions = {}
@@ -146,13 +153,12 @@
       const render = (nodes, streaming, running = streaming) =>
         root.render(
           React.createElement(
-            ConversationLayoutProvider,
-            { initialLayout: layout },
+            ReasoningProvider,
+            null,
             React.createElement(
               'div',
               {
                 className: 'dsh-app',
-                'data-conversation-layout': layout,
                 style: {
                   height: '100vh',
                   display: 'flex',

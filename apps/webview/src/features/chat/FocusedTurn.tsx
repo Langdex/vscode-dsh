@@ -1,4 +1,4 @@
-import { useConversationLayout } from '../../app/ConversationLayoutProvider.js'
+import { useReasoningPreference } from '../../app/ReasoningProvider.js'
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { DisclosureChevron, ToolGroupIcon } from '@dsh-vscode/ui'
 import {
@@ -34,6 +34,7 @@ import { TurnDurationLine } from './TurnDurationLine.js'
 export function FocusedTurn(props: {
   readonly node: FocusedTurnNode
   readonly context: TimelineNodeRenderContext
+  readonly delivery?: ReactElement | null
   readonly footerInTail?: boolean
   readonly durationMs?: number | undefined
   readonly interrupted?: boolean
@@ -147,6 +148,7 @@ export function FocusedTurn(props: {
       {/* Stopped and failed turns can end without a closing reply or a finish header. */}
       <FinishedTurnContext.Provider value={!live}>{children}</FinishedTurnContext.Provider>
       {produced}
+      {props.delivery}
       {footer}
     </section>
   )
@@ -242,7 +244,7 @@ const FocusedProcess = memo(function FocusedProcess(props: {
     ) &&
     !context.expandedDetails.has(revealDismissedId)
   const collapsedId = `${processId}:collapsed`
-  const level = useConversationLayout()?.reasoning
+  const level = useReasoningPreference()?.reasoning
   const open =
     revealed ||
     (!context.expandedDetails.has(collapsedId) &&

@@ -452,9 +452,3 @@
   color: var(--dsh-accent-line);
   outline: none;
 }
-
-.dsh-timeline__card--assistant:hover .dsh-timeline__assistant-metrics,
-.dsh-timeline__card--assistant:focus-within .dsh-timeline__assistant-metrics {
-  max-width: 360px;
-  opacity: 1;
-}

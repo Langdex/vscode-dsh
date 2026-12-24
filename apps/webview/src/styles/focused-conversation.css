@@ -1,51 +1,50 @@
-.dsh-app[data-conversation-layout='focused'],
-.dsh-timeline[data-conversation-layout='focused'] {
+:root .dsh-app,
+.dsh-timeline[data-transcript-view] {
   --dsh-timeline-content-max-width: 54rem;
   --dsh-message-content-max-width: 100%;
 }
 
-.dsh-timeline[data-conversation-layout='focused'] {
+.dsh-timeline[data-transcript-view] {
   padding: 0 var(--dsh-space-2);
 }
 
-.dsh-timeline-shell--navigating > .dsh-timeline[data-conversation-layout='focused'] {
+.dsh-timeline-shell--navigating > .dsh-timeline[data-transcript-view] {
   padding-inline-end: calc(
     var(--dsh-space-2) - var(--dsh-space-1) * var(--dsh-timeline-navigation-progress, 0)
   );
 }
 
 /* Keep the opening space in the transcript's flow so it scrolls away. */
-.dsh-timeline[data-conversation-layout='focused'] > :first-child {
+.dsh-timeline[data-transcript-view] > :first-child {
   margin-block-start: var(--dsh-space-2);
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__row {
+.dsh-timeline[data-transcript-view] .dsh-timeline__row {
   padding-block: var(--dsh-space-1);
 }
 
-.dsh-timeline[data-conversation-layout='focused']
-  .dsh-timeline__row:has(> .dsh-timeline__message-stack--user) {
+.dsh-timeline[data-transcript-view] .dsh-timeline__row:has(> .dsh-timeline__message-stack--user) {
   padding-block: var(--dsh-space-2) 6px;
 }
 
-.dsh-timeline[data-conversation-layout='focused']
+.dsh-timeline[data-transcript-view]
   .dsh-timeline__row[data-index='0']:has(> .dsh-timeline__message-stack--user) {
   padding-block-start: var(--dsh-space-1);
 }
 
 /* The canvas already follows the timeline's inset; keep its own tail padding
  * out of the transcript→composer gap. */
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__canvas {
+.dsh-timeline[data-transcript-view] .dsh-timeline__canvas {
   padding-inline: 0;
   padding-block-end: 0;
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__message-stack {
+.dsh-timeline[data-transcript-view] .dsh-timeline__message-stack {
   width: 100%;
   gap: var(--dsh-space-2);
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__card--assistant {
+.dsh-timeline[data-transcript-view] .dsh-timeline__card--assistant {
   width: 100%;
   padding: var(--dsh-space-1) 0;
   border: 0;
@@ -55,9 +54,7 @@
   overflow: visible;
 }
 
-.dsh-timeline[data-conversation-layout='focused']
-  .dsh-timeline__card--assistant
-  > .dsh-timeline__card-header {
+.dsh-timeline[data-transcript-view] .dsh-timeline__card--assistant > .dsh-timeline__card-header {
   color: var(--dsh-muted);
   font-size: var(--dsh-font-size-xs);
   font-weight: 400;
@@ -66,22 +63,19 @@
   border: 0;
 }
 
-.dsh-timeline[data-conversation-layout='focused']
+.dsh-timeline[data-transcript-view]
   .dsh-timeline__card--assistant
-  > .dsh-timeline__card-header:not(:has(.dsh-timeline__card-meta, .dsh-timeline__assistant-metrics)) {
+  > .dsh-timeline__card-header:not(:has(.dsh-timeline__card-meta)) {
   display: none;
 }
 
-.dsh-timeline[data-conversation-layout='focused']
-  .dsh-timeline__card--assistant
-  > .dsh-timeline__card-header
-  strong {
+.dsh-timeline[data-transcript-view] .dsh-timeline__card--assistant > .dsh-timeline__card-header strong {
   color: inherit;
   font-size: inherit;
   font-weight: 400;
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__card--user {
+.dsh-timeline[data-transcript-view] .dsh-timeline__card--user {
   max-width: min(82%, 525px);
   padding: 10px 16px;
   border: 0;
@@ -89,7 +83,7 @@
   background: var(--dsh-user-message-bg, var(--dsh-surface-soft));
 }
 
-.dsh-timeline[data-conversation-layout='focused'] .dsh-markdown {
+.dsh-timeline[data-transcript-view] .dsh-markdown {
   line-height: 1.75;
 }
 
@@ -216,21 +210,21 @@
 
 /* Compact reading column: the transcript tail and the composer sit one small
  * step apart so the input does not float away from the last message. */
-.dsh-app[data-conversation-layout='focused'] .dsh-conversation {
+:root .dsh-app .dsh-conversation {
   gap: var(--dsh-space-1);
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-compose-area {
+:root .dsh-app .dsh-compose-area {
   padding-inline: var(--dsh-space-2);
 }
 
-.dsh-app[data-conversation-layout='focused'] .dsh-unified-composer {
+:root .dsh-app .dsh-unified-composer {
   padding: var(--dsh-space-3);
   border-radius: var(--dsh-radius-xl, var(--dsh-radius-lg));
 }
 
 @media (forced-colors: active) {
-  .dsh-timeline[data-conversation-layout='focused'] .dsh-timeline__card--user {
+  .dsh-timeline[data-transcript-view] .dsh-timeline__card--user {
     border: 1px solid CanvasText;
   }
 }
@@ -259,7 +253,7 @@
   --dsh-work-header-size: max(28px, var(--dsh-tool-summary-height));
 }
 
-.dsh-timeline[data-conversation-layout='focused'] {
+.dsh-timeline[data-transcript-view] {
   --dsh-work-header-background: var(--dsh-bg);
 }
 
@@ -311,8 +305,7 @@
   border-inline-start: var(--dsh-border);
 }
 
-.dsh-focused-tools:has(> .dsh-focused-tools__summary:not(:disabled)) .dsh-focused-tools__body,
-.dsh-timeline__tool-group-list {
+.dsh-focused-tools:has(> .dsh-focused-tools__summary:not(:disabled)) .dsh-focused-tools__body {
   max-block-size: var(--dsh-work-log-content-max-height, var(--dsh-content-panel-max-height));
   /* A rotating chevron can briefly extend past the row. Keep horizontal
    * scrolling inside tool output so it cannot change the list height. */
@@ -320,7 +313,7 @@
   scrollbar-gutter: stable;
 }
 
-:is(.dsh-focused-tools__disclosure, .dsh-timeline__tool-group > .dsh-disclosure) > .dsh-disclosure__inner {
+.dsh-focused-tools__disclosure > .dsh-disclosure__inner {
   overflow: clip;
 }
 
@@ -333,11 +326,10 @@
   --dsh-tool-header-offset: var(--dsh-tool-summary-height);
 }
 
-.dsh-timeline[data-conversation-layout]
+.dsh-timeline[data-transcript-view]
   .dsh-timeline__row
   :is(
     .dsh-timeline__reasoning-toggle[aria-expanded='true'],
-    .dsh-tool-row__summary[aria-expanded='true'],
     .dsh-tool-card__summary[aria-expanded='true'],
     .dsh-tool-row__summary--focused:has(> .dsh-tool-row__toggle[aria-expanded='true'])
   ) {
