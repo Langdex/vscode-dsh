@@ -225,3 +225,11 @@ export interface WorkspaceChangeSource {
   >
   diff(sessionId: string, sequence: number, index: number, signal?: AbortSignal): Promise<string | undefined>
 }
+
+/** Opaque display references are never workspace file targets or review candidates. */
+export const ARTIFACT_PREFIX = '.dsh-artifacts/'
+export function isArtifactReference(value: string): boolean {
+  return (
+    value.startsWith(ARTIFACT_PREFIX) && /^[a-f0-9-]{36}\/[^/]+$/u.test(value.slice(ARTIFACT_PREFIX.length))
+  )
+}

@@ -70,6 +70,32 @@ function upstreamChange(overrides: Partial<ChangeSetFile>): ChangeSetFile {
   }
 }
 
+it('keeps external diffs separate from a same-name workspace file and uses whole-turn stats', () => {
+  const ref = '.dsh-artifacts/11111111-1111-4111-8111-111111111111/index.html'
+  const tools = [toolNode('edit', 2, [{ path: ref, oldText: 'a', newText: 'b' }])]
+  const changes = [
+    upstreamChange({ relativePath: 'index.html' }),
+    upstreamChange({
+      relativePath: ref,
+      historyOnly: true,
+      changeId: 'upstream:s1:2:1',
+      diffAvailable: true,
+      additions: 1086,
+    }),
+  ]
+  const files = projectTurnChanges(tools, changes, 2)?.files
+  expect(files).toHaveLength(2)
+  expect(files?.[0]).toMatchObject({
+    openPath: ref,
+    displayPath: 'index.html',
+    additions: 1086,
+    unsettledPending: false,
+    toolDiffs: [],
+    canPreviewInline: true,
+  })
+  expect(projectTurnChanges(tools, changes.slice(0, 1), 2)?.files).toHaveLength(2)
+})
+
 describe('turn-changes projection', () => {
   it('computes net added/removed lines without counting unchanged context lines', () => {
     const delta = computeNetDiffDelta([

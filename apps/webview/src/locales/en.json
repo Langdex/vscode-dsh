@@ -214,6 +214,7 @@
   "changes.pending.diffFailed": "Could not open diff preview.",
   "changes.pending.skipped": "Reverted {reverted} file(s); skipped {skipped}: {reasons}",
   "changes.pending.skippedAll": "Skipped {skipped} file(s) (not reverted): {reasons}",
+  "changes.turn.external": "Outside workspace",
   "changes.turn.aria": "Files changed in this turn",
   "changes.turn.one": "1 file changed",
   "changes.turn.many": "{count} files changed",

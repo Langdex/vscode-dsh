@@ -1,3 +1,5 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
+import { stat, realpath } from 'node:fs/promises'
 import { version as osVersion } from 'node:os'
 import { sessionTargets } from './session-targets.js'
 import { SidebarHandoff } from './sidebar-handoff.js'
@@ -7,7 +9,7 @@ import type { WebviewRequest } from '@dsh-vscode/webview-protocol'
 import * as vscode from 'vscode'
 import { openSkillDocument, publicSkills } from '../backend/skill-documents.js'
 import { LinkedFilePreviews } from '../navigation/linked-file-previews.js'
-import { resolveLinkTarget } from '../navigation/link-target.js'
+import { resolveLinkTarget, type LinkTarget } from '../navigation/link-target.js'
 import { CONNECTION_COMPLETED_KEY, SIDEBAR_SURFACE_ID, VIEW_ID } from '../constants.js'
 import { DshWebviewViewProvider } from '../view/dsh-webview-view-provider.js'
 import { EditorChatSurfaceManager } from '../view/editor-chat-surface-manager.js'
@@ -145,12 +147,23 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     const target = href.trim()
     const fileUri = target.toLowerCase().startsWith('file:') ? vscode.Uri.parse(target) : undefined
     const roots = [...currentWorkspaceFolders().map((folder) => folder.uri.fsPath)]
-    const resolved = resolveLinkTarget({
-      href: target,
-      roots,
-      basePath: currentWorkspaceFolder()?.uri.fsPath ?? roots[0],
-      ...(fileUri === undefined ? {} : { fileUrlPath: fileUri.fsPath }),
-    })
+    const artifact = vscode.workspace.isTrusted ? deps.artifacts?.resolve(target, fileUri?.fsPath) : undefined
+    if (artifact === undefined && isArtifactReference(target))
+      return {
+        opened: false,
+        message: vscode.env.language.startsWith('zh')
+          ? '文件引用已失效或工作区不受信任，请重新打开会话。'
+          : 'This file reference expired or the workspace is not trusted. Reopen the session.',
+      }
+    const resolved: LinkTarget =
+      artifact !== undefined
+        ? { kind: 'file', path: artifact }
+        : resolveLinkTarget({
+            href: target,
+            roots,
+            basePath: currentWorkspaceFolder()?.uri.fsPath ?? roots[0],
+            ...(fileUri === undefined ? {} : { fileUrlPath: fileUri.fsPath }),
+          })
     if (resolved.kind === 'rejected') return { opened: false, message: resolved.message }
     if (resolved.kind === 'external') {
       const opened = await vscode.env.openExternal(vscode.Uri.parse(resolved.url))
@@ -158,6 +171,22 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     }
 
     try {
+      if (artifact !== undefined) {
+        const canonical = await realpath(artifact)
+        if (!(await stat(canonical)).isFile())
+          return { opened: false, message: 'The artifact is not a file.' }
+        if (canonical !== artifact) {
+          const proceed = vscode.env.language.startsWith('zh') ? '继续' : 'Continue'
+          const message = vscode.env.language.startsWith('zh')
+            ? '此文件链接指向其他位置，是否继续？'
+            : 'This file links to another location. Continue?'
+          if (
+            (await vscode.window.showWarningMessage(message, { modal: true, detail: canonical }, proceed)) !==
+            proceed
+          )
+            return { opened: true }
+        }
+      }
       if (revealInFolder) {
         await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(resolved.path))
         return { opened: true }
@@ -188,7 +217,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
         editor.revealRange(selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport)
       return { opened: true }
     } catch {
-      return { opened: false, message: 'The linked workspace file could not be opened.' }
+      return { opened: false, message: 'The linked file could not be opened.' }
     }
   }
   const sessionRequestFor = (surfaceId: string | undefined): ReturnType<typeof createSessionRequestHandler> =>

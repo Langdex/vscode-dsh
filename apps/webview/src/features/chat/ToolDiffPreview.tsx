@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import { useMemo, useState, useId, type ReactElement } from 'react'
 import type { ToolDiffRenderProps } from '@dsh-vscode/ui'
 import { AnimatedDisclosure } from '../../components/common/AnimatedDisclosure.js'
@@ -123,7 +124,11 @@ function projectDiffs(diffs: ToolDiffRenderProps['diffs']): DiffProjection {
   for (const diff of diffs) {
     paths.add(diff.path)
     if (diff.path === previousPath) rows.push({ kind: 'gap', text: '⋯' })
-    else rows.push({ kind: 'path', text: diff.path })
+    else
+      rows.push({
+        kind: 'path',
+        text: isArtifactReference(diff.path) ? diff.path.slice(diff.path.lastIndexOf('/') + 1) : diff.path,
+      })
     previousPath = diff.path
 
     if (diff.oldText !== null) {

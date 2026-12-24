@@ -214,6 +214,7 @@
   "changes.pending.diffFailed": "无法打开差异预览。",
   "changes.pending.skipped": "已还原 {reverted} 个文件；已跳过 {skipped} 个：{reasons}",
   "changes.pending.skippedAll": "已跳过 {skipped} 个文件（未还原）：{reasons}",
+  "changes.turn.external": "工作区外",
   "changes.turn.aria": "本轮变更文件",
   "changes.turn.one": "1 个文件已更改",
   "changes.turn.many": "{count} 个文件已更改",

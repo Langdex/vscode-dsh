@@ -49,6 +49,7 @@ import { createJobFollowHost } from './composition/job-follow-host.js'
 import { createBackendAttach } from './composition/backend-attach.js'
 import { createFeatureContext } from './composition/feature-context.js'
 import { createFeatureRequestHandler } from './composition/feature-request-handler.js'
+import { SessionArtifacts } from './navigation/session-artifacts.js'
 import { createRequestGateway } from './composition/request-handler.js'
 import { WebviewSurfaceRegistry } from './view/webview-surface-registry.js'
 import { createCommandsAssembly } from './composition/commands-assembly.js'
@@ -184,6 +185,10 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     const state = coordinator.getState()
     return state.kind === 'connected' ? state.backend : undefined
   }
+  const artifacts = new SessionArtifacts(() => {
+    const backend = currentConnectedBackend()
+    return hasLocalWorkspaceAuthority(backend) ? backend : undefined
+  })
   const parentWorkspaces = createParentWorkspaces(
     context.workspaceState,
     currentWorkspaceFolders,
@@ -236,6 +241,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
             value,
             [...currentWorkspaceFolders().map((folder) => folder.uri.fsPath)],
             hasLocalWorkspaceAuthority(currentConnectedBackend()) ? cwd : undefined,
+            artifacts,
           ),
         post: (window) => postEventTo(surfaceId, 'session.transcript', window, isCurrent),
         postPatch: (patch) => postEventTo(surfaceId, 'session.transcript.patch', patch, isCurrent),
@@ -292,6 +298,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     taskFocus,
     postCheckpointFeatureEvent,
   } = createChangeCheckpointTaskAssembly({
+    artifacts,
     context,
     diagnostics,
     post,
@@ -573,6 +580,7 @@ export function createCompositionRoot(context: vscode.ExtensionContext): Composi
     },
   })
   const gateway = createRequestGateway({
+    artifacts,
     startChatBackgroundWork,
     prepareEditorSession: (sessionId, signal) => commands.editorCompanion.prepareSession(sessionId, signal),
     captureTurnBaseline: async (sessionId, session) => {

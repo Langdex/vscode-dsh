@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import type { ChangeSetFile, ToolPresentationDiff } from '@dsh-vscode/domain'
 import type { ToolTimelineNode } from './ToolCallCollection.js'
 import { producedFileLabel } from './timeline-produced-files.js'
@@ -100,7 +101,9 @@ export function projectTurnChanges(
   for (const [toolPathKey, toolFile] of toolFiles) {
     const matched = findMatchingChange(toolPathKey, changeByRelative, consumedChangeKeys)
     if (matched !== undefined) consumedChangeKeys.add(normalizePathKey(matched.relativePath))
-    const displayPath = matched?.relativePath ?? toolFile.openPath
+    const path = matched?.relativePath ?? toolFile.openPath
+    const external = isArtifactReference(path)
+    const displayPath = external ? producedFileLabel(path) : path
     const computed =
       matched?.evidence === 'filesystemObserved' &&
       matched.additions !== undefined &&
@@ -109,7 +112,7 @@ export function projectTurnChanges(
         : computeNetDiffDelta(toolFile.diffs)
     const unsettledPending = matched !== undefined && isLiveUnsettled(matched)
     files.push({
-      key: normalizePathKey(displayPath),
+      key: normalizePathKey(path),
       displayPath,
       openPath: toolFile.openPath,
       fileName: producedFileLabel(displayPath),
@@ -117,8 +120,10 @@ export function projectTurnChanges(
       additions: computed.additions,
       deletions: computed.deletions,
       hasStats: computed.hasStats,
-      toolDiffs: toolFile.diffs,
-      ...(matched === undefined ? {} : { changeId: matched.changeId }),
+      toolDiffs: external && matched?.diffAvailable ? [] : toolFile.diffs,
+      ...(matched === undefined || (external && !matched.diffAvailable)
+        ? {}
+        : { changeId: matched.changeId }),
       canOpenDiff: true,
       canPreviewInline: true,
       unsettledPending,
@@ -130,10 +135,12 @@ export function projectTurnChanges(
     const hasStats = change.additions !== undefined || change.deletions !== undefined
     files.push({
       key: changeKey,
-      displayPath: change.relativePath,
+      displayPath: isArtifactReference(changeKey)
+        ? producedFileLabel(change.relativePath)
+        : change.relativePath,
       openPath: change.relativePath,
       fileName: producedFileLabel(change.relativePath),
-      directory: directoryPrefix(change.relativePath),
+      directory: isArtifactReference(changeKey) ? '' : directoryPrefix(change.relativePath),
       additions: change.additions ?? 0,
       deletions: change.deletions ?? 0,
       hasStats,
@@ -354,6 +361,7 @@ function findMatchingChange(
   changeByRelative: ReadonlyMap<string, ChangeSetFile>,
   consumed: ReadonlySet<string>,
 ): ChangeSetFile | undefined {
+  if (isArtifactReference(toolPathKey)) return changeByRelative.get(toolPathKey)
   const exact = changeByRelative.get(toolPathKey)
   if (exact !== undefined && !consumed.has(toolPathKey)) return exact
   // A tool diff path can be an absolute host path while `ChangeSetFile.relativePath` is workspace-relative.

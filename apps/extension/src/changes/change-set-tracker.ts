@@ -1,3 +1,4 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
@@ -50,6 +51,7 @@ export interface ChangeSetTrackerOptions {
    * the workspace folders still exist; the answer is validated before use, so a
    * hook cannot widen the boundary it exists to enforce.
    */
+  readonly externalArtifact?: (source: string) => string | undefined
   readonly toWorkspaceRelativePath?: (workspaceFolderId: string, path: string) => string | undefined
   /** Resolve the authoritative workspace for a session before accepting events. */
   readonly resolveSessionWorkspaceFolderId?: (
@@ -101,6 +103,7 @@ export class ChangeSetTracker {
   private readonly sessionWorkspaceResolutions = new Map<string, Promise<string | undefined>>()
   private readonly now: () => number
   private readonly observeChangePath: ChangeSetTrackerOptions['observeChangePath']
+  private readonly externalArtifact: ChangeSetTrackerOptions['externalArtifact']
   private readonly toWorkspaceRelativePath: ChangeSetTrackerOptions['toWorkspaceRelativePath']
   private readonly resolveSessionWorkspaceFolderId: ChangeSetTrackerOptions['resolveSessionWorkspaceFolderId']
   private readonly captureBeforeToolCall: ChangeSetTrackerOptions['captureBeforeToolCall']
@@ -118,6 +121,7 @@ export class ChangeSetTracker {
   public constructor(options: ChangeSetTrackerOptions = {}) {
     this.now = options.now ?? (() => Date.now())
     this.observeChangePath = options.observeChangePath
+    this.externalArtifact = options.externalArtifact
     this.toWorkspaceRelativePath = options.toWorkspaceRelativePath
     this.resolveSessionWorkspaceFolderId = options.resolveSessionWorkspaceFolderId
     this.captureBeforeToolCall = options.captureBeforeToolCall
@@ -323,9 +327,10 @@ export class ChangeSetTracker {
     }
     const fit = this.pathFitter(workspaceFolderId)
     for (const [index, file] of summary.files.entries()) {
-      const relativePath = fit(
-        cwd === undefined || path.isAbsolute(file.path) ? file.path : path.resolve(cwd, file.path),
-      )
+      const source =
+        cwd === undefined || path.isAbsolute(file.path) ? file.path : path.resolve(cwd, file.path)
+      const workspacePath = fit(source)
+      const relativePath = workspacePath ?? this.externalArtifact?.(source)
       if (relativePath === undefined) continue
       const changeId = `upstream:${sessionId}:${summary.turn}:${index}`
       const previous = this.entries.get(changeId)
@@ -334,7 +339,8 @@ export class ChangeSetTracker {
       const now = this.now()
       const liveLocal = this.hasLiveLocalForTurn(sessionId, workspaceFolderId, relativePath, summary.turn)
       const historyOnly =
-        fromHistory && !liveLocal && (previous === undefined || previous.historyOnly === true)
+        workspacePath === undefined ||
+        (fromHistory && !liveLocal && (previous === undefined || previous.historyOnly === true))
       const inheritedReviewState =
         previous?.reviewState ??
         (!historyOnly
@@ -550,6 +556,7 @@ export class ChangeSetTracker {
   }
 
   private withSnapshotState(change: ChangeSetFile): ChangeSetFile {
+    if (change.historyOnly && isArtifactReference(change.relativePath)) return change
     const snapshotState = this.snapshotStateFor?.(
       change.sessionId,
       change.workspaceFolderId,

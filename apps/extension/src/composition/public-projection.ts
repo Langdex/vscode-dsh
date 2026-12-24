@@ -1,3 +1,4 @@
+import type { SessionArtifacts } from '../navigation/session-artifacts.js'
 import type * as vscode from 'vscode'
 import path from 'node:path'
 import type {
@@ -116,8 +117,13 @@ export function safeStateMessage(message: string): string {
 export function publicList(value: readonly unknown[]): readonly unknown[] {
   return value.map((item) => publicValue(item))
 }
-export function publicValue(value: unknown, roots: readonly string[] = [], sessionCwd?: string): unknown {
-  return sanitizePublicValue(value, undefined, roots, sessionCwd)
+export function publicValue(
+  value: unknown,
+  roots: readonly string[] = [],
+  sessionCwd?: string,
+  artifacts?: SessionArtifacts,
+): unknown {
+  return sanitizePublicValue(value, undefined, roots, sessionCwd, artifacts)
 }
 
 export function publicExtensionSettings(
