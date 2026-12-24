@@ -153,20 +153,20 @@ describe('link target resolution', () => {
     })
     expect(open('mailto:someone@example.test')).toEqual({
       kind: 'rejected',
-      message: 'Only workspace files and http(s) links can be opened.',
+      reason: 'scheme',
     })
   })
 
   it('rejects a target that names no file', () => {
     expect(open('')).toEqual({
       kind: 'rejected',
-      message: 'This Markdown link does not contain a file target.',
+      reason: 'target',
     })
     expect(open('#section')).toEqual({
       kind: 'rejected',
-      message: 'This Markdown link does not contain a file target.',
+      reason: 'target',
     })
-    expect(open('/')).toEqual({ kind: 'rejected', message: 'The file link is empty.' })
+    expect(open('/')).toEqual({ kind: 'rejected', reason: 'empty' })
   })
 
   it('opens a workspace-relative link under the workspace base', () => {
@@ -211,17 +211,17 @@ describe('link target resolution', () => {
     })
     expect(
       resolveLinkTarget({ href: '\\\\server\\share\\other\\main.ts', roots: [root], basePath: root }),
-    ).toEqual({ kind: 'rejected', message: 'Only files inside the current workspace can be opened.' })
+    ).toEqual({ kind: 'rejected', reason: 'outside' })
     expect(
       resolveLinkTarget({ href: '\\\\server\\other-share\\ws\\main.ts', roots: [root], basePath: root }),
-    ).toEqual({ kind: 'rejected', message: 'Only files inside the current workspace can be opened.' })
+    ).toEqual({ kind: 'rejected', reason: 'outside' })
   })
 
   it('does not reinterpret an outside drive-absolute target as workspace-relative', () => {
     const root = 'C:\\ws'
     expect(resolveLinkTarget({ href: 'C:\\other\\main.ts', roots: [root], basePath: root })).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
   })
 
@@ -234,7 +234,7 @@ describe('link target resolution', () => {
       kind: 'file',
       path: path.join(workspace, 'src', 'main.ts'),
     })
-    expect(open('src/%zz.ts')).toEqual({ kind: 'rejected', message: 'The file link is not valid.' })
+    expect(open('src/%zz.ts')).toEqual({ kind: 'rejected', reason: 'invalid' })
   })
 
   it('rejects ambiguous schemes, duplicate locators and extra columns', () => {
@@ -270,7 +270,7 @@ describe('link target resolution', () => {
     })
     expect(resolveLinkTarget({ href: 'C:%5Cother%5Cmain.ts', roots: [root], basePath: root })).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
   })
 
@@ -278,22 +278,22 @@ describe('link target resolution', () => {
     const outside = path.join(path.dirname(workspace), 'other', 'main.ts')
     expect(open(outside)).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
     expect(open('../outside.ts')).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
     expect(open('/../../etc/passwd')).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
   })
 
   it('refuses a relative link before a workspace is open', () => {
     expect(resolveLinkTarget({ href: 'src/main.ts', roots: [], basePath: undefined })).toEqual({
       kind: 'rejected',
-      message: 'Open a workspace before opening a relative file link.',
+      reason: 'workspace',
     })
   })
 
@@ -316,7 +316,7 @@ describe('link target resolution', () => {
       }),
     ).toEqual({
       kind: 'rejected',
-      message: 'Only files inside the current workspace can be opened.',
+      reason: 'outside',
     })
   })
 })

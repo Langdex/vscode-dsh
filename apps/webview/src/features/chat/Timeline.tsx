@@ -1,3 +1,5 @@
+import { isArtifactReference } from '@dsh-vscode/domain'
+import { producedFileLabel } from './timeline-produced-files.js'
 import {
   memo,
   useCallback,
@@ -277,43 +279,48 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
   const stableOnOpenChangeDiff = useStableOptionalCallback(props.onOpenChangeDiff)
   const stableOnOpenTurnDiff = useStableOptionalCallback(props.onOpenTurnDiff)
   const stableOnGetChangeDetail = useStableOptionalCallback(props.onGetChangeDetail)
-  const [openLinkError, setOpenLinkError] = useState<{ readonly href: string; readonly message: string }>()
+  const [openLinkError, setOpenLinkError] = useState<{
+    readonly href: string
+    readonly message: string
+    readonly files?: readonly { readonly path: string }[] | undefined
+    readonly alternative?: string | undefined
+  }>()
   const [openLinkBusy, setOpenLinkBusy] = useState(false)
   const requestOpenLink = useCallback(
-    (href: string, onFailure?: () => void): void => {
+    (href: string, onFailure?: () => void, files?: readonly { readonly path: string }[]): void => {
       if (!hasOpenLink) return
       const normalized = href.trim()
       if (normalized === '') return
       setOpenLinkError(undefined)
       setOpenLinkBusy(true)
-      let operation: void | Promise<void>
-      try {
-        operation = stableOnOpenLink(normalized)
-      } catch (reason: unknown) {
-        if (onFailure !== undefined) {
-          onFailure()
-          setOpenLinkBusy(false)
-          return
-        }
-        setOpenLinkError({
-          href: normalized,
-          message: reason instanceof Error ? reason.message : t('app.error.openLink'),
-        })
-        setOpenLinkBusy(false)
-        return
-      }
-      void Promise.resolve(operation)
-        .catch((reason: unknown) => {
-          if (onFailure !== undefined) {
-            onFailure()
-            return
-          }
+      const open = async (): Promise<void> => {
+        try {
+          await stableOnOpenLink(normalized)
+        } catch (reason: unknown) {
+          if (onFailure !== undefined) return onFailure()
+          // A historical diff may predate a move. Never silently substitute another file.
+          const matches =
+            reason instanceof Error && reason.cause === 'fileMissing'
+              ? [
+                  ...new Set(
+                    files
+                      ?.map((file) => file.path)
+                      .filter((path) => producedFileLabel(path) === producedFileLabel(normalized)),
+                  ),
+                ]
+              : []
+          const alternative = matches.length === 1 && matches[0] !== normalized ? matches[0] : undefined
           setOpenLinkError({
             href: normalized,
+            files,
+            alternative,
             message: reason instanceof Error ? reason.message : t('app.error.openLink'),
           })
-        })
-        .finally(() => setOpenLinkBusy(false))
+        } finally {
+          setOpenLinkBusy(false)
+        }
+      }
+      void open()
     },
     [hasOpenLink, stableOnOpenLink, t],
   )
@@ -1535,11 +1542,20 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       )}
       {openLinkError === undefined ? null : (
         <ToolLinkErrorDialog
-          href={openLinkError.href}
+          href={
+            isArtifactReference(openLinkError.href)
+              ? producedFileLabel(openLinkError.href)
+              : openLinkError.href
+          }
           message={openLinkError.message}
           busy={openLinkBusy}
           onClose={() => setOpenLinkError(undefined)}
-          onRetry={() => requestOpenLink(openLinkError.href)}
+          onRetry={() => requestOpenLink(openLinkError.href, undefined, openLinkError.files)}
+          onOpenDelivery={
+            openLinkError.alternative === undefined
+              ? undefined
+              : () => requestOpenLink(openLinkError.alternative!)
+          }
           t={t}
         />
       )}

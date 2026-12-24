@@ -11,12 +11,14 @@ export function ToolLinkErrorDialog({
   busy,
   onClose,
   onRetry,
+  onOpenDelivery,
   t,
 }: {
   readonly href: string
   readonly message: string
   readonly busy: boolean
   readonly onClose: () => void
+  readonly onOpenDelivery?: (() => void) | undefined
   readonly onRetry: () => void
   readonly t: Translate
 }): ReactElement {
@@ -95,9 +97,24 @@ export function ToolLinkErrorDialog({
           >
             {t('timeline.cancelOpen')}
           </button>
-          <button className="dsh-button dsh-button--primary" type="button" onClick={onRetry} disabled={busy}>
+          <button
+            className={onOpenDelivery ? 'dsh-button dsh-button--secondary' : 'dsh-button dsh-button--primary'}
+            type="button"
+            onClick={onRetry}
+            disabled={busy}
+          >
             {t('timeline.retryOpen')}
           </button>
+          {onOpenDelivery && (
+            <button
+              className="dsh-button dsh-button--primary"
+              type="button"
+              disabled={busy}
+              onClick={onOpenDelivery}
+            >
+              {t('timeline.openDelivery')}
+            </button>
+          )}
         </footer>
       </section>
     </div>

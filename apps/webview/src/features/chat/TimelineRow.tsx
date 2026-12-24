@@ -21,7 +21,15 @@ export const TimelineRow = memo(
     readonly interrupted: boolean
     readonly durationMs?: number | undefined
   }): ReactElement {
-    const { node, context, footerInTail, interrupted, durationMs } = props
+    const { node, footerInTail, interrupted, durationMs } = props
+    const files = props.delivery?.files
+    const context: TimelineNodeRenderContext =
+      files === undefined
+        ? props.context
+        : {
+            ...props.context,
+            requestOpenLink: (href, onFailure) => props.context.requestOpenLink(href, onFailure, files),
+          }
     const delivery = props.delivery === undefined ? null : renderTimelineNode(props.delivery, context)
     // A focused Turn owns its own timing: the finished header carries it once the
     // Turn folds, so the row must never stack a second duration line above it.

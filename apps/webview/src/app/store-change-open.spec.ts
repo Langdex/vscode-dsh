@@ -1,3 +1,5 @@
+import { setActiveLocale } from '../i18n.js'
+import { createInteractionActions } from './store/interaction-actions.js'
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from 'vitest'
@@ -253,3 +255,23 @@ it.each(['fallback', 'request'] as const)(
     }
   },
 )
+
+it('localizes missing files and other open failures using the active UI language', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({ opened: false, reason: 'missing' })
+    .mockResolvedValueOnce({ opened: false, reason: 'outside' })
+    .mockResolvedValue({ opened: false })
+  const actions = createInteractionActions({ request } as unknown as ProtocolClient, vi.fn())
+  setActiveLocale('zh')
+  try {
+    await expect(actions.openLink('old.py')).rejects.toMatchObject({
+      message: '找不到原文件，可能已移动或删除。',
+      cause: 'fileMissing',
+    })
+    await expect(actions.showInFolder('file.py')).rejects.toThrow('此链接只能打开当前工作区内的文件。')
+    await expect(actions.openLink('file.py')).rejects.toThrow('无法打开链接的文件。')
+  } finally {
+    setActiveLocale('en')
+  }
+})

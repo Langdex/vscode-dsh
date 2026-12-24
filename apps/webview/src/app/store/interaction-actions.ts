@@ -30,6 +30,40 @@ export type InteractionActionMethods = Pick<
   | 'showInFolder'
 >
 
+function linkError(result: unknown): Error {
+  const failure = object(result)
+  if (failure?.reason === 'missing')
+    return new Error(translate('app.error.link.missing'), { cause: 'fileMissing' })
+  switch (failure?.reason) {
+    case 'expired':
+      return new Error(translate('app.error.link.expired'))
+    case 'notFile':
+      return new Error(translate('app.error.link.notFile'))
+    case 'external':
+      return new Error(translate('app.error.link.external'))
+    case 'closed':
+      return new Error(translate('app.error.link.closed'))
+    case 'range':
+      return new Error(translate('app.error.link.range'))
+    case 'outside':
+      return new Error(translate('app.error.link.outside'))
+    case 'target':
+      return new Error(translate('app.error.link.target'))
+    case 'scheme':
+      return new Error(translate('app.error.link.scheme'))
+    case 'workspace':
+      return new Error(translate('app.error.link.workspace'))
+    case 'invalid':
+      return new Error(translate('app.error.link.invalid'))
+    case 'empty':
+      return new Error(translate('app.error.link.empty'))
+    case 'locations':
+      return new Error(translate('app.error.link.locations'))
+    default:
+      return new Error(translate('app.error.openLink'))
+  }
+}
+
 export function createInteractionActions(
   client: ProtocolClient,
   setState: StateSetter,
@@ -204,7 +238,7 @@ export function createInteractionActions(
         }),
       )
       if (result?.opened === true) return
-      throw new Error(typeof result?.message === 'string' ? result.message : translate('app.error.openLink'))
+      throw linkError(result)
     },
     showInFolder: async (href) => {
       const result = object(
@@ -215,7 +249,7 @@ export function createInteractionActions(
         }),
       )
       if (result?.opened === true) return
-      throw new Error(typeof result?.message === 'string' ? result.message : translate('app.error.openLink'))
+      throw linkError(result)
     },
   }
 }

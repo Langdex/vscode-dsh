@@ -41,7 +41,8 @@ export type { RequestGatewayDependencies } from './request-gateway-dependencies.
 
 export interface OpenLinkResult {
   readonly opened: boolean
-  readonly message?: string
+  readonly reason?:
+    Extract<LinkTarget, { kind: 'rejected' }>['reason'] | 'missing' | 'expired' | 'notFile' | 'external'
 }
 
 export interface RequestGateway {
@@ -151,9 +152,7 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
     if (artifact === undefined && isArtifactReference(target))
       return {
         opened: false,
-        message: vscode.env.language.startsWith('zh')
-          ? '文件引用已失效或工作区不受信任，请重新打开会话。'
-          : 'This file reference expired or the workspace is not trusted. Reopen the session.',
+        reason: 'expired',
       }
     const resolved: LinkTarget =
       artifact !== undefined
@@ -164,17 +163,16 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
             basePath: currentWorkspaceFolder()?.uri.fsPath ?? roots[0],
             ...(fileUri === undefined ? {} : { fileUrlPath: fileUri.fsPath }),
           })
-    if (resolved.kind === 'rejected') return { opened: false, message: resolved.message }
+    if (resolved.kind === 'rejected') return { opened: false, reason: resolved.reason }
     if (resolved.kind === 'external') {
       const opened = await vscode.env.openExternal(vscode.Uri.parse(resolved.url))
-      return opened ? { opened: true } : { opened: false, message: 'Unable to open the external link.' }
+      return opened ? { opened: true } : { opened: false, reason: 'external' }
     }
 
     try {
       if (artifact !== undefined) {
         const canonical = await realpath(artifact)
-        if (!(await stat(canonical)).isFile())
-          return { opened: false, message: 'The artifact is not a file.' }
+        if (!(await stat(canonical)).isFile()) return { opened: false, reason: 'notFile' }
         if (canonical !== artifact) {
           const proceed = vscode.env.language.startsWith('zh') ? '继续' : 'Continue'
           const message = vscode.env.language.startsWith('zh')
@@ -216,8 +214,15 @@ export function createRequestGateway(deps: RequestGatewayDependencies): RequestG
       if (selection !== undefined)
         editor.revealRange(selection, vscode.TextEditorRevealType.InCenterIfOutsideViewport)
       return { opened: true }
-    } catch {
-      return { opened: false, message: 'The linked file could not be opened.' }
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error.code === 'ENOENT' || error.code === 'FileNotFound' || error.code === 'ENOTDIR')
+      )
+        return { opened: false, reason: 'missing' }
+      return { opened: false }
     }
   }
   const sessionRequestFor = (surfaceId: string | undefined): ReturnType<typeof createSessionRequestHandler> =>

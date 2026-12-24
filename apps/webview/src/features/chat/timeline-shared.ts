@@ -122,7 +122,11 @@ export interface TimelineNodeRenderContext {
   readonly userTextFacts: ReadonlyMap<string, UserTextFacts>
   readonly onBranch: ((atSeq: number) => void) | undefined
   readonly branching: boolean
-  readonly requestOpenLink: (href: string, onFailure?: () => void) => void
+  readonly requestOpenLink: (
+    href: string,
+    onFailure?: () => void,
+    files?: readonly { readonly path: string }[],
+  ) => void
   readonly running: boolean
   readonly feedback: Readonly<Record<string, MessageFeedbackItem>> | undefined
   readonly feedbackUnavailable: boolean | undefined
