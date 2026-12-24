@@ -632,7 +632,8 @@ function renderAssistantTurn(
 /**
  * Focused turns own the answer's controls: they sit at the very bottom of the
  * Turn, after changes and deliverables, and stay visible instead of appearing
- * between the answer card and those files on hover.
+ * between the answer card and those files on hover. Completed answers keep
+ * their controls while a later turn is still running.
  */
 export function renderAnswerActions(
   node: FocusedAnswerNode | undefined,
@@ -654,16 +655,6 @@ export function renderAnswerActions(
       </div>
     )
   }
-  // A new reply temporarily disables actions on earlier answers. Preserve
-  // those rows' heights while the reader is browsing the transcript, and keep
-  // the settled consumption reading available on the same line.
-  if (context.running)
-    return (
-      <div className="dsh-message-actions dsh-message-actions--reserved">
-        {usage}
-        {timestamp}
-      </div>
-    )
   const messageId = node.kind === 'assistant-turn' ? assistantMessageId(node) : node.id
   const branchSequence = node.turnEndSequence ?? node.sequence
   return (

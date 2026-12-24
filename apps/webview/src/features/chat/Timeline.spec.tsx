@@ -584,6 +584,167 @@ describe('Timeline', () => {
     expect(footer?.querySelector('.dsh-timeline__turn-usage')).toBeNull()
   })
 
+  it('keeps completed reply actions usable while a later turn is running', async () => {
+    const branch = vi.fn()
+    const feedback = vi.fn()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const firstPrompt: TimelineNode = { kind: 'user-message', id: 'first-prompt', markdown: 'First question' }
+    const completed: TimelineNode = {
+      kind: 'assistant-message',
+      id: 'completed-answer',
+      markdown: 'Completed answer',
+      streaming: false,
+      turn: 1,
+      step: 1,
+      turnCompleted: true,
+      sequence: 3,
+      messageTime: new Date(2026, 11, 3, 23, 34, 0).getTime(),
+      turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    }
+    const nextPrompt: TimelineNode = { kind: 'user-message', id: 'next-prompt', markdown: 'Do more work' }
+    const working: TimelineNode = {
+      kind: 'assistant-message',
+      id: 'working',
+      markdown: 'Still working',
+      streaming: true,
+      turn: 2,
+      step: 1,
+      turnCompleted: false,
+    }
+    const view = render(
+      <Timeline
+        sessionId="session-1"
+        nodes={[firstPrompt, completed, nextPrompt, working]}
+        streaming
+        running
+        activeTurn={2}
+        performanceUsage="detailed"
+        onBranch={branch}
+        onFeedback={feedback}
+      />,
+    )
+
+    const completedTurn = screen.getByText('Completed answer').closest<HTMLElement>('.dsh-focused-turn')
+    expect(completedTurn).not.toBeNull()
+    const toolbar = within(completedTurn!).getByRole('toolbar', { name: 'Message actions' })
+    const copy = within(toolbar).getByRole('button', { name: 'Copy' })
+    fireEvent.click(copy)
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Completed answer'))
+    const good = within(toolbar).getByRole('button', { name: 'Good response' })
+    const bad = within(toolbar).getByRole('button', { name: 'Bad response' })
+    expect(good).toHaveProperty('disabled', false)
+    expect(bad).toHaveProperty('disabled', false)
+    fireEvent.click(good)
+    fireEvent.click(bad)
+    expect(feedback.mock.calls).toEqual([
+      ['completed-answer', 'positive'],
+      ['completed-answer', 'negative'],
+    ])
+    const fork = within(toolbar).getByRole('button', { name: 'Branch into a new conversation' })
+    expect(fork.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(fork)
+    expect(branch).toHaveBeenCalledExactlyOnceWith(3)
+    const usage = within(toolbar).getByRole('button', { name: 'Turn usage: Usage 15 tok' })
+    expect(copy.compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(toolbar.querySelector('time')).not.toBeNull()
+    const answerToolbars = (): readonly HTMLElement[] =>
+      screen
+        .getAllByRole('toolbar', { name: 'Message actions' })
+        .filter(
+          (element) => element.closest('.dsh-focused-turn__footer, .dsh-timeline__tail-footer') !== null,
+        )
+    expect(answerToolbars()).toEqual([toolbar])
+    const workingRow = screen.getByText('Still working').closest<HTMLElement>('[data-node-id]')
+    expect(workingRow).not.toBeNull()
+    expect(within(workingRow!).queryByRole('toolbar', { name: 'Message actions' })).toBeNull()
+
+    view.rerender(
+      <Timeline
+        sessionId="session-1"
+        nodes={[
+          firstPrompt,
+          completed,
+          nextPrompt,
+          { ...working, markdown: 'Finished answer', streaming: false, turnCompleted: true, sequence: 6 },
+        ]}
+        streaming={false}
+        running={false}
+        performanceUsage="detailed"
+        onBranch={branch}
+        onFeedback={feedback}
+      />,
+    )
+    expect(answerToolbars()).toHaveLength(2)
+    expect(
+      within(view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!).getByRole('button', {
+        name: 'Copy',
+      }),
+    ).toBeDefined()
+  })
+
+  it('keeps a completed reply actions visible below live activity until its turn ends', () => {
+    const branch = vi.fn()
+    const feedback = vi.fn()
+    const prompt: TimelineNode = { kind: 'user-message', id: 'prompt', markdown: 'Investigate' }
+    const interim: TimelineNode = {
+      kind: 'assistant-message',
+      id: 'interim',
+      markdown: 'Interim result',
+      streaming: false,
+      turn: 1,
+      step: 1,
+      turnCompleted: true,
+      sequence: 2,
+      messageTime: new Date(2026, 11, 3, 23, 34, 0).getTime(),
+      turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    }
+    const viewFor = (running: boolean): ReactElement => (
+      <Timeline
+        sessionId="session-1"
+        nodes={[prompt, interim]}
+        streaming={running}
+        running={running}
+        {...(running ? { activeTurn: 1 } : {})}
+        performanceUsage="detailed"
+        onBranch={branch}
+        onFeedback={feedback}
+      />
+    )
+    const view = render(viewFor(true))
+    const footer = view.container.querySelector<HTMLElement>('.dsh-timeline__tail-footer')!
+    expect(footer.getAttribute('data-running')).toBe('true')
+    const status = within(footer).getByRole('status')
+    expect(status.textContent).toContain('Responding')
+    expect(status.closest('[inert]')).toBeNull()
+    const toolbar = within(footer).getByRole('toolbar', { name: 'Message actions' })
+    expect(toolbar.closest('[inert]')).toBeNull()
+    expect(within(toolbar).getByRole('button', { name: 'Copy' })).toHaveProperty('disabled', false)
+    expect(within(toolbar).getByRole('button', { name: 'Good response' })).toHaveProperty('disabled', false)
+    const fork = within(toolbar).getByRole('button', { name: 'Branch into a new conversation' })
+    expect(fork.getAttribute('aria-disabled')).toBeNull()
+    fireEvent.click(fork)
+    expect(branch).toHaveBeenCalledExactlyOnceWith(2)
+    expect(within(toolbar).getByRole('button', { name: 'Turn usage: Usage 15 tok' })).toBeDefined()
+    expect(toolbar.querySelector('time')).not.toBeNull()
+    expect(
+      screen
+        .getAllByRole('toolbar', { name: 'Message actions' })
+        .filter(
+          (element) => element.closest('.dsh-focused-turn__footer, .dsh-timeline__tail-footer') !== null,
+        ),
+    ).toEqual([toolbar])
+
+    view.rerender(viewFor(false))
+    expect(view.container.querySelector('.dsh-timeline__tail-footer')).toBe(footer)
+    expect(footer.getAttribute('data-running')).toBe('false')
+    expect(within(footer).queryByRole('status')).toBeNull()
+    expect(within(footer).getByRole('button', { name: 'Copy' })).toBeDefined()
+    expect(within(footer).getByRole('button', { name: 'Branch into a new conversation' })).toBeDefined()
+  })
+
   it('preserves mounted Markdown DOM and suppresses entrance flash when a durable ID replaces a live attempt ID', () => {
     const liveReply: TimelineNode = {
       kind: 'assistant-message',

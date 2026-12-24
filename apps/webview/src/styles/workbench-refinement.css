@@ -362,7 +362,7 @@
     .dsh-timeline__tail-actions,
     .dsh-timeline__message-stack:not(.dsh-timeline__message-stack--user)
   )
-  .dsh-message-actions:not(.dsh-message-actions--reserved) {
+  .dsh-message-actions {
   gap: 2px;
   margin-inline-start: -6px;
 }

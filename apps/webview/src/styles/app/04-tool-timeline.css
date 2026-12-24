@@ -444,8 +444,10 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   padding-inline: 0;
 }
 
-/* The live status and completed actions share one row; usage is one control
- * within the completed actions, never a separate disclosure underneath them. */
+/* The live status and completed actions share one row after settlement; usage
+ * is one control within the completed actions, never a separate disclosure
+ * underneath them. While a turn is still running, completed interim actions
+ * take the next row so they remain visible without covering live activity. */
 .dsh-timeline__tail-activity,
 .dsh-timeline__tail-complete {
   grid-area: 1 / 1;
@@ -460,11 +462,16 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
 }
 
 .dsh-timeline__tail-footer[data-running='true'] .dsh-timeline__tail-activity {
+  grid-area: 1 / 1;
   --dsh-tail-activity-delay: calc(
     45ms * var(--dsh-motion-duration-factor, 1) * var(--dsh-motion-system-factor, 1)
   );
   animation: dsh-tail-activity-in var(--dsh-motion-duration-standard) var(--dsh-motion-ease-enter)
     var(--dsh-tail-activity-delay) backwards;
+}
+
+.dsh-timeline__tail-footer[data-running='true'] .dsh-timeline__tail-complete {
+  grid-area: 2 / 1;
 }
 
 .dsh-timeline__tail-actions[data-open='true'][data-moving='false'] > .dsh-disclosure__inner {
@@ -502,6 +509,10 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   flex-wrap: nowrap;
 }
 
+.dsh-timeline__tail-footer[data-running='true'] .dsh-timeline__tail-actions .dsh-message-actions {
+  margin-block-start: var(--dsh-space-1);
+}
+
 .dsh-timeline__tail-actions .dsh-message-actions__feedback-status {
   min-inline-size: 0;
   overflow: hidden;
@@ -509,12 +520,9 @@ button.dsh-timeline__turn-terminal-title:focus-visible {
   white-space: nowrap;
 }
 
-.dsh-message-actions.dsh-message-actions--reserved > .dsh-message-actions__time {
-  margin-inline-start: 0;
-}
-
-/* Pin the live status strip while running; once settled, keep usage and actions
- * in normal flow strictly below the reply so their growth never overlaps text. */
+/* Pin the live footer, including actions on a completed interim reply, while
+ * running; once settled, keep usage and actions in normal flow strictly below
+ * the reply so their growth never overlaps text. */
 .dsh-timeline[data-scroll-follow='pinned'] .dsh-timeline__tail-footer[data-running='true'] {
   position: sticky;
   inset-block-end: 0;

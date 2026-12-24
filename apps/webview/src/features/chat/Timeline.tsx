@@ -1176,7 +1176,7 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       userTextFacts,
     ],
   )
-  const tailActions = running ? null : renderAnswerActions(footerAnswer, nodeRenderContext)
+  const tailActions = renderAnswerActions(footerAnswer, nodeRenderContext)
 
   useLayoutEffect(() => {
     const anchor = prependAnchorRef.current

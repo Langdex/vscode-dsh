@@ -155,6 +155,21 @@ describe('Running session title indicator', () => {
   })
 })
 
+describe('Running reply action row', () => {
+  it('places completed actions below live activity without sharing its grid slot while running', () => {
+    const running = ".dsh-timeline__tail-footer[data-running='true']"
+    expect(effective(appStyles, `${running} .dsh-timeline__tail-activity`, 'grid-area')).toBe('1 / 1')
+    expect(effective(appStyles, `${running} .dsh-timeline__tail-complete`, 'grid-area')).toBe('2 / 1')
+    expect(
+      effective(
+        appStyles,
+        `${running} .dsh-timeline__tail-actions .dsh-message-actions`,
+        'margin-block-start',
+      ),
+    ).toBe('var(--dsh-space-1)')
+  })
+})
+
 describe('Session switcher accent rail', () => {
   it('draws one shared rail hung off the row boxes', () => {
     const workspaceRail = '.dsh-session-switcher__workspace--active::before,'
