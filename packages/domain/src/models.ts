@@ -137,6 +137,12 @@ export interface ModelSelection {
   readonly reasoningLevel?: string
 }
 
+/** Provider/model route that produced one settled model response. */
+export interface TokenUsageRoute {
+  readonly provider: string
+  readonly model: string
+}
+
 /** Token accounting reported by DSH for one completed model step. */
 export interface TokenUsage {
   /** Input tokens not served from the provider cache. */

@@ -1,6 +1,6 @@
 import { Fragment, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { DisclosureChevron } from '@dsh-vscode/ui'
-import type { TimelineNode, TurnTokenUsage } from '@dsh-vscode/timeline'
+import type { TimelineNode } from '@dsh-vscode/timeline'
 import type {
   FeedbackCategory,
   MessageFeedbackItem,
@@ -45,13 +45,13 @@ import { formatEventPayload } from './timeline-projection.js'
 import type { FocusedAnswerNode } from './focused-timeline-projection.js'
 import { producedFilePaths, renderDeliverables, renderProducedFiles } from './timeline-produced-files.js'
 import { TurnChangesCard } from './TurnChangesCard.js'
+import { TurnUsagePopover } from './TurnUsagePopover.js'
 import { projectTurnChanges } from './turn-changes.js'
 import {
   assistantMetricsLabel,
   assistantNodeInProgress,
   branchUnavailableForNode,
   compactionMeta,
-  formatExactTokens,
   formatTriggerClock,
   reasoningExpandedChange,
   turnFailureLabel,
@@ -639,7 +639,6 @@ function renderAssistantTurn(
           renderProducedFiles(producedFiles, onOpenLink, t)
         )}
       </article>
-      {footerInTail ? null : renderAnswerUsage(node, context)}
       {focused || footerInTail ? null : renderAnswerActions(node, context)}
     </div>
   )
@@ -658,20 +657,35 @@ export function renderAnswerActions(
   const inProgress = assistantNodeInProgress(node)
   const actionsUnavailable = inProgress || (node.turn !== undefined && node.turnCompleted !== true)
   const hasText = node.markdown.trim() !== ''
-  if (!hasText && (node.images?.length ?? 0) === 0) return null
+  const usage = renderAnswerUsage(node, context)
   const timestamp =
     inProgress || node.messageTime === undefined ? null : <MessageTimestamp time={node.messageTime} />
-  if (!hasText || actionsUnavailable) return timestamp
+  if (!hasText || actionsUnavailable) {
+    if (usage === null) return hasText ? timestamp : null
+    return (
+      <div className="dsh-message-actions">
+        {usage}
+        {timestamp}
+      </div>
+    )
+  }
   // A new reply temporarily disables actions on earlier answers. Preserve
-  // those rows' heights while the reader is browsing the transcript.
+  // those rows' heights while the reader is browsing the transcript, and keep
+  // the settled consumption reading available on the same line.
   if (context.running)
-    return <div className="dsh-message-actions dsh-message-actions--reserved">{timestamp}</div>
+    return (
+      <div className="dsh-message-actions dsh-message-actions--reserved">
+        {usage}
+        {timestamp}
+      </div>
+    )
   const messageId = node.kind === 'assistant-turn' ? assistantMessageId(node) : node.id
   const branchSequence = node.turnEndSequence ?? node.sequence
   return (
     <MessageActions
       text={node.markdown}
       messageTime={node.messageTime}
+      usage={usage}
       {...feedbackActionProps(
         messageId,
         context.feedback,
@@ -750,7 +764,6 @@ function renderAssistantMessage(
           />
         )}
       </article>
-      {footerInTail ? null : renderAnswerUsage(node, context)}
       {focused || footerInTail ? null : renderAnswerActions(node, context)}
     </div>
   )
@@ -905,15 +918,7 @@ export function renderAnswerUsage(
 ): ReactElement | null {
   if (context.performanceUsage !== 'detailed' || node?.turnCompleted !== true || node.turnUsage === undefined)
     return null
-  const expandedId = `usage:${node.id}`
-  return (
-    <TurnUsageDisclosure
-      usage={node.turnUsage}
-      translate={context.t}
-      open={context.expandedDetails.has(expandedId)}
-      onOpenChange={reasoningExpandedChange(context.setExpandedDetails, expandedId)}
-    />
-  )
+  return <TurnUsagePopover usage={node.turnUsage} translate={context.t} />
 }
 
 function RetryDisclosure(props: {
@@ -1281,66 +1286,5 @@ function ContextInjectionEntry({
         </div>
       </AnimatedDisclosure>
     </li>
-  )
-}
-
-function TurnUsageDisclosure(props: {
-  readonly usage: TurnTokenUsage
-  readonly translate: Translate
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-}): ReactElement {
-  const { usage, translate, open } = props
-  const contentId = useId()
-  return (
-    <div className="dsh-timeline__turn-usage">
-      <button
-        type="button"
-        className="dsh-timeline__turn-usage-toggle"
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={(event) => {
-          preserveDisclosurePosition(event.currentTarget)
-          props.onOpenChange(!open)
-        }}
-      >
-        <DisclosureChevron expanded={open} />
-        {translate('timeline.tokenUsage')}
-      </button>
-      <AnimatedDisclosure id={contentId} open={open}>
-        <dl>
-          <div>
-            <dt>{translate('timeline.uncachedInputTokens')}</dt>
-            <dd>{formatExactTokens(usage.inputTokens)}</dd>
-          </div>
-          <div>
-            <dt>{translate('stats.output')}</dt>
-            <dd>{formatExactTokens(usage.outputTokens)}</dd>
-          </div>
-          {usage.cacheReadTokens === undefined ? null : (
-            <div>
-              <dt>{translate('stats.cacheRead')}</dt>
-              <dd>{formatExactTokens(usage.cacheReadTokens)}</dd>
-            </div>
-          )}
-          {usage.cacheWriteTokens === undefined ? null : (
-            <div>
-              <dt>{translate('stats.cacheWrite')}</dt>
-              <dd>{formatExactTokens(usage.cacheWriteTokens)}</dd>
-            </div>
-          )}
-          {usage.reasoningTokens === undefined ? null : (
-            <div>
-              <dt>{translate('stats.reasoning')}</dt>
-              <dd>{formatExactTokens(usage.reasoningTokens)}</dd>
-            </div>
-          )}
-          <div>
-            <dt>{translate('timeline.totalTokens')}</dt>
-            <dd>{formatExactTokens(usage.totalTokens)}</dd>
-          </div>
-        </dl>
-      </AnimatedDisclosure>
-    </div>
   )
 }

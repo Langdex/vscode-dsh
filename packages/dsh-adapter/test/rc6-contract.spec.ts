@@ -532,6 +532,7 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     ).toMatchObject({
       type: 'message.completed',
       usage: { inputTokens: 9, outputTokens: 4, totalTokens: 14 },
+      usageRoute: { provider: 'provider-a', model: 'model-a' },
     })
     expect(
       rc6Mapper.event('assistant/message', {
@@ -541,6 +542,7 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     ).toMatchObject({
       type: 'message.completed',
       usage: { inputTokens: 7, outputTokens: 2, totalTokens: 11, cacheReadTokens: 2 },
+      usageRoute: { provider: 'provider-a', model: 'model-a' },
     })
   })
 
@@ -563,6 +565,67 @@ describe('DeepSeek Harness 0.1.0-rc.6 contract', () => {
     })
     expect(event).toMatchObject({ type: 'message.completed' })
     if (event.type === 'message.completed') expect(event.usage).toBeUndefined()
+  })
+
+  it('attributes token samples only to the assistant message that reports them', () => {
+    const mapped = [
+      rc6Mapper.event('assistant/message', {
+        sessionId: 's1',
+        data: {
+          turn: 1,
+          step: 1,
+          message: {
+            id: 'assistant-1',
+            content: [{ type: 'text', text: 'Answer' }],
+            source: { provider: 'provider-a', model: 'model-a' },
+          },
+          usage: { inputTokens: 9, outputTokens: 4, totalTokens: 14 },
+        },
+      }),
+      rc6Mapper.event('assistant/attempt', {
+        sessionId: 's1',
+        data: {
+          turn: 1,
+          step: 1,
+          message: {
+            id: 'assistant-attempt',
+            content: [{ type: 'text', text: 'Retry' }],
+            source: { provider: 'provider-a', model: 'model-a' },
+          },
+          usage: { inputTokens: 3, outputTokens: 1, totalTokens: 4 },
+        },
+      }),
+      rc6Mapper.event('message/completed', {
+        sessionId: 's1',
+        data: {
+          turn: 1,
+          step: 1,
+          message: {
+            id: 'assistant-legacy',
+            content: [{ type: 'text', text: 'Legacy' }],
+            source: { provider: 'provider-b', model: 'model-b' },
+          },
+          usage: { inputTokens: 2, outputTokens: 1, totalTokens: 3 },
+        },
+      }),
+      rc6Mapper.event('assistant/message', {
+        sessionId: 's1',
+        data: {
+          turn: 1,
+          step: 1,
+          message: {
+            id: 'assistant-unattributed',
+            content: [{ type: 'text', text: 'Unattributed' }],
+            source: { provider: '', model: 'model-a' },
+          },
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        },
+      }),
+    ]
+    expect(mapped[0]).toMatchObject({ usageRoute: { provider: 'provider-a', model: 'model-a' } })
+    expect(mapped[1]).not.toHaveProperty('usageRoute')
+    expect(mapped[2]).not.toHaveProperty('usageRoute')
+    expect(mapped[3]).not.toHaveProperty('usageRoute')
   })
 
   it('keeps a provider failure message longer than 320 characters', () => {

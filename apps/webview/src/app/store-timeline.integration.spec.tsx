@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ReactElement } from 'react'
 import type { HostMessage } from '@dsh-vscode/webview-protocol'
@@ -921,7 +921,7 @@ describe('Store to Timeline streamed rendering', () => {
     store.dispose()
   })
 
-  it('carries RC2 attempt usage through retry history into the completed Turn disclosure', async () => {
+  it('carries RC2 attempt usage through retry history into the completed Turn details', async () => {
     const client = new StreamClient()
     const store = createAppStore(client as unknown as ProtocolClient)
     await store.openSession('session-stream')
@@ -983,10 +983,16 @@ describe('Store to Timeline streamed rendering', () => {
         performanceUsage="detailed"
       />,
     )
-    fireEvent.click(view.getByText('Token usage'))
-    expect(view.getByText('Uncached input tokens')).toBeDefined()
-    expect(view.getByText('10')).toBeDefined()
-    expect(view.getByText('18')).toBeDefined()
+    const trigger = view.getByRole('button', { name: 'Turn usage: Usage 18 tok' })
+    expect(trigger.textContent).toBe('Usage 18 tok')
+    fireEvent.click(trigger)
+    const dialog = view.getByRole('dialog', { name: 'Turn usage' })
+    expect(dialog.querySelector('.dsh-stats-dialog__summary')?.textContent).toBe('18 tok')
+    expect(within(dialog).getByText('Uncached input').nextElementSibling?.textContent).toBe('10 tok')
+    expect(within(dialog).getByText('Output').nextElementSibling?.textContent).toBe('5 tok')
+    expect(within(dialog).getByText('Cache read').nextElementSibling?.textContent).toBe('3 tok')
+    expect(within(dialog).getByText('Cache write').nextElementSibling?.textContent).toBe('0')
+    expect(within(dialog).queryByText('Model')).toBeNull()
     expect(view.container.textContent).toContain('Answer')
     store.dispose()
   })

@@ -903,7 +903,6 @@ it.skipIf(browser === undefined)(
         const indicators = (await evaluate(`(async () => {
           const nextFrame = () => new Promise(requestAnimationFrame);
           const chevron = '.dsh-disclosure-chevron';
-          const usage = document.querySelector('.dsh-timeline__turn-usage-toggle');
           const turn = document.querySelector('.dsh-focused-turn__summary');
           const reading = [];
           async function waitForMotion() {
@@ -934,7 +933,6 @@ it.skipIf(browser === undefined)(
             reading.push({ label, duration, easing, width, height, initiallyOpen, start, samples });
           }
           await waitForMotion();
-          await check('Token usage', usage);
           await check('work log', turn);
           const process = document.querySelector('.dsh-focused-turn__process');
           await check('reasoning', process.querySelector('.dsh-timeline__reasoning-toggle'));
@@ -1264,7 +1262,7 @@ it.skipIf(browser === undefined)(
               max: viewport.scrollHeight - viewport.clientHeight,
               gap: viewport.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom,
               footer: footer.getBoundingClientRect().height,
-              usage: footer.querySelector('.dsh-timeline__turn-usage-toggle') !== null });
+              usage: footer.querySelector('.dsh-timeline__turn-usage button') !== null });
             if (frames.length === 1) window.finishReply(${JSON.stringify(scenario)});
             if (time - started < ${scenario.order === 'async content resize' ? 1550 : scenario.order === 'late turn end' || scenario.produced ? 900 : 520}) requestAnimationFrame(sample);
             else resolve(frames);

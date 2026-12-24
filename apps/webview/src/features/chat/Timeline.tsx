@@ -47,7 +47,7 @@ import {
   type TimelineNodeRenderContext,
 } from './timeline-shared.js'
 import { StreamingActivity } from './StreamingActivity.js'
-import { CompactionSummaryDialog, renderAnswerActions, renderAnswerUsage } from './timeline-renderers.js'
+import { CompactionSummaryDialog, renderAnswerActions } from './timeline-renderers.js'
 import { TimelineRow } from './TimelineRow.js'
 import { ToolLinkErrorDialog } from './ToolLinkErrorDialog.js'
 import {
@@ -1135,7 +1135,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
       userTextFacts,
     ],
   )
-  const tailUsage = running ? null : renderAnswerUsage(footerAnswer, nodeRenderContext)
   const tailActions = running ? null : renderAnswerActions(footerAnswer, nodeRenderContext)
 
   useLayoutEffect(() => {
@@ -1390,12 +1389,6 @@ export const Timeline = memo(function Timeline(props: TimelineProps): ReactEleme
                 />
               </div>
               <div className="dsh-timeline__tail-complete">
-                <AnimatedDisclosure
-                  className="dsh-timeline__tail-usage dsh-scale-transition"
-                  open={tailUsage !== null}
-                >
-                  {tailUsage}
-                </AnimatedDisclosure>
                 <AnimatedDisclosure
                   className="dsh-timeline__tail-actions dsh-scale-transition"
                   open={tailActions !== null}

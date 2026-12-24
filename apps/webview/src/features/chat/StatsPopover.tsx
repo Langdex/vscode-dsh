@@ -34,7 +34,13 @@ export function StatsPopover(props: {
   useDismissibleLayer({
     open,
     refs: [anchorRef, panelRef],
-    onDismiss: () => props.onOpenChange(false),
+    onDismiss: () => {
+      // Restore focus before the portal is removed; an outside pointer would
+      // otherwise leave focus on the document body after the dialog unmounts.
+      const panel = panelRef.current
+      if (panel?.contains(document.activeElement)) anchorRef.current?.focus()
+      props.onOpenChange(false)
+    },
     onEscape: () => {
       props.onOpenChange(false)
       anchorRef.current?.focus()

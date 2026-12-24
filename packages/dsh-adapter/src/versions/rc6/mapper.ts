@@ -47,6 +47,7 @@ import {
 import {
   assistantMessageId,
   assistantModelLabel,
+  assistantUsageRoute,
   contentText,
   contextInjectionLabels,
   messageImages,
@@ -337,6 +338,7 @@ export const rc6Mapper = {
         const usage = hasDeclaredUsage
           ? tokenUsage(data.usage ?? message.usage ?? envelope.usage)
           : assistantStreamUsage(data.stream)
+        const usageRoute = name === 'assistant/message' ? assistantUsageRoute(message) : undefined
         const turn = eventIndex(data.turn)
         const step = eventIndex(data.step)
         const time = eventTimestamp(envelope.time ?? data.time)
@@ -349,6 +351,7 @@ export const rc6Mapper = {
           ...(modelLabel === undefined ? {} : { modelLabel }),
           ...(images.length === 0 ? {} : { images }),
           ...(usage === undefined ? {} : { usage }),
+          ...(usageRoute === undefined ? {} : { usageRoute }),
           ...(turn === undefined ? {} : { turn }),
           ...(step === undefined ? {} : { step }),
           ...(time === undefined ? {} : { time }),

@@ -532,7 +532,7 @@ describe('Timeline', () => {
     const canvas = container.querySelector('.dsh-timeline > .dsh-timeline__content > .dsh-timeline__canvas')
     const shell = container.querySelector('.dsh-timeline-shell')
     const status = container.querySelector('.dsh-timeline__streaming-status')
-    const footer = status?.closest('.dsh-timeline__tail-footer')
+    const footer = status?.closest<HTMLElement>('.dsh-timeline__tail-footer')
     expect(canvas?.nextElementSibling).toBe(footer)
     expect(footer?.getAttribute('data-running')).toBe('true')
     expect(shell?.getAttribute('data-tail-footer-pinned')).toBe('true')
@@ -541,7 +541,7 @@ describe('Timeline', () => {
     expect(canvas?.nextElementSibling).toBe(footer)
     expect(footer?.getAttribute('data-running')).toBe('false')
     expect(status?.parentElement?.hasAttribute('inert')).toBe(true)
-    expect(screen.queryByText('Token usage')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Turn usage:/ })).toBeNull()
 
     const completed = {
       ...reply,
@@ -550,19 +550,24 @@ describe('Timeline', () => {
       turnUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
     }
     rerender(<Timeline sessionId="session-1" nodes={[completed]} streaming={false} />)
-    const usage = screen.getByRole('button', { name: 'Token usage', expanded: false })
-    expect(footer?.contains(usage)).toBe(true)
-    const usagePanel = document.getElementById(usage.getAttribute('aria-controls') ?? '')
-    expect(usagePanel?.hasAttribute('inert')).toBe(true)
-    expect(usagePanel?.closest('details')).toBeNull()
+    const usage = within(footer!).getByRole('button', { name: 'Turn usage: Usage 15 tok' })
+    expect(usage.getAttribute('aria-expanded')).toBe('false')
+    expect(usage.closest('.dsh-message-actions')).not.toBeNull()
+    expect(within(footer!).getByRole('button', { name: 'Copy' })).toBeDefined()
+    const copy = within(footer!).getByRole('button', { name: 'Copy' })
+    expect(copy.compareDocumentPosition(usage) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
     fireEvent.click(usage)
     expect(usage.getAttribute('aria-expanded')).toBe('true')
-    expect(usagePanel?.getAttribute('data-open')).toBe('true')
+    const dialog = screen.getByRole('dialog', { name: 'Turn usage' })
+    expect(dialog.textContent).toContain('15 tok')
+    expect(footer?.contains(dialog)).toBe(false)
 
     const nextPrompt: TimelineNode = { kind: 'user-message', id: 'next', markdown: 'Next question' }
     rerender(<Timeline sessionId="session-1" nodes={[completed, nextPrompt]} streaming activeTurn={2} />)
-    const expandedUsage = screen.getByRole('button', { name: 'Token usage', expanded: true })
-    expect(canvas?.contains(expandedUsage)).toBe(true)
+    const rowUsage = screen.getByRole('button', { name: 'Turn usage: Usage 15 tok' })
+    expect(canvas?.contains(rowUsage)).toBe(true)
     expect(footer?.querySelector('.dsh-timeline__turn-usage')).toBeNull()
   })
 
@@ -923,19 +928,29 @@ describe('Timeline', () => {
       <Timeline sessionId="session-1" nodes={nodes} streaming={false} performanceUsage="detailed" />,
     )
 
-    fireEvent.click(screen.getByText('Token usage'))
-    expect(screen.getByText('Uncached input tokens')).toBeDefined()
-    expect(screen.getByText('10')).toBeDefined()
-    expect(screen.getByText('9')).toBeDefined()
-    expect(screen.getByText('25')).toBeDefined()
-    expect(screen.getByText('4')).toBeDefined()
-    expect(screen.getByText('2')).toBeDefined()
-    expect(screen.getByText('3')).toBeDefined()
+    const trigger = screen.getByRole('button', { name: 'Turn usage: Usage 25 tok' })
+    expect(trigger.textContent).toBe('Usage 25 tok')
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Turn usage' })
+    expect(dialog.querySelector('.dsh-stats-dialog__summary')?.textContent).toBe('25 tok')
+    expect(
+      Array.from(dialog.querySelectorAll('dl > div'), (row) => [
+        row.querySelector('dt')?.textContent,
+        row.querySelector('dd')?.textContent,
+      ]),
+    ).toEqual([
+      ['Cache hit', '25%'],
+      ['Uncached input', '10 tok'],
+      ['Cache read', '4 tok'],
+      ['Cache write', '2'],
+      ['Output', '9 tok (Reasoning 3)'],
+    ])
 
     view.rerender(
       <Timeline sessionId="session-1" nodes={nodes} streaming={false} performanceUsage="compact" />,
     )
-    expect(screen.queryByText('Token usage')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Turn usage:/ })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Turn usage' })).toBeNull()
 
     const completedNode = nodes[0]
     if (completedNode === undefined || completedNode.kind !== 'assistant-message')
@@ -948,7 +963,7 @@ describe('Timeline', () => {
         performanceUsage="detailed"
       />,
     )
-    expect(screen.queryByText('Token usage')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Turn usage:/ })).toBeNull()
   })
 
   it('projects hidden session-reference context onto the preceding user turn', () => {

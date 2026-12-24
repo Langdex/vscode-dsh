@@ -1,5 +1,5 @@
 import type { WorkflowSummary } from './advanced.js'
-import type { AgentConfiguration, ModelSelection, TokenUsage, ToolMode } from './models.js'
+import type { AgentConfiguration, ModelSelection, TokenUsage, TokenUsageRoute, ToolMode } from './models.js'
 import type { PromptAttachment, QueuedInput, SessionProjectionSnapshot } from './sessions.js'
 import type { PermissionRequest, ToolCallView, UserQuestion } from './tools.js'
 import type { UserQuestionReplyView } from './user-questions.js'
@@ -314,6 +314,8 @@ type BackendEventPayload =
       readonly modelLabel?: string
       readonly images?: readonly MessageImageReference[]
       readonly usage?: TokenUsage
+      /** Set only when this final assistant message directly attributes its sample to a model route. */
+      readonly usageRoute?: TokenUsageRoute
       readonly turn?: number
       readonly step?: number
       /** Epoch milliseconds from the durable DSH event. */

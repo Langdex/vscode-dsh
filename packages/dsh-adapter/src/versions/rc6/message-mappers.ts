@@ -4,6 +4,7 @@ import type {
   QuestionChoice,
   TimedUserQuestionAnswerItem,
   TokenUsage,
+  TokenUsageRoute,
   TurnEndFailure,
   TurnEndReasonKind,
   UserQuestionItem,
@@ -155,6 +156,21 @@ function safeFailureText(value: unknown): string | undefined {
 
 function safeFailureCode(value: unknown): string | undefined {
   return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/u.test(value) ? value : undefined
+}
+
+/** Route attribution is available only on the settled assistant message itself. */
+export function assistantUsageRoute(message: Record<string, unknown>): TokenUsageRoute | undefined {
+  const source = objectOrUndefined(message.source)
+  const provider = source?.provider
+  const model = source?.model
+  if (
+    typeof provider !== 'string' ||
+    provider.trim() === '' ||
+    typeof model !== 'string' ||
+    model.trim() === ''
+  )
+    return undefined
+  return { provider, model }
 }
 
 export function assistantMessageId(data: Record<string, unknown>, message?: Record<string, unknown>): string {

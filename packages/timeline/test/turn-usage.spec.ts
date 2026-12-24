@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BackendEvent, TokenUsage } from '@dsh-vscode/domain'
+import type { BackendEvent, TokenUsage, TokenUsageRoute } from '@dsh-vscode/domain'
 import { reduceTimelineBatch } from '../src/reducer.js'
 import type { TimelineNode, TimelineState } from '../src/nodes.js'
 
@@ -49,6 +49,7 @@ function messageCompleted(
   step: number,
   tokenUsage: TokenUsage | undefined,
   markdown = 'Answer',
+  usageRoute?: TokenUsageRoute,
 ): BackendEvent {
   return {
     type: 'message.completed',
@@ -58,6 +59,7 @@ function messageCompleted(
     step,
     ...(markdown === '' ? {} : { markdown }),
     ...(tokenUsage === undefined ? {} : { usage: tokenUsage }),
+    ...(usageRoute === undefined ? {} : { usageRoute }),
   }
 }
 
@@ -152,6 +154,62 @@ describe('completed Turn usage evidence', () => {
       }),
     )
     expect(assistantNodes(state)).toHaveLength(1)
+  })
+
+  it('aggregates provider/model routes in first-seen order for a fully attributed turn', () => {
+    const routeA = { provider: 'provider-a', model: 'model-a' }
+    const routeB = { provider: 'provider-b', model: 'model-b' }
+    const state = replay([
+      turnStarted(),
+      stepStarted(1),
+      messageCompleted(1, usage(1, 1), '', routeA),
+      stepEnded(1),
+      stepStarted(2),
+      messageCompleted(2, usage(2, 2), '', routeB),
+      stepEnded(2),
+      stepStarted(3),
+      messageCompleted(3, usage(3, 3), 'Final', routeA),
+      stepEnded(3),
+      turnEnded(),
+    ])
+
+    expect(assistantNodes(state).at(-1)?.turnUsage).toEqual({
+      inputTokens: 6,
+      outputTokens: 6,
+      totalTokens: 12,
+      routes: [routeA, routeB],
+    })
+  })
+
+  it('omits routes when any contributing attempt lacks provider/model attribution', () => {
+    const state = replay([
+      turnStarted(),
+      stepStarted(1),
+      messageCompleted(1, usage(4, 2), '', { provider: 'provider-a', model: 'model-a' }),
+      stepEnded(1),
+      stepStarted(2),
+      messageCompleted(2, usage(6, 3)),
+      stepEnded(2),
+      turnEnded(),
+    ])
+
+    const completed = assistantNodes(state).at(-1)?.turnUsage
+    expect(completed).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 })
+    expect(completed).not.toHaveProperty('routes')
+  })
+
+  it('drops malformed route metadata without discarding valid token totals', () => {
+    const state = replay([
+      turnStarted(),
+      stepStarted(1),
+      messageCompleted(1, usage(10, 5), 'Final', { provider: 'provider-a', model: '' }),
+      stepEnded(1),
+      turnEnded(),
+    ])
+
+    const completed = assistantNodes(state).at(-1)?.turnUsage
+    expect(completed).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 })
+    expect(completed).not.toHaveProperty('routes')
   })
 
   it('requires exact totals or both cache buckets for every attempt', () => {

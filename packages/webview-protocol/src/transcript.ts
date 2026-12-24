@@ -43,6 +43,7 @@ const usage = z
     reasoningTokens: count.optional(),
   })
   .strict()
+const usageRoute = z.object({ provider: text.min(1), model: text.min(1) }).strict()
 const image = z
   .object({
     attachmentId: id,
@@ -283,7 +284,9 @@ export const transcriptNodeSchema = z.discriminatedUnion('kind', [
       turn: count.optional(),
       step: count.optional(),
       turnCompleted: z.boolean().optional(),
-      turnUsage: usage.extend({ totalTokens: count }).optional(),
+      turnUsage: usage
+        .extend({ totalTokens: count, routes: z.array(usageRoute).max(256).optional() })
+        .optional(),
       modelLabel: opt,
       usage: usage.optional(),
       images,

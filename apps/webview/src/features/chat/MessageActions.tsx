@@ -1,5 +1,14 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useId, useCallback, useRef, useState, type FormEvent, type ReactElement } from 'react'
+import {
+  useEffect,
+  useId,
+  useCallback,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import type { FeedbackCategory, MessageFeedbackItem, MessageFeedbackRating } from '@dsh-vscode/domain'
 import { useI18n, type Translate } from '../../i18n.js'
 import { Icon } from '../../ui/Icon.js'
@@ -19,6 +28,8 @@ const FEEDBACK_CATEGORIES = [
 export interface MessageActionsProps {
   readonly text: string
   readonly messageTime?: number | undefined
+  /** Settled consumption reading shown beside the other answer controls. */
+  readonly usage?: ReactNode
   readonly onBranch?: (() => void) | undefined
   readonly branchUnavailable?: boolean | undefined
   readonly feedbackRating?: MessageFeedbackRating | undefined
@@ -326,6 +337,7 @@ export function MessageActions(props: MessageActionsProps): ReactElement {
             <Icon name="fork" />
           </button>
         )}
+        {props.usage === undefined ? null : props.usage}
         {props.messageTime === undefined ? null : <MessageTimestamp time={props.messageTime} />}
       </div>
       {dialogRating === undefined || typeof document === 'undefined'

@@ -6,6 +6,53 @@ import {
   webviewRequestSchema,
 } from './schemas.js'
 import { featureHostEventSchema, featureRequestSchema, featureResponseSchema } from './feature-schemas.js'
+import { transcriptNodeSchema } from './transcript.js'
+
+describe('turn usage route protocol', () => {
+  const assistantMessage = (turnUsage: Record<string, unknown>): Record<string, unknown> => ({
+    kind: 'assistant-message',
+    id: 'assistant-usage-1',
+    markdown: 'Answer',
+    streaming: false,
+    turnCompleted: true,
+    turnUsage,
+  })
+
+  it('carries ordered provider/model routes with exact Turn usage', () => {
+    const parsed = transcriptNodeSchema.safeParse(
+      assistantMessage({
+        inputTokens: 10,
+        outputTokens: 5,
+        totalTokens: 20,
+        cacheReadTokens: 3,
+        routes: [
+          { provider: 'provider-a', model: 'model-a' },
+          { provider: 'provider-b', model: 'model-b' },
+        ],
+      }),
+    )
+    expect(parsed.success).toBe(true)
+    if (parsed.success && parsed.data.kind === 'assistant-message')
+      expect(parsed.data.turnUsage?.routes).toEqual([
+        { provider: 'provider-a', model: 'model-a' },
+        { provider: 'provider-b', model: 'model-b' },
+      ])
+  })
+
+  it.each([
+    ['empty provider', [{ provider: '', model: 'model-a' }]],
+    ['empty model', [{ provider: 'provider-a', model: '' }]],
+    ['non-string route', [{ provider: 1, model: 'model-a' }]],
+    ['extra route field', [{ provider: 'provider-a', model: 'model-a', endpoint: 'https://secret' }]],
+    ['non-array routes', { provider: 'provider-a', model: 'model-a' }],
+    ['too many routes', Array.from({ length: 257 }, (_, index) => ({ provider: 'p', model: String(index) }))],
+  ])('rejects %s in turn usage routes', (_name, routes) => {
+    const result = transcriptNodeSchema.safeParse(
+      assistantMessage({ inputTokens: 10, outputTokens: 5, totalTokens: 15, routes }),
+    )
+    expect(result.success).toBe(false)
+  })
+})
 
 describe('generic Webview host response values', () => {
   it('carries bounded session-search completeness metadata in the generic host result', () => {

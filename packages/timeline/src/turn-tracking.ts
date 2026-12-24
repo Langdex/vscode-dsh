@@ -1,4 +1,4 @@
-import type { TokenUsage } from '@dsh-vscode/domain'
+import type { TokenUsage, TokenUsageRoute } from '@dsh-vscode/domain'
 import type { AssistantTiming, TimelineState, TurnUsageTracking } from './nodes.js'
 
 type Snapshot = Pick<
@@ -23,6 +23,7 @@ interface TurnTracking {
     step: number | undefined,
     usage: TokenUsage | undefined,
     settlement: 'attempt-settled' | 'message-settled',
+    route?: TokenUsageRoute,
   ) => void
   readonly scheduleUsageRetry: (turn: number, step: number, id: string, attempt: number) => void
   readonly startUsageRetry: (turn: number, step: number, id: string, attempt: number) => void
@@ -88,6 +89,7 @@ export function createTurnTracking(state: Snapshot): TurnTracking {
     step: number | undefined,
     usage: TokenUsage | undefined,
     settlement: 'attempt-settled' | 'message-settled',
+    route?: TokenUsageRoute,
   ): void => {
     const tracking = readTurnUsage(turn)
     if (tracking === undefined) return
@@ -99,7 +101,10 @@ export function createTurnTracking(state: Snapshot): TurnTracking {
     writeTurnUsage(turn, {
       ...tracking,
       invalid: tracking.invalid || usage === undefined,
-      attempts: usage === undefined ? tracking.attempts : [...tracking.attempts, usage],
+      attempts:
+        usage === undefined
+          ? tracking.attempts
+          : [...tracking.attempts, route === undefined ? usage : { ...usage, route }],
       active: { step, state: settlement },
     })
   }

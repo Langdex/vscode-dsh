@@ -11,7 +11,7 @@ import { ContentFlow } from '../../components/common/index.js'
 import { FinishedTurnContext } from './ReasoningDisclosure.js'
 import { focusedReasoningSummary } from './reasoning-preview.js'
 import { Icon } from '../../ui/Icon.js'
-import { renderAnswerActions, renderAnswerUsage, renderTimelineNode } from './timeline-renderers.js'
+import { renderAnswerActions, renderTimelineNode } from './timeline-renderers.js'
 import { assistantBlocksFromAggregates, type TimelineNodeRenderContext } from './timeline-shared.js'
 import {
   hasFocusedBody,
@@ -45,7 +45,6 @@ export function FocusedTurn(props: {
   const live = node.live === true && props.interrupted !== true
   // The footer describes the original closing reply, regardless of display segments.
   const answerActions = props.footerInTail === true ? null : renderAnswerActions(node.answer, context)
-  const answerUsage = props.footerInTail === true ? null : renderAnswerUsage(node.answer, context)
   const parts = (segments: readonly FocusedContent[]): ReactElement[] =>
     segments.map((part, index) =>
       part.kind === 'process' ? (
@@ -66,9 +65,8 @@ export function FocusedTurn(props: {
   const footer = (
     <AnimatedDisclosure
       className="dsh-focused-turn__footer dsh-scale-transition"
-      open={answerUsage !== null || answerActions !== null}
+      open={answerActions !== null}
     >
-      {answerUsage}
       {answerActions}
     </AnimatedDisclosure>
   )

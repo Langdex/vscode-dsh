@@ -491,7 +491,7 @@ export function reduceTimeline(
     case 'message.completed': {
       if (event.turn !== undefined) openTurn(event.turn)
       if (event.turn === undefined) invalidateTurnUsage(turnTracking.activeTurn)
-      else settleUsageAttempt(event.turn, event.step, event.usage, 'message-settled')
+      else settleUsageAttempt(event.turn, event.step, event.usage, 'message-settled', event.usageRoute)
       const turnClosed = event.turn !== undefined && hasClosedTurn(event.turn)
       if (turnClosed && event.turn !== undefined) {
         invalidateTurnTail(nodes, event.turn)

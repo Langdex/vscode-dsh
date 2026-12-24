@@ -1,4 +1,4 @@
-import type { TokenUsage } from '@dsh-vscode/domain'
+import type { TokenUsage, TokenUsageRoute } from '@dsh-vscode/domain'
 
 import type { TurnTokenUsage, TurnUsageTracking } from './nodes.js'
 
@@ -21,6 +21,7 @@ export function completeTurnUsage(tracking: TurnUsageTracking | undefined): Turn
   const cacheReadTokens = safeOptionalTokenSum(completeAttempts.map((item) => item.cacheReadTokens))
   const cacheWriteTokens = safeOptionalTokenSum(completeAttempts.map((item) => item.cacheWriteTokens))
   const reasoningTokens = safeOptionalTokenSum(completeAttempts.map((item) => item.reasoningTokens))
+  const routes = attributedRoutes(completeAttempts)
   return {
     inputTokens,
     outputTokens,
@@ -28,7 +29,23 @@ export function completeTurnUsage(tracking: TurnUsageTracking | undefined): Turn
     ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
     ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
     ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+    ...(routes === undefined ? {} : { routes }),
   }
+}
+
+/** A Turn names its routes only when every contributing attempt names one. */
+function attributedRoutes(
+  attempts: readonly NormalizedUsageAttempt[],
+): readonly TokenUsageRoute[] | undefined {
+  if (attempts.some((attempt) => attempt.route === undefined)) return undefined
+  const routes = new Map<string, TokenUsageRoute>()
+  for (const attempt of attempts) {
+    const route = attempt.route
+    if (route === undefined) return undefined
+    const key = `${route.provider}\u0000${route.model}`
+    if (!routes.has(key)) routes.set(key, route)
+  }
+  return routes.size === 0 ? undefined : [...routes.values()]
 }
 
 interface NormalizedUsageAttempt {
@@ -38,10 +55,21 @@ interface NormalizedUsageAttempt {
   readonly cacheReadTokens?: number
   readonly cacheWriteTokens?: number
   readonly reasoningTokens?: number
+  readonly route?: TokenUsageRoute
 }
 
-function normalizeUsageAttempt(usage: TokenUsage): NormalizedUsageAttempt | undefined {
-  const { inputTokens, outputTokens, totalTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens } = usage
+function normalizeUsageAttempt(
+  usage: TokenUsage & { readonly route?: TokenUsageRoute },
+): NormalizedUsageAttempt | undefined {
+  const {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
+    route,
+  } = usage
   if (!isTokenCount(inputTokens) || !isTokenCount(outputTokens)) return undefined
   if (cacheReadTokens !== undefined && !isTokenCount(cacheReadTokens)) return undefined
   if (cacheWriteTokens !== undefined && !isTokenCount(cacheWriteTokens)) return undefined
@@ -67,6 +95,7 @@ function normalizeUsageAttempt(usage: TokenUsage): NormalizedUsageAttempt | unde
     if (derivedTotal === undefined) return undefined
     exactTotal = derivedTotal
   }
+  const normalizedRoute = normalizeRoute(route)
   return {
     inputTokens,
     outputTokens,
@@ -74,7 +103,21 @@ function normalizeUsageAttempt(usage: TokenUsage): NormalizedUsageAttempt | unde
     ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
     ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
     ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+    ...(normalizedRoute === undefined ? {} : { route: normalizedRoute }),
   }
+}
+
+function normalizeRoute(route: TokenUsageRoute | undefined): TokenUsageRoute | undefined {
+  if (route === undefined) return undefined
+  const { provider, model } = route
+  if (
+    typeof provider !== 'string' ||
+    provider.trim() === '' ||
+    typeof model !== 'string' ||
+    model.trim() === ''
+  )
+    return undefined
+  return { provider, model }
 }
 
 function isTokenCount(value: number): boolean {

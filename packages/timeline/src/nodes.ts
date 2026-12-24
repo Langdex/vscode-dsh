@@ -8,6 +8,7 @@ import type {
   TeamActivityView,
   TodoView,
   TokenUsage,
+  TokenUsageRoute,
   ToolCallView,
   TurnEndFailure,
   UserQuestionReplyView,
@@ -183,16 +184,23 @@ export interface TimelineState {
   readonly closedTurns?: readonly number[]
 }
 
+/** One settled sample plus the route reported by the message that produced it. */
+export interface TurnUsageAttempt extends TokenUsage {
+  readonly route?: TokenUsageRoute
+}
+
 /** Exact aggregate for a completed Turn with complete structured attempt evidence. */
 export interface TurnTokenUsage extends TokenUsage {
   readonly totalTokens: number
+  /** Ordered provider/model routes, present only when every contributing sample is attributed. */
+  readonly routes?: readonly TokenUsageRoute[]
 }
 
 /** Evidence needed before a completed Turn may expose an aggregate usage row. */
 export interface TurnUsageTracking {
   readonly turnStarted: boolean
   readonly invalid: boolean
-  readonly attempts: readonly TokenUsage[]
+  readonly attempts: readonly TurnUsageAttempt[]
   readonly active?: {
     readonly step: number
     readonly state: 'open' | 'attempt-settled' | 'retry-scheduled' | 'message-settled'
