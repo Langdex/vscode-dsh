@@ -550,7 +550,7 @@ const useAppControllerImpl = () => {
   const sessionOnOpen = useStableCallback((sessionId: string): void => {
     setError(undefined)
     void store
-      .openSession(sessionId)
+      .openSession(sessionId, 'select')
       .then(() => {
         const latest = store.getState()
         const reading = latest.sessions.find((row) => row.id === sessionId)?.reading

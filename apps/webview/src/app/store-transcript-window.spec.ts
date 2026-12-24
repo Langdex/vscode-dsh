@@ -362,6 +362,37 @@ describe('Webview installs Host windows', () => {
     }
   })
 
+  it('keeps loaded pages on reselection and resets scroll only when a reopen drops them', async () => {
+    const client = new Client()
+    const store = createAppStore(client as unknown as ProtocolClient)
+    try {
+      await store.openSession('s', 'select')
+      client.navigate = () =>
+        Promise.resolve({
+          ...window('s', 2),
+          delivery: 'prepend',
+          nodes: [{ kind: 'assistant-message', id: 'older', markdown: 'Older reply', streaming: false }],
+          beforeSequence: 0,
+          hasMore: false,
+        })
+      await store.loadOlderHistory()
+      const { timeline, transcript, timelineResetKey } = store.getState()
+      expect(timeline.nodes[0]).toMatchObject({ markdown: 'Older reply' })
+      await store.openSession('s', 'select')
+      expect(client.requests.filter((request) => request.type === 'session.open')).toHaveLength(1)
+      expect(store.getState().timeline).toBe(timeline)
+      expect(store.getState().transcript).toBe(transcript)
+      expect(store.getState().timelineResetKey).toBe(timelineResetKey)
+
+      await store.openSession('s')
+      expect(store.getState().timelineResetKey).toBe((timelineResetKey ?? 0) + 1)
+      await store.openSession('s')
+      expect(store.getState().timelineResetKey).toBe((timelineResetKey ?? 0) + 1)
+    } finally {
+      store.dispose()
+    }
+  })
+
   it('ignores a latest response that finishes after reopening the same session', async () => {
     const client = new Client()
     let finish!: (value: unknown) => void

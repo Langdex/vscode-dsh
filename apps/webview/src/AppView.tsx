@@ -839,6 +839,7 @@ export function AppView(props: ReturnType<typeof useAppController>): ReactElemen
                   )}
                   {conversationView === 'chat' ? (
                     <Timeline
+                      key={state.timelineResetKey ?? 0}
                       onOpenRetry={timelineOnOpenRetry}
                       sessionId={active.id}
                       navigationSessionKey={`${state.connectionEpoch}:${active.id}`}

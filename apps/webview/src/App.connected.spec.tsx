@@ -2633,7 +2633,7 @@ describe('App connected rendering', () => {
     await screen.findByRole('button', { name: 'Remove notes.txt' })
 
     fireEvent.click(await screen.findByText('Another'))
-    await waitFor(() => expect(openSession).toHaveBeenCalledWith('s2'))
+    await waitFor(() => expect(openSession).toHaveBeenCalledWith('s2', 'select'))
 
     // The open failed, so the user is still in the session that owns the draft.
     // Losing it here would cost them both the text and the host-file handle.

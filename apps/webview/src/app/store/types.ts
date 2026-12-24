@@ -219,6 +219,7 @@ export interface AppState extends SessionModelDirectoryState {
   readonly liveNotificationIds?: readonly string[]
   readonly timeline: TimelineState
   readonly transcript?: TranscriptWindow | undefined
+  readonly timelineResetKey?: number
   readonly historyHasMore: boolean
   /** Raw sequence boundary used by DSH `session.history(beforeSeq)`. */
   readonly historyBeforeSequence: number | undefined
@@ -365,7 +366,7 @@ export interface AppActions {
   refreshSessions(): Promise<void>
   searchSessions(query: string, signal?: AbortSignal): Promise<SessionPage>
   refreshCommands(sessionId?: string): Promise<void>
-  openSession(sessionId: string): Promise<void>
+  openSession(sessionId: string, intent?: 'select' | 'reload'): Promise<void>
   openSkillDocument(sessionId: string, skillId: string): Promise<void>
   loadOlderHistory(): Promise<void>
   readonly readTranscriptIndex: (

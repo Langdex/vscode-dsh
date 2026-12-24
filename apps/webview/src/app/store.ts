@@ -1006,9 +1006,18 @@ export function createAppStore(client = new ProtocolClient(getVsCodeApi())): App
    * opens its own tab. The sidebar always navigates locally, independently of
    * how many editor tabs exist.
    */
-  const openSession = (sessionId: string): Promise<void> => {
+  const openSession = (sessionId: string, intent: 'select' | 'reload' = 'reload'): Promise<void> => {
     if (state.surface?.kind === 'editor' && state.surface.sessionId !== sessionId)
       return surfaceActions.methods.openSessionInEditor(sessionId)
+    // A selection must still supersede an in-flight switch to a different session.
+    if (
+      intent === 'select' &&
+      manualOpenOwner === undefined &&
+      state.pendingSession === undefined &&
+      state.activeSessionId === sessionId &&
+      state.transcript?.sessionId === sessionId
+    )
+      return Promise.resolve()
     const owner = Symbol('manual-session-open')
     manualOpenOwner = owner
     if (state.activeSessionId === undefined && state.pendingSession === undefined) {
